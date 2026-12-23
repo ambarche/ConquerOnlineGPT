@@ -320,8 +320,9 @@ Check 'no second login at another moment or with another message' (-not (@(0, 1,
 Add-Type -ReferencedAssemblies 'System.Data', 'System.Xml' -TypeDefinition @"
 using System; using System.Collections; using System.Collections.Generic; using System.Data;
 public class FakeDb : IDbConnection, IDbTransaction {
-    public List<string> Log = new List<string>(); public int Columns; public int Map = 1010; public int Packs; public int ItemRow; public int Used; public int Taken; public bool Done;
+    public List<string> Log = new List<string>(); public int Columns; public int Map = 1010; public int Packs; public int ItemRow; public int Used; public int Taken; public bool Done; public bool RolledBack; public bool RejectTimer; public string RejectRead; public int StackAmount; public bool RejectVirtue;
     public object Scalar(string q) {
+        if (RejectRead != null && q.Contains(RejectRead)) return 0L; if (RejectTimer && q.Contains("AND ExpTimeExpires=@until")) return 0L;
         if (q.Contains("information_schema.COLUMNS")) return (long)Columns;
         if (q.Contains("IN ('characters','bugs')") || q.Contains("IN ('skills','bugs')")) return 2L; if (q == "SELECT COUNT(*) FROM skills WHERE Owner=@owner AND ID=@skill") return 0L; if (q.Contains("FROM bugs")) return (long)Used; if (q.EndsWith("WHERE Name=@newName")) return (long)Taken;
         if (q.Contains("IN ('items','characters')")) return 2L;
@@ -336,7 +337,7 @@ public class FakeDb : IDbConnection, IDbTransaction {
     public string ConnectionString { get; set; } public int ConnectionTimeout { get { return 0; } } public string Database { get { return ""; } } public ConnectionState State { get { return ConnectionState.Open; } }
     public IDbTransaction BeginTransaction() { return this; } public IDbTransaction BeginTransaction(IsolationLevel l) { return this; }
     public void ChangeDatabase(string d) {} public void Close() {} public void Open() {} public void Dispose() {} public IDbCommand CreateCommand() { return new FakeCommand(this); }
-    public IDbConnection Connection { get { return this; } } public IsolationLevel IsolationLevel { get { return IsolationLevel.Serializable; } } public void Commit() { Done = true; } public void Rollback() {}
+    public IDbConnection Connection { get { return this; } } public IsolationLevel IsolationLevel { get { return IsolationLevel.Serializable; } } public void Commit() { Done = true; } public void Rollback() { RolledBack = true; }
 }
 public class FakeParameters : ArrayList, IDataParameterCollection { public bool Contains(string n) { return false; } public int IndexOf(string n) { return -1; } public void RemoveAt(string n) {} public object this[string n] { get { return null; } set {} } }
 public class FakeParameter : IDbDataParameter { public byte Precision { get; set; } public byte Scale { get; set; } public int Size { get; set; } public DbType DbType { get; set; } public ParameterDirection Direction { get; set; }
@@ -345,9 +346,9 @@ public class FakeCommand : IDbCommand {
     FakeDb db; FakeParameters list = new FakeParameters(); public FakeCommand(FakeDb d) { db = d; }
     public string CommandText { get; set; } public int CommandTimeout { get; set; } public CommandType CommandType { get; set; } public IDbConnection Connection { get; set; } public IDbTransaction Transaction { get; set; } public UpdateRowSource UpdatedRowSource { get; set; }
     public IDataParameterCollection Parameters { get { return list; } } public void Cancel() {} public IDbDataParameter CreateParameter() { return new FakeParameter(); } public void Prepare() {} public void Dispose() {}
-    public int ExecuteNonQuery() { db.Log.Add(CommandText); return 1; } public object ExecuteScalar() { db.Log.Add(CommandText); return db.Scalar(CommandText); }
+    public int ExecuteNonQuery() { db.Log.Add(CommandText); return db.RejectVirtue && CommandText.StartsWith("UPDATE Characters SET VirtuePoints") ? 0 : 1; } public object ExecuteScalar() { db.Log.Add(CommandText); return db.Scalar(CommandText); }
     public IDataReader ExecuteReader(CommandBehavior b) { return ExecuteReader(); }
-    public IDataReader ExecuteReader() { db.Log.Add(CommandText); var t = new DataTable(); t.Columns.Add("UID", typeof(int)); t.Columns.Add("Amount", typeof(int)); if (CommandText.StartsWith("SELECT Money,CP")) t.Rows.Add(500, 1000); if (CommandText.Contains("FROM Accounts")) t.Rows.Add(10000043, 0); if (CommandText.StartsWith("SELECT UID,Amount FROM Items") && db.ItemRow != 0) t.Rows.Add(db.ItemRow, 0); return t.CreateDataReader(); }
+    public IDataReader ExecuteReader() { db.Log.Add(CommandText); var t = new DataTable(); t.Columns.Add("UID", typeof(int)); t.Columns.Add("Amount", typeof(int)); if (CommandText.StartsWith("SELECT Money,CP")) t.Rows.Add(500, 1000); if (CommandText.Contains("FROM Accounts")) t.Rows.Add(10000043, 0); if (CommandText.StartsWith("SELECT UID,Amount FROM Items") && db.ItemRow != 0) t.Rows.Add(db.ItemRow, db.StackAmount); return t.CreateDataReader(); }
 }
 "@
 $dbType = $game.GetType('Albetros.Game.Database', $true); $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true); $writeType = $game.GetType('Albetros.Game.Database+InventoryWrite', $true)
@@ -941,5 +942,66 @@ foreach ($isSoul61 in $true,$false) {
     Check "solidify action $($pair61[0]) clears time on selected live row" ($update61 -like "UPDATE itemrefine SET action=$($pair61[0]),time=0 WHERE item_id=5000001 AND id=42 AND action=$($pair61[1]) AND time>* AND type=800012 AND level=1")
 }
 Check 'expiry restores permanent bonus' ($gear61.RefineryData.CriticalStrike -eq 600)
+# F12. Fail the timer readback after the debit and require explicit rollback.
+function Test-Reward12([bool]$reject, [string]$kind12 = 'timer') {
+    $db = New-Object FakeDb
+    $db.ItemRow = 5000002
+    $type12 = @{timer=723017; xp=723700; scroll=1060021; stack=1060021; skill=723700}[$kind12]
+    $source = Item 5000002 $type12 0 $false $false $false
+    $next12 = $null
+    if ($kind12 -eq 'stack') {
+        $amount12 = $itemType.GetMember('Amount', $all)[0]
+        if ($amount12 -is [Reflection.PropertyInfo]) { $amount12.SetValue($source,[uint16]2,$null) } else { $amount12.SetValue($source,[uint16]2) }
+        $db.StackAmount = 2
+        $next12 = [uint16]1
+    }
+    $write = $writeType.GetConstructors($all)[0].Invoke([object[]]@($source.PSObject.BaseObject, [uint16]$source.Amount, $next12, $false, $null, [uint16]0, ($kind12 -in 'scroll','stack')))
+    $writes = [Array]::CreateInstance($writeType, 1)
+    $writes.SetValue($write, 0)
+    $rows = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'
+    $rows.Add([uint32]5000002, [uint16]$source.Amount)
+    $args12 = New-Object object[] 9
+    $args12[0] = $db.PSObject.BaseObject
+    $args12[1] = [uint32]10000043
+    $args12[2] = $rows.PSObject.BaseObject
+    $args12[3] = $writes
+    $args12[4] = [Func[bool]] { $true }
+    if ($kind12 -in 'scroll','stack') {
+        $args12[7] = $service.GetMethod('Scroll',$all).Invoke($null,[object[]]@([uint32]1000,[uint16]495,[uint16]649,[uint32]1002,[uint32]$type12))
+        if ($reject) { $db.RejectRead = 'AND Map=@map AND PreviousMap=@previous' }
+    } else {
+        $column12 = $null
+        $level12 = [byte]120
+        if ($kind12 -eq 'timer') { $column12 = 'ExpTimeExpires'; $db.RejectTimer = $reject }
+        if ($kind12 -eq 'xp') { $level12 = [byte]90 }
+        $change12 = $plan.GetMethod('ForItem',$all).Invoke($null,[object[]]@([byte]15,$level12,$null,$column12,'2026-12-23 10:00:00',$null,$null))
+        if ($kind12 -eq 'xp') {
+            $field12 = Find-Field $plan 'ExperienceReward'
+            $xp12 = [Activator]::CreateInstance($field12.FieldType,$true)
+            (Find-Field $field12.FieldType 'Level').SetValue($xp12,[byte]91)
+            (Find-Field $field12.FieldType 'Virtue').SetValue($xp12,[uint32]2250)
+            (Find-Field $field12.FieldType 'Awards').GetValue($xp12).Add([uint32]2250)
+            $field12.SetValue($change12,$xp12.PSObject.BaseObject)
+            $db.RejectVirtue = $reject
+        } elseif ($kind12 -eq 'skill') {
+            $field12 = Find-Field $plan 'Rewards'
+            $list12 = [Activator]::CreateInstance($field12.FieldType)
+            $list12.Add((Progress-Plan 1000 $false))
+            $field12.SetValue($change12,$list12.PSObject.BaseObject)
+            if ($reject) { $db.RejectRead = 'AND Level=@rank AND Exp=@exp' }
+        }
+        $args12[8] = $change12.PSObject.BaseObject
+    }
+    $result12 = $dbType.GetMethod('ExecuteInventoryTransaction', $all).Invoke($null, $args12)
+    $sequence12 = ($db.Log | Where-Object { $_ -match '^(DELETE FROM Items|UPDATE Items SET Amount|UPDATE skills SET Level|UPDATE Characters SET (ExpTimeExpires|Level|VirtuePoints|Map))' } | ForEach-Object { ($_ -split ' ')[0] }) -join '+'
+    "$result12/$($db.Done)/$($db.RolledBack)/$sequence12"
+}
+Check 'F12 the potion and timer commit together' ((Test-Reward12 $false) -eq 'Committed/True/False/DELETE+UPDATE')
+Check 'F12 failed timer readback rolls back the potion debit' ((Test-Reward12 $true) -eq 'Rejected/False/True/DELETE+UPDATE')
+foreach ($kind12 in 'xp','scroll','stack','skill') {
+    $order12 = @{xp='DELETE+UPDATE+UPDATE'; scroll='DELETE+UPDATE'; stack='UPDATE+UPDATE'; skill='DELETE+UPDATE'}[$kind12]
+    Check "F12 $kind12 commits with consumption" ((Test-Reward12 $false $kind12) -eq "Committed/True/False/$order12")
+    Check "F12 $kind12 failure rolls back consumption" ((Test-Reward12 $true $kind12) -eq "Rejected/False/True/$order12")
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

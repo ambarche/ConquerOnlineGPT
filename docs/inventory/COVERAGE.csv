@@ -14533,3 +14533,4 @@ F60,Alex 3600 second rebirth,Handlers/Npc.cs,7,cq_action 5031000 and cq_magictyp
 F17,Instance and enhanced drops,Objects/Player.cs,3,Albetros.Game PacketHandler ItemAction.Drop and Database item effect loading,UNVERIFIED
 F12,Native money bags 723713-723723,UseItem.cs and Player.cs,3,Build-Original Albetros.Game UseItem.cs 902-967 and CommitNativeInventoryWrites,UNVERIFIED
 F61,Permanent artifacts and refineries 1038,Player.cs PacketHandler.cs Database.cs Items.cs ItemRefinery.cs RefineryArtifact.cs,3,Build-Original DbItemRefine and Canyon MsgSolidify ItemQuench.SendToAsync (2077 permanent first) with 5987 ItemSolidify.ini info.ini and 0x4FFC99,UNVERIFIED
+F12,Native UseItem rewards and consumption,UseItem.cs and Player.cs and Database.cs,3,Build-Original Albetros.Game UseItem.cs and local GainExpBall LevelUp ValidTokenTravel WriteProgressChange and Characters.VirtuePoints load,UNVERIFIED

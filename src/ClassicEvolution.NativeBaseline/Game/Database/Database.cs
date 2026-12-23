@@ -966,6 +966,8 @@ namespace Albetros.Game
             internal readonly bool ClearDuelist;
             private PaidNpcService(uint map, ushort x, ushort y, uint previous, uint cost, bool exact, uint tokenType = 0, uint grantType = 0, bool clearDuelist = false)
             { Handlers.NewTwinCity.Arrive(map, ref x, ref y); Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; allowExactBalance=exact; TokenType=tokenType; GrantType=grantType; ClearDuelist=clearDuelist; }
+            internal static PaidNpcService Scroll(uint map, ushort x, ushort y, uint previous, uint type)
+            { return new PaidNpcService(map,x,y,previous,0,false,type); }
             private PaidNpcService(ushort skill, uint cost) { Skill=skill; Cost=cost; }
             internal bool CanAfford(uint money) { return TokenType == 0 && GrantType == 0 && (allowExactBalance ? money >= Cost : money > Cost); }
             // Instances originate only from the audited server-owned recipe below, never raw wire fields.
@@ -1336,11 +1338,32 @@ namespace Albetros.Game
 
         // Class NPCs reuse the character lock and serializable currency owner without changing currency.
         // The pinned scripts do not grant items or attributes on promotion.
+        internal sealed class ItemExperience
+        {
+            internal byte Level;
+            internal ulong Exp;
+            internal ushort Strength, Vitality, Agility, Spirit, Points;
+            internal uint Virtue;
+            internal List<uint> Awards = new List<uint>();
+        }
+
         internal sealed class ClassNpcChange
         {
             internal readonly byte OldProfession, NewProfession, Level;
             internal readonly ushort[] Skills;
             internal readonly ushort SkillLevel;
+            internal List<ClassNpcChange> Rewards;
+            internal ItemExperience ExperienceReward;
+            internal uint? HealthReward;
+            internal ushort? ManaReward;
+            internal string TimerColumn, TimerValue;
+
+            internal static ClassNpcChange ForItem(byte job, byte level, List<ClassNpcChange> rewards,
+                string column, string value, ushort? hair, ushort? nextHair)
+            {
+                return new ClassNpcChange(job, job, level, new ushort[0], 0, null, hair, nextHair)
+                    { Rewards = rewards, TimerColumn = column, TimerValue = value };
+            }
             internal readonly ushort? OldHair, NewHair, OldBody, NewBody;
             internal RebirthChange Rebirth { get; private set; }
             internal JournalEntry Journal { get; private set; }
@@ -1607,6 +1630,51 @@ namespace Albetros.Game
                 c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Profession1=@job AND Level=@level";
                 if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Promotion readback");
             }
+            if (change.HealthReward.HasValue || change.ManaReward.HasValue)
+            {
+                string field = change.HealthReward.HasValue ? "Health" : "Mana";
+                BindItemParameter(c,"@restored",change.HealthReward ?? (uint)change.ManaReward.Value);
+                c.CommandText="UPDATE Characters SET "+field+"=@restored WHERE UID=@owner";
+                c.ExecuteNonQuery();
+                c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND "+field+"=@restored";
+                if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Potion readback");
+            }
+            var xp = change.ExperienceReward;
+            if (xp != null)
+            {
+                BindItemParameter(c,"@rank",xp.Level);
+                BindItemParameter(c,"@xp",xp.Exp);
+                BindItemParameter(c,"@str",xp.Strength);
+                BindItemParameter(c,"@vit",xp.Vitality);
+                BindItemParameter(c,"@agi",xp.Agility);
+                BindItemParameter(c,"@spi",xp.Spirit);
+                BindItemParameter(c,"@points",xp.Points);
+                c.CommandText="UPDATE Characters SET Level=@rank,Experience=@xp,Strength=@str,Vitality=@vit,Agility=@agi,Spirit=@spi,StatPoints=@points WHERE UID=@owner AND Level=@level";
+                c.ExecuteNonQuery();
+                c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Level=@rank AND Experience=@xp AND Strength=@str AND Vitality=@vit AND Agility=@agi AND Spirit=@spi AND StatPoints=@points";
+                if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Experience readback");
+                if (xp.Awards.Count != 0)
+                {
+                    BindItemParameter(c,"@virtue",xp.Virtue);
+                    c.CommandText="UPDATE Characters SET VirtuePoints=@virtue WHERE UID=@owner";
+                    if(c.ExecuteNonQuery()!=1) throw new InvalidOperationException("Virtue reward");
+                }
+            }
+            if (change.TimerColumn != null)
+            {
+                string column = change.TimerColumn;
+                if (column != "ExpTimeExpires" && column != "HeavenBlessExpires" && column != "LuckyTimeExpires")
+                    throw new InvalidOperationException("Invalid item timer");
+                c.Parameters.Clear();
+                BindItemParameter(c,"@owner",owner);
+                BindItemParameter(c,"@until",change.TimerValue);
+                c.CommandText="UPDATE Characters SET "+column+"=@until WHERE UID=@owner";
+                c.ExecuteNonQuery();
+                c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND "+column+"=@until";
+                if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Timer readback");
+            }
+            if (change.Rewards != null)
+                foreach (var reward in change.Rewards) WriteProgressChange(c, owner, reward);
             if(change.NextProgress.HasValue) WriteProgressChange(c,owner,change);
             foreach(ushort id in change.Skills)
             {
@@ -2043,6 +2111,15 @@ namespace Albetros.Game
                     {
                         c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='itemrefine' AND ENGINE='InnoDB'";
                         if (Convert.ToInt64(c.ExecuteScalar()) != 1) return ItemMoveResult.Rejected;
+                    }
+                    if (character != null && character.Rewards != null)
+                    {
+                        foreach (bool prof in character.Rewards.Select(r => r.IsProficiency).Distinct())
+                        {
+                            c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)=" +
+                                (prof ? "'proficiency'" : "'skills'") + " AND ENGINE='InnoDB'";
+                            if (Convert.ToInt64(c.ExecuteScalar()) != 1) return ItemMoveResult.Rejected;
+                        }
                     }
                     if (character != null && character.NextProgress.HasValue)
                     {

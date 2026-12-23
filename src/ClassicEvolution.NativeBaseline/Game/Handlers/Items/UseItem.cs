@@ -10,6 +10,12 @@ namespace Albetros.Game
     {
         public static bool UseItem(ItemPacket itemPacket, Player user)
         {
+            if (user.UsesNative5987Game && !Kernel.ExclusiveItemWorldBoundaryHeld)
+            {
+                bool result = false;
+                Kernel.TryRunExclusiveItemMutation(() => result = UseItem(itemPacket, user));
+                return result;
+            }
             if (!user.Inventory.ContainsKey(itemPacket.Id))
                 return false;
             Structures.ItemInfo item = user.Inventory[itemPacket.Id];
@@ -17,25 +23,27 @@ namespace Albetros.Game
             if(Database.NovicePackOpening.ConflictsWithD071(item.StaticID)) return false;
             if(user.UsesNative5987Game && Database.NovicePackOpening.IsPack(item.StaticID))
                 return user.TryNativeNovicePackOpen(item.UniqueID);
-            string before = user.UsesNative5987Game ? GrantState(user) : null;
+            bool native = user.UsesNative5987Game;
             bool remove;
-            try { remove = ApplyItemEffect(item, user); }
-            catch (Exception error) when (before != null)
+            try
             {
-                // The item is used up if the effect gave anything before it failed; otherwise the player keeps it.
-                remove = GrantState(user) != before;
-                Console.WriteLine("NATIVE_ITEM_EFFECT_FAIL item={0} type={1} used={2}", item.StaticID, error.GetType().Name, remove);
-            }
-            if (remove)
-            {
-                try { user.RemoveItem(item); }
-                catch (InvalidOperationException) when (user.UsesNative5987Game)
+                var rewards = new Player.ItemRewards(user);
+                remove = ApplyItemEffect(item, user, rewards);
+                if (rewards.Pending)
                 {
-                    // The effect was given but the item is still saved: reload this player from the database.
-                    Console.WriteLine("NATIVE_ITEM_REMOVE_FAIL item={0}", item.StaticID);
-                    user.Disconnect(false);
+                    if (remove) user.TryCommitItemRewards(item, rewards);
+                    return false;
                 }
             }
+            catch (Exception error) when (native)
+            {
+                // A committed operation may only have failed to send its packets.
+                // Never infer another debit from a change in the live inventory.
+                Console.WriteLine("NATIVE_ITEM_EFFECT_FAIL item={0} type={1}", item.StaticID, error.GetType().Name);
+                if (!user.CanAcceptSessionInput()) user.Disconnect(false);
+                return false;
+            }
+            if (remove) user.RemoveItem(item);
             return false;
         }
 
@@ -84,7 +92,7 @@ namespace Albetros.Game
         }
 
         // Returns false when the item is not used up.
-        private static bool ApplyItemEffect(Structures.ItemInfo item, Player user)
+        private static bool ApplyItemEffect(Structures.ItemInfo item, Player user, Player.ItemRewards rewards)
         {
             if (item.StaticID >= 723713 && item.StaticID <= 723723)
             {
@@ -103,75 +111,85 @@ namespace Albetros.Game
             {
                 #region Noob potions
                 case 721624://15m def pot
-                    user.AttachStatus(StatusType.DefensePotion, 30, 15 * 60);
-                    user.AddEffect1(Effect1.Shield, 15 * 60 * 1000);
+                    rewards.Effect(() => { user.AttachStatus(StatusType.DefensePotion, 30, 15 * 60);
+                    user.AddEffect1(Effect1.Shield, 15 * 60 * 1000); });
                     break;
                 case 721673:
                 case 721626://30m def pot
-                    user.AttachStatus(StatusType.DefensePotion, 30, 30 * 60);
-                    user.AddEffect1(Effect1.Shield, 30 * 60 * 1000);
+                    rewards.Effect(() => { user.AttachStatus(StatusType.DefensePotion, 30, 30 * 60);
+                    user.AddEffect1(Effect1.Shield, 30 * 60 * 1000); });
                     break;
                 case 721628://45m def pot
-                    user.AttachStatus(StatusType.DefensePotion, 30, 45 * 60);
-                    user.AddEffect1(Effect1.Shield, 45 * 60 * 1000);
+                    rewards.Effect(() => { user.AttachStatus(StatusType.DefensePotion, 30, 45 * 60);
+                    user.AddEffect1(Effect1.Shield, 45 * 60 * 1000); });
                     break;
                 case 720101://60m def pot
-                    user.AttachStatus(StatusType.DefensePotion, 30, 60 * 60);
-                    user.AddEffect1(Effect1.Shield, 60 * 60 * 1000);
+                    rewards.Effect(() => { user.AttachStatus(StatusType.DefensePotion, 30, 60 * 60);
+                    user.AddEffect1(Effect1.Shield, 60 * 60 * 1000); });
                     break;
                 case 721623://15m attack potion
-                    user.AttachStatus(StatusType.AttackPotion, 30, 15 * 60);
-                    user.AddEffect1(Effect1.Stig, 15 * 60 * 1000);
+                    rewards.Effect(() => { user.AttachStatus(StatusType.AttackPotion, 30, 15 * 60);
+                    user.AddEffect1(Effect1.Stig, 15 * 60 * 1000); });
                     break;
                 case 721672:
                 case 721625://30m attack potion
-                    user.AttachStatus(StatusType.AttackPotion, 30, 30 * 60);
-                    user.AddEffect1(Effect1.Stig, 30 * 60 * 1000);
+                    rewards.Effect(() => { user.AttachStatus(StatusType.AttackPotion, 30, 30 * 60);
+                    user.AddEffect1(Effect1.Stig, 30 * 60 * 1000); });
                     break;
                 case 721627://45m attack potion
-                    user.AttachStatus(StatusType.AttackPotion, 30, 45 * 60);
-                    user.AddEffect1(Effect1.Stig, 45 * 60 * 1000);
+                    rewards.Effect(() => { user.AttachStatus(StatusType.AttackPotion, 30, 45 * 60);
+                    user.AddEffect1(Effect1.Stig, 45 * 60 * 1000); });
                     break;
                 case 720100://60m attack potion
-                    user.AttachStatus(StatusType.AttackPotion, 30, 60 * 60);
-                    user.AddEffect1(Effect1.Stig, 60 * 60 * 1000);
+                    rewards.Effect(() => { user.AttachStatus(StatusType.AttackPotion, 30, 60 * 60);
+                    user.AddEffect1(Effect1.Stig, 60 * 60 * 1000); });
                     break;
                 #endregion
                 #region ExpPotions
 
                 case 722700:
-                    { user.ExpBoostEnds = DateTime.Now.AddMinutes(10);
-                    user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.DoubleExpTimer, Database.SecondsFromNow(user.ExpBoostEnds)));
-                    Database.ModifyCharacter(user.ExpBoostEnds.ToString(), "ExpTimeExpires", user.UID);
+                    { var until = DateTime.Now.AddMinutes(10);
+                        rewards.Timer("ExpTimeExpires", until, () => {
+                            user.ExpBoostEnds = until;
+                            user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.DoubleExpTimer, Database.SecondsFromNow(user.ExpBoostEnds)));
+                        });
                     break;}
                 case 723017:
                     {
-                        user.ExpBoostEnds = DateTime.Now.AddMinutes(60);
-                        user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.DoubleExpTimer, Database.SecondsFromNow(user.ExpBoostEnds)));
-                        Database.ModifyCharacter(user.ExpBoostEnds.ToString(), "ExpTimeExpires", user.UID);
+                        var until = DateTime.Now.AddMinutes(60);
+                        rewards.Timer("ExpTimeExpires", until, () => {
+                            user.ExpBoostEnds = until;
+                            user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.DoubleExpTimer, Database.SecondsFromNow(user.ExpBoostEnds)));
+                        });
                         break;
                     }
                 #endregion
                 #region HeavensBlessing
                 case 1200000:
                     {
-                        user.BlessingEnds = DateTime.Now.AddDays(3);
-                        user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, Database.SecondsFromNow(user.BlessingEnds)));
-                        Database.ModifyCharacter(user.BlessingEnds.ToString(), "HeavenBlessExpires", user.UID);
+                        var until = DateTime.Now.AddDays(3);
+                        rewards.Timer("HeavenBlessExpires", until, () => {
+                            user.BlessingEnds = until;
+                            user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, Database.SecondsFromNow(user.BlessingEnds)));
+                        });
                         break;
                     }
                 case 1200001:
                     {
-                        user.BlessingEnds = DateTime.Now.AddDays(7);
-                        user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, Database.SecondsFromNow(user.BlessingEnds)));
-                        Database.ModifyCharacter(user.BlessingEnds.ToString(), "HeavenBlessExpires", user.UID);
+                        var until = DateTime.Now.AddDays(7);
+                        rewards.Timer("HeavenBlessExpires", until, () => {
+                            user.BlessingEnds = until;
+                            user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, Database.SecondsFromNow(user.BlessingEnds)));
+                        });
                         break;
                     }
                 case 1200002:
                     {
-                        user.BlessingEnds = DateTime.Now.AddDays(30);
-                        user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, Database.SecondsFromNow(user.BlessingEnds)));
-                        Database.ModifyCharacter(user.BlessingEnds.ToString(), "HeavenBlessExpires", user.UID);
+                        var until = DateTime.Now.AddDays(30);
+                        rewards.Timer("HeavenBlessExpires", until, () => {
+                            user.BlessingEnds = until;
+                            user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, Database.SecondsFromNow(user.BlessingEnds)));
+                        });
                         break;
                     }
                 #endregion
@@ -183,7 +201,7 @@ namespace Albetros.Game
                 case 1060070:
                 case 1060080:
                 case 1060090:
-                    user.HairColor = (ushort)(item.StaticID / 10 % 100);
+                    rewards.Dye((ushort)(item.StaticID / 10 % 100));
                     break;
                 #endregion
                 #region Arrows
@@ -219,31 +237,31 @@ namespace Albetros.Game
                 #region Steeds
 
                 case 723855: //+1Maroon
-                    remove = user.AddSteed(251, 124, 0, 1) || !user.UsesNative5987Game;
+                    remove = rewards.AddSteed(251, 124, 0, 1) || !user.UsesNative5987Game;
                     break;
                 case 723856: //+1White
-                    remove = user.AddSteed(0, 251, 124, 1) || !user.UsesNative5987Game;
+                    remove = rewards.AddSteed(0, 251, 124, 1) || !user.UsesNative5987Game;
                     break;
                 case 723859: //+1Black
-                    remove = user.AddSteed(124, 0, 251, 1) || !user.UsesNative5987Game;
+                    remove = rewards.AddSteed(124, 0, 251, 1) || !user.UsesNative5987Game;
                     break;
                 case 723860: //+3Maroon
-                    remove = user.AddSteed(251, 124, 0, 3) || !user.UsesNative5987Game;
+                    remove = rewards.AddSteed(251, 124, 0, 3) || !user.UsesNative5987Game;
                     break;
                 case 723861: //+3White
-                    remove = user.AddSteed(0, 251, 124, 3) || !user.UsesNative5987Game;
+                    remove = rewards.AddSteed(0, 251, 124, 3) || !user.UsesNative5987Game;
                     break;
                 case 723862: //+3Black
-                    remove = user.AddSteed(124, 0, 251, 3) || !user.UsesNative5987Game;
+                    remove = rewards.AddSteed(124, 0, 251, 3) || !user.UsesNative5987Game;
                     break;
                 case 723863: //+6Maroon
-                    remove = user.AddSteed(251, 124, 0, 6) || !user.UsesNative5987Game;
+                    remove = rewards.AddSteed(251, 124, 0, 6) || !user.UsesNative5987Game;
                     break;
                 case 723864: //+6White
-                    remove = user.AddSteed(0, 251, 124, 6) || !user.UsesNative5987Game;
+                    remove = rewards.AddSteed(0, 251, 124, 6) || !user.UsesNative5987Game;
                     break;
                 case 723865: //+6Black
-                    remove = user.AddSteed(124, 0, 251, 6) || !user.UsesNative5987Game;
+                    remove = rewards.AddSteed(124, 0, 251, 6) || !user.UsesNative5987Game;
                     break;
 
                     #endregion
@@ -252,14 +270,14 @@ namespace Albetros.Game
                 case 720027:
                     if (user.UsesNative5987Game) return OpenBundle(user, item, 1088001, 10);
                     if (user.Inventory.Count < 30)
-                        user.AddItems(1088001, 10);
+                        rewards.AddItems(1088001, 10);
                     else
                         remove = false;
                     break;
                 case 720028:
                     if (user.UsesNative5987Game) return OpenBundle(user, item, 1088000, 10);
                     if (user.Inventory.Count < 30)
-                        user.AddItems(1088000, 10);
+                        rewards.AddItems(1088000, 10);
                     else
                         remove = false;
                     break;
@@ -269,7 +287,7 @@ namespace Albetros.Game
 
                 case 723712:
                     if (user.Inventory.Count < 35)
-                        user.AddItems(730001, 5, 1);
+                        rewards.AddItems(730001, 5, 1);
                     else
                         remove = false;
                     break;
@@ -279,61 +297,61 @@ namespace Albetros.Game
 
                 case 727060:
                     if (user.Inventory.Count < 35)
-                        user.AddItems(700121, 5);
+                        rewards.AddItems(700121, 5);
                     else
                         remove = false;
                     break;
                 case 727061:
                     if (user.Inventory.Count < 35)
-                        user.AddItems(700101, 5);
+                        rewards.AddItems(700101, 5);
                     else
                         remove = false;
                     break;
                 case 727062:
                     if (user.Inventory.Count < 35)
-                        user.AddItems(700041, 5);
+                        rewards.AddItems(700041, 5);
                     else
                         remove = false;
                     break;
                 case 727063:
                     if (user.Inventory.Count < 35)
-                        user.AddItems(700031, 5);
+                        rewards.AddItems(700031, 5);
                     else
                         remove = false;
                     break;
                 case 727064:
                     if (user.Inventory.Count < 35)
-                        user.AddItems(700021, 5);
+                        rewards.AddItems(700021, 5);
                     else
                         remove = false;
                     break;
                 case 727065:
                     if (user.Inventory.Count < 35)
-                        user.AddItems(700011, 5);
+                        rewards.AddItems(700011, 5);
                     else
                         remove = false;
                     break;
                 case 727066:
                     if (user.Inventory.Count < 35)
-                        user.AddItems(700001, 5);
+                        rewards.AddItems(700001, 5);
                     else
                         remove = false;
                     break;
                 case 727067:
                     if (user.Inventory.Count < 35)
-                        user.AddItems(700051, 5);
+                        rewards.AddItems(700051, 5);
                     else
                         remove = false;
                     break;
                 case 727068:
                     if (user.Inventory.Count < 35)
-                        user.AddItems(700061, 5);
+                        rewards.AddItems(700061, 5);
                     else
                         remove = false;
                     break;
                 case 727069:
                     if (user.Inventory.Count < 35)
-                        user.AddItems(700071, 5);
+                        rewards.AddItems(700071, 5);
                     else
                         remove = false;
                     break;
@@ -699,21 +717,21 @@ namespace Albetros.Game
                 case 721940: // Trojan
                     if (user.Inventory.Count < 33)
                     {
-                        user.AddItem(118037, 0, 0, 0, 0, 0, true);
-                        user.AddItem(130037, 0, 0, 0, 0, 0, true);
-                        user.AddItem(480077, 0, 0, 0, 0, 0, true);
-                        user.AddItem(480077, 0, 0, 0, 0, 0, true);
-                        user.AddItem(150077, 0, 0, 0, 0, 0, true);
-                        user.AddItem(120067, 0, 0, 0, 0, 0, true);
-                        user.AddItem(160077, 0, 0, 0, 0, 0, true);
-                        user.AddSkill(1110, 0, 0);//cyclone
-                        user.AddSkill(1015, 0, 0);//xp accuracy
-                        user.AddSkill(1045, 4, 0);//fastblade
-                        user.AddSkill(7020, 1, 0);//rage
-                        user.AddSkill(1046, 4, 0);//scent sword
-                        user.AddProf(480, 4, 0);//Club Prof
-                        user.AddProf(410, 4, 0);//Blade Prof
-                        user.AddProf(420, 4, 0);//Sword Prof
+                        rewards.AddItem(118037, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(130037, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(480077, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(480077, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(150077, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(120067, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(160077, 0, 0, 0, 0, 0, true);
+                        rewards.AddSkill(1110, 0, 0);//cyclone
+                        rewards.AddSkill(1015, 0, 0);//xp accuracy
+                        rewards.AddSkill(1045, 4, 0);//fastblade
+                        rewards.AddSkill(7020, 1, 0);//rage
+                        rewards.AddSkill(1046, 4, 0);//scent sword
+                        rewards.AddProf(480, 4, 0);//Club Prof
+                        rewards.AddProf(410, 4, 0);//Blade Prof
+                        rewards.AddProf(420, 4, 0);//Sword Prof
                     }
                     else
                         remove = false;
@@ -721,19 +739,19 @@ namespace Albetros.Game
                 case 721941: // Archer
                     if (user.Inventory.Count < 33)
                     {
-                        user.AddItem(113017, 0, 0, 0, 0, 0, true);
-                        user.AddItem(133017, 0, 0, 0, 0, 0, true);
-                        user.AddItem(500067, 0, 0, 0, 0, 0, true);
-                        user.AddItem(150077, 0, 0, 0, 0, 0, true);
-                        user.AddItem(120067, 0, 0, 0, 0, 0, true);
-                        user.AddItem(160077, 0, 0, 0, 0, 0, true);
-                        user.AddProf(500, 4, 0);//Bow Prof
-                        user.AddProf(410, 4, 0);//Blade Prof
-                        user.AddProf(420, 4, 0);//Sword Prof
-                        user.AddSkill(1045, 4, 0);//fastblade
-                        user.AddSkill(1046, 4, 0);//scent sword
-                        user.AddSkill(8001, 0, 0);//scatter
-                        user.AddSkill(8002, 0, 0);//xp fly
+                        rewards.AddItem(113017, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(133017, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(500067, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(150077, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(120067, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(160077, 0, 0, 0, 0, 0, true);
+                        rewards.AddProf(500, 4, 0);//Bow Prof
+                        rewards.AddProf(410, 4, 0);//Blade Prof
+                        rewards.AddProf(420, 4, 0);//Sword Prof
+                        rewards.AddSkill(1045, 4, 0);//fastblade
+                        rewards.AddSkill(1046, 4, 0);//scent sword
+                        rewards.AddSkill(8001, 0, 0);//scatter
+                        rewards.AddSkill(8002, 0, 0);//xp fly
                     }
                     else
                         remove = false;
@@ -741,19 +759,19 @@ namespace Albetros.Game
                 case 721942: // Tao
                     if (user.Inventory.Count < 34)
                     {
-                        user.AddItem(114037, 0, 0, 0, 0, 0, true);
-                        user.AddItem(134037, 0, 0, 0, 0, 0, true);
-                        user.AddItem(421077, 0, 0, 0, 0, 0, true);
-                        user.AddItem(152067, 0, 0, 0, 0, 0, true);
-                        user.AddItem(121067, 0, 0, 0, 0, 0, true);
-                        user.AddItem(160077, 0, 0, 0, 0, 0, true);
-                        user.AddProf(410, 4, 0);//Blade Prof
-                        user.AddProf(420, 4, 0);//Sword Prof
-                        user.AddSkill(1045, 4, 0);//fastblade
-                        user.AddSkill(1046, 4, 0);//scent sword
-                        user.AddSkill(1000, 4, 0);//thunder
-                        user.AddSkill(1001, 0, 0);//fire
-                        user.AddSkill(1005, 4, 0);//cure
+                        rewards.AddItem(114037, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(134037, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(421077, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(152067, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(121067, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(160077, 0, 0, 0, 0, 0, true);
+                        rewards.AddProf(410, 4, 0);//Blade Prof
+                        rewards.AddProf(420, 4, 0);//Sword Prof
+                        rewards.AddSkill(1045, 4, 0);//fastblade
+                        rewards.AddSkill(1046, 4, 0);//scent sword
+                        rewards.AddSkill(1000, 4, 0);//thunder
+                        rewards.AddSkill(1001, 0, 0);//fire
+                        rewards.AddSkill(1005, 4, 0);//cure
                     }
                     else
                         remove = false;
@@ -761,22 +779,22 @@ namespace Albetros.Game
                 case 721943: // Warrior
                     if (user.Inventory.Count < 34)
                     {
-                        user.AddItem(111037, 0, 0, 0, 0, 0, true);
-                        user.AddItem(131037, 0, 0, 0, 0, 0, true);
-                        user.AddItem(900007, 0, 0, 0, 0, 0, true);
-                        user.AddItem(480077, 0, 0, 0, 0, 0, true);
-                        user.AddItem(150077, 0, 0, 0, 0, 0, true);
-                        user.AddItem(120067, 0, 0, 0, 0, 0, true);
-                        user.AddItem(160077, 0, 0, 0, 0, 0, true);
-                        user.AddSkill(1025, 0, 0);//superman
-                        user.AddSkill(1020, 0, 0);//xp shield
-                        user.AddSkill(1015, 0, 0);//xp accuracy
-                        user.AddSkill(7020, 1, 0);//rage
-                        user.AddSkill(1045, 4, 0);//fastblade
-                        user.AddSkill(1046, 4, 0);//scent sword
-                        user.AddProf(480, 4, 0);//Club Prof
-                        user.AddProf(410, 4, 0);//Blade Prof
-                        user.AddProf(420, 4, 0);//Sword Prof
+                        rewards.AddItem(111037, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(131037, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(900007, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(480077, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(150077, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(120067, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(160077, 0, 0, 0, 0, 0, true);
+                        rewards.AddSkill(1025, 0, 0);//superman
+                        rewards.AddSkill(1020, 0, 0);//xp shield
+                        rewards.AddSkill(1015, 0, 0);//xp accuracy
+                        rewards.AddSkill(7020, 1, 0);//rage
+                        rewards.AddSkill(1045, 4, 0);//fastblade
+                        rewards.AddSkill(1046, 4, 0);//scent sword
+                        rewards.AddProf(480, 4, 0);//Club Prof
+                        rewards.AddProf(410, 4, 0);//Blade Prof
+                        rewards.AddProf(420, 4, 0);//Sword Prof
                     }
                     else
                         remove = false;
@@ -784,20 +802,20 @@ namespace Albetros.Game
                 case 722090: // Ninja
                     if (user.Inventory.Count < 33)
                     {
-                        user.AddItem(112037, 0, 0, 0, 0, 0, true);
-                        user.AddItem(135037, 0, 0, 0, 0, 0, true);
-                        user.AddItem(601077, 0, 0, 0, 0, 0, true);
-                        user.AddItem(601077, 0, 0, 0, 0, 0, true);
-                        user.AddItem(150077, 0, 0, 0, 0, 0, true);
-                        user.AddItem(120067, 0, 0, 0, 0, 0, true);
-                        user.AddItem(160077, 0, 0, 0, 0, 0, true);
-                        user.AddProf(601, 4, 0);//Katana Prof
-                        user.AddProf(410, 4, 0);//Blade Prof
-                        user.AddProf(420, 4, 0);//Sword Prof
-                        user.AddSkill(1045, 4, 0);//fastblade
-                        user.AddSkill(1046, 4, 0);//scent sword
-                        user.AddSkill(6000, 0, 0);//tfb
-                        user.AddSkill(6011, 0, 0);//fatal strike
+                        rewards.AddItem(112037, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(135037, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(601077, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(601077, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(150077, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(120067, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(160077, 0, 0, 0, 0, 0, true);
+                        rewards.AddProf(601, 4, 0);//Katana Prof
+                        rewards.AddProf(410, 4, 0);//Blade Prof
+                        rewards.AddProf(420, 4, 0);//Sword Prof
+                        rewards.AddSkill(1045, 4, 0);//fastblade
+                        rewards.AddSkill(1046, 4, 0);//scent sword
+                        rewards.AddSkill(6000, 0, 0);//tfb
+                        rewards.AddSkill(6011, 0, 0);//fatal strike
                     }
                     else
                         remove = false;
@@ -805,22 +823,22 @@ namespace Albetros.Game
                 case 720947: // Monk
                     if (user.Inventory.Count < 33)
                     {
-                        user.AddItem(143037, 0, 0, 0, 0, 0, true);
-                        user.AddItem(136037, 0, 0, 0, 0, 0, true);
-                        user.AddItem(610077, 0, 0, 0, 0, 0, true);
-                        user.AddItem(610077, 0, 0, 0, 0, 0, true);
-                        user.AddItem(150077, 0, 0, 0, 0, 0, true);
-                        user.AddItem(120067, 0, 0, 0, 0, 0, true);
-                        user.AddItem(160077, 0, 0, 0, 0, 0, true);
-                        user.AddProf(610, 4, 0);//Bead Prof
-                        user.AddProf(410, 4, 0);//Blade Prof
-                        user.AddProf(420, 4, 0);//Sword Prof
-                        user.AddSkill(1045, 4, 0);//fastblade
-                        user.AddSkill(10490, 0, 0);//trip atk
-                        user.AddSkill(10381, 0, 0);//palm
-                        user.AddSkill(10415, 0, 0);//whirlwind
-                        user.AddSkill(1046, 4, 0);//scent sword
-                        user.AddSkill(10390, 0, 0);//oblivion
+                        rewards.AddItem(143037, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(136037, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(610077, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(610077, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(150077, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(120067, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(160077, 0, 0, 0, 0, 0, true);
+                        rewards.AddProf(610, 4, 0);//Bead Prof
+                        rewards.AddProf(410, 4, 0);//Blade Prof
+                        rewards.AddProf(420, 4, 0);//Sword Prof
+                        rewards.AddSkill(1045, 4, 0);//fastblade
+                        rewards.AddSkill(10490, 0, 0);//trip atk
+                        rewards.AddSkill(10381, 0, 0);//palm
+                        rewards.AddSkill(10415, 0, 0);//whirlwind
+                        rewards.AddSkill(1046, 4, 0);//scent sword
+                        rewards.AddSkill(10390, 0, 0);//oblivion
                     }
                     else
                         remove = false;
@@ -830,8 +848,8 @@ namespace Albetros.Game
                 case 721936: // Trojan
                     if (user.Inventory.Count < 38)
                     {
-                        user.AddItem(480137, 0, 0, 0, 0, 0, true);
-                        user.AddItem(130067, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(480137, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(130067, 0, 0, 0, 0, 0, true);
                     }
                     else
                         remove = false;
@@ -839,8 +857,8 @@ namespace Albetros.Game
                 case 721939: // Warrior
                     if (user.Inventory.Count < 38)
                     {
-                        user.AddItem(480137, 0, 0, 0, 0, 0, true);
-                        user.AddItem(131067, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(480137, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(131067, 0, 0, 0, 0, 0, true);
                     }
                     else
                         remove = false;
@@ -848,8 +866,8 @@ namespace Albetros.Game
                 case 721937: // Archer
                     if (user.Inventory.Count < 38)
                     {
-                        user.AddItem(500127, 0, 0, 0, 0, 0, true);
-                        user.AddItem(133047, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(500127, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(133047, 0, 0, 0, 0, 0, true);
                     }
                     else
                         remove = false;
@@ -857,8 +875,8 @@ namespace Albetros.Game
                 case 721938: // Tao
                     if (user.Inventory.Count < 38)
                     {
-                        user.AddItem(421137, 0, 0, 0, 0, 0, true);
-                        user.AddItem(134067, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(421137, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(134067, 0, 0, 0, 0, 0, true);
                     }
                     else
                         remove = false;
@@ -866,8 +884,8 @@ namespace Albetros.Game
                 case 722089: // Ninja
                     if (user.Inventory.Count < 38)
                     {
-                        user.AddItem(601137, 0, 0, 0, 0, 0, true);
-                        user.AddItem(135067, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(601137, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(135067, 0, 0, 0, 0, 0, true);
                     }
                     else
                         remove = false;
@@ -875,8 +893,8 @@ namespace Albetros.Game
                 case 720946: // Monk
                     if (user.Inventory.Count < 38)
                     {
-                        user.AddItem(610137, 0, 0, 0, 0, 0, true);
-                        user.AddItem(136067, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(610137, 0, 0, 0, 0, 0, true);
+                        rewards.AddItem(136067, 0, 0, 0, 0, 0, true);
                     }
                     else
                         remove = false;
@@ -884,9 +902,11 @@ namespace Albetros.Game
                 #endregion
                 case 727451: //was praying pack going to change to luckytime
                     {
-                        user.LuckyTimeEnds = DateTime.Now.AddMinutes(20);
-                        user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.LuckyTimeTimer, Database.MsFromNow(user.LuckyTimeEnds)));
-                        Database.ModifyCharacter(user.LuckyTimeEnds.ToString(), "LuckyTimeExpires" , user.UID);
+                        var until = DateTime.Now.AddMinutes(20);
+                        rewards.Timer("LuckyTimeExpires", until, () => {
+                            user.LuckyTimeEnds = until;
+                            user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.LuckyTimeTimer, Database.MsFromNow(user.LuckyTimeEnds)));
+                        });
                         break;
                     }
                 #endregion
@@ -900,7 +920,7 @@ namespace Albetros.Game
                             remove = false;
                             break;
                         }
-                        user.GainExpBall(600, true);
+                        remove = rewards.Experience(true, 600);
                         break;
                     }
                 #region PowerExpBall
@@ -911,7 +931,7 @@ namespace Albetros.Game
                         remove = false;
                         break;
                     }
-                    user.GainExp(Calculations.Experience.LevelExperience(user.Level) / 10);
+                    remove = rewards.Experience(false, Calculations.Experience.LevelExperience(user.Level) / 10);
                     break;
                 case 722057://special
                     if (user.Level > 129)
@@ -920,34 +940,34 @@ namespace Albetros.Game
                         remove = false;
                         break;
                     }
-                    user.GainExp(Calculations.Experience.LevelExperience(user.Level) / 10);
+                    remove = rewards.Experience(false, Calculations.Experience.LevelExperience(user.Level) / 10);
                     break;
                 #endregion
                 #endregion
                 #region Health Potions
                 case 1000000:
-                    user.Health += 70;
+                    rewards.RestoreHealth(70);
                     break;
                 case 1000010:
-                    user.Health += 100;
+                    rewards.RestoreHealth(100);
                     break;
                 case 1000020:
-                    user.Health += 250;
+                    rewards.RestoreHealth(250);
                     break;
                 case 1000030:
-                    user.Health += 500;
+                    rewards.RestoreHealth(500);
                     break;
                 case 1002000:
-                    user.Health += 800;
+                    rewards.RestoreHealth(800);
                     break;
                 case 1002010:
-                    user.Health += 1200;
+                    rewards.RestoreHealth(1200);
                     break;
                 case 1002020:
-                    user.Health += 2000;
+                    rewards.RestoreHealth(2000);
                     break;
                 case 1002050:
-                    user.Health += 3000;
+                    rewards.RestoreHealth(3000);
                     break;
                 case 720030: // Firework
                 case 720031: // EndlessLove
@@ -957,8 +977,8 @@ namespace Albetros.Game
                         user.SendSystemMsg("Sorry, you can not use firework until you have full stamina.");
                         return false;
                     }
-                    user.Stamina -= 100;
-                    user.SendToScreen(StringPacket.Create(StringAction.RoleEffect, FireworkEffect(item.StaticID), user.UID), true);
+                    rewards.Effect(() => { user.Stamina -= 100;
+                    user.SendToScreen(StringPacket.Create(StringAction.RoleEffect, FireworkEffect(item.StaticID), user.UID), true); });
                     break;
                 // Bundles of three; cq_action 50510, 50520 and 50530.
                 case 720011: // Panacea
@@ -969,60 +989,60 @@ namespace Albetros.Game
                     break;
                 // Sold by the 5987 client; the amounts are those of its itemtype.dat.
                 case ShopFile.LifePotion:
-                    user.Health += 5000;
+                    rewards.RestoreHealth(5000);
                     break;
                 case 725065: // 7StarOintment
-                    user.Health += 8000;
+                    rewards.RestoreHealth(8000);
                     break;
                 case 725066: // SerenityPill
-                    user.Mana += 8000;
+                    rewards.RestoreMana(8000);
                     break;
                 // One stack of five, so in one transaction: all of them, or nothing and the pouch stays.
                 case 725067: // 7StarPouch
-                    remove = user.AddItem(new Structures.ItemInfo(725065) { Amount = 5 });
+                    remove = rewards.AddItem(new Structures.ItemInfo(725065) { Amount = 5 });
                     break;
                 case 725068: // SerenityPouch
-                    remove = user.AddItem(new Structures.ItemInfo(725066) { Amount = 5 });
+                    remove = rewards.AddItem(new Structures.ItemInfo(725066) { Amount = 5 });
                     break;
                 #endregion
                 #region Mana Potions
                 case 1001000: // Agrypnotic
-                    user.Mana += 70;
+                    rewards.RestoreMana(70);
                     break;
                 case 1001010: // Tonic
-                    user.Mana += 200;
+                    rewards.RestoreMana(200);
                     break;
                 case 1001020: // PearlOintment
-                    user.Mana += 450;
+                    rewards.RestoreMana(450);
                     break;
                 case 1001030: // RecoveryPill
-                    user.Mana += 1000;
+                    rewards.RestoreMana(1000);
                     break;
                 case 1001040: // SoulPill
-                    user.Mana += 2000;
+                    rewards.RestoreMana(2000);
                     break;
                 case 1002030: // RefreshingPill
-                    user.Mana += 3000;
+                    rewards.RestoreMana(3000);
                     break;
                 case 1002040: // ChantPill
-                    user.Mana += 4500;
+                    rewards.RestoreMana(4500);
                     break;
                 #endregion
                 #region City Scrolls
                 case 1060020://tc
-                    remove = user.ChangeMap(439, 384, 1002) || !user.UsesNative5987Game;
+                    remove = rewards.Travel(item.StaticID, 439, 384, 1002) || !user.UsesNative5987Game;
                     break;
                 case 1060021://dc
-                    remove = user.ChangeMap(495, 649, 1000) || !user.UsesNative5987Game;
+                    remove = rewards.Travel(item.StaticID, 495, 649, 1000) || !user.UsesNative5987Game;
                     break;
                 case 1060022://ape
-                    remove = user.ChangeMap(567, 588, 1020) || !user.UsesNative5987Game;
+                    remove = rewards.Travel(item.StaticID, 567, 588, 1020) || !user.UsesNative5987Game;
                     break;
                 case 1060023://castle
-                    remove = user.ChangeMap(190, 271, 1011) || !user.UsesNative5987Game;
+                    remove = rewards.Travel(item.StaticID, 190, 271, 1011) || !user.UsesNative5987Game;
                     break;
                 case 1060024://bi
-                    remove = user.ChangeMap(714, 578, 1015) || !user.UsesNative5987Game;
+                    remove = rewards.Travel(item.StaticID, 714, 578, 1015) || !user.UsesNative5987Game;
                     break;
                 #endregion
 
@@ -1031,7 +1051,7 @@ namespace Albetros.Game
                 case 721113://TyrantAuraBook 10395
                     {
                         if (!user.Skills.ContainsKey(10395))
-                            user.AddSkill(10395, 0, 0);
+                            rewards.AddSkill(10395, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1039,7 +1059,7 @@ namespace Albetros.Game
                 case 721114://FendAuraBook 10410
                     {
                         if (!user.Skills.ContainsKey(10410))
-                            user.AddSkill(10410, 0, 0);
+                            rewards.AddSkill(10410, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1047,7 +1067,7 @@ namespace Albetros.Game
                 case 721141://MetalAuraTome 10420
                     {
                         if (!user.Skills.ContainsKey(10420))
-                            user.AddSkill(10420, 0, 0);
+                            rewards.AddSkill(10420, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1055,7 +1075,7 @@ namespace Albetros.Game
                 case 721142://WoodAuraTome 10421
                     {
                         if (!user.Skills.ContainsKey(10421))
-                            user.AddSkill(10421, 0, 0);
+                            rewards.AddSkill(10421, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1063,7 +1083,7 @@ namespace Albetros.Game
                 case 721143://WaterAuraTome 10422
                     {
                         if (!user.Skills.ContainsKey(10422))
-                            user.AddSkill(10422, 0, 0);
+                            rewards.AddSkill(10422, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1071,7 +1091,7 @@ namespace Albetros.Game
                 case 721144://FireAuraTome 10423
                     {
                         if (!user.Skills.ContainsKey(10423))
-                            user.AddSkill(10423, 0, 0);
+                            rewards.AddSkill(10423, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1079,7 +1099,7 @@ namespace Albetros.Game
                 case 721145://EarthAuraTome 10424
                     {
                         if (!user.Skills.ContainsKey(10424))
-                            user.AddSkill(10424, 0, 0);
+                            rewards.AddSkill(10424, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1087,7 +1107,7 @@ namespace Albetros.Game
                 case 721157://DragonTail 11000
                     {
                         if (!user.Skills.ContainsKey(11000))
-                            user.AddSkill(11000, 0, 0);
+                            rewards.AddSkill(11000, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1095,7 +1115,7 @@ namespace Albetros.Game
                 case 721158://ViperFang 11005
                     {
                         if (!user.Skills.ContainsKey(11005))
-                            user.AddSkill(11005, 0, 0);
+                            rewards.AddSkill(11005, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1103,7 +1123,7 @@ namespace Albetros.Game
                 case 721273://LonghammerSkill Halt 1300
                     {
                         if (!user.Skills.ContainsKey(1300))
-                            user.AddSkill(1300, 0, 0);
+                            rewards.AddSkill(1300, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1111,7 +1131,7 @@ namespace Albetros.Game
                 case 721274://HalbertSkill StrandedMonster 5020
                     {
                         if (!user.Skills.ContainsKey(5020))
-                            user.AddSkill(5020, 0, 0);
+                            rewards.AddSkill(5020, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1119,7 +1139,7 @@ namespace Albetros.Game
                 case 721275://SpearSkill ViperFang 11005
                     {
                         if (!user.Skills.ContainsKey(11005))
-                            user.AddSkill(11005, 0, 0);
+                            rewards.AddSkill(11005, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1127,7 +1147,7 @@ namespace Albetros.Game
                 case 721276://DaggerSkill Penetration 1290
                     {
                         if (!user.Skills.ContainsKey(1290))
-                            user.AddSkill(1290, 0, 0);
+                            rewards.AddSkill(1290, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1135,7 +1155,7 @@ namespace Albetros.Game
                 case 721277://WandSkill Snow 5010
                     {
                         if (!user.Skills.ContainsKey(5010))
-                            user.AddSkill(5010, 0, 0);
+                            rewards.AddSkill(5010, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1143,7 +1163,7 @@ namespace Albetros.Game
                 case 721278://GlaiveSkill WideStrike 1250
                     {
                         if (!user.Skills.ContainsKey(1250))
-                            user.AddSkill(1250, 0, 0);
+                            rewards.AddSkill(1250, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1151,7 +1171,7 @@ namespace Albetros.Game
                 case 721279://PoleaxeSkill Boreas 5050
                     {
                         if (!user.Skills.ContainsKey(5050))
-                            user.AddSkill(5050, 0, 0);
+                            rewards.AddSkill(5050, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1159,7 +1179,7 @@ namespace Albetros.Game
                 case 721280://HookSkill Seizer 7000
                     {
                         if (!user.Skills.ContainsKey(7000))
-                            user.AddSkill(7000, 0, 0);
+                            rewards.AddSkill(7000, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1167,7 +1187,7 @@ namespace Albetros.Game
                 case 721281://AxeSkill Earthquake 7010
                     {
                         if (!user.Skills.ContainsKey(7010))
-                            user.AddSkill(7010, 0, 0);
+                            rewards.AddSkill(7010, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1175,7 +1195,7 @@ namespace Albetros.Game
                 case 721282://ClubSkill Rage 7020
                     {
                         if (!user.Skills.ContainsKey(7020))
-                            user.AddSkill(7020, 0, 0);
+                            rewards.AddSkill(7020, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1183,7 +1203,7 @@ namespace Albetros.Game
                 case 721283://ScepterSkill Celestial 7030
                     {
                         if (!user.Skills.ContainsKey(7030))
-                            user.AddSkill(7030, 0, 0);
+                            rewards.AddSkill(7030, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1191,7 +1211,7 @@ namespace Albetros.Game
                 case 721284://WhipSkill Roamer 7040
                     {
                         if (!user.Skills.ContainsKey(7040))
-                            user.AddSkill(7040, 0, 0);
+                            rewards.AddSkill(7040, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1199,7 +1219,7 @@ namespace Albetros.Game
                 case 721287://SwordSkill Phoenix 5030
                     {
                         if (!user.Skills.ContainsKey(5030))
-                            user.AddSkill(5030, 0, 0);
+                            rewards.AddSkill(5030, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1207,7 +1227,7 @@ namespace Albetros.Game
                 case 721288://HammerSkill Boom 1040
                     {
                         if (!user.Skills.ContainsKey(1040))
-                            user.AddSkill(1040, 0, 0);
+                            rewards.AddSkill(1040, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1215,7 +1235,7 @@ namespace Albetros.Game
                 case 725000://thunder
                     {
                         if (!user.Skills.ContainsKey(1000) && user.Spirit >= 20)
-                            user.AddSkill(1000, 0, 0);
+                            rewards.AddSkill(1000, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1223,7 +1243,7 @@ namespace Albetros.Game
                 case 725001://Fire
                     {
                         if (!user.Skills.ContainsKey(1001) && user.Spirit >= 80 && (user.ProfessionSort == ProfessionSort.FireTaoist || user.ProfessionSort == ProfessionSort.WaterTaoist || user.ProfessionSort == ProfessionSort.InternTaoist))
-                            user.AddSkill(1001, 0, 0);
+                            rewards.AddSkill(1001, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1231,7 +1251,7 @@ namespace Albetros.Game
                 case 725002://Tornado 1002
                     {
                         if (!user.Skills.ContainsKey(1002) && user.Spirit >= 160 && user.ProfessionSort == ProfessionSort.FireTaoist)
-                            user.AddSkill(1002, 0, 0);
+                            rewards.AddSkill(1002, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1239,7 +1259,7 @@ namespace Albetros.Game
                 case 725003://Cure 1005
                     {
                         if (!user.Skills.ContainsKey(1005) && user.Spirit >=30)
-                            user.AddSkill(1005, 0, 0);
+                            rewards.AddSkill(1005, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1247,7 +1267,7 @@ namespace Albetros.Game
                 case 725004://Lightning 1010
                     {
                         if (!user.Skills.ContainsKey(1010)&&(user.ProfessionSort == ProfessionSort.FireTaoist || user.ProfessionSort == ProfessionSort.WaterTaoist || user.ProfessionSort == ProfessionSort.InternTaoist))
-                            user.AddSkill(1010, 0, 0);
+                            rewards.AddSkill(1010, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1255,7 +1275,7 @@ namespace Albetros.Game
                 case 725005://FastBlade 1045
                     {
                         if (!user.Skills.ContainsKey(1045))
-                            user.AddSkill(1045, 0, 0);
+                            rewards.AddSkill(1045, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1263,7 +1283,7 @@ namespace Albetros.Game
                 case 725010://ScentSword 1046
                     {
                         if (!user.Skills.ContainsKey(1046))
-                            user.AddSkill(1046, 0, 0);
+                            rewards.AddSkill(1046, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1271,7 +1291,7 @@ namespace Albetros.Game
                 case 725011://WideStrike 1250
                     {
                         if (!user.Skills.ContainsKey(1250))
-                            user.AddSkill(1250, 0, 0);
+                            rewards.AddSkill(1250, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1279,7 +1299,7 @@ namespace Albetros.Game
                 case 725012://SpeedGun 1260
                     {
                         if (!user.Skills.ContainsKey(1260))
-                            user.AddSkill(1260, 0, 0);
+                            rewards.AddSkill(1260, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1287,7 +1307,7 @@ namespace Albetros.Game
                 case 725013://Penetration 1290
                     {
                         if (!user.Skills.ContainsKey(1290))
-                            user.AddSkill(1290, 0, 0);
+                            rewards.AddSkill(1290, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1295,7 +1315,7 @@ namespace Albetros.Game
                 case 725014://Halt 1300
                     {
                         if (!user.Skills.ContainsKey(1300))
-                            user.AddSkill(1300, 0, 0);
+                            rewards.AddSkill(1300, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1303,7 +1323,7 @@ namespace Albetros.Game
                 case 725015://DivineHare 1350
                     {
                         if (!user.Skills.ContainsKey(1350) && user.ProfessionSort == ProfessionSort.WaterTaoist && user.Level >= 54)
-                            user.AddSkill(1350, 0, 0);
+                            rewards.AddSkill(1350, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1311,7 +1331,7 @@ namespace Albetros.Game
                 case 725016://NightDevil 1360
                     {
                         if (!user.Skills.ContainsKey(1360) )
-                            user.AddSkill(1360, 0, 0);
+                            rewards.AddSkill(1360, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1319,7 +1339,7 @@ namespace Albetros.Game
                 case 725018://Dance2 1380
                     {
                         if (!user.Skills.ContainsKey(1380))
-                            user.AddSkill(1380, 0, 0);
+                            rewards.AddSkill(1380, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1327,7 +1347,7 @@ namespace Albetros.Game
                 case 725019://Dance3 1385
                     {
                         if (!user.Skills.ContainsKey(1385))
-                            user.AddSkill(1385, 0, 0);
+                            rewards.AddSkill(1385, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1335,7 +1355,7 @@ namespace Albetros.Game
                 case 725020://Dance4 1390
                     {
                         if (!user.Skills.ContainsKey(1390))
-                            user.AddSkill(1390, 0, 0);
+                            rewards.AddSkill(1390, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1343,7 +1363,7 @@ namespace Albetros.Game
                 case 725021://Dance5 1395
                     {
                         if (!user.Skills.ContainsKey(1395))
-                            user.AddSkill(1395, 0, 0);
+                            rewards.AddSkill(1395, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1351,7 +1371,7 @@ namespace Albetros.Game
                 case 725022://Dance6 1400
                     {
                         if (!user.Skills.ContainsKey(1400))
-                            user.AddSkill(1400, 0, 0);
+                            rewards.AddSkill(1400, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1359,7 +1379,7 @@ namespace Albetros.Game
                 case 725023://Dance7 1405
                     {
                         if (!user.Skills.ContainsKey(1405))
-                            user.AddSkill(1405, 0, 0);
+                            rewards.AddSkill(1405, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1367,7 +1387,7 @@ namespace Albetros.Game
                 case 725024://Dance8 1410
                     {
                         if (!user.Skills.ContainsKey(1410))
-                            user.AddSkill(1410, 0, 0);
+                            rewards.AddSkill(1410, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1375,7 +1395,7 @@ namespace Albetros.Game
                 case 725025://FlyingMoon 1320
                     {
                         if (!user.Skills.ContainsKey(1320) && user.ProfessionSort == ProfessionSort.Warrior)
-                            user.AddSkill(1320, 0, 0);
+                            rewards.AddSkill(1320, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1383,7 +1403,7 @@ namespace Albetros.Game
                 case 725026://Snow 5010
                     {
                         if (!user.Skills.ContainsKey(5010))
-                            user.AddSkill(5010, 0, 0);
+                            rewards.AddSkill(5010, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1391,7 +1411,7 @@ namespace Albetros.Game
                 case 725027://StrandedMonster 5020
                     {
                         if (!user.Skills.ContainsKey(5020))
-                            user.AddSkill(5020, 0, 0);
+                            rewards.AddSkill(5020, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1399,7 +1419,7 @@ namespace Albetros.Game
                 case 725028://SpeedLightning 5001
                     {
                         if (!user.Skills.ContainsKey(5001) &&user.Level >= 70 && (user.ProfessionSort == ProfessionSort.FireTaoist || user.ProfessionSort == ProfessionSort.WaterTaoist))
-                            user.AddSkill(5001, 0, 0);
+                            rewards.AddSkill(5001, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1407,7 +1427,7 @@ namespace Albetros.Game
                 case 725029://Phoenix 5030
                     {
                         if (!user.Skills.ContainsKey(5030))
-                            user.AddSkill(5030, 0, 0);
+                            rewards.AddSkill(5030, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1415,7 +1435,7 @@ namespace Albetros.Game
                 case 725030://Boom 5040
                     {
                         if (!user.Skills.ContainsKey(5040))
-                            user.AddSkill(5040, 0, 0);
+                            rewards.AddSkill(5040, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1423,7 +1443,7 @@ namespace Albetros.Game
                 case 725031://Boreas 5050
                     {
                         if (!user.Skills.ContainsKey(5050))
-                            user.AddSkill(5050, 0, 0);
+                            rewards.AddSkill(5050, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1431,7 +1451,7 @@ namespace Albetros.Game
                 case 725040://Seizer 7000
                     {
                         if (!user.Skills.ContainsKey(7000))
-                            user.AddSkill(7000, 0, 0);
+                            rewards.AddSkill(7000, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1439,7 +1459,7 @@ namespace Albetros.Game
                 case 725041://Earthquake 7010
                     {
                         if (!user.Skills.ContainsKey(7010))
-                            user.AddSkill(7010, 0, 0);
+                            rewards.AddSkill(7010, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1447,7 +1467,7 @@ namespace Albetros.Game
                 case 725042://Rage 7020
                     {
                         if (!user.Skills.ContainsKey(7020))
-                            user.AddSkill(7020, 0, 0);
+                            rewards.AddSkill(7020, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1455,7 +1475,7 @@ namespace Albetros.Game
                 case 725043://Celestial 7030
                     {
                         if (!user.Skills.ContainsKey(7030))
-                            user.AddSkill(7030, 0, 0);
+                            rewards.AddSkill(7030, 0, 0);
                         else
                             remove = false;
                         break;
@@ -1463,7 +1483,7 @@ namespace Albetros.Game
                 case 725044://Roamer 7040
                     {
                         if (!user.Skills.ContainsKey(7040))
-                            user.AddSkill(7040, 0, 0);
+                            rewards.AddSkill(7040, 0, 0);
                         else
                             remove = false;
                         break;

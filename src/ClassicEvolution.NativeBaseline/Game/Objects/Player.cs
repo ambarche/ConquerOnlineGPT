@@ -526,6 +526,8 @@ namespace Albetros.Game
                 _body=classChange.NewBody.Value; // not the Body setter: it queues a second write
                 Mesh=(uint)(Transformation*10000000+Face*10000+_body);
             }
+            if (classChange.Rewards != null)
+                foreach (var reward in classChange.Rewards) PublishClassChange(reward);
             if(classChange.NextProgress.HasValue)
             {
                 var next=classChange.NextProgress.Value;
@@ -1756,6 +1758,312 @@ namespace Albetros.Game
         {
             return CommitNativeInventoryWrites(() => Alive && Trade == null && (Shop == null || !Shop.Vending) &&
                 Kernel.Itemtypes.ContainsKey(type) ? BundleWrites(bundle, type, count) : null);
+        }
+
+        private Database.ItemExperience PlanItemExperience(bool ball, ulong amount)
+        {
+            var xp = new Database.ItemExperience { Level=Level, Exp=Experience, Strength=Strength, Agility=Agility,
+                Spirit=Spirit, Vitality=Vitality, Points=StatPoint, Virtue=VirtuePoints };
+            var row = ServerDatabase.Context.LevelExperience.GetBySortAndLevel(ExperienceSort.User, Level);
+            if (row == null) return null;
+            if (ball)
+            {
+                double time = (long)Experience * row.UpLevTime / (double)row.Experience + amount;
+                byte target = Level;
+                while (target < 140 && time >= row.UpLevTime)
+                {
+                    time -= row.UpLevTime;
+                    row = ServerDatabase.Context.LevelExperience.GetBySortAndLevel(ExperienceSort.User, ++target);
+                    if (row == null) break;
+                }
+                if (row != null && row.UpLevTime < 1) return null;
+                if (target > Level) PlanItemLevel(xp,target);
+                if (row != null) xp.Exp = (ulong)(time / row.UpLevTime * row.Experience);
+            }
+            else
+            {
+                amount = (uint)(amount * (1 + RainbowPercentage));
+                if (DateTime.Now < ExpBoostEnds) amount *= 2;
+                if (DateTime.Now < BlessingEnds) amount = (ulong)(amount * 1.3);
+                xp.Exp += (ulong)(amount * Kernel.ExpRate);
+                while (row != null && xp.Level < 140 && xp.Exp >= (ulong)row.Experience)
+                {
+                    xp.Exp -= (ulong)row.Experience;
+                    PlanItemLevel(xp,(byte)(xp.Level+1));
+                    row = ServerDatabase.Context.LevelExperience.GetBySortAndLevel(ExperienceSort.User, xp.Level);
+                }
+            }
+            return xp;
+        }
+
+        private void PlanItemLevel(Database.ItemExperience xp, byte target)
+        {
+            int delta = target - xp.Level;
+            if (delta == 1 && Team != null && Team.Leader != this && Calculations.Movement.Distance(this,Team.Leader) < 25 &&
+                xp.Level < 100 && Team.Leader.Level > xp.Level + 20)
+            {
+                uint award = (uint)(xp.Level * 25);
+                xp.Awards.Add(award);
+                xp.Virtue += award;
+            }
+            xp.Level = target;
+            if (target <= 120 && Reborn == 0)
+            {
+                string levString = "";
+                switch (ProfessionSort)
+                {
+                    case ProfessionSort.Archer:
+                        levString = Calculations.Experience.ArcherStats[target];
+                        break;
+                    case ProfessionSort.InternTaoist:
+                    case ProfessionSort.WaterTaoist:
+                    case ProfessionSort.FireTaoist:
+                        levString = Calculations.Experience.TaoistStats[target];
+                        break;
+                    case ProfessionSort.Warrior:
+                        levString = Calculations.Experience.WarriorStats[target];
+                        break;
+                    case ProfessionSort.Trojan:
+                        levString = Calculations.Experience.TrojanStats[target];
+                        break;
+                    case ProfessionSort.Ninja:
+                        levString = Calculations.Experience.NinjaStats[target];
+                        break;
+                    case ProfessionSort.Monk:
+                        levString = Calculations.Experience.MonkStats[target];
+                        break;
+                }
+                string[] data = levString.Split(',');
+                try
+                {
+                    xp.Strength = ushort.Parse(data[0]);
+                    xp.Vitality = ushort.Parse(data[1]);
+                    xp.Agility = ushort.Parse(data[2]);
+                    xp.Spirit = ushort.Parse(data[3]);
+                }
+                catch { }
+            }
+            else xp.Points += (ushort)(3 * delta);
+        }
+
+        private void PublishItemExperience(Database.ItemExperience xp, bool ball, int amount)
+        {
+            if (ball) SendMessage("SYSTEM", Name, "You have gained experience worth " + (amount * 1.0) / Common.DEFAULT_EXPBALL + " exp ball(s)", 0xffffff, ChatType.Talk);
+            if (xp.Level != Level)
+            {
+                _level = xp.Level;
+                _virtuePoints = xp.Virtue;
+                Strength=xp.Strength; Vitality=xp.Vitality; Agility=xp.Agility; Spirit=xp.Spirit;
+                var update = UpdatePacket.Create(UID, UpdateType.Level, Level);
+                if (_statpt != xp.Points) { _statpt=xp.Points; update.AddUpdate(UpdateType.Stats,StatPoint); }
+                Recalculate();
+                update.AddUpdate(UpdateType.Strength, Strength);
+                update.AddUpdate(UpdateType.Agility, Agility);
+                update.AddUpdate(UpdateType.Spirit, Spirit);
+                update.AddUpdate(UpdateType.Vitality, Vitality);
+                Health = MaxHealth;
+                Mana = MaxMana;
+                update.AddUpdate(UpdateType.HP, Health);
+                update.AddUpdate(UpdateType.Mana, Mana);
+                Send(update);
+                Send(DataPacket.Create(UID, DataAction.LevelUp, 0, 0, 0, 0, 0, 0));
+                foreach (uint award in xp.Awards)
+                    Team.Leader.SendMessage("SYSTEM", Team.Leader.Name, "You have gained " + award + "virtue points for helping new members!", 0xfffff, ChatType.System);
+            }
+            Experience = xp.Exp;
+        }
+
+        internal void TryCommitItemRewards(Structures.ItemInfo source, ItemRewards rewards)
+        {
+            // Never fall through to a second removal if a packet fails after commit.
+            try {
+                if (!rewards.Commit(source) && !CanAcceptSessionInput()) Disconnect(false);
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("NATIVE_ITEM_REWARD_FAIL item={0} type={1}", source.StaticID, error.GetType().Name);
+                Disconnect(false);
+            }
+        }
+
+        internal sealed class ItemRewards
+        {
+            private readonly Player player;
+            private readonly List<Structures.ItemInfo> items = new List<Structures.ItemInfo>();
+            private readonly List<Database.ClassNpcChange> progress = new List<Database.ClassNpcChange>();
+            private string column, value;
+            private ushort? hair;
+            private Action publish;
+            private Database.PaidNpcService destination;
+            private Database.ItemExperience xp;
+            private uint? health;
+            private ushort? mana;
+
+            internal void RestoreHealth(uint amount)
+            {
+                if (!player.UsesNative5987Game) { player.Health += amount; return; }
+                health = Math.Min(player.MaxHealth, player.Health + amount);
+                Effect(() => player.Health = health.Value);
+            }
+
+            internal void RestoreMana(ushort amount)
+            {
+                if (!player.UsesNative5987Game) { player.Mana += amount; return; }
+                mana = (ushort)Math.Min((int)player.MaxMana, player.Mana + amount);
+                Effect(() => player.Mana = mana.Value);
+            }
+
+            internal bool Travel(uint type, ushort x, ushort y, uint map)
+            {
+                if (!player.UsesNative5987Game) return player.ChangeMap(x,y,map);
+                if (!Kernel.CQMAP.ContainsKey(map)) return false;
+                uint previous = player.PreviousMap;
+                if (!Kernel.CQMAP[map].ContainsFlag(MapTypeFlags.RecordDisable)) previous = map;
+                else if (Kernel.CQMAP.ContainsKey(player.MapID) && !Kernel.CQMAP[player.MapID].ContainsFlag(MapTypeFlags.RecordDisable))
+                    previous = player.MapID;
+                destination = Database.PaidNpcService.Scroll(map,x,y,previous,type);
+                if (!Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
+                    !Kernel.DmapHandler.Maps[(int)map].Check(destination.X,destination.Y)) return false;
+                Pending = true;
+                return true;
+            }
+
+            internal bool Experience(bool ball, ulong amount)
+            {
+                if (!player.UsesNative5987Game)
+                {
+                    if (ball) player.GainExpBall((int)amount,true); else player.GainExp(amount);
+                    return true;
+                }
+                xp = player.PlanItemExperience(ball,amount);
+                if (xp == null) return false;
+                Effect(() => player.PublishItemExperience(xp,ball,(int)amount));
+                return true;
+            }
+            internal bool Pending { get; private set; }
+
+            internal ItemRewards(Player owner) { player = owner; }
+
+            internal void Effect(Action action)
+            {
+                if (!player.UsesNative5987Game) { action(); return; }
+                Pending = true;
+                publish += action;
+            }
+
+            internal void Timer(string field, DateTime until, Action action)
+            {
+                column = field;
+                value = until.ToString();
+                Effect(action);
+                if (!player.UsesNative5987Game) Database.ModifyCharacter(value, field, player.UID);
+            }
+
+            internal void Dye(ushort color)
+            {
+                if (!player.UsesNative5987Game) { player.HairColor = color; return; }
+                Pending = true;
+                hair = (ushort)(color * 100 + player.HairStyle);
+            }
+
+            internal bool AddSteed(byte r, byte g, byte b, byte plus)
+            {
+                if (!player.UsesNative5987Game) return player.AddSteed(r,g,b,plus);
+                return AddItem(new Structures.ItemInfo(300000) { Plus = plus, SocketProgress = player.GenerateSteedColor(r,g,b) });
+            }
+
+            internal bool AddItems(uint type, int count, byte plus = 0)
+            {
+                if (!player.UsesNative5987Game) return player.AddItems(type,count,plus);
+                for (int n = 0; n < count; n++) AddItem(type,plus);
+                return true;
+            }
+
+            internal bool AddItem(uint type, byte plus = 0, byte bless = 0, byte enchant = 0,
+                byte gem1 = 0, byte gem2 = 0, bool bound = false)
+            {
+                if (!player.UsesNative5987Game) return player.AddItem(type,plus,bless,enchant,gem1,gem2,bound);
+                return AddItem(new Structures.ItemInfo(type) { Plus=plus, Bless=bless, Enchant=enchant,
+                    Gem1=gem1, Gem2=gem2, Free=bound });
+            }
+
+            internal bool AddItem(Structures.ItemInfo item)
+            {
+                if (!player.UsesNative5987Game) return player.AddItem(item);
+                Pending = true;
+                items.Add(item);
+                return true;
+            }
+
+            internal void AddSkill(ushort id, ushort rank, uint exp) { Learn(false,id,rank,exp); }
+            internal void AddProf(ushort id, ushort rank, uint exp) { Learn(true,id,rank,exp); }
+
+            private void Learn(bool prof, ushort id, ushort rank, uint exp)
+            {
+                if (!player.UsesNative5987Game)
+                {
+                    if (prof) player.AddProf(id,rank,exp); else player.AddSkill(id,rank,exp);
+                    return;
+                }
+                Pending = true;
+                Structures.ProficiencySpellStructure old;
+                bool exists = (prof ? player.Profs : player.Skills).TryGetValue(id,out old);
+                if (exists && old.Level >= rank) return;
+                if (!prof && ((Structures.ClosedClasses.Skill(id) && !Structures.ClosedClasses.Open(player)) ||
+                    rank > byte.MaxValue || !SpellTable.SpellInformations.ContainsKey(id) ||
+                    !SpellTable.SpellInformations[id].ContainsKey((byte)rank)))
+                    throw new InvalidOperationException("Invalid item skill");
+                var change = Database.ClassNpcChange.ForProgress(player.Profession,player.Level,prof,
+                    exists ? old : (Structures.ProficiencySpellStructure?)null,
+                    new Structures.ProficiencySpellStructure(id,rank,exp));
+                if (change == null) throw new InvalidOperationException("Invalid item progress");
+                progress.Add(change);
+            }
+
+            internal bool Commit(Structures.ItemInfo source)
+            {
+                bool personal = health.HasValue || mana.HasValue || xp != null || progress.Count != 0 || column != null || hair.HasValue;
+                Func<Database.ClassNpcChange> character = null;
+                if (personal) character = () =>
+                {
+                    var change = Database.ClassNpcChange.ForItem(player.Profession,player.Level,
+                        progress,column,value,hair.HasValue ? (ushort?)player._hair : null,hair);
+                    change.ExperienceReward = xp;
+                    change.HealthReward = health;
+                    change.ManaReward = mana;
+                    return change;
+                };
+                return player.CommitNativeInventoryWrites(() =>
+                {
+                    if (!player.Alive || player.Trade != null || (player.Shop != null && player.Shop.Vending)) return null;
+                    var writes = new List<Database.InventoryWrite> {
+                        new Database.InventoryWrite(source,source.Amount,source.Amount > 1 ? (ushort?)(source.Amount-1) : null,
+                            requireUnrestricted: destination != null && !source.Free) };
+                    foreach (var item in items)
+                    {
+                        if (!item.ItemtypeData.HasValue || item.Location != 0) return null;
+                        ushort remaining = item.Amount;
+                        if (remaining > 0 && remaining < item.ItemtypeData.Value.StackLimit)
+                        {
+                            foreach (var stack in player.Inventory.Values.Where(i => i.StaticID == item.StaticID &&
+                                i.UniqueID != source.UniqueID).OrderBy(i => i.Amount))
+                            {
+                                var prior = writes.FirstOrDefault(w => w.Item == stack);
+                                ushort amount = prior == null ? stack.Amount : prior.Next.Value;
+                                int take = Math.Min((int)remaining, (int)stack.ItemtypeData.Value.StackLimit - amount);
+                                if (take <= 0) continue;
+                                if (prior != null) writes.Remove(prior);
+                                writes.Add(new Database.InventoryWrite(stack,stack.Amount,checked((ushort)(amount+take))));
+                                remaining -= (ushort)take;
+                                if (remaining == 0) break;
+                            }
+                        }
+                        if (remaining != 0 || item.Amount == 0)
+                            writes.Add(new Database.InventoryWrite(item,0,remaining,true));
+                    }
+                    return writes.ToArray();
+                }, destination: destination, announce: publish, characterPlan: character);
+            }
         }
 
         internal bool TryNativeMoneyBag(Structures.ItemInfo bag)
