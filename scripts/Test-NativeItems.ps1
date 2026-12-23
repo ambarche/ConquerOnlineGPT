@@ -1361,5 +1361,48 @@ finally {
     foreach ($open5 in $way5, $door5, $on3) { if ($open5) { $open5.Dispose() } }; foreach ($open5 in $client5, $taken5) { if ($open5) { $open5.Close() } }
     foreach ($open5 in $inside5, $hidden5) { if ($open5) { $open5.Stop() } }; if ([IO.Directory]::Exists($root3)) { [IO.Directory]::Delete($root3, $true) }
 }
+# S6: the package for a player, with a small folder in place of the game. The real launcher, the real server folder to compare with.
+$root6 = [string](Join-Path ([IO.Path]::GetTempPath()) ('ce-package-' + [Guid]::NewGuid().ToString('N')))
+try {
+    & {
+        . (Join-Path $PSScriptRoot 'New-PlayerPackage.ps1') -OnlyFunctions
+        $server6 = (Join-Path $PSScriptRoot '..\build\ClassicEvolution.Native' | Resolve-Path).Path; $players6 = (Join-Path $PSScriptRoot '..\build\ClassicEvolution.Launcher' | Resolve-Path).Path
+        $rule6 = [regex]::Match([IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\ClassicEvolution.NativeBaseline\Launcher\Updates.cs' | Resolve-Path).Path), '@"(\\A\(ini\\\\\(GameSetup[^"]+\\z)"').Groups[1].Value
+        $game6 = "$root6\game"; $from6 = "$root6\launcher"; [void][IO.Directory]::CreateDirectory($from6)
+        foreach ($name in 'ClassicEvolution.Launcher.exe', 'ClassicEvolution.Launcher.exe.config') { [IO.File]::Copy("$players6\$name", "$from6\$name") }
+        Put3 "$from6\new-generation-local.txt" $game6; Put3 "$from6\ClassicEvolution.Launcher.Test.exe" 'test build'
+        Put3 "$game6\version.dat" '5987'; Put3 "$game6\ini\info.ini" 'info'; Put3 "$game6\ini\GameSetup.ini" "[Account]`r`nAccountRecord=myaccount"
+        Put3 "$game6\ini\MsgBoxEx.ini" "[TIP]`r`nBoxRect=0.1,0.2"; Put3 "$game6\debug\2015_4_12.log" 'myaccount'; Put3 "$game6\Log\Realm\1234\Setup.ini" 'myaccount'
+        $lines6 = foreach ($name in 'version.dat', 'ini\info.ini', 'ini\MsgBoxEx.ini') { "$(Get-Sha "$game6\$name")|$name" }
+        Put3 "$from6\original-client-manifest.txt" (($lines6 -join "`r`n") + "`r`n")
+        Put3 "$game6\ini\MsgBoxEx.ini" "[TIP]`r`nBoxRect=0.3,0.4"; Put3 "$game6\debug\2026_12_23.log" 'myaccount'; Put3 "$game6\screenshot\me.bmp" 'myaccount' # he played since then
+        function Pack6([string]$name, [string]$address = '') { try { $made = New-PlayerFolder $from6 $game6 $server6 $rule6 "$root6\$name" $address; (@(Get-PlayerList "$root6\$name" $made | ForEach-Object { $_.Split('|')[2] } | Sort-Object) -join ',') } catch { "refused: $($_.Exception.Message)" } }
+        $one6 = Pack6 'one' 'play.example.com'
+        Check 'S6 the package holds launcher, game, text and address, and nothing else' ($one6 -eq (@('ClassicEvolution.Launcher.exe', 'ClassicEvolution.Launcher.exe.config', 'original-client-manifest.txt', 'READ-ME.txt', 'server-address.txt',
+            'OriginalClient\version.dat', 'OriginalClient\ini\info.ini', 'OriginalClient\ini\GameSetup.ini', 'OriginalClient\ini\MsgBoxEx.ini' | Sort-Object) -join ','))
+        Check 'S6 no account, log or character of the owner goes to a player' (@([IO.Directory]::GetFiles("$root6\one", '*', 'AllDirectories') | Where-Object { @(Find-Words $_ @('myaccount')) -contains 'myaccount' }).Count -eq 0 -and
+            $launcher3.GetMethod('ReadScreenMode', $all).Invoke($null, [object[]]@("$root6\one\OriginalClient\ini\GameSetup.ini")) -eq 2 -and [IO.File]::ReadAllText("$root6\one\OriginalClient\ini\MsgBoxEx.ini") -like '*0.3,0.4*')
+        $real6 = @([IO.File]::ReadAllLines("$players6\original-client-manifest.txt") | ForEach-Object { $_.Substring(65) }); $own6 = @($real6 | Where-Object { $_ -match $rule6 -or $_ -match '\A(debug|Log|screenshot)\\' })
+        Check 'S6 the list in the launcher folder names no log, character or account file of the owner' ($real6.Count -gt 50000 -and $own6.Count -gt 0 -and @($own6 | Where-Object { $_ -notin 'ini\MsgBoxEx.ini', 'ini\GuiSetup.ini', 'ini\chatSetup.ini', 'ini\CHATGUI.ini' }).Count -eq 0)
+        $list6 = [IO.File]::ReadAllText("$from6\original-client-manifest.txt")
+        $named6 = @(foreach ($name in 'debug\2015_4_12.log', 'Log\Realm\1234\Setup.ini', 'ini\GameSetup.ini') { Put3 "$from6\original-client-manifest.txt" "$list6$(Get-Sha "$game6\$name")|$name`r`n"; Pack6 "named $([IO.Path]::GetFileName($name))" })
+        Put3 "$from6\original-client-manifest.txt" $list6
+        Check 'S6 a list that names a log, character or account file of the owner is refused' (@($named6 | Where-Object { $_ -like 'refused: *names logs, characters or accounts*' }).Count -eq 3)
+        $road6 = $launcher3.GetMethod('ReadRoad', $all).Invoke($null, [object[]]@("$root6\one\server-address.txt"))
+        Check 'S6 the launcher reads the address of the package' ($roads5.GetField('Host').GetValue($road6) -eq 'play.example.com' -and (Pack6 'plain') -notlike '*server-address*' -and
+            @('http://x', 'a b', '1.2.3.4:0', '1.2.3.4:70000', '184.175.115.24', '127.0.0.1' | Where-Object { (Pack6 'address' $_) -notlike 'refused: The address*' }).Count -eq 0)
+        Check 'S6 the launcher of the package refuses a game that is not the approved one' ((Test-PlayerLauncher "$root6\one") -like 'The launcher refuses the package*manifest*' -and -not [IO.File]::Exists("$root6\one\launcher-result.log"))
+        Put3 "$root6\one\extra.txt" 'x'; $made6 = New-Object 'Collections.Generic.Dictionary[string,string]'
+        Check 'S6 a file that nobody listed is found' ($(try { [void](Get-PlayerList "$root6\one" $made6); $false } catch { $true }))
+        Put3 "$game6\ini\info.ini" 'changed'; $bad6 = Pack6 'changed'; Put3 "$game6\ini\info.ini" 'info'
+        Put3 "$game6\ini\MsgBoxEx.ini" "[TIP]`r`nName=myaccount"; $box6 = Pack6 'box'; Put3 "$game6\ini\MsgBoxEx.ini" "[TIP]`r`nBoxRect=0.1,0.2"
+        Check 'S6 a changed game file is refused' ($bad6 -like 'refused: *ini\info.ini' -and $box6 -like 'refused: *ini\MsgBoxEx.ini')
+        [IO.File]::Copy("$server6\Albetros.Core.dll", "$game6\sound.dll"); [IO.File]::AppendAllText("$from6\original-client-manifest.txt", "$(Get-Sha "$game6\sound.dll")|sound.dll`r`n")
+        Check 'S6 a server file under another name is found' ((Pack6 'server') -like 'refused: *Albetros.Core.dll as OriginalClient\sound.dll')
+        Put3 "$from6\ClassicEvolution.Launcher.exe.config" '<x path="D:\CQ GPT\x" />'
+        Check 'S6 a path of this PC is found' ((Pack6 'path') -like 'refused: *.config holds something*cq gpt*')
+    }
+}
+finally { if ([IO.Directory]::Exists($root6)) { [IO.Directory]::Delete($root6, $true) } }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

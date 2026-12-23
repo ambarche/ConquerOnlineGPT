@@ -330,6 +330,13 @@ for name in ('OperateWeb.ini','Common.ini','Compatible.ini','Cn_Res.ini','flashL
     data=data.replace(dead_page,own_page);page_files[name]=(data,hashlib.sha256(data).hexdigest().upper())
     if sha(staged_client/'ini'/name) not in (want,page_files[name][1],updated.get('ini\\'+name.lower())):raise RuntimeError('Client file differs from the manifest: '+name)
     gui_lines['ini\\'+name.lower()]=page_files[name][1]
+# Every player gets this list. The V10 list also names the owner's old logs, his characters with their realm (Log\realm\number) and his
+# ini\GameSetup.ini with the accounts. The launcher never checks these (WrittenByGame in Updates.cs), so their lines are left out.
+# The other settings of that rule name nobody and stay: the package for a player needs them.
+written_rule=re.search(r'@"(\\A\(ini\\\\\(GameSetup[^"]+)\\z"',update_list.read_text(encoding='utf-8-sig'))
+if not written_rule:raise RuntimeError('The rule for the files of the player was not found in Updates.cs')
+written_by_game=re.compile(written_rule.group(1)+r'\Z',re.I)
+private_lines=0
 original_lines=v10_manifest.read_bytes().splitlines(keepends=True)
 kept=[]
 removed=set()
@@ -348,10 +355,13 @@ for line in original_lines:
         kept.append(owner_conquer+line[64:]);replaced+=1
     elif rel in gui_lines:
         kept.append(gui_lines.pop(rel).encode()+line[64:])
+    elif written_by_game.match(rel) and (rel=='ini\\gamesetup.ini' or not rel.startswith('ini\\')):
+        private_lines+=1
     else:
         kept.append(line)
 if replaced!=1:raise RuntimeError('Conquer.exe must be in the V10 manifest exactly once')
 if gui_lines:raise RuntimeError('Not in the V10 manifest: '+', '.join(gui_lines))
+if private_lines!=21:raise RuntimeError('The V10 manifest holds 15 logs, 5 character files and GameSetup.ini of the owner, found: '+str(private_lines))
 if removed!=approved_absent:
     raise RuntimeError('Approved staged-delete manifest set changed: '+str(approved_absent-removed))
 derived=b''.join(kept)
