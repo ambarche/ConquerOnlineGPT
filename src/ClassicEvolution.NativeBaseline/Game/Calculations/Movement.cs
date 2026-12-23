@@ -60,6 +60,22 @@ namespace Albetros.Game.Calculations
             return toDrop;
         }
 
+        // The original looks one step around; after a few drops on the same spot nothing could be dropped any more.
+        internal static bool FindFreeItemLoc(ILocatableObject origin, out Point free)
+        {
+            free = FindItemLoc(origin);
+            if (ItemCheck(origin.Map, free)) return true;
+            for (int step = 1; step <= 4; step++)
+                for (int x = -step; x <= step; x++)
+                    for (int y = -step; y <= step; y++)
+                    {
+                        if (Math.Max(Math.Abs(x), Math.Abs(y)) != step) continue;
+                        free = new Point(origin.Location.X + x, origin.Location.Y + y);
+                        if (free.X >= 0 && free.Y >= 0 && ItemCheck(origin.Map, free)) return true;
+                    }
+            return false;
+        }
+
         public static bool ItemCheck(Core.Space.IMap map, Core.Space.Point loc)
         {
             var possibleItem =

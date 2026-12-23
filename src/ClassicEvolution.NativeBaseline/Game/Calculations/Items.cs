@@ -356,11 +356,16 @@ namespace Albetros.Game.Calculations
         }
         public static bool IsArmor(uint ID)
         {
-            return (ID >= 130003 && ID <= 136309);
+            return (ID >= 130003 && ID <= 136309) || TypeOfItem(ID) == 138 || TypeOfItem(ID) == 139;
         }
         public static bool IsHeadgear(uint ID)
         {
-            return ((ID >= 111003 && ID <= 118309) || (ID >= 123000 && ID <= 123309) || (ID >= 141003 && ID <= 143309));
+            return ((ID >= 111003 && ID <= 118309) || (ID >= 123000 && ID <= 123309) || (ID >= 141003 && ID <= 143309)) || NewerHeadgear(ID);
+        }
+        // Hats and armors (138, 139, 144, 145, 148) and weapons (611, 612, 613, 617) that came after the original database.
+        private static bool NewerHeadgear(uint ID)
+        {
+            return TypeOfItem(ID) == 144 || TypeOfItem(ID) == 145 || TypeOfItem(ID) == 148;
         }
         public static ushort TypeOfItem(uint item)
         {
@@ -388,11 +393,11 @@ namespace Albetros.Game.Calculations
         {
             if (ID == 134155 || ID == 131155 || ID == 133155 || ID == 130155)
                 return ItemLocation.Garment;
-            if ((ID >= 111003 && ID <= 118309) || (ID >= 123000 && ID <= 123109) || (ID >= 141003 && ID <= 143309))
+            if ((ID >= 111003 && ID <= 118309) || (ID >= 123000 && ID <= 123109) || (ID >= 141003 && ID <= 143309) || NewerHeadgear(ID))
                 return ItemLocation.Head;
             else if (ID >= 120003 && ID <= 121249)
                 return ItemLocation.Necklace;
-            else if (ID >= 130003 && ID <= 137073)
+            else if (ID >= 130003 && ID <= 137073 || TypeOfItem(ID) == 138 || TypeOfItem(ID) == 139)
                 return ItemLocation.Armor;
             else if (ID >= 150000 && ID <= 159259)
                 return ItemLocation.Ring;
@@ -406,11 +411,11 @@ namespace Albetros.Game.Calculations
                 return ItemLocation.Tower;
             else if (ID == 300000)
                 return ItemLocation.Steed;
-            else if (ID >= 410003 && ID <= 610439)
+            else if (ID >= 410003 && ID <= 610439 || TypeOfItem(ID) == 611 || TypeOfItem(ID) == 612 || TypeOfItem(ID) == 613 || TypeOfItem(ID) == 617)
                 return ItemLocation.WeaponR;
             else if (TypeOfItem(ID) == 900 || TypeOfItem(ID) == 105)
                 return ItemLocation.WeaponL;
-            else if (ID >= 2100025 && ID <= 2100095)
+            else if (ID >= 2100025 && ID <= 2100105)
                 return ItemLocation.Bottle;
             else if (ID >= 350001 && ID <= 380015)
                 return ItemLocation.AccessoryL;

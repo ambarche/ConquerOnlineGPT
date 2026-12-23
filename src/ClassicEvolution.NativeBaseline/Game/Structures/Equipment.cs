@@ -480,18 +480,27 @@ namespace Albetros.Game
                     !Calculations.Items.CanEquip(Owner, item)) return false;
                 // Alternate slots share the corresponding main slot's item category.
                 var baseSlot = (ushort)loc >= 21 ? (ItemLocation)((ushort)loc - 20) : loc;
+                return NativeSlotFits(item.StaticID, baseSlot, Owner.ProfessionSort, Owner.ProfessionLevel);
+            }
+
+            internal static bool NativeSlotFits(uint id, ItemLocation baseSlot, ProfessionSort profession, int promotion)
+            {
                 // Existing IsArrow range uses seven-digit IDs, unlike TypeOfItem's classifier.
-                if (Calculations.Items.IsArrow(item.StaticID)) return baseSlot == ItemLocation.WeaponL;
-                var expected = Calculations.Items.ItemPosition(item.StaticID);
+                if (Calculations.Items.IsArrow(id)) return baseSlot == ItemLocation.WeaponL;
+                var expected = Calculations.Items.ItemPosition(id);
                 if (expected == ItemLocation.Inventory) return false;
                 if (baseSlot == ItemLocation.WeaponL)
                 {
-                    if (Calculations.Items.IsTwoHand(item.StaticID)) return false;
-                    if (Calculations.Items.IsOneHand(item.StaticID))
-                        return (Owner.ProfessionSort == ProfessionSort.Trojan ||
-                            Owner.ProfessionSort == ProfessionSort.Monk ||
-                            Owner.ProfessionSort == ProfessionSort.Ninja) && Owner.ProfessionLevel >= 2;
+                    if (Calculations.Items.IsTwoHand(id)) return false;
+                    if (Calculations.Items.IsOneHand(id))
+                        return (profession == ProfessionSort.Trojan || profession == ProfessionSort.Monk ||
+                            profession == ProfessionSort.Ninja) && promotion >= 2;
+                    // Katanas and prayer beads: the original has no rule of its own for the second one, only CanEquip,
+                    // which already asks for Ninja or Monk.
+                    if (Calculations.Items.TypeOfItem(id) == 601 || Calculations.Items.TypeOfItem(id) == 610) return true;
                 }
+                // The original knows one kind of weapon accessory for both hands.
+                if (expected == ItemLocation.AccessoryL && baseSlot == ItemLocation.AccessoryR) return true;
                 return expected == baseSlot;
             }
 

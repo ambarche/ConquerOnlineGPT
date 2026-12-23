@@ -411,21 +411,23 @@ $rules = $game.GetType('Albetros.Game.Handler', $true); $shopType = $game.GetTyp
 $misc = Join-Path (Split-Path $game.Location) 'Misc'; $everything = [Func[uint32, bool]] { param($id) $id -ne 730008 }; $quiet = [Action[string]] { param($m) }
 $shops = $shopType.GetMethod('ParseShops', $all).Invoke($null, [object[]]@([string[]][IO.File]::ReadAllLines("$misc\Shop.dat"), [string[]][IO.File]::ReadAllLines("$misc\emoneyshop.ini"), $everything, $quiet))
 $before = @{}; foreach ($id in 3, 5, 141, 2888) { $before[$id] = @($shops[[uint32]$id].Items) }
-$addItems = $shopType.GetMethod('AddClientItems', $all); [void]$addItems.Invoke($null, [object[]]@($shops, $everything)); $once = $shops[[uint32]2888].Items.Count
-[void]$addItems.Invoke($null, [object[]]@($shops, $everything))
+[string[]]$more = [IO.File]::ReadAllLines("$misc\Client5987Shops.txt"); [string[]]$rows = [IO.File]::ReadAllLines("$misc\Client5987Itemtypes.txt")
+$addItems = $shopType.GetMethod('AddClientItems', $all); [void]$addItems.Invoke($null, [object[]]@($shops, $more, $everything)); $once = $shops[[uint32]2888].Items.Count
+[void]$addItems.Invoke($null, [object[]]@($shops, $more, $everything))
 function Sells([int]$shop, [int]$item) { $shops[[uint32]$shop].Items.Contains([uint32]$item) }
-Check 'the mall sells what the client shows' ((Sells 2888 1088000) -and (Sells 2888 700073) -and (Sells 2888 723717) -and -not (Sells 2888 730008) -and -not (Sells 2888 754999) -and $shops[[uint32]2888].Items.Count -eq $once)
+Check 'the mall sells what the client shows' ((Sells 2888 1088000) -and (Sells 2888 700073) -and (Sells 2888 723717) -and -not (Sells 2888 730008) -and (Sells 2888 754999) -and $shops[[uint32]2888].Items.Count -eq $once)
 Check 'the drugstores sell LifePotion and the gates' ((Sells 141 1000040) -and (Sells 3 1000040) -and (Sells 3 1060024) -and -not (Sells 141 1060024))
-Check 'nothing disappears from a shop' (-not @(foreach ($id in $before.Keys) { foreach ($i in $before[$id]) { if (-not (Sells $id $i)) { $i } } }) -and $shops[[uint32]5].Items.Count -eq $before[5].Count)
+Check 'nothing disappears from a shop' (-not @(foreach ($id in $before.Keys) { foreach ($i in $before[$id]) { if (-not (Sells $id $i)) { $i } } }) -and $shops[[uint32]5].Items.Count -eq 148 -and (Sells 5 511004) -and (Sells 4 138004))
 $types = $kernel.GetField('Itemtypes', $all).GetValue($null); $types.Clear()
 function Add-Type5987([uint32]$id, [uint32]$price, [uint32]$cp) { $t = [Activator]::CreateInstance($typeType); foreach ($v in @('Id', $id), @('Name', "item$id"), @('Price', $price), @('EMoneyPrice', $cp)) { $typeType.GetField($v[0], $all).SetValue($t, $v[1]) }; $types.Add($id, $t) }
 Add-Type5987 1002050 1000 0; Add-Type5987 1088000 10000 215; Add-Type5987 1050002 3400 0
-[void]$shopType.GetMethod('AddLifePotion', $all).Invoke($null, [object[]]@(, $types)); $potion = $types[[uint32]1000040]
+$unreadable = $shopType.GetMethod('AddClientTypes', $all).Invoke($null, [object[]]@($types, $rows)); $potion = $types[[uint32]1000040]
+Check "every item type of the client is read ($unreadable of $($rows.Count))" ($unreadable -eq 0 -and $types.Count -ge $rows.Count -and $types[[uint32]511004].Requirements.Profession -eq 50 -and $types[[uint32]1088000].Name -eq 'item1088000')
 Check 'LifePotion gives 5000 HP for 3000 silver' ($potion.Id -eq 1000040 -and $potion.Price -eq 3000 -and $potion.Life -eq 5000 -and $types[[uint32]1002050].Price -eq 1000)
 $shopType.GetField('Shops', $all).SetValue($null, $shops); $buy = $rules.GetMethod('BuyNative', $all); $health = Find-Field $playerType '_health'
 function Buy([uint32]$item, [uint32]$amount) { $buy.Invoke($null, [object[]]@((Decode (Frame 2888 $item 1 $amount)), $player)) }
 $health.SetValue($player, [uint32]0); $dead = Buy 1088000 1; $health.SetValue($player, [uint32]100)
-Check 'every refusal has its reason' ($dead -match 'now' -and (Buy 2100105 1) -match 'not sell' -and (Buy 1050002 1) -match 'not sell' -and (Buy 1088000 1) -match 'enough CPs' -and (Buy 1088000 41) -match 'room')
+Check 'every refusal has its reason' ($dead -match 'now' -and (Buy 2152153 1) -match 'not sell' -and (Buy 2100105 1) -match 'enough CPs' -and (Buy 1050002 1) -match 'not sell' -and (Buy 1088000 1) -match 'enough CPs' -and (Buy 1088000 41) -match 'room')
 
 # GM commands of the 5987 client.
 $classify = $rules.GetMethod('ClassifyNativeGmCommand', $all); $rank = $classify.GetParameters()[0].ParameterType
@@ -443,6 +445,14 @@ $amount.SetValue($item, [uint16]9); $a3 = $state.Invoke($null, [object[]]@(, $pl
 Check 'a change of the bag is seen' ($a1 -eq $a2 -and $a1 -ne $a3)
 $hide = $game.GetType('Albetros.Game.Handler+PlayJournal', $true).GetMethod('WithoutText', $all); [byte[]]$note = 28, 0, 0x57, 4, 65, 66, 67, 0, 115, 101, 99, 114, 101, 116, 0, 200
 Check 'text never gets into the log' (($hide.Invoke($null, [object[]]@(, $note))) -eq '1C 00 57 04 41 42 43 00 .. .. .. .. .. .. 00 C8')
+
+# Which item goes where: job as the class number, slot by its name.
+$equipType = $game.GetType('Albetros.Game.Structures+Equipment', $true); $fits = $equipType.GetMethod('NativeSlotFits', $all); $slotType = $fits.GetParameters()[1].ParameterType; $sortType = $fits.GetParameters()[2].ParameterType
+function Fits([uint32]$id, [string]$slot, [string]$class = 'Ninja', [int]$promotion = 5) { $fits.Invoke($null, [object[]]@($id, [Enum]::Parse($slotType, $slot), [Enum]::Parse($sortType, $class), $promotion)) }
+Check 'two katanas, two prayer beads and two blades' ((Fits 601239 'WeaponR') -and (Fits 601239 'WeaponL') -and (Fits 610239 'WeaponL' 'Monk') -and (Fits 410239 'WeaponL' 'Trojan') -and (Fits 900109 'WeaponL' 'Warrior') -and (Fits 1050002 'WeaponL' 'Archer'))
+Check 'the left hand stays refused where the original refuses it' (-not (Fits 410239 'WeaponL' 'Trojan' 1) -and -not (Fits 410239 'WeaponL' 'Warrior') -and -not (Fits 511239 'WeaponL') -and -not (Fits 500229 'WeaponL' 'Archer') -and -not (Fits 601239 'Head') -and -not (Fits 1088000 'WeaponR'))
+Check 'accessories in both hands and the newer kinds in their places' ((Fits 350011 'AccessoryL') -and (Fits 350011 'AccessoryR') -and (Fits 511239 'WeaponR') -and (Fits 138004 'Armor') -and (Fits 145004 'Head') -and (Fits 613004 'WeaponR') -and (Fits 2100105 'Bottle'))
+Check 'every line of /help fits into the window' (-not @($rules.GetField('NativeHelp', $all).GetValue($null) | Where-Object { $_.Length -ge 255 }))
 
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

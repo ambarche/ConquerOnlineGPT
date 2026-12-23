@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 
@@ -79,47 +80,82 @@ namespace Albetros.Game
             finish();
         }
 
-        // What the 5987 client shows in shops that also exist here, but the original lists of 2011 do not have. From
-        // ini\emoneyShopV2.ini and ini\Shop.dat of that client; every price is the same in its itemtype.dat and in the
-        // database. Left out, so refused with a message: types that the database does not know (gear of classes that do
-        // not exist here) and items that nothing on this server uses (723695, 723701, the flowers of 999).
-        private static readonly uint[] CityGates = { 1060020, 1060021, 1060022, 1060023, 1060024, LifePotion };
-        internal static readonly Dictionary<uint, uint[]> ClientItems = new Dictionary<uint, uint[]>
-        {
-            { 2888, new uint[] { 700073, 725067, 725068, 1088000, 1088001, 721259, 1060020, 1200001, 723717, 730008 } },
-            { 3, CityGates }, { 9, CityGates }, { 10014, CityGates }, { 10026, CityGates }, { 10030, CityGates },
-            { 141, new[] { LifePotion } }, { 10016, new[] { LifePotion } }
-        };
         internal const uint LifePotion = 1000040;
 
-        internal static void AddClientItems(Dictionary<uint, Shop> shops, Func<uint, bool> definedItem)
+        // Two files that the build takes out of the owner's client (ini\Shop.dat, ini\emoneyShopV2.ini, ini\itemtype.dat):
+        // what it shows in shops that also exist here but the original lists of 2011 do not have, and the item types behind
+        // them. "shop item item ..." and the rows of itemtype.dat, whose first 58 columns are those of the itemtype table.
+        internal static void AddClientItems(Dictionary<uint, Shop> shops, IEnumerable<string> lines, Func<uint, bool> definedItem)
         {
-            foreach (var more in ClientItems)
+            foreach (string line in lines)
             {
+                var numbers = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(n => uint.Parse(n, NumberStyles.None, CultureInfo.InvariantCulture)).ToArray();
                 Shop shop;
-                if (!shops.TryGetValue(more.Key, out shop)) continue;
-                foreach (uint item in more.Value)
+                if (numbers.Length == 0 || !shops.TryGetValue(numbers[0], out shop)) continue;
+                foreach (uint item in numbers.Skip(1))
                     if (definedItem(item) && !shop.Items.Contains(item)) shop.Items.Add(item);
             }
         }
 
-        // LifePotion is newer than the database: the same potion as Mil.Ginseng, 5000 HP for 3000 silver (itemtype.dat of the client).
-        internal static void AddLifePotion(Dictionary<uint, Structures.Itemtype> types)
+        // Adds only what the database does not have. Answers how many rows could not be read.
+        internal static int AddClientTypes(Dictionary<uint, Structures.Itemtype> types, IEnumerable<string> lines)
         {
-            Structures.Itemtype potion;
-            if (types.ContainsKey(LifePotion) || !types.TryGetValue(1002050, out potion)) return;
-            potion.Id = LifePotion; potion.Name = "LifePotion"; potion.Price = 3000; potion.Life = 5000;
-            types.Add(potion.Id, potion);
+            int unreadable = 0;
+            foreach (string line in lines)
+            {
+                try
+                {
+                    var p = line.Split(new[] { "@@" }, StringSplitOptions.None);
+                    if (p.Length < 58) { unreadable++; continue; }
+                    Func<int, uint> number = i => uint.Parse(p[i], NumberStyles.None, CultureInfo.InvariantCulture);
+                    Func<int, int> signed = i => int.Parse(p[i], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+                    uint id = number(0);
+                    if (types.ContainsKey(id)) continue;
+                    checked
+                    {
+                        types.Add(id, new Structures.Itemtype
+                        {
+                            Id = id, Name = p[1],
+                            Requirements = new Structures.Itemtype.RequirementStruct
+                            {
+                                Profession = (byte)number(2), WeaponSkill = (byte)number(3), Level = (byte)number(4), Sex = (byte)number(5),
+                                Strength = (ushort)number(6), Agility = (ushort)number(7), Vitality = (ushort)number(8), Spirit = (ushort)number(9)
+                            },
+                            Monopoly = (byte)number(10), Weight = (ushort)number(11), Price = number(12), ActionId = number(13),
+                            AttackMax = (ushort)number(14), AttackMin = (ushort)number(15), Defense = (short)signed(16), Agility = (short)signed(17),
+                            Dodge = (short)signed(18), Life = (short)signed(19), Mana = (short)signed(20), Amount = (ushort)number(21),
+                            AmountLimit = (ushort)number(22), Ident = (byte)number(23), Gem1 = (byte)number(24), Gem2 = (byte)number(25),
+                            Magic1 = (ushort)number(26), Magic2 = (byte)number(27), Magic3 = (byte)number(28), Data = signed(29),
+                            MagicAttack = (ushort)number(30), MagicDefense = (ushort)number(31), AttackRange = (ushort)number(32), AttackSpeed = (ushort)number(33),
+                            FrayMode = (byte)number(34), RepairMode = (byte)number(35), TypeMask = (byte)number(36), EMoneyPrice = number(37),
+                            Unknown1 = number(38), Unknown2 = number(39), CriticalStrike = number(40), SkillCriticalStrike = number(41),
+                            Immunity = number(42), Penetration = number(43), Block = number(44), Breakthrough = number(45), Counteraction = number(46),
+                            StackLimit = number(47), ResistMetal = number(48), ResistWood = number(49), ResistWater = number(50),
+                            ResistFire = number(51), ResistEarth = number(52), TypeName = p[53], Description = p[54],
+                            NameColor = number(55), DragonSoulPhase = number(56), DragonSoulReq = number(57)
+                        });
+                    }
+                }
+                catch (FormatException) { unreadable++; }
+                catch (OverflowException) { unreadable++; }
+            }
+            return unreadable;
         }
 
         public static void Load()
         {
-            if (Handlers.NewTwinCity.Active) AddLifePotion(Kernel.Itemtypes); // only when the 5987 client is served
+            string client = Application.StartupPath + "//misc/Client5987"; // only when the 5987 client is served
+            if (Handlers.NewTwinCity.Active)
+            {
+                int before = Kernel.Itemtypes.Count, unreadable = AddClientTypes(Kernel.Itemtypes, File.ReadLines(client + "Itemtypes.txt"));
+                Kernel.WriteLine("Added " + (Kernel.Itemtypes.Count - before) + " item types of the client, unreadable " + unreadable);
+            }
             Shops = ParseShops(
                 File.ReadAllLines(Application.StartupPath + "//misc/shop.dat"),
                 File.ReadAllLines(Application.StartupPath + "//misc/emoneyshop.ini"),
                 id => Kernel.Itemtypes.ContainsKey(id), message => Kernel.WriteLine(message));
-            if (Handlers.NewTwinCity.Active) AddClientItems(Shops, id => Kernel.Itemtypes.ContainsKey(id));
+            if (Handlers.NewTwinCity.Active) AddClientItems(Shops, File.ReadLines(client + "Shops.txt"), id => Kernel.Itemtypes.ContainsKey(id));
             Kernel.WriteLine("Loaded " + Shops.Count + " shop informations");
         }
 

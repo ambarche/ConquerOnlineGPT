@@ -220,6 +220,40 @@ if v10_locator.read_text(encoding='utf-8-sig').strip()!=str(staged_client):
     raise RuntimeError('Owner V10 staged-client locator changed')
 if sha(staged_client.parent/'original-client-manifest.txt')!=verified_manifest_sha:
     raise RuntimeError("Staged client manifest differs from approved V10")
+# What the 5987 client shows in shops that the server also has, and the item types behind it. The files are taken from
+# the client copy only after their hashes match the manifest; build\\ is not in Git.
+pinned={l.split(b'|',1)[1].decode('utf-8-sig').lower():l[:64].decode() for l in v10_manifest.read_bytes().splitlines()}
+def client_ini(name):
+    f=staged_client/'ini'/name
+    if sha(f)!=pinned['ini\\'+name.lower()]:raise RuntimeError('Client file differs from the manifest: '+name)
+    return f.read_bytes()
+def shop_lists(text):
+    lists={};current=None
+    for line in text.splitlines():
+        m=re.match(r'\s*ID\s*=\s*(\d+)',line)
+        if m:current=lists.setdefault(int(m.group(1)),[]);continue
+        m=re.match(r'\s*(?:Item\d+\s*=\s*)?(\d{5,8})',line)
+        if m and current is not None and int(m.group(1)) not in current:current.append(int(m.group(1)))
+    return lists
+server_shops=shop_lists((out/'Misc'/'Shop.dat').read_text('latin1'))
+server_mall=shop_lists((out/'Misc'/'emoneyshop.ini').read_text('latin1'))
+client_shops=shop_lists(client_ini('Shop.dat').decode('latin1'))
+client_shops[2888]=shop_lists(client_ini('emoneyshopv2.ini').decode('latin1'))[2888]
+server_shops[2888]=server_mall[2888]
+more={k:[i for i in v if i not in server_shops[k]] for k,v in client_shops.items() if k in server_shops}
+(out/'Misc'/'Client5987Shops.txt').write_text(''.join(' '.join(map(str,[k]+v))+'\n' for k,v in sorted(more.items()) if v),encoding='ascii')
+# itemtype.dat: the cipher of the client, seed 9527 (docs/SOURCE_MAP.md), with a period of 128 bytes.
+raw=client_ini('itemtype.dat');plain=bytearray(len(raw));seed=9527
+for i in range(128):
+    seed=(seed*214013+2531011)&0xffffffff;k=((seed>>16)&0x7fff)%256;r=i%8
+    plain[i::128]=raw[i::128].translate(bytes((((c^k)<<(8-r))|((c^k)>>r))&255 for c in range(256)))
+kinds={138,139,144,145,148,511,611,612,613,617}
+wanted={i for v in more.values() for i in v}
+rows=[l for l in plain.decode('gbk','replace').splitlines() if l.split('@@',1)[0].isdigit() and
+      (int(l.split('@@',1)[0]) in wanted or int(l.split('@@',1)[0])//1000 in kinds)]
+if len(rows)<2800:raise RuntimeError('The item types of the client could not be read')
+(out/'Misc'/'Client5987Itemtypes.txt').write_text('\n'.join(rows)+'\n',encoding='utf-8')
+print('CLIENT_SHOPS=PASS shops='+str(sum(1 for v in more.values() if v))+' items='+str(len(wanted))+' types='+str(len(rows)))
 # The owner authorized deletion of EXACTLY these five staged files.
 # Derive from the existing SHA-qualified V10 manifest, never from an untrusted
 # file walk. Deny any additional removal or file-list disagreement at Verify.

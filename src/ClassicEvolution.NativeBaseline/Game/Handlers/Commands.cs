@@ -118,10 +118,16 @@ namespace Albetros.Game
         // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
         internal static readonly string[][] NativeGmCommands = {
             new[]{"/help", ""}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
-            new[]{"/set", "Money amount or /set CP amount"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 65, 135, 145"},
+            new[]{"/set", "Money 0-999999999 or /set CP 0-2147483647"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 65, 135, 145"},
             new[]{"/str", "0-275"}, new[]{"/agi", "0-275"}, new[]{"/vit", "0-275"}, new[]{"/spi", "0-275"}, new[]{"/stat", "0-275"},
             new[]{"/skill", "SkillID level"}, new[]{"/prof", "WeaponType 0-20"}, new[]{"/heal", ""}, new[]{"/revive", ""}, new[]{"/xp", ""},
             new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""} };
+
+        internal static readonly string[] NativeHelp = {
+            "Places:  /map X Y MapID  and  /locate.   Life:  /heal  and  /revive.   ",
+            "Character:  /level 1-140,  /job number,  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20,  /xp.   ",
+            "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /set Money amount,  /set CP amount,  ",
+            "/clearinventory (deletes everything in the bag).   /permission shows your rank." };
 
         private static bool NativeNumber(string text, uint minimum, uint maximum, out uint value)
         {
@@ -195,7 +201,11 @@ namespace Albetros.Game
             {
                 case "/map": return Command_ChangeMap(user, data);
                 case "/help":
-                    foreach (var c in NativeGmCommands) user.SendSystemMsg(String.Join(" ", c));
+                    // In a window that stays open: twenty lines in the corner of the screen are gone before anybody reads them.
+                    var window = new NpcTalk(user, 6);
+                    foreach (var line in NativeHelp) window.AddTextLine(line);
+                    window.AddOption("OK", 255);
+                    window.SendFinal();
                     return true;
                 case "/locate": user.SendSystemMsg("/map {0} {1} {2}", user.X, user.Y, user.MapID); return true;
                 case "/finditem":

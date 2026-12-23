@@ -3835,8 +3835,8 @@ namespace Albetros.Game
                     item.RefineryData != null || item.ArtifactData != null ||
                     object.ReferenceEquals(item, _disguiseGarment) || !item.ItemtypeData.HasValue) return;
                 var loc = item.Location;
-                var point = Calculations.Movement.FindItemLoc(this);
-                if (!Kernel.Maps.ContainsKey(map.ID)) return;
+                Point point;
+                if (!Kernel.Maps.ContainsKey(map.ID) || !Calculations.Movement.FindFreeItemLoc(this, out point)) return;
                 var groundMap = Kernel.Maps[map.ID];
                 if (!object.ReferenceEquals(map, groundMap) || !Calculations.Movement.ItemCheck(map, point)) return;
                 long now = DateTime.UtcNow.Ticks;

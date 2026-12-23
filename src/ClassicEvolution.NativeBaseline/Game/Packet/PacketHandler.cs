@@ -363,7 +363,9 @@ namespace Albetros.Game
             if (!ItemPacket.TryDecodeNativeRequest(frame, out request) || !user.FinishedLogin ||
                 !user.CanAcceptSessionInput() || user.Map == null) return;
             if (request.Action == ItemAction.QueryMoneySaved) { HandleNativeWarehouseMoneyQuery(frame); return; }
-            Handler.PlayJournal.Item(user, "item action=" + request.Action + " id=" + request.Id + " data=" + request.Data1 + "," + request.Data2,
+            Structures.ItemInfo known;
+            uint type = user.Inventory.TryGetValue(request.Id, out known) || user.Inventory.TryGetValue(request.Data1, out known) ? known.StaticID : 0;
+            Handler.PlayJournal.Item(user, "item action=" + request.Action + " id=" + request.Id + " type=" + type + " data=" + request.Data1 + "," + request.Data2,
                 () => RunNativeItem(request, frame));
         }
 
@@ -374,7 +376,12 @@ namespace Albetros.Game
                 case ItemAction.SaveMoney: MoveNativeWarehouseMoney(request, true); return;
                 case ItemAction.DrawMoney: MoveNativeWarehouseMoney(request, false); return;
                 case ItemAction.Unequip: UnequipItem(request); return;
-                case ItemAction.Use: UseOrEquipItem(request); return;
+                case ItemAction.Use:
+                    Structures.ItemInfo worn;
+                    bool inBag = user.Alive && user.Inventory.TryGetValue(request.Id, out worn);
+                    UseOrEquipItem(request);
+                    if (inBag && request.Data1 != 0 && user.Inventory.ContainsKey(request.Id)) user.SendSystemMsg("You cannot wear that there.");
+                    return;
                 case ItemAction.Drop: DropNativeItem(request.Id); return;
                 case ItemAction.SocketEquipment: OpenNativeSocket(request.Id); return;
                 case ItemAction.Buy: if (user.Alive) Handler.BuyFromShop(request, user); return;
@@ -446,9 +453,10 @@ namespace Albetros.Game
         private void DropNativeItem(uint uid)
         {
             Structures.ItemInfo item;
-            if (!user.Alive || !user.Inventory.TryGetValue(uid, out item) || item.Suspicious || item.Locked) return;
+            if (!user.Alive || !user.Inventory.TryGetValue(uid, out item)) return;
+            if (item.Suspicious || item.Locked) { user.SendSystemMsg("That item is locked."); return; }
             if (item.Free) user.RemoveItem(item);
-            else user.TryNativeGroundDrop(item, 0, false);
+            else if (!user.TryNativeGroundDrop(item, 0, false)) user.SendSystemMsg("You cannot drop that here.");
         }
 
         private void HandleNativePickup(byte[] frame)
