@@ -357,15 +357,21 @@ internal static partial class Launcher {
                 form.ClientSize=new Size(600,495);
 #if ORIGINAL_NEW_GENERATION
                 displayBox.Visible=false;
-                var screenBox=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=displayBox.Location,Width=190};
-                screenBox.Items.AddRange(ScreenModes);
+                var screenBox=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=displayBox.Location,Width=270,MaxDropDownItems=16};
+                var screens=ScreenChoices();
+                screenBox.Items.AddRange(screens.ToArray());
                 // Without the file the client starts with its own default, so this is no reason to stop.
                 int savedMode=-1;
-                try{savedMode=ReadScreenMode(ScreenModeFile());}catch(Exception ex){screenBox.Enabled=false;try{Log("SCREEN_MODE "+ex.Message);}catch{}}
+                try{savedMode=ReadScreenChoice(ScreenModeFile(),screens);}catch(Exception ex){screenBox.Enabled=false;try{Log("SCREEN_MODE "+ex.Message);}catch{}}
                 screenBox.SelectedIndex=savedMode;
                 screenBox.SelectedIndexChanged+=delegate{
                     if(screenBox.SelectedIndex==savedMode)return;
-                    try{SaveScreenMode(ScreenModeFile(),screenBox.SelectedIndex);savedMode=screenBox.SelectedIndex;status.Text="Screen mode saved. It is used at the next Play.";}
+                    try{
+                        var screen=screens[screenBox.SelectedIndex];
+                        SaveScreenChoice(ScreenModeFile(),screen);savedMode=screenBox.SelectedIndex;
+                        status.Text="Screen mode saved. It is used at the next Play."+
+                            (screen.Mode==OwnSizeMode&&!screen.Full?"\nThe login window stays small; the window grows when you enter the game.":"");
+                    }
                     catch(Exception ex){screenBox.SelectedIndex=savedMode;status.Text=ex.Message;}
                 };
                 form.Controls.Add(screenBox);

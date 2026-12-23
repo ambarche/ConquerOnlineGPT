@@ -55,8 +55,10 @@ internal static partial class Launcher
         }
     }
 
-    // The client keeps its window size in ini\GameSetup.ini and knows exactly these four modes
-    // (read at 0x6C0B60 to 0x6C0CF2, set at 0x6C07DF). The number is ScreenModeRecord; FullScrType 1 is a window.
+    // The client keeps its window size in ini\GameSetup.ini (read at 0x6C0B60 to 0x6C0CF2). The number is ScreenModeRecord;
+    // FullScrType 1 is a window. The modes 0 to 3 have a fixed size (0x6C07DF). At its start the client takes the modes 0 to 4
+    // (0x61850F), and mode 4 uses ScrWidth and ScrHeight as they are (0x6156CA, 0x61539D): any size up to the desktop, for the
+    // full screen with a change of the display mode. With a size from 1024 x 768 it uses its big layout (0x6C054A, 0x6C058F).
     static readonly string[] ScreenModes={"Window 800 x 600","Full screen 800 x 600","Window 1024 x 768","Full screen 1024 x 768"};
     [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
     static extern uint GetPrivateProfileIntW(string section,string key,int missing,string path);
@@ -73,11 +75,95 @@ internal static partial class Launcher
     static void SaveScreenMode(string path,int mode)
     {
         Require(mode>=0&&mode<ScreenModes.Length,"Unknown screen mode.");
+        WriteScreen(path,mode<2?800:1024,mode<2?600:768,mode%2!=0,mode);
+    }
+    static void WriteScreen(string path,int width,int height,bool full,int mode)
+    {
         Require(File.Exists(path),"ini\\GameSetup.ini is missing in the client.");Ordinary(Path.GetDirectoryName(path));Ordinary(path);
         // All four values in one call; the section holds nothing else.
-        string lines="ScrWidth="+(mode<2?"800":"1024")+"\0ScrHeight="+(mode<2?"600":"768")+
-            "\0FullScrType="+(mode%2==0?"1":"0")+"\0ScreenModeRecord="+mode+"\0";
+        string lines="ScrWidth="+width+"\0ScrHeight="+height+"\0FullScrType="+(full?"0":"1")+"\0ScreenModeRecord="+mode+"\0";
         Require(WritePrivateProfileSectionW("ScreenMode",lines,path),"The screen mode could not be saved.");
+    }
+
+    // One line of the list: a fixed mode of the client, or mode 4 with its own size.
+    sealed class ScreenChoice
+    {
+        public int Mode,Width,Height;
+        public bool Full;
+        public string Text;
+        public override string ToString(){return Text;}
+    }
+    const int OwnSizeMode=4;
+
+    // The bigger sizes that fit. "desktop" is the display mode, which the client compares with; "visible" is the same screen as a
+    // program without DPI support sees it, like the client and this launcher. With Windows scaling the two differ: then a window is
+    // enlarged by Windows, and no bigger full screen is offered, because the picture would be larger than the screen.
+    static List<ScreenChoice> BiggerScreens(IEnumerable<System.Drawing.Size> sizes,System.Drawing.Size desktop,
+        System.Drawing.Size visible,Predicate<System.Drawing.Size> fullWorks)
+    {
+        var fit=new List<System.Drawing.Size>();
+        foreach(var size in sizes)
+            if(size.Width>=1024&&size.Height>=768&&(size.Width!=1024||size.Height!=768)&&size.Width<=desktop.Width&&
+                size.Height<=desktop.Height&&size.Width<=visible.Width&&size.Height<=visible.Height&&!fit.Contains(size))fit.Add(size);
+        fit.Sort((a,b)=>a.Width!=b.Width?a.Width.CompareTo(b.Width):a.Height.CompareTo(b.Height));
+        var found=new List<ScreenChoice>();
+        foreach(var size in fit)
+        {
+            string text=size.Width+" x "+size.Height;
+            found.Add(new ScreenChoice{Mode=OwnSizeMode,Width=size.Width,Height=size.Height,Full=false,
+                Text="Window "+text+(size==visible?" (fills the screen)":"")});
+            if(desktop==visible&&fullWorks(size))
+                found.Add(new ScreenChoice{Mode=OwnSizeMode,Width=size.Width,Height=size.Height,Full=true,Text="Full screen "+text});
+        }
+        return found;
+    }
+
+    // DEVMODEW; only the fields used here have a name.
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Explicit,Size=220)]
+    struct DisplayMode
+    {
+        [System.Runtime.InteropServices.FieldOffset(68)] public ushort Size;
+        [System.Runtime.InteropServices.FieldOffset(172)] public int Width;
+        [System.Runtime.InteropServices.FieldOffset(176)] public int Height;
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll",ExactSpelling=true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    static extern bool EnumDisplaySettingsW(IntPtr device,int number,ref DisplayMode mode);
+    [System.Runtime.InteropServices.DllImport("user32.dll",ExactSpelling=true)]
+    static extern int ChangeDisplaySettingsW(ref DisplayMode mode,uint flags);
+
+    static List<ScreenChoice> ScreenChoices()
+    {
+        var choices=new List<ScreenChoice>();
+        for(int mode=0;mode<ScreenModes.Length;mode++)
+            choices.Add(new ScreenChoice{Mode=mode,Width=mode<2?800:1024,Height=mode<2?600:768,Full=mode%2!=0,Text=ScreenModes[mode]});
+        var now=new DisplayMode{Size=220};
+        var screen=Screen.PrimaryScreen;
+        if(screen==null||!EnumDisplaySettingsW(IntPtr.Zero,-1,ref now))return choices; // the mode of today, as the client asks for it
+        var sizes=new List<System.Drawing.Size>{screen.Bounds.Size};
+        var next=new DisplayMode{Size=220};
+        for(int number=0;EnumDisplaySettingsW(IntPtr.Zero,number,ref next);number++)
+            sizes.Add(new System.Drawing.Size(next.Width,next.Height));
+        choices.AddRange(BiggerScreens(sizes,new System.Drawing.Size(now.Width,now.Height),screen.Bounds.Size,size=>{
+            // The same request as the client makes (0x61552F): the mode of today with another size. 2 is CDS_TEST: only a question.
+            var wanted=now;wanted.Width=size.Width;wanted.Height=size.Height;
+            return ChangeDisplaySettingsW(ref wanted,2)==0;
+        }));
+        return choices;
+    }
+    // The place in the list, or -1 when the saved size does not fit this screen.
+    static int ReadScreenChoice(string path,List<ScreenChoice> choices)
+    {
+        int mode=ReadScreenMode(path);
+        if(GetPrivateProfileIntW("ScreenMode","ScreenModeRecord",2,path)!=OwnSizeMode)return choices.FindIndex(x=>x.Mode==mode);
+        uint width=GetPrivateProfileIntW("ScreenMode","ScrWidth",0,path),height=GetPrivateProfileIntW("ScreenMode","ScrHeight",0,path);
+        bool full=GetPrivateProfileIntW("ScreenMode","FullScrType",1,path)==0;
+        return choices.FindIndex(x=>x.Mode==OwnSizeMode&&x.Width==width&&x.Height==height&&x.Full==full);
+    }
+    static void SaveScreenChoice(string path,ScreenChoice choice)
+    {
+        if(choice.Mode==OwnSizeMode)WriteScreen(path,choice.Width,choice.Height,choice.Full,OwnSizeMode);
+        else SaveScreenMode(path,choice.Mode);
     }
 
     static void VerifyNewGenerationVersion(string path)

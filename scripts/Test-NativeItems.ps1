@@ -1287,5 +1287,35 @@ try {
         -not [BitConverter]::ToString([IO.File]::ReadAllBytes("$own3\update-key.dpapi")).Contains([BitConverter]::ToString($a3, 20, 64)) -and $public3.Invoke($null, [object[]]@(, $a3)).Length -lt $a3.Length)
 }
 finally { if ($run3 -and -not $run3.HasExited) { $run3.Kill(); $run3.WaitForExit() }; if ($held3) { $held3.Dispose() }; if ($on3) { $on3.Dispose() }; if ([IO.Directory]::Exists($root3)) { [IO.Directory]::Delete($root3, $true) } }
+# S4: bigger screens. The client itself takes the modes 0 to 4 at its start (0x61850F), and mode 4 keeps a free width and height (0x6C0A9E).
+function Bytes4([int]$at, [int]$length) { $file = [IO.File]::OpenRead('D:\CQ GPT\conqer clients\-NewGeneration-\Conquer.exe'); try { $b = New-Object byte[] $length; [void]$file.Seek($at, 'Begin'); [void]$file.Read($b, 0, $length); [BitConverter]::ToString($b) } finally { $file.Dispose() } }
+Check 'S4 the client starts with a free size in mode 4' ((Bytes4 0x21790F 15) -eq '83-F8-04-77-0A-6A-01-50-8B-CE-E8-5A-D1-FF-FF' -and
+    (Bytes4 0x2BFE9E 23) -eq '8B-44-24-04-89-41-08-8B-44-24-08-89-41-0C-8B-44-24-0C-6A-04-89-41-10')
+$bigger4 = $launcher3.GetMethod('BiggerScreens', $all)
+function Size4([int]$width, [int]$height) { New-Object Drawing.Size $width, $height }
+$sizes4 = [Drawing.Size[]]@((Size4 1920 1080), (Size4 800 600), (Size4 1024 768), (Size4 1280 720), (Size4 1600 900), (Size4 1280 1024), (Size4 1600 900), (Size4 2560 1440))
+$full4 = [Predicate[Drawing.Size]] { param($size) $size.Width -ne 1600 }
+function Text4([Drawing.Size]$desktop, [Drawing.Size]$visible) { @($bigger4.Invoke($null, [object[]]@($sizes4.PSObject.BaseObject, $desktop.PSObject.BaseObject, $visible.PSObject.BaseObject, $full4.PSObject.BaseObject)) | ForEach-Object { $_.ToString() }) -join '|' }
+Check 'S4 only bigger sizes that fit the screen are offered, full screen only where Windows can do it' ((Text4 (Size4 1920 1080) (Size4 1920 1080)) -eq
+    'Window 1280 x 1024|Full screen 1280 x 1024|Window 1600 x 900|Window 1920 x 1080 (fills the screen)|Full screen 1920 x 1080')
+Check 'S4 with Windows scaling only windows that fit, on a small screen nothing' ((Text4 (Size4 3840 2160) (Size4 1920 1080)) -eq
+    'Window 1280 x 1024|Window 1600 x 900|Window 1920 x 1080 (fills the screen)' -and (Text4 (Size4 1366 768) (Size4 1366 768)) -eq '')
+$root4 = [string](Join-Path ([IO.Path]::GetTempPath()) ('ce-screen-' + [Guid]::NewGuid().ToString('N')))
+try {
+    $file4 = [string]"$root4\ini\GameSetup.ini"; Put3 $file4 "[ScreenMode]`r`nScrWidth=1024`r`nScrHeight=768`r`nFullScrType=1`r`nScreenModeRecord=2`r`n[Account]`r`nAccountRecord=me`r`n"
+    $list4 = $launcher3.GetMethod('ScreenChoices', $all).Invoke($null, @()); $fixed4 = (@($list4 | Select-Object -First 4 | ForEach-Object { $_.ToString() }) -join '|')
+    $huge4 = Size4 5000 3000; $one4 = [Drawing.Size[]]@($huge4) # surely not a size of this PC
+    $list4.AddRange($bigger4.Invoke($null, [object[]]@($one4.PSObject.BaseObject, $huge4.PSObject.BaseObject, $huge4.PSObject.BaseObject, $full4.PSObject.BaseObject)))
+    $read4 = $launcher3.GetMethod('ReadScreenChoice', $all); $save4 = $launcher3.GetMethod('SaveScreenChoice', $all); $same4 = $true
+    for ($i4 = 0; $i4 -lt $list4.Count; $i4++) {
+        [void]$save4.Invoke($null, [object[]]@($file4, $list4[$i4].PSObject.BaseObject))
+        if ($read4.Invoke($null, [object[]]@($file4, $list4.PSObject.BaseObject)) -ne $i4) { $same4 = $false }
+    }
+    $text4 = [IO.File]::ReadAllText($file4); $list4.RemoveRange($list4.Count - 2, 2)
+    Check 'S4 every offered size is saved and read back, and the other settings stay' ($same4 -and $fixed4 -eq 'Window 800 x 600|Full screen 800 x 600|Window 1024 x 768|Full screen 1024 x 768' -and
+        $text4 -match 'ScrWidth=5000\s+ScrHeight=3000\s+FullScrType=0\s+ScreenModeRecord=4' -and $text4 -match '\[Account\]\s+AccountRecord=me')
+    Check 'S4 a saved size that does not fit this screen is not shown as chosen' ($read4.Invoke($null, [object[]]@($file4, $list4.PSObject.BaseObject)) -eq -1)
+}
+finally { if ([IO.Directory]::Exists($root4)) { [IO.Directory]::Delete($root4, $true) } }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
