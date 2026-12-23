@@ -353,6 +353,9 @@ namespace Albetros.Game
 
             #endregion
 
+            // For a copy that is only shown and then forgotten.
+            internal void StopTimer() { if (_deleteTimer != null) _deleteTimer.Dispose(); if (Under != null) Under.StopTimer(); }
+
             private void Timer_Delete(object state)
             {
                 if (Deleted != null) Deleted(this);

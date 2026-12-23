@@ -456,6 +456,44 @@ namespace Albetros.Game
             }
         }
 
+        // A copy of any item, only to show it (the original meant Database.PullItemTooltip); null for no such item or no answer.
+        private static readonly System.Threading.SemaphoreSlim detailSlots = new System.Threading.SemaphoreSlim(4, 4);
+        internal static Structures.ItemInfo ItemDetails(uint uid)
+        {
+            if (uid == 0 || !detailSlots.Wait(0)) return null;
+            try
+            {
+                Structures.ItemInfo item = null;
+                using (var db = OpenGroundConnection())
+                using (var c = db.CreateCommand())
+                {
+                    db.Open(); c.CommandTimeout = 3;
+                    c.CommandText = Bound(c, "SELECT UID,ID,Position,Plus,Minus,Enchant,Progress,SocketProgress,Soc1,Soc2,Free,Suspicious,Locked,Color,Dura,MaxDura,Amount FROM Items WHERE UID={0}", new object[] { uid });
+                    using (var r = c.ExecuteReader()) if (r.Read()) item = ItemOfRow(r);
+                }
+                if (item == null) return null;
+                LoadItemEffects(item);
+                if (item.RefineryTop != null) item.RefineryTop.StopTimer();
+                if (item.ArtifactTop != null) item.ArtifactTop.StopTimer();
+                return item;
+            }
+            catch (Exception error) { Console.WriteLine("NATIVE_ITEM_DETAILS_FAIL " + error.GetType().Name); return null; }
+            finally { detailSlots.Release(); }
+        }
+        // The same columns as in LoadGears.
+        internal static Structures.ItemInfo ItemOfRow(System.Data.IDataRecord r)
+        {
+            return new Structures.ItemInfo
+            {
+                UniqueID = Convert.ToUInt32(r["UID"]), StaticID = Convert.ToUInt32(r["ID"]), Location = Convert.ToUInt16(r["Position"]),
+                Plus = Convert.ToByte(r["Plus"]), Bless = Convert.ToByte(r["Minus"]), Enchant = Convert.ToByte(r["Enchant"]),
+                Composition = Convert.ToUInt32(r["Progress"]), SocketProgress = Convert.ToUInt32(r["SocketProgress"]),
+                Gem1 = Convert.ToByte(r["Soc1"]), Gem2 = Convert.ToByte(r["Soc2"]), Free = Convert.ToInt32(r["Free"]) > 0,
+                Suspicious = Convert.ToInt32(r["Suspicious"]) > 0, Locked = Convert.ToInt32(r["Locked"]) > 0, Color = Convert.ToByte(r["Color"]),
+                CurrentDura = Convert.ToUInt16(r["Dura"]), MaximumDura = Convert.ToUInt16(r["MaxDura"]), Amount = Convert.ToUInt16(r["Amount"])
+            };
+        }
+
         internal static void RecoverGroundEscrow()
         {
             groundRecoveryReady = false;
@@ -2717,6 +2755,10 @@ namespace Albetros.Game
             }
             catch (Exception error) { Console.WriteLine("NATIVE_LINE_READ_FAIL " + error.GetType().Name); return null; }
         }
+        // When the character came in, in seconds since 1970; accounts.Timestamp is already the present login by then and belongs to the account. 0 for never.
+        internal const string LoginLine = "login: ";
+        internal static uint LoginTime(string line)
+        { uint time; return line != null && line.StartsWith(LoginLine, StringComparison.Ordinal) && uint.TryParse(line.Substring(LoginLine.Length), out time) ? time : 0; }
         internal static bool WriteLine(uint owner, string player, string text, ref long id)
         {
             try

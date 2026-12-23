@@ -76,6 +76,8 @@ namespace Albetros.Game.Packet
         // 5987 receives the existing prefix, two 32-bit values at +60/+64,
         // stack quantity at +68 and an optional notification selector at +70.
         // The unsupported second value and notification selector remain zero.
+        // Kind 9 (0x7D6443 in the table at 0x7D6C83) only shows the details; it is the answer to 1009 action 52, as in Canyon.
+        internal const ushort Details = 9;
         internal static byte[] EncodeNativeItem(byte[] legacy)
         {
             if (legacy == null || legacy.Length != 76 ||
@@ -84,7 +86,7 @@ namespace Albetros.Game.Packet
                 BitConverter.ToUInt32(legacy, 4) == 0 ||
                 BitConverter.ToUInt32(legacy, 8) == 0 ||
                 BitConverter.ToUInt16(legacy, 16) < 1 ||
-                BitConverter.ToUInt16(legacy, 16) > 3 ||
+                BitConverter.ToUInt16(legacy, 16) > 3 && BitConverter.ToUInt16(legacy, 16) != Details ||
                 BitConverter.ToUInt16(legacy, 18) > byte.MaxValue) return null;
             var frame = new byte[80];
             Buffer.BlockCopy(legacy, 0, frame, 0, 64);

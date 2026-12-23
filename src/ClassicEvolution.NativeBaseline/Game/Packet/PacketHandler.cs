@@ -393,11 +393,28 @@ namespace Albetros.Game
             if (!ItemPacket.TryDecodeNativeRequest(frame, out request) || !user.FinishedLogin ||
                 !user.CanAcceptSessionInput() || user.Map == null) return;
             if (request.Action == ItemAction.QueryMoneySaved) { HandleNativeWarehouseMoneyQuery(frame); return; }
-            if (request.Action == ItemAction.RequestItemTooltip) return; // sent all the time while the mouse is over the ground; no handler in the original
+            if (request.Action == ItemAction.RequestItemTooltip) { ShowItemDetails(request.Id); return; }
             Structures.ItemInfo known;
             uint type = user.Inventory.TryGetValue(request.Id, out known) || user.Inventory.TryGetValue(request.Data1, out known) ? known.StaticID : 0;
             Handler.PlayJournal.Item(user, "item action=" + request.Action + " id=" + request.Id + " type=" + type + " data=" + request.Data1 + "," + request.Data2,
                 () => RunNativeItem(request, frame));
+        }
+
+        // The details of an item that somebody named in the chat, also when it lies on the ground by now. The request (0x6BB49D) carries the uid of
+        // the item, not of the ground object (log of 2026-12-23: dropped as 171, asked as 171). Original: Database.PullItemTooltip, never written; Canyon: 1008 kind 9.
+        private void ShowItemDetails(uint uid)
+        {
+            Structures.ItemInfo item;
+            if (uid == 0) return;
+            if (!user.Inventory.TryGetValue(uid, out item) && (item = user.Equipment.GetItemByUID(uid)) == null)
+            {
+                var map = user.Map as Map;
+                var ground = map == null ? null : map.Objects.OfType<GroundItem>().FirstOrDefault(g => g.MoneyValue == 0 && g.Information != null && g.Information.UniqueID == uid);
+                item = ground != null ? ground.Information : Database.ItemDetails(uid);
+            }
+            if (item == null) return;
+            user.Send(ItemInfoPacket.Create(item, ItemInfoPacket.Details));
+            if (item.RefineryData != null || item.ArtifactData != null) user.Send(RefineryInfoPacket.Create(item));
         }
 
         private void RunNativeItem(ItemPacket request, byte[] frame)
@@ -2179,7 +2196,10 @@ namespace Albetros.Game
                                 user.UID = authenticatedUid;
 
                                 user.Send(Unknown2079Packet.Create(0));
-                                user.Send(Unknown2078Packet.Create(0x4e591dba));
+                                // The original sent 0x4e591dba (2011-08-27) to everybody. The place is not known, so the client is not told that it is another one.
+                                long loginLine;
+                                uint lastLogin = Database.LoginTime(Database.ReadLine(authenticatedUid, Database.LoginLine, out loginLine));
+                                user.Send(Unknown2078Packet.Create(lastLogin, true));
 
                                 // if char loaded than everything is ok 
                                 if (Database.PullLogin(user))
@@ -2207,6 +2227,7 @@ namespace Albetros.Game
                                         return;
                                     }
                                     user.GuildAttribute.Create();
+                                    Database.WriteLine(user.UID, user.Name, Database.LoginLine + Database.UnixNow(), ref loginLine);
                                     // Handoff consumed in repository transaction.
                                 }
                                 // else if its a new player let him in right away 
@@ -2234,6 +2255,7 @@ namespace Albetros.Game
                                         return;
                                     }
                                     user.GuildAttribute.Create();
+                                    Database.WriteLine(user.UID, user.Name, Database.LoginLine + Database.UnixNow(), ref loginLine);
                                     // Handoff consumed in repository transaction.
                                 }
                                 // else if char was not loaded and its a new char creation send him the answer ok packet

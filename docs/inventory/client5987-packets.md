@@ -120,5 +120,9 @@ Same as the original: 1110, 1026, 1130, 10005 (32-byte frame).
 - 1001 from the client (0x78BA49): length 124; u32 at 4 = 0 create, 1 back; name at 24 (16 bytes), body u16 at 72, class u16 at 74, account u32 at 76, network address text at 80. The class is the place in ini\selectCharacter.ini: 0-1 Taoist, 2-3 Trojan, 4-5 Archer, 6-7 Warrior, 8-9 Ninja, 10-11 Monk, 12-13 Pirate, 14-15 Dragon-Warrior (even male, odd female); the last two do not exist on the server.
 - After ANSWER_OK on 2100 the client sends 1052 once more on the same connection (0x60D7FF, 0x7490FC) and waits for ANSWER_OK on 2101 and the player information (F21).
 
+## 1008 item kinds and 2078 last login (F64, 2026-12-24)
+- 1008 (0x7D54B3): kind u8 at 16, table 0x7D6C83 for 1 to 12, only 6 does nothing. 9 (0x7D6443) shows the details of an item. The client asks with 1009 action 52 (0x6BB49D), id = uid of the item, also after a drop (log of 2026-12-23), so not the uid of the ground object.
+- 2078 (0x7CCF61): time u32 at 4 (0 shows no notice, 0x4222FD), warning u8 at 8, place u8 at 9 (0x4223E5): 0 adds "Login Place: Different from this time", 1 shows only the time.
+
 ## 1040 details of the status window (F30, 2026-12-23)
 - Request (0x79A8B0) and answer have 140 bytes: tick u32 at 4, player u32 at 8, then 32 values u32 from 12 to 136 (receiver 0x79A930) in the order of the legacy packet, so only the tick is new. The client compares the uid at 8 with its own.

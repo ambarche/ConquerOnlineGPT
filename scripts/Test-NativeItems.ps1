@@ -1404,5 +1404,25 @@ try {
     }
 }
 finally { if ([IO.Directory]::Exists($root6)) { [IO.Directory]::Delete($root6, $true) } }
+# F64: the details of an item named in the chat (1008 kind 9) and the last login (2078), as the machine code of the client reads them.
+$info64 = $game.GetType('Albetros.Game.Packet.ItemInfoPacket', $true); $notice64 = $game.GetType('Albetros.Game.Packet.Unknown2078Packet', $true)
+$row64 = [ordered]@{ UID = 171; ID = 410339; Position = 0; Plus = 7; Minus = 5; Enchant = 200; Progress = 30; SocketProgress = 4; Soc1 = 13; Soc2 = 3; Free = 1; Suspicious = 0; Locked = 1; Color = 3; Dura = 1500; MaxDura = 7099; Amount = 1 }
+$table64 = New-Object Data.DataTable; foreach ($name in $row64.Keys) { [void]$table64.Columns.Add($name, [int]) }; [void]$table64.Rows.Add([object[]]@($row64.Values))
+$read64 = $table64.CreateDataReader(); [void]$read64.Read(); $item64 = $dbType.GetMethod('ItemOfRow', $all).Invoke($null, [object[]]@(, $read64.PSObject.BaseObject)) # the comma: @() alone would run through the reader
+function Details64([uint16]$kind) {
+    $value64 = $info64.GetMethod('Create', $all).Invoke($null, [object[]]@($item64.PSObject.BaseObject, $kind))
+    , $info64.GetMethod('EncodeNativeItem', $all).Invoke($null, [object[]]@(, [byte[]]$info64.GetMethod('op_Implicit', $all).Invoke($null, [object[]]@($value64))))
+}
+$f = Details64 9
+Check 'F64 the details of an item go out as kind 9 with all its values' ($f.Length -eq 80 -and (U16 $f 2) -eq 1008 -and (U32 $f 4) -eq 171 -and (U32 $f 8) -eq 410339 -and (U16 $f 12) -eq 1500 -and (U16 $f 14) -eq 7099 -and (U16 $f 16) -eq 9 -and
+    $f[24] -eq 13 -and $f[25] -eq 3 -and $f[33] -eq 7 -and $f[34] -eq 5 -and $f[35] -eq 1 -and $f[36] -eq 200 -and $f[46] -eq 1 -and (U32 $f 52) -eq 30 -and (U16 $f 68) -eq 1)
+Check 'F64 other unknown kinds are still refused' ($null -eq (Details64 4) -and $null -eq (Details64 10) -and $null -ne (Details64 3))
+$last64 = $dbType.GetMethod('LoginTime', $all)
+Check 'F64 the last login is read from the line of the character' ($last64.Invoke($null, [object[]]@('login: 1798070400')) -eq 1798070400 -and
+    $last64.Invoke($null, [object[]]@(, $null)) -eq 0 -and @('', 'login: ', 'login: x', 'demon: 5' | Where-Object { $last64.Invoke($null, [object[]]@("$_")) -ne 0 }).Count -eq 0)
+$bytes64 = @($notice64.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implicit' -and $_.ReturnType -eq [byte[]] })[0]
+$f = [byte[]]$bytes64.Invoke($null, [object[]]@($notice64.GetMethod('Create', $all).Invoke($null, [object[]]@([uint32]1798070400, $true))))
+Check 'F64 the notice carries the time at 4 and names no other place' ($f.Length -eq 272 -and (U16 $f 2) -eq 2078 -and (U32 $f 4) -eq 1798070400 -and $f[8] -eq 0 -and $f[9] -eq 1)
+Check 'F64 the client knows kind 9 and leaves out the place' ((Bytes4 0x3D60A3 4) -eq '43-64-7D-00' -and (Bytes4 0x217E5 6) -eq '80-7F-05-00-0F-84')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
