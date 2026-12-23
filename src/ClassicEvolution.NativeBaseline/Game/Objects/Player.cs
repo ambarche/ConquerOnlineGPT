@@ -397,18 +397,32 @@ namespace Albetros.Game
             }
         }
 
+        internal byte PreviousProfession;
         internal byte FirstProfession; // the class before the first rebirth
         // Levels of the skills before the rebirth: at half of it a skill comes back step by step without more practice.
         private Dictionary<ushort, ushort> rebornSkills = new Dictionary<ushort, ushort>();
         internal void LoadRebirth(string entry)
         {
             byte job; Dictionary<ushort, ushort> levels;
-            if (Rebirth.TryReadEntry(entry, out job, out levels)) { FirstProfession = job; rebornSkills = levels; }
+            if (!Rebirth.TryReadEntry(entry, out job, out levels)) return;
+            if (entry.StartsWith(Rebirth.EntryStart + "1;", StringComparison.Ordinal))
+            {
+                FirstProfession = job; rebornSkills = levels;
+            }
+            else if (entry.StartsWith(Rebirth.EntryStart + "2;", StringComparison.Ordinal))
+            {
+                PreviousProfession = job;
+                foreach (var pair in levels)
+                {
+                    ushort prior;
+                    if (!rebornSkills.TryGetValue(pair.Key, out prior) || prior < pair.Value) rebornSkills[pair.Key] = pair.Value;
+                }
+            }
         }
 
         private void PublishRebirth(Database.RebirthChange r)
         {
-            if (Profession != r.OldJob || Level != r.OldLevel || Reborn != 0 || _body != r.OldBody ||
+            if (Profession != r.OldJob || Level != r.OldLevel || Reborn + 1 != r.Count || _body != r.OldBody ||
                 r.Removed.Concat(r.Reset).Any(s => !Skills.ContainsKey(s.ID) || Skills[s.ID].Level != s.Level) || r.Learned.Any(id => Skills.ContainsKey(id)))
                 throw new InvalidOperationException("Rebirth publication snapshot changed");
             foreach (var skill in r.Removed)
@@ -422,7 +436,7 @@ namespace Albetros.Game
                 Send(Packet.SendSpell.Create(Skills[id]));
             }
             LoadRebirth(r.Entry);
-            Reborn = 1; _exp = 0; _level = Rebirth.NewLevel; _statpt = r.Points; _body = r.NewBody;
+            Reborn = r.Count; _exp = 0; _level = Rebirth.NewLevel; _statpt = r.Points; _body = r.NewBody;
             Strength = r.Strength; Vitality = r.Vitality; Agility = r.Agility; Spirit = r.Spirit;
             Profession = r.NewJob;
             Mesh = (uint)(Transformation * 10000000 + Face * 10000 + _body);
@@ -436,8 +450,9 @@ namespace Albetros.Game
         // Null when it is done, otherwise what the NPC answers.
         internal string TryNativeRebirth(uint npc, int target, bool big, int gem)
         {
-            string why = Rebirth.Refusal(this);
-            if (why == null && Inventory.Count > 37) why = "Please leave three places in your inventory.";
+            bool second = npc == NpcServices.Alex;
+            string why = second ? Rebirth.AlexRefusal(this) : Rebirth.Refusal(this);
+            if (!second && why == null && Inventory.Count > 37) why = "Please leave three places in your inventory.";
             if (why != null) return why;
             // The original empties the left hand, and takes the bow from everybody but an archer. Here the player does it, so that a rebirth
             // that does not succeed has changed nothing at all.
@@ -449,7 +464,11 @@ namespace Albetros.Game
             bool done = RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
             {
                 var writes = new List<Database.InventoryWrite>();
-                if (Rebirth.Refusal(this) != null || !AppendNativeMaterials(writes, Rebirth.Stone, 1, 0) || !AppendNativeNpcReward(writes, Rebirth.Gems[gem]) ||
+                if (second)
+                {
+                    if (Rebirth.AlexRefusal(this) != null || !AppendNativeMaterials(writes, Rebirth.Token, 1, 0)) return null;
+                }
+                else if (Rebirth.Refusal(this) != null || !AppendNativeMaterials(writes, Rebirth.Stone, 1, 0) || !AppendNativeNpcReward(writes, Rebirth.Gems[gem]) ||
                     (Rebirth.Weapons[target] != 0 && !AppendNativeNpcReward(writes, Rebirth.Weapons[target]))) return null;
                 foreach (ushort slot in new ushort[] { 1, 2, 3, 4, 5, 6, 8 })
                 {
@@ -461,12 +480,12 @@ namespace Albetros.Game
                     writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
                         type: first.Id, dura: first.Amount, maxDura: first.AmountLimit)));
                 }
-                var plan = Rebirth.Plan(Name, Profession, Level, _body, target, big, Skills.Values);
+                var plan = Rebirth.BuildPlan(Name, Profession, Level, _body, target, big, Skills.Values, second);
                 change = plan == null ? null : Database.ClassNpcChange.ForRebirth(plan);
                 return change == null ? null : writes.ToArray();
             }, characterPlan: () => change));
             if (!done) return "The rebirth could not be completed. Nothing was taken.";
-            Console.WriteLine("NATIVE_REBIRTH uid={0} class={1} gem={2}", UID, Profession, Rebirth.Gems[gem]);
+            Console.WriteLine("NATIVE_REBIRTH uid={0} class={1} gem={2}", UID, Profession, second ? 0u : Rebirth.Gems[gem]);
             Recalculate(); Health = MaxHealth; Mana = MaxMana;
             Send(DataPacket.Create(UID, DataAction.LevelUp, 0, 0, 0, 0, 0, 0));
             Kernel.SendToServer("Congratulations! " + Name + " got reborn!");

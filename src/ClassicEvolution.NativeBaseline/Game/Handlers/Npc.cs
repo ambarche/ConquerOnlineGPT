@@ -217,6 +217,7 @@ namespace Albetros.Game
     internal static class Rebirth
     {
         internal const byte NewLevel = 15;
+        internal const uint Token = 723701;
         internal const uint Stone = 721259;
         internal const string EntryStart = "rebirth: ";
         internal static readonly string[] Names = { "Trojan", "Warrior", "Archer", "Ninja", "Water Taoist", "Fire Taoist" };
@@ -283,21 +284,97 @@ namespace Albetros.Game
             var out1 = read(gone); forgotten = out1; again = read(reset).Except(out1).ToArray();
         }
 
+        internal static string AlexRule(int reborn, byte job, byte level, int count, bool token)
+        {
+            if (reborn >= 2) return "Wow! You are already a second-reborn person. Nice to meet you. I hope you can continue blessing the public and working hard.";
+            if (reborn != 1 || level < 120) return "Sorry, you are ineligible for second rebirth. Please wait until you are a level 120 reborn person.";
+            if (Refusal(job, level) != null) return "You haven't reached the highest rank yet. Please work harder.";
+            if (count >= 40) return "There is no free space in your inventory. Please prepare one free slot first.";
+            return token ? null : "You are eligible for second rebirth, but you need to complete a great quest to eliminate the evil and save the Sorrowful souls in EvilAbyss first. This quest is unavailable here. Bring one ExemptionToken instead.";
+        }
+
+        internal static string AlexRefusal(Player user)
+        {
+            return AlexRule(user.Reborn, user.Profession, user.Level, user.Inventory.Count, user.HasItem(Token)) ??
+                (user.FirstProfession == 0 ? "I cannot verify your first rebirth." : null);
+        }
+
+        // cq_magictypeop time 2, keyed by old sort * 100 + new sort. Columns 0 remove, 2 reset, 7 learn.
+        // UNVERIFIED: Canyon clamps the pre-increment count to 1 here. Use the explicit time 2 rows,
+        // leaving skills outside these operations alone (including operation 6, pets and guards).
+        private static readonly Dictionary<int, string> SecondSkills = new Dictionary<int, string>
+        {
+            { 101, ";1000 1001 1005 1045 1046 1085 1090 1095 1115 1190 1195 1250 1260 1270 1280 1290 1300 1320 1350 1360 3050 3080 3090 4000 4050 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190 11960;3050 9876" },
+            { 102, "1015 1115 11960 11970 11980 11990;1000 1001 1005 1045 1046 1085 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1320 1350 1360 3050 3080 3090 4000 4050 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11160 11190 11200;5100 9876" },
+            { 104, "1015 1115 11960 11970 11980 11990;1000 1001 1005 1045 1046 1085 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1320 1350 1360 3050 3080 3090 4000 4050 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 105, "1015 1115 11960 11970 11980 11990;1000 1001 1005 1045 1046 1085 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1320 1350 1360 3050 3080 3090 4000 4050 5010 5020 5030 5040 5050 6001 6002 6003 6004 6010 6011 7000 7010 7020 7030 7040 11000 11005 11170 11180 11190 11230 12080;9876" },
+            { 113, "1015 1115 11960 11970 11980 11990;1000 1001 1005 1045 1046 1085 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1320 1350 1360 3050 3080 3090 4000 4050 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 114, "1015 1115 11960 11970 11980 11990;1000 1001 1005 1045 1046 1085 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1320 1350 1360 3050 3080 3090 4000 4050 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 201, ";1000 1001 1005 1045 1046 1085 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1320 1350 1360 3050 3080 3090 4000 4060 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 202, ";1000 1001 1005 1045 1046 1085 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1320 1350 1360 3050 3080 3090 4000 4060 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11160 11190 11200;9876" },
+            { 204, ";1000 1001 1005 1045 1046 1085 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4060 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 10470 11000 11005 11190;9876" },
+            { 205, ";1000 1001 1005 1045 1046 1085 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1320 1350 1360 3050 3080 3090 4000 4060 5010 5020 5030 5040 5050 6001 6002 6003 6004 6010 6011 7000 7010 7020 7030 7040 11000 11005 11170 11180 11190 11230 12080;9876" },
+            { 213, ";1000 1001 1005 1045 1046 1085 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4060 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 214, ";1000 1001 1005 1045 1046 1085 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4060 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 401, "1020 8000 8001 8002 8003 8030 9000 11590 11600 11610 11620 11650 11660 11670;1000 1001 1005 1045 1046 1075 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4070 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;5002 9876" },
+            { 402, "8000 8001 8002 8003 8030 9000 11590 11600 11610 11620 11650 11660 11670;1000 1001 1005 1045 1046 1075 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4070 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11160 11190 11200;5002 9876" },
+            { 404, ";1000 1001 1005 1045 1046 1075 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4070 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 8000 8001 8003 8030 9000 11000 11005 11190 11590 11600 11610 11620 11650 11660 11670;5000 9876" },
+            { 405, "1020 8000 8001 8002 8003 8030 9000 11590 11600 11610 11620 11650 11660 11670;1000 1001 1005 1045 1046 1075 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4070 5010 5020 5030 5040 5050 6001 6002 6003 6004 6010 6011 7000 7010 7020 7030 7040 11000 11005 11170 11180 11190 11230 12080;5002 9876" },
+            { 413, "8000 8001 8002 8003 8030 9000 11590 11600 11610 11620 11650 11660 11670;1000 1001 1005 1045 1046 1075 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4070 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;5002 9876" },
+            { 414, "8000 8001 8002 8003 8030 9000 11590 11600 11610 11620 11650 11660 11670;1000 1001 1005 1045 1046 1075 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4070 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;5002 9876" },
+            { 501, "6002 6003 6004 6010 6011 11170 11180 11230 12070 12080 12090 12110;1045 1046 1250 1260 1270 1280 1290 1300 1350 1360 4000 5010 5020 5030 5040 5050 6001 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 502, "6002 6003 6004 6010 6011 11170 11180 11230 12070 12080 12090 12110;1045 1046 1250 1260 1270 1280 1290 1300 1350 1360 4000 5010 5020 5030 5040 5050 6001 7000 7010 7020 7030 7040 11000 11005 11160 11190 11200;9876" },
+            { 504, "6002 6003 6004 6010 6011 11170 11180 11230 12070 12080 12090 12110;1045 1046 1250 1260 1270 1280 1290 1300 1350 1360 4000 5010 5020 5030 5040 5050 6001 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 505, ";1045 1046 1250 1260 1270 1280 1290 1300 1350 1360 4000 5010 5020 5030 5040 5050 6001 6002 6003 6004 6010 6011 7000 7010 7020 7030 7040 11000 11005 11170 11180 11190 11230 12080;9876" },
+            { 513, "6002 6003 6004 6010 6011 11170 11180 11230 12070 12080 12090 12110;1045 1046 1250 1260 1270 1280 1290 1300 1350 1360 4000 5010 5020 5030 5040 5050 6001 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 514, "6002 6003 6004 6010 6011 11170 11180 11230 12070 12080 12090 12110;1045 1046 1250 1260 1270 1280 1290 1300 1350 1360 4000 5010 5020 5030 5040 5050 6001 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 1301, "1000 1001 1010 1020 1025 1050 1055 1075 1100 1120 1125 1170 1175 5001 10309 12370 12390 13930 15208;1005 1045 1046 1085 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4020 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 1302, "1000 1001 1010 1050 1055 1075 1100 1120 1125 1170 1175 5001 10309 12370 12390 13930 15208;1005 1045 1046 1085 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4020 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11160 11190 11200;9876" },
+            { 1304, "1000 1001 1010 1025 1050 1055 1085 1100 1120 1125 1170 1175 5001 10309 12370 12390 13930 15208;1005 1045 1046 1075 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4020 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 1305, "1000 1001 1010 1020 1025 1050 1055 1075 1100 1120 1125 1170 1175 5001 10309 12370 12390 13930 15208;1005 1045 1046 1085 1090 1095 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4020 5010 5020 5030 5040 5050 6001 6002 6003 6004 6010 6011 7000 7010 7020 7030 7040 11000 11005 11170 11180 11190 11230 12080;9876" },
+            { 1313, ";1000 1001 1005 1045 1046 1055 1075 1085 1090 1095 1120 1170 1175 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4020 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;3090 9876" },
+            { 1314, "1000 1001 1005 1010 1025 1085 1090 1095 1100 1125 1170 1195 5001 12370 12390 13930 15208;1045 1046 1055 1075 1120 1175 1190 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4020 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 1401, "1002 1010 1020 1120 1125 1150 1160 1165 1180 5001 10309;1000 1001 1005 1045 1046 1055 1075 1175 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4010 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 1402, "1002 1010 1120 1125 1150 1160 1165 1180 5001 10309;1000 1001 1005 1045 1046 1055 1075 1175 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4010 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11160 11190 11200;9876" },
+            { 1404, "1002 1010 1120 1125 1150 1160 1165 1180 5001 10309;1000 1001 1005 1045 1046 1055 1075 1175 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4010 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 1405, "1002 1010 1020 1120 1125 1150 1160 1165 1180 5001 10309;1000 1001 1005 1045 1046 1055 1075 1175 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4010 5010 5020 5030 5040 5050 6001 6002 6003 6004 6010 6011 7000 7010 7020 7030 7040 11000 11005 11170 11180 11190 11230 12080;9876" },
+            { 1413, "1000 1001 1002 1005 1010 1125 1150 1160 1165 1180 1195 5001;1045 1046 1055 1075 1120 1175 1190 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4010 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;9876" },
+            { 1414, ";1000 1001 1002 1005 1045 1046 1055 1075 1120 1150 1160 1165 1175 1180 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4010 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;3080 9876" },
+        };
+
         internal static Database.RebirthChange Plan(string name, byte job, byte level, ushort body, int target, bool big, IEnumerable<Structures.ProficiencySpellStructure> known)
         {
+            return BuildPlan(name, job, level, body, target, big, known, false);
+        }
+
+        internal static Database.RebirthChange BuildPlan(string name, byte job, byte level, ushort body, int target, bool big, IEnumerable<Structures.ProficiencySpellStructure> known, bool second)
+        {
+            if (second && level < 120) return null;
             if (target < 0 || target >= Jobs.Length || Refusal(job, level) != null || (body != 1003 && body != 1004 && body != 2001 && body != 2002)) return null;
             var stats = Handler.ClassStats((ProfessionSort)(Jobs[target] / 10), 1); if (stats == null) return null;
             ushort[] forgotten, again; ushort learned;
-            Skills(job / 10, Jobs[target] / 10, out forgotten, out again, out learned);
+            ushort[] additions;
+            if (second)
+            {
+                string row;
+                if (!SecondSkills.TryGetValue(job / 10 * 100 + Jobs[target] / 10, out row)) return null;
+                var ops = row.Split(';').Select(x => x.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(ushort.Parse).ToArray()).ToArray();
+                forgotten = ops[0]; again = ops[1]; additions = ops[2];
+            }
+            else
+            {
+                Skills(job / 10, Jobs[target] / 10, out forgotten, out again, out learned);
+                additions = learned == 0 ? new ushort[0] : new[] { learned };
+            }
             var change = new Database.RebirthChange
             {
                 Name = name, OldJob = job, OldLevel = level, NewJob = Jobs[target], OldBody = body, NewBody = (ushort)(body / 1000 == 1 ? (big ? 1004 : 1003) : (big ? 2002 : 2001)),
-                Strength = stats[0], Vitality = stats[1], Agility = stats[2], Spirit = stats[3], Points = (ushort)Points(job, level)
+                Strength = stats[0], Vitality = stats[1], Agility = stats[2], Spirit = stats[3], Count = (byte)(second ? 2 : 1), Points = (ushort)(Points(job, level) + (second ? 52 : 0))
             };
             foreach (var skill in known.OrderBy(s => s.ID))
                 if (forgotten.Contains(skill.ID)) change.Removed.Add(skill); else if (again.Contains(skill.ID)) change.Reset.Add(skill);
-            if (learned != 0 && !known.Any(s => s.ID == learned)) change.Learned.Add(learned);
-            change.Entry = EntryStart + "1;" + job + ";" + level + ";" + String.Join(",", change.Removed.Concat(change.Reset).Where(s => s.Level > 0).Select(s => s.ID + ":" + s.Level));
+            foreach (ushort id in additions) if (!known.Any(s => s.ID == id)) change.Learned.Add(id);
+            change.Entry = EntryStart + change.Count + ";" + job + ";" + level + ";" + String.Join(",", change.Removed.Concat(change.Reset).Where(s => s.Level > 0).Select(s => s.ID + ":" + s.Level));
             return change.Entry.Length > 1000 ? null : change;
         }
 
@@ -320,8 +397,8 @@ namespace Albetros.Game
     // of the official tables, cq_action in Canyon 6090; the number of the first action stands at each NPC.
     internal static class NpcServices
     {
-        internal const uint Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923, GuildDirector = 10003, ClanMan = 5533, CloudSaint = 2000;
-        internal static bool Handles(uint npc) { return npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || Lottery.IsBox(npc); }
+        internal const uint Alex = 3600, Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923, GuildDirector = 10003, ClanMan = 5533, CloudSaint = 2000;
+        internal static bool Handles(uint npc) { return npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || Lottery.IsBox(npc); }
 
         internal static readonly string[] WeaponNames = { "blade", "sword", "backsword", "hook", "whip", "axe", "hammer", "club", "scepter", "dagger",
             "poleaxe", "longhammer", "spear", "halbert", "wand", "pickaxe", "bow", "boxing", "shield" };
@@ -359,6 +436,7 @@ namespace Albetros.Game
                 case CloudSaint: DemonQuest.Talk(user, option, Page); return; // 1210000 to 1214207
                 case ClanMan: TalkClan(user, option); return; // 5021700 and 5022310 to 5022760
                 case GuildDirector: TalkGuildDirector(user, option); return; // 10003.npc of the original
+                case Alex: TalkAlex(user, option); return; // 5031000
                 case Eternity: TalkEternity(user, option); return; // 302500 and 303200
                 case Registrar: TalkRegistrar(user, option); return; // window 489, message 2080
             }
@@ -497,6 +575,36 @@ namespace Albetros.Game
         }
 
         // Pages 20 to 25 are the class, 30 to 41 class and size, 100 to 183 class, size and gem.
+        // UNVERIFIED: official spawn differs from the local Market. Use the local NPC session.
+        // stc 61 is unavailable, so only the owner's ExemptionToken route can confirm.
+        private static void TalkAlex(Player user, uint option)
+        {
+            const byte face = 35;
+            string why = Rebirth.AlexRefusal(user);
+            if (why != null) { Page(user, face, why, "I see.", 255); return; }
+            if (option == 0)
+            {
+                var links = new List<object>();
+                for (int i = 0; i < Rebirth.Names.Length; i++) { links.Add(Rebirth.Names[i]); links.Add(20 + i); }
+                links.Add("Let me think it over."); links.Add(255);
+                Page(user, face, "One ExemptionToken lets you skip the EvilAbyss quest. Choose your class for second rebirth.", links.ToArray());
+            }
+            else if (option >= 20 && option < 26)
+            {
+                int target = (int)option - 20;
+                Page(user, face, "Choose your new appearance.", "Small character.", 30 + 2 * target, "Big character.", 31 + 2 * target, "Cancel.", 255);
+            }
+            else if (option >= 30 && option < 42)
+                Page(user, face, "Spend one ExemptionToken to become a " + (option % 2 == 0 ? "small " : "big ") + Rebirth.Names[(option - 30) / 2] +
+                    " at level 15 with " + (Rebirth.Points(user.Profession, user.Level) + 52) + " points? Equipment levels drop and some skills reset or disappear.",
+                    "Confirm second rebirth.", option + 70, "Cancel.", 255);
+            else if (option >= 100 && option < 112)
+            {
+                why = user.TryNativeRebirth(Alex, ((int)option - 100) / 2, option % 2 != 0, 0);
+                if (user.CanAcceptSessionInput()) Page(user, face, why ?? "Congratulations on your second rebirth!", "I see.", 255);
+            }
+        }
+
         private static void TalkEternity(Player user, uint option)
         {
             const byte face = 15;

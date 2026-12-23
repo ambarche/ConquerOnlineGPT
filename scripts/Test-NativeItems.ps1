@@ -683,9 +683,10 @@ $refusal = $reborn.GetMethod('Refusal', $all, $null, [type[]]@([byte], [byte]), 
 Check 'the highest title and level 120, for Water 110' (-not $refusal.Invoke($null, [object[]]@([byte]15, [byte]120)) -and -not $refusal.Invoke($null, [object[]]@([byte]135, [byte]110)) -and $refusal.Invoke($null, [object[]]@([byte]145, [byte]119)) -and
     $refusal.Invoke($null, [object[]]@([byte]14, [byte]130)) -and $refusal.Invoke($null, [object[]]@([byte]65, [byte]130)))
 $tables = $game.GetType('Albetros.Game.Calculations.Experience', $true); if ($tables) { foreach ($t in 'TrojanStats', 'WarriorStats', 'ArcherStats', 'NinjaStats', 'TaoistStats') { $d = $tables.GetField($t, $all).GetValue($null); if (-not $d.ContainsKey([byte]1)) { $d.Add([byte]1, @{ TrojanStats = '5,3,2,0'; WarriorStats = '5,3,2,0'; ArcherStats = '2,1,7,0'; NinjaStats = '1,1,8,0'; TaoistStats = '0,3,2,5' }[$t]) } } }
-function Plan-Rebirth([int]$job, [int]$target, [string]$skills, [int]$level = 130) {
+function Plan-Rebirth([int]$job, [int]$target, [string]$skills, [int]$level = 130, [switch]$Second) {
     $list = [Array]::CreateInstance($progress, @($skills -split ' ' | Where-Object { $_ }).Count); $n = 0
     foreach ($s in @($skills -split ' ' | Where-Object { $_ })) { $p = $s -split ':'; $list.SetValue([Activator]::CreateInstance($progress, [object[]]@([uint16]$p[0], [uint16]$p[1], [uint32]5)).PSObject.BaseObject, $n); $n++ }
+    if ($Second) { return $reborn.GetMethod('BuildPlan', $all).Invoke($null, [object[]]@('Tester', [byte]$job, [byte]$level, [uint16]1003, $target, $true, $list, $true)) }
     $reborn.GetMethod('Plan', $all).Invoke($null, [object[]]@('Tester', [byte]$job, [byte]$level, [uint16]1003, $target, $true, $list)) }
 function Ids($plan, [string]$field) { (@((Find-Field $plan.GetType() $field).GetValue($plan)) | ForEach-Object { if ($field -eq 'Learned') { $_ } else { "$($_.ID):$($_.Level)" } }) -join ' ' }
 $trojan = Plan-Rebirth 15 1 '1015:5 1110:4 1115:4 1045:9 1190:2 7001:0'
@@ -823,6 +824,31 @@ Check 'nobody joins a team without a question' (-not (Team-Took $joinWish 78 77 
     (Team-Took $joinWish 77 78 $teamOne) -and -not (Team-Took $joinWish 77 78 $teamOne))
 Team-Asks $joinWish; [void]$teamClass.GetMethod('Forget', $all).Invoke($null, [object[]]@([uint32]77))
 Check 'whoever leaves the game takes his questions along' (-not (Team-Took $joinWish 77 78 $teamOne))
+
+# F60, cq_magictypeop time 2
+function Alex-Rule([int]$times, [byte]$job, [byte]$level, [int]$used, [bool]$token) {
+    $reborn.GetMethod('AlexRule', $all).Invoke($null, [object[]]@($times,$job,$level,$used,$token))
+}
+Check 'Alex requires one rebirth, 120 even for Water, final title, space and token' (
+    (Alex-Rule 0 25 130 39 $true) -and (Alex-Rule 2 25 130 39 $true) -and (Alex-Rule 1 135 119 39 $true) -and
+    (Alex-Rule 1 24 130 39 $true) -and (Alex-Rule 1 65 130 39 $true) -and (Alex-Rule 1 25 130 40 $true) -and
+    (Alex-Rule 1 25 130 39 $false) -and -not (Alex-Rule 1 25 120 39 $true))
+$tw = Plan-Rebirth 25 4 '1045:4 4060:3 1051:2 5100:0' 130 -Second
+$wf = Plan-Rebirth 145 2 '1002:7 1000:5 1075:2 10309:1' 120 -Second
+function Alex-Field($r, $field) { (Find-Field $r.GetType() $field).GetValue($r) }
+Check 'Trojan Warrior Water at 15' ($reborn.GetField('NewLevel',$all).GetRawConstantValue() -eq 15 -and
+    (Alex-Field $tw Count) -eq 2 -and (Alex-Field $tw NewJob) -eq 132 -and (Alex-Field $tw Points) -eq 152 -and
+    (Ids $tw Removed) -eq '' -and (Ids $tw Reset) -eq '1045:4 4060:3' -and (Ids $tw Learned) -eq '9876')
+Check 'Water Fire Archer at 15' ((Alex-Field $wf NewJob) -eq 41 -and (Alex-Field $wf Points) -eq 97 -and
+    (Ids $wf Removed) -eq '1002:7 10309:1' -and (Ids $wf Reset) -eq '1000:5 1075:2' -and (Ids $wf Learned) -eq '9876')
+$alexPlayer = New-Raw $playerType
+$alexLoad = $playerType.GetMethod('LoadRebirth',$all)
+foreach ($line in @((Alex-Field $trojan Entry), (Alex-Field $tw Entry))) { $alexLoad.Invoke($alexPlayer,[object[]]@($line)) }
+$alexSkills = Alex-Field $alexPlayer rebornSkills
+Check 'both lives survive login and a lower reset preserves the earlier rank' ((Alex-Field $alexPlayer FirstProfession) -eq 15 -and
+    (Alex-Field $alexPlayer PreviousProfession) -eq 25 -and $alexSkills[[uint16]1045] -eq 9 -and $alexSkills[[uint16]4060] -eq 3)
+$alexChange = $plan.GetMethod('ForRebirth',$all).Invoke($null,[object[]]@($wf.PSObject.BaseObject))
+Check 'Alex commits token, new life, skills and journal together' ((Pay-Ball $alexChange $null $false 723701) -eq 'Committed/True/DELETE FROM+UPDATE Characters+DELETE FROM+DELETE FROM+UPDATE skills+UPDATE skills+INSERT INTO+INSERT INTO')
 
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
