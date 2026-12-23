@@ -14542,3 +14542,4 @@ F11,Meteor and DragonBall rolls tile counters and ownership,Monster.DropItems an
 F11,Configured loot boss level repeated rolls tile and owner,Monster.DropItems and Test-NativeItems.ps1,6,Build-Original Albetros.Game/Objects/Monster.cs 137-156,UNVERIFIED
 F11,Normal loot rolls counters placement and ownership,Monster.DropItems and Test-NativeItems.ps1,6,Build-Original Albetros.Game/Objects/Monster.cs 172-192,UNVERIFIED
 F11,Normal loot quality chance and limits,Test-NativeItems.ps1,6,Build-Original Calculations/Items.cs 59-72,UNVERIFIED
+F11,Invalid gear rerolls up to five attempts,Test-NativeItems.ps1,6,Build-Original Calculations/Items.cs 70-116 plus local ClosedClasses filter,UNVERIFIED
