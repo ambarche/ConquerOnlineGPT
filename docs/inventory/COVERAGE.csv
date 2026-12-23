@@ -14544,3 +14544,4 @@ F11,Normal loot rolls counters placement and ownership,Monster.DropItems and Tes
 F11,Normal loot quality chance and limits,Test-NativeItems.ps1,6,Build-Original Calculations/Items.cs 59-72,UNVERIFIED
 F11,Invalid gear rerolls up to five attempts,Test-NativeItems.ps1,6,Build-Original Calculations/Items.cs 70-116 plus local ClosedClasses filter,UNVERIFIED
 F11,Normal weapon sockets and independent blessing rolls,Test-NativeItems.ps1,6,Build-Original Calculations/Items.cs 134-148,UNVERIFIED
+F11,Normal gear repeated 4 percent enhancement roll and zero baseline,Test-NativeItems.ps1,6,Build-Original Calculations/Items.cs 24-30 and 117,UNVERIFIED

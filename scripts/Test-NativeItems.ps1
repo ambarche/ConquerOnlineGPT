@@ -1122,5 +1122,9 @@ Check 'F11 invalid loot rolls a fresh grade and kind for up to five attempts' ($
 # Build-Original Calculations/Items.cs 134-148. The 25 percent roll applies only to two-handers.
 Check 'F11 weapon drops roll a second socket only after the first' ($itemsSource11.Contains('if(OneHanderType.Contains(type)||TwoHanderType.Contains(type)&&Damage.PercentSuccess(25)){Item.Gem1=255;if(Damage.PercentSuccess(10))Item.Gem2=255;}'))
 Check 'F11 blessing rolls independently after sockets with original grade thresholds' ($itemsSource11.Contains('Item.Gem2=255;}if(Damage.PercentSuccess(4)){intblessSeed=Kernel.RandomNext(100);if(blessSeed<70)Item.Bless=1;elseif(blessSeed>=70&&blessSeed<85)Item.Bless=3;elseItem.Bless=5;}}returntrue;'))
+# Build-Original Calculations/Items.cs 24-30,117. The two-argument overload ignores MaxValue.
+Check 'F11 normal gear starts at plus zero and repeats the four percent roll' ($itemsSource11.Contains('Item=newStructures.ItemInfo(finalUID);Item.Plus=(byte)ProgressiveCount(5,4);') -and $itemsSource11.Contains('publicstaticintProgressiveCount(intMaxValue,doublePercentPerIncrement){varresult=0;while(PercentPerIncrement*1000>Kernel.RandomNext(100000))result++;returnresult;}'))
+$plusRoll11 = $game.GetType('Albetros.Game.Calculations.Items', $true).GetMethod('ProgressiveCount', [type[]]@([int],[double]))
+Check 'F11 failed first enhancement roll leaves gear unenhanced' ($plusRoll11.Invoke($null, [object[]]@(5,0.0)) -eq 0)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
