@@ -546,7 +546,7 @@ foreach ($kind in 22, 23, 24, 29) {
     [BitConverter]::GetBytes([uint32]77).CopyTo($reply, 4); [BitConverter]::GetBytes([uint32]5000).CopyTo($reply, 8); [BitConverter]::GetBytes([uint32]$kind).CopyTo($reply, 12)
     [byte[]]$sent = $boothReply.Invoke($null, [object[]]@($reply, [uint32]5)); Check "booth reply $kind" ($sent.Length -eq 100 -and [BitConverter]::ToUInt32($sent, 8) -eq 77 -and [BitConverter]::ToUInt32($sent, 12) -eq 5000 -and [BitConverter]::ToUInt16($sent, 16) -eq $kind)
 }
-
+
 # The poker room, its VIP hall and the way back; the LoveStone up to the proposal.
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true); $travel = $service.GetMethod('FreeTravelFor', $all); $from = $service.GetMethod('FreeTravelSource', $all)
 function Goes([uint32]$npc, [uint32]$option) { $s = $travel.Invoke($null, [object[]]@($npc, $option)); if ($s) { @('Map', 'X', 'Y' | ForEach-Object { $service.GetField($_, $all).GetValue($s) }) -join ' ' } else { 'nowhere' } }
@@ -1003,5 +1003,31 @@ foreach ($kind12 in 'xp','scroll','stack','skill') {
     Check "F12 $kind12 commits with consumption" ((Test-Reward12 $false $kind12) -eq "Committed/True/False/$order12")
     Check "F12 $kind12 failure rolls back consumption" ((Test-Reward12 $true $kind12) -eq "Rejected/False/True/$order12")
 }
+# F62: the bonus of plus for the item kinds that only the client knows; the database comes first.
+$folder62 = Join-Path (Split-Path $game.Location) 'Misc'
+[string[]]$lines62 = [IO.File]::ReadAllLines("$folder62\Client5987ItemAdditions.txt")
+$plus62 = $game.GetType('Albetros.Game.Structures+ItemAddition', $true)
+$find62 = $plus62.GetMethods($all) | Where-Object { $_.Name -eq 'Find' -and $_.GetParameters().Count -eq 3 }
+$rowType62 = $find62.ReturnType; $source62 = $find62.GetParameters()[2].ParameterType
+$load62 = $plus62.GetMethod('LoadClientRows', $all); $unread62 = $load62.Invoke($null, [object[]]@(, $lines62))
+$none62 = { param($type, $level) $null } -as $source62
+function Plus62([uint32]$type, [byte]$level, $database = $none62) {
+    $r62 = $find62.Invoke($null, [object[]]@($type, $level, $database.PSObject.BaseObject))
+    if ($null -eq $r62) { return 'none' }
+    (@('Life', 'AttackMax', 'AttackMin', 'Defense', 'MagicAttack', 'MagicDefense', 'Agility', 'Dodge') | ForEach-Object { $rowType62.GetProperty($_).GetValue($r62, $null) }) -join ' '
+}
+Check 'F62 every plus row of the client is read' ($unread62 -eq 0 -and $lines62.Count -eq 3960)
+Check 'F62 plus on the newer kinds gives the bonus of the client' ((Plus62 138009 9) -eq '0 0 0 22 0 15 0 0' -and (Plus62 611039 9) -eq '0 29 29 0 0 0 14 0' -and (Plus62 613339 1) -eq '201 46 46 0 0 39 0 0')
+Check 'F62 no plus, an unknown level and other kinds give nothing' ((Plus62 138009 0) -eq 'none' -and (Plus62 138009 13) -eq 'none' -and (Plus62 130009 9) -eq 'none')
+$script:row62 = [Activator]::CreateInstance($rowType62); $rowType62.GetProperty('Defense').SetValue($script:row62, [int16]77, $null)
+$own62 = { param($type, $level) $script:row62 } -as $source62
+Check 'F62 a row of the database wins' ((Plus62 138009 9 $own62) -eq '0 0 0 77 0 0 0 0')
+# Every item of these kinds has a row for +1 to +12, so composing never stops at a missing one.
+$kinds62 = @([IO.File]::ReadAllLines("$folder62\Client5987Itemtypes.txt") | Where-Object { $_ -match '^(138|139|144|145|148|611|612|613|617)\d{3}@@' } | ForEach-Object { $_.Substring(0, 5) } | Sort-Object -Unique)
+$missing62 = @(foreach ($kind62 in $kinds62) { foreach ($level62 in 1..12) { if ((Plus62 ([uint32]"${kind62}0") $level62) -eq 'none') { "$kind62/$level62" } } })
+Check "F62 every newer item can get plus ($($missing62 -join ' '))" ($kinds62.Count -eq 330 -and $missing62.Count -eq 0)
+[string[]]$broken62 = '138000 9 0 0 0 22 0 15 0', '138000 9 0 0 0 -22 0 15 0 0', '138000 9 0 0 0 40000 0 15 0 0'
+$bad62 = $load62.Invoke($null, [object[]]@(, $broken62))
+Check 'F62 a broken row is counted and not used' ($bad62 -eq 3 -and (Plus62 138009 9) -eq 'none')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -476,7 +476,7 @@ namespace Albetros.Game
                     if (item == null || item.Location != slot || !item.ItemtypeData.HasValue || item.Suspicious || object.ReferenceEquals(item, _disguiseGarment) ||
                         !Kernel.Itemtypes.TryGetValue(Rebirth.FirstType(item.StaticID), out first) || first.Id == item.StaticID ||
                         first.Requirements.Level >= item.ItemtypeData.Value.Requirements.Level ||
-                        (item.Plus != 0 && ServerDatabase.Context.ItemAdditions.GetByTypeAndLevel(first.Id, item.Plus) == null)) continue;
+                        (item.Plus != 0 && Structures.ItemAddition.Find(first.Id, item.Plus) == null)) continue;
                     writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
                         type: first.Id, dura: first.Amount, maxDura: first.AmountLimit)));
                 }
@@ -1545,7 +1545,7 @@ namespace Albetros.Game
                         if (w.Attributes.Type != w.Attributes.OldType || w.Attributes.Plus != w.Attributes.OldPlus)
                         {
                             var addition = w.Attributes.Plus == 0 ? null :
-                                ServerDatabase.Context.ItemAdditions.GetByTypeAndLevel(w.Attributes.Type, w.Attributes.Plus);
+                                Structures.ItemAddition.Find(w.Attributes.Type, w.Attributes.Plus);
                             if (w.Attributes.Plus != 0 && addition == null) return false;
                             additions.Add(w.Item.UniqueID, addition);
                         }
@@ -1723,7 +1723,7 @@ namespace Albetros.Game
                                                         if(!Database.NovicePackOpening.Clean(item,reward.Plus,reward.SocketProgress))return null;
                             if(reward.Plus!=0)
                             {
-                                item.AdditionData=ServerDatabase.Context.ItemAdditions.GetByTypeAndLevel(reward.Type,reward.Plus);
+                                item.AdditionData=Structures.ItemAddition.Find(reward.Type,reward.Plus);
                                 if(item.AdditionData==null)return null;
                             }
                             uint take=limit==0?1:Math.Min(remaining,limit);

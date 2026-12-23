@@ -142,7 +142,7 @@ namespace Albetros.Game
                LockedTime = locktime;
                //ItemtypeData = ServerDatabase.Context.Itemtypes.GetByIdCached(id);
                ItemtypeData = null;
-               AdditionData = ServerDatabase.Context.ItemAdditions.GetByTypeAndLevel(id, plus);
+               AdditionData = ItemAddition.Find(id, plus);
                if (Kernel.Itemtypes.ContainsKey(StaticID))
                {
                    Amount = (ushort)Math.Min(amount, Kernel.Itemtypes[StaticID].StackLimit);
@@ -200,7 +200,7 @@ namespace Albetros.Game
                DbItemAddition addition = null;
                if (level > 0)
                {
-                   addition = ServerDatabase.Context.ItemAdditions.GetByTypeAndLevel(StaticID, level);
+                   addition = ItemAddition.Find(StaticID, level);
                    if (addition == null) return false;
                }
 

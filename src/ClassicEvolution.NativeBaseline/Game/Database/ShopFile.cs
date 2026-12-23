@@ -150,6 +150,8 @@ namespace Albetros.Game
             {
                 int before = Kernel.Itemtypes.Count, unreadable = AddClientTypes(Kernel.Itemtypes, File.ReadLines(client + "Itemtypes.txt"));
                 Kernel.WriteLine("Added " + (Kernel.Itemtypes.Count - before) + " item types of the client, unreadable " + unreadable);
+                Kernel.WriteLine("Loaded the plus bonus of the item kinds of the client, unreadable " +
+                    Structures.ItemAddition.LoadClientRows(File.ReadLines(client + "ItemAdditions.txt")));
             }
             Shops = ParseShops(
                 File.ReadAllLines(Application.StartupPath + "//misc/shop.dat"),
