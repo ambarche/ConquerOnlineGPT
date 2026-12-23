@@ -852,7 +852,7 @@ namespace Albetros.Game
                         {
                             rolenpc = target as Npc;
                             if (rolenpc != null)
-                                if (rolenpc.UID != UID)
+                                if (rolenpc.UID != UID && (!Structures.ClosedClasses.Teacher(rolenpc.UID) || Structures.ClosedClasses.Open(this)))
                                     newNpcList.Add(rolenpc);
                         }
                         else if (target is Monster)
@@ -1354,6 +1354,8 @@ namespace Albetros.Game
                 if (!owns()) return false;
                 var writes = plan();
                 if (writes == null || writes.Length == 0) return false;
+                // The one place that every new item passes: shop, pack, reward, command and pick up.
+                if (!Structures.ClosedClasses.Open(this) && writes.Any(w => w != null && w.Insert && w.Item != null && Structures.ClosedClasses.Item(w.Item.StaticID))) return false;
                 equipped = writes.Any(w => w != null && w.Position != 0);
                 if (!owns()) return false;
                 var currency = currencyPlan == null ? null : currencyPlan();
@@ -4146,6 +4148,8 @@ namespace Albetros.Game
         }
         public void AddSkill(ushort ID, ushort Level, uint Exp)
         {
+            if (Structures.ClosedClasses.Skill(ID) && !Structures.ClosedClasses.Open(this))
+            { SendSystemMsg("This skill belongs to a class that this server does not have."); return; }
             if(UsesNative5987Game)
             {
                 lock(persistenceGate)

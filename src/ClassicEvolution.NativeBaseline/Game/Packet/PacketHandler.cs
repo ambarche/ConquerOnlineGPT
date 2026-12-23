@@ -596,6 +596,8 @@ namespace Albetros.Game
                 user.SendMessage("SYSTEM", user.Name, "Your inventory is full", 0xffffff, ChatType.System);
                 return;
             }
+            if (ground.MoneyValue < 1 && ground.Information != null && Structures.ClosedClasses.Item(ground.Information.StaticID) && !Structures.ClosedClasses.Open(user))
+            { user.SendSystemMsg("This item belongs to a class that this server does not have."); return; }
             if (!user.TryNativeGroundPickup(ground)) return;
             user.SendMessage("SYSTEM", user.Name, ground.MoneyValue > 0 ? "Looted " + ground.MoneyValue + " silvers" :
                 "You received a(n) " + ground.Information.ItemtypeData.Value.Name + " ", uint.MaxValue, ChatType.System);
@@ -927,9 +929,9 @@ namespace Albetros.Game
                                                     break;
                                                 }
 
-                                                if (!(msg.Job == 10 || msg.Job == 20 || msg.Job == 40 || msg.Job == 50 || msg.Job == 60 || msg.Job == 100))
+                                                if (!(msg.Job == 10 || msg.Job == 20 || msg.Job == 40 || msg.Job == 50 || msg.Job == 60 || msg.Job == 100) || Structures.ClosedClasses.Job(msg.Job))
                                                 {
-                                                    user.SendPopupMsg(user.UsesNative5987Game ? "This server has no Pirate and no Dragon-Warrior." : "Invalid job!");
+                                                    user.SendPopupMsg(user.UsesNative5987Game ? "This server has Trojan, Warrior, Archer, Ninja and Taoist. Please choose one of them." : "Invalid job!");
                                                     break;
                                                 }
 

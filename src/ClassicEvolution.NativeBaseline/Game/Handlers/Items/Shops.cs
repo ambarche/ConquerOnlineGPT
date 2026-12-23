@@ -84,6 +84,7 @@ namespace Albetros.Game
             Structures.Itemtype type;
             if (!ShopFile.Shops.TryGetValue(packet.Id, out shop) || shop.UID == 0 || !shop.Items.Contains(packet.Data1) ||
                 !Kernel.Itemtypes.TryGetValue(packet.Data1, out type)) return "This server does not sell that item.";
+            if (Structures.ClosedClasses.Item(type.Id) && !Structures.ClosedClasses.Open(user)) return "This item belongs to a class that this server does not have.";
             bool cp = shop.MoneyType == ShopFile.MoneyType.ConquerPoints;
             uint price = cp ? type.EMoneyPrice : type.Price, cost;
             // The mall lists SpeedArrow (1050002) for 0 CP and every NPC buys it for silver.

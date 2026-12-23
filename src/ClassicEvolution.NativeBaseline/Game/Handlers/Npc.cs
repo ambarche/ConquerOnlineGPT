@@ -263,7 +263,7 @@ namespace Albetros.Game
                     return;
                 }
 
-                if (UnqualifiedVoteNpc(npcID) ||
+                if (UnqualifiedVoteNpc(npcID) || Structures.ClosedClasses.Teacher(npcID) && !Structures.ClosedClasses.Open(user) ||
                     (user.UsesNative5987Game && NativeQuestHelperDenied(npcID,linkBack)))
                 {
                     if(linkBack!=255)
@@ -645,7 +645,7 @@ namespace Albetros.Game
                                             npcPage.AddTextLine(" If you wish, you can decide to start your new life as a different profession. What profession would you like? ");
                                             npcPage.AddOption("Water Taoist", 255);
                                             npcPage.AddOption("Ninja", 255);
-                                            npcPage.AddOption("Monk", 255);
+                                            if (Structures.ClosedClasses.Open(user)) npcPage.AddOption("Monk", 255);
                                             npcPage.AddOption("Previous", 3);
                                             npcPage.AddOption("I'm not ready.", 255);
                                             npcPage.SendFinal();

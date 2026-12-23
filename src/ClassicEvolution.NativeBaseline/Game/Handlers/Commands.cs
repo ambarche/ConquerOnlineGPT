@@ -118,7 +118,7 @@ namespace Albetros.Game
         // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
         internal static readonly string[][] NativeGmCommands = {
             new[]{"/help", "[command]"}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
-            new[]{"/set", "Money 0-999999999 or /set CP 0-2147483647 or /set Virtue 0-999999"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 65, 135, 145"},
+            new[]{"/set", "Money 0-999999999 or /set CP 0-2147483647 or /set Virtue 0-999999"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 135, 145"},
             new[]{"/str", "0-275"}, new[]{"/agi", "0-275"}, new[]{"/vit", "0-275"}, new[]{"/spi", "0-275"}, new[]{"/stat", "0-275"},
             new[]{"/skill", "SkillID level"}, new[]{"/prof", "WeaponType 0-20 or /prof all 20"}, new[]{"/heal", ""}, new[]{"/revive", ""}, new[]{"/xp", ""},
             new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""}, new[]{"/items", "ItemID 1-40"} };
@@ -145,7 +145,7 @@ namespace Albetros.Game
             {"revive", "/revive brings you back to life on the same place. It works only when you are dead."},
             {"xp", "/xp fills the XP circle, so that you can use an XP skill."},
             {"finditem", "/finditem and a part of the name shows the numbers of items.  Example: /finditem DragonBall"},
-            {"itemid", "/itemid ItemID plus gives one item; a GM can write 1, 3 or 5 for the plus.  Example: /itemid 601239 5 is a CrownKatana +5.  Bless, HP and gems behind it need the rank PM."},
+            {"itemid", "/itemid ItemID gives one item.  After it: plus, bless, HP, gem 1, gem 2.  Example: /itemid 601239 9 7 255 13 13 is a CrownKatana +9 with two Super Dragon Gems."},
             {"items", "/items ItemID count gives many of the same.  Example: /items 1088000 12 gives 12 DragonBalls, /items 700012 15 gives 15 Refined Dragon Gems."},
             {"clearinventory", "/clearinventory deletes everything in your bag. It cannot be taken back."},
             {"permission", "/permission shows your rank. The other commands need GM."} };

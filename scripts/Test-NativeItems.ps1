@@ -616,5 +616,16 @@ function Typed([string]$line) { [string]$classify.Invoke($null, [object[]]@([Enu
 Check '/help map, /items and /set Virtue are understood' ((Typed '/help map') -eq 'Allowed' -and (Typed '/help') -eq 'Allowed' -and (Typed '/help a b') -eq 'Usage' -and (Typed '/items 700012 15') -eq 'Allowed' -and (Typed '/items 700012 41') -eq 'Usage' -and (Typed '/items 700012') -eq 'Usage' -and
     (Typed '/set Virtue 5000') -eq 'Allowed' -and (Typed '/set Virtue 1000000') -eq 'Usage' -and (Typed '/set Str 5') -eq 'Usage')
 
+# Decision of the owner: Monk, Pirate and Dragon-Warrior are set aside; only a GM reaches them.
+$closed = $game.GetType('Albetros.Game.Structures+ClosedClasses', $true)
+function Closed([string]$what, $value) { [bool]$closed.GetMethod($what, $all).Invoke($null, [object[]]@($value)) }
+Check 'three classes are closed, the others open' (-not @(60, 65, 70, 75, 80, 85 | Where-Object { -not (Closed Job ([uint32]"$_")) }) -and -not @(10, 15, 25, 45, 55, 100, 101, 135, 145 | Where-Object { Closed Job ([uint32]"$_") }))
+Check 'their items are closed' (-not @(610239, 136109, 143109, 611001, 612001, 139004, 144004, 145004, 617004, 138004, 148004, 720946, 720947 | Where-Object { -not (Closed Item ([uint32]"$_")) }) -and
+    -not @(601239, 410339, 421239, 500229, 561239, 130089, 135109, 113109, 900109, 511239, 613004, 1088000, 720028 | Where-Object { Closed Item ([uint32]"$_") }))
+Check 'their skills and the teacher are closed' (-not @(10381, 10415, 10490, 10390, 11050, 12350 | Where-Object { -not (Closed Skill ([uint16]"$_")) }) -and -not @(1000, 1095, 1110, 6000, 8001, 10470, 11000, 11005, 30000 | Where-Object { Closed Skill ([uint16]"$_") }) -and (Closed Teacher ([uint32]8314)) -and -not (Closed Teacher ([uint32]4972)))
+$rankOf = Find-Field $playerType 'Permission'; if (-not $rankOf) { $rankOf = $playerType.GetProperty('Permission', $all) }
+function Opened([string]$name) { $p = New-Raw $playerType; $v = [Enum]::Parse($rank, $name); if ($rankOf -is [Reflection.PropertyInfo]) { $rankOf.SetValue($p, $v, $null) } else { $rankOf.SetValue($p, $v) }; [bool]$closed.GetMethod('Open', $all).Invoke($null, [object[]]@($p.PSObject.BaseObject)) }
+Check 'only a GM reaches them' ((Opened 'GM') -and -not (Opened 'PM') -and -not (Opened 'Player') -and -not (Opened 'Helper'))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

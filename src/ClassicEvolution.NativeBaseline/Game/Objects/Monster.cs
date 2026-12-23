@@ -148,6 +148,7 @@ namespace Albetros.Game
                    if (!Boss || Level + 5 >= role.Level)
                        foreach (Structures.DropRule i in BaseMonster.DropRules)
                        {
+                           if (Structures.ClosedClasses.Item(i.ItemID)) continue;
                            while (Calculations.Damage.PercentSuccess(i.Chance))
                            {
                                Point dropLoc = Calculations.Movement.FindItemLoc(this);

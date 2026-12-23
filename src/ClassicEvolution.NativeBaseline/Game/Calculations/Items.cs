@@ -111,7 +111,7 @@ namespace Albetros.Game.Calculations
             }
             uint finalUID = (uint)(type * 1000 + level * 10 + quality);
             Item = null;
-            if (!Kernel.Itemtypes.ContainsKey(finalUID))
+            if (!Kernel.Itemtypes.ContainsKey(finalUID) || Structures.ClosedClasses.Item(finalUID))
             { loop++; if(loop < 5) goto TOP; return false; }
             Item =  new Structures.ItemInfo(finalUID);
             Item.Plus = (byte)ProgressiveCount(5, 4);
@@ -177,6 +177,7 @@ namespace Albetros.Game.Calculations
         public static bool CanEquip(Player user, Structures.ItemInfo item)
         {
             bool pass = false;
+            if (Structures.ClosedClasses.Item(item.StaticID) && !Structures.ClosedClasses.Open(user)) return false;
             if (item.StaticID == 137010 && user.Permission < PlayerPermission.PM)
                 return false;
             if (!EquipPassSexReq(user, item))

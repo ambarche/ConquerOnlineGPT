@@ -9,3 +9,4 @@
 - Launcher GUI and DPAPI startup PASS: Game 5816, Login 9959/9960; loopback Check PASS, Apply/Cleanup NOT executed.
 - V10 six exact hash engine pins, process/hook imports rejected; real Verify V10_ALL_FAILURES=11, NOT promoted. T60 preflight 8/8 PASS.
 - 2026-12-22, owner, replaces the lines above for these two files: the launcher may run his own Conquer.exe (SHA256 2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916, digest mismatch 0x80096010 because of 9 changed bytes) and Assist.dll (11971E631029049041E053D40337E5A80C3E09A13E5A57E681868E57D0BB8568, no signature) directly on this PC. Only by exact hash, name and verdict; no other exception, and CSV3Hook.dll and -NewGeneration-.exe stay refused.
+- 2026-12-23, owner: classes are Trojan, Warrior, Archer, Ninja and Taoist (Water, Fire). Monk, Pirate and Dragon-Warrior are set aside with a backup, for GM only: Structures.ClosedClasses, docs/closed-classes.md.
