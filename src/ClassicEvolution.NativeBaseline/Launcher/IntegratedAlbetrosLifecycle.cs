@@ -128,10 +128,13 @@ internal static partial class Launcher
         var stop=new Button { Text="Stop Server", Location=new Point(195,501), Size=new Size(160,34), Enabled=false };
         form.Controls.AddRange(new Control[]{start,stop});
         bool busy=false, storedPasswordRefused=false;
+        string program=Application.ExecutablePath;
+        DateTime built=System.IO.File.GetLastWriteTimeUtc(program);
+        Func<bool> renewed=()=>System.IO.File.GetLastWriteTimeUtc(program)!=built;
         Action refreshControls=delegate
         {
             if(busy) return;
-            start.Enabled=!Program.HasIntegratedChildren;
+            start.Enabled=!Program.HasIntegratedChildren && !renewed();
             stop.Enabled=Program.HasIntegratedChildren;
             if(!Program.IntegratedReady()) play.Enabled=false;
         };
@@ -139,6 +142,15 @@ internal static partial class Launcher
         timer.Tick+=delegate
         {
             refreshControls();
+            if(!busy && !Program.HasIntegratedChildren && renewed())
+            {
+                // This window belongs to the version before: its servers are no longer the ones in the folder.
+                start.Enabled=false; play.Enabled=false;
+                status.Text=System.IO.File.Exists(program)?
+                    "A new version is ready. Close this window and open the launcher again.":
+                    "A new version is being built. Wait a minute, then close this window and open the launcher again.";
+                return;
+            }
             if(busy || !form.Enabled) return;
             bool running;
             try { using(var client=TrackedClient(System.IO.Path.Combine(Root,"client-process.txt"))) running=client!=null; }
@@ -162,7 +174,7 @@ internal static partial class Launcher
         };
         start.Click+=async delegate
         {
-            if(busy||Program.HasIntegratedChildren) return;
+            if(busy||Program.HasIntegratedChildren||renewed()) return;
             string password,realm,challenge;
             // The client's server list holds this test server as Champions_EU (group 10, first entry).
             realm="Champions_EU"; challenge="520";

@@ -125,6 +125,22 @@ def rewrite_rsp(text,refs,dest_exe):
 game_exe=out/'Albetros.Game.exe'
 login_exe=out/'Albetros.Login.exe'
 launcher_exe=out/'ClassicEvolution.IntegratedLauncher.exe'
+# Windows lets a running program be renamed. So a build works while the owner's launcher or servers are open, and
+# nobody can start an old launcher beside new server files. If the build fails, the old set comes back.
+replaced=repo/'build'/'replaced';replaced.mkdir(parents=True,exist_ok=True)
+for kept in replaced.iterdir():
+    try:kept.unlink()
+    except PermissionError:pass # still running
+moved={}
+def put_back(kind,error,trace):
+    for program,kept in reversed(list(moved.items())): # the launcher last, beside a complete old set
+        program.unlink(missing_ok=True);kept.rename(program)
+    sys.__excepthook__(kind,error,trace)
+sys.excepthook=put_back
+for program in (launcher_exe,game_exe,login_exe,out/'Client-Address.ps1'): # all that changes and is checked by the launcher
+    if program.exists():
+        kept=replaced/(datetime.datetime.now().strftime('%H%M%S%f-')+program.name)
+        program.rename(kept);moved[program]=kept
 game_rsp_new=rewrite_rsp(game_rsp,game_mapping,game_exe)
 login_rsp_new=rewrite_rsp(login_rsp,login_mapping,login_exe)
 # Login uses the Game assembly from THIS cumulative compilation.

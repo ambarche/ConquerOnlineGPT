@@ -929,7 +929,7 @@ namespace Albetros.Game
             private readonly bool allowExactBalance;
             internal readonly bool ClearDuelist;
             private PaidNpcService(uint map, ushort x, ushort y, uint previous, uint cost, bool exact, uint tokenType = 0, uint grantType = 0, bool clearDuelist = false)
-            { Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; allowExactBalance=exact; TokenType=tokenType; GrantType=grantType; ClearDuelist=clearDuelist; }
+            { Handlers.NewTwinCity.Arrive(map, ref x, ref y); Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; allowExactBalance=exact; TokenType=tokenType; GrantType=grantType; ClearDuelist=clearDuelist; }
             private PaidNpcService(ushort skill, uint cost) { Skill=skill; Cost=cost; }
             internal bool CanAfford(uint money) { return TokenType == 0 && GrantType == 0 && (allowExactBalance ? money >= Cost : money > Cost); }
             // Instances originate only from the audited server-owned recipe below, never raw wire fields.
@@ -1084,8 +1084,9 @@ namespace Albetros.Game
 
         internal static bool ValidNovicePackTravel(PaidNpcService service, InventoryWrite[] writes)
         {
+            ushort x = 402, y = 391; Handlers.NewTwinCity.Arrive(1002, ref x, ref y);
             if (service == null || !service.Valid || service.GrantType != 727026 || service.TokenType != 0 ||
-                service.Skill != 0 || service.Cost != 0 || service.Map != 1002 || service.X != 402 || service.Y != 391 ||
+                service.Skill != 0 || service.Cost != 0 || service.Map != 1002 || service.X != x || service.Y != y ||
                 writes == null || writes.Length != 1) return false;
             var w = writes[0];
             return w != null && w.Item != null && w.Insert && w.Position == 0 && w.Expected == 0 &&
@@ -2347,6 +2348,7 @@ namespace Albetros.Game
                 toAdd.RebornMap = reader.ReadUInt32("reborn_map");
                 toAdd.StartX = reader.ReadUInt16("portal0_x");
                 toAdd.StartY = reader.ReadUInt16("portal0_y");
+                Handlers.NewTwinCity.Arrive(toAdd.MapID, ref toAdd.StartX, ref toAdd.StartY);
                 if(!Kernel.CQMAP.ContainsKey(toAdd.MapID))
                     Kernel.CQMAP.Add(toAdd.MapID, toAdd);
             }
@@ -2360,7 +2362,9 @@ namespace Albetros.Game
             int count = 0;
             while(reader.Read())
             {
-                var npc = new Npc(reader.ReadUInt16("X"), reader.ReadUInt16("Y"), reader.ReadUInt16("Map"), reader.ReadUInt32("UID"), reader.ReadUInt32("ID"), reader.ReadByte("Flag"), reader.ReadUInt16("Mesh"));
+                ushort npcX = reader.ReadUInt16("X"), npcY = reader.ReadUInt16("Y");
+                Handlers.NewTwinCity.PlaceNpc(reader.ReadUInt32("UID"), reader.ReadUInt16("Map"), ref npcX, ref npcY);
+                var npc = new Npc(npcX, npcY, reader.ReadUInt16("Map"), reader.ReadUInt32("UID"), reader.ReadUInt32("ID"), reader.ReadByte("Flag"), reader.ReadUInt16("Mesh"));
                 if (reader.ReadString("name") != "NONE")
                     npc.Name = reader.ReadString("name");
                 npc.Map.Insert(npc);
@@ -2812,7 +2816,9 @@ namespace Albetros.Game
                         continue;
                     if (!Kernel.Maps.ContainsKey((uint)Map)) Kernel.Maps.Add((uint)Map, new Map((uint)Map, (uint)Map));
                     Structures.MonsterInfo Type = Kernel.BaseMonsters[SpawnID];
-                    Monster.Generate(Type, amount, reader.ReadUInt16("Spread"), reader.ReadUInt16("X"), reader.ReadUInt16("Y"), (uint)Map, reader.ReadInt32("Frequency"));
+                    ushort spawnX = reader.ReadUInt16("X"), spawnY = reader.ReadUInt16("Y");
+                    Handlers.NewTwinCity.PlaceSpawn(SpawnID, (uint)Map, ref spawnX, ref spawnY);
+                    Monster.Generate(Type, amount, reader.ReadUInt16("Spread"), spawnX, spawnY, (uint)Map, reader.ReadInt32("Frequency"));
                 }
                 Kernel.WriteLine("Spawned a total of: " + Kernel.Monsters.Count() + " monsters into the world");
             }

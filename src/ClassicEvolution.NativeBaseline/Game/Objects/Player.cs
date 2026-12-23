@@ -3486,7 +3486,7 @@ namespace Albetros.Game
                     !Kernel.DmapHandler.Maps.TryGetValue((int)map, out destination) ||
                     destination == null || x >= destination.Width || y >= destination.Height ||
                     !destination.Check(x, y)) return false;
-                if (!ChangeMap(x, y, map)) return false;
+                if (!ChangeMapCore(x, y, map, false)) return false; // exactly where the command says
                 UpdateBroadcastSet(true);
                 CleanupStep("native_command_teleport_save", SaveCore);
                 return true;
@@ -4753,7 +4753,7 @@ namespace Albetros.Game
             return false;
         }
         public bool ChangeMap (ushort x, ushort y, uint map)
-        { return ChangeMapCore(x, y, map, false); }
+        { global::Albetros.Game.Handlers.NewTwinCity.Arrive(map, ref x, ref y); return ChangeMapCore(x, y, map, false); }
 
         // Paid service publication must not repeat the committed position write.
         private bool ChangeMapCore(ushort x, ushort y, uint map, bool positionCommitted)

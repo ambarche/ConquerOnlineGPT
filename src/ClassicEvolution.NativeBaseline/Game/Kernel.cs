@@ -367,6 +367,7 @@ namespace Albetros.Game
                 {
                     WaitForNativeMapLoad(DmapHandler);
                     DmapHandler.Maps[1002] = LoadNativeCentralPlain(Path.Combine(Application.StartupPath, "Native5987Maps"));
+                    Handlers.NewTwinCity.Active = true;
                     Console.WriteLine("NATIVE_MAP_SYNC map=1002 width=824 height=824");
                 }
                 Portals = new Core.Util.IniFile(Application.StartupPath + @"\Misc\Portals.ini");

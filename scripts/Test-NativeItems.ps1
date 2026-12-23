@@ -364,5 +364,39 @@ Check 'without claim columns the gateman gives the pack and sends the character 
 Check 'with claim columns they are used as before' ((Leave-Starter 2) -eq 'Committed/True/True')
 Check 'no second pack, not from another map, and not with half of the columns' ((Leave-Starter 0 1002) -eq 'Rejected/False/False' -and (Leave-Starter 0 1010 1) -eq 'Rejected/False/False' -and (Leave-Starter 1) -eq 'Rejected/False/False')
 
+# Twin City on the map of the client: every NPC, arrival, portal and monster stands where a player can go.
+$city = $game.GetType('Albetros.Game.Handlers.NewTwinCity', $true); $kernel = $game.GetType('Albetros.Game.Kernel', $true)
+$a = [object[]]@([uint32]1, [uint32]1002, [uint16]415, [uint16]351); [void]$city.GetMethod('PlaceNpc', $all).Invoke($null, $a)
+Check 'the old map keeps its places' ($a[2] -eq 415 -and $a[3] -eq 351)
+$newMap = $kernel.GetMethod('LoadNativeCentralPlain', $all).Invoke($null, [object[]]@([string](Join-Path (Split-Path $game.Location) 'Native5987Maps')))
+$kernel.GetField('DmapHandler', $all).GetValue($null).Maps[1002] = $newMap; $city.GetField('Active', $all).SetValue($null, $true)
+function Free([int]$x, [int]$y) { [bool]$city.GetMethod('Free', $all).Invoke($null, [object[]]@($x, $y)) }
+function Beside([int]$x, [int]$y) { foreach ($i in -4..4) { foreach ($j in -4..4) { if (Free ($x + $i) ($y + $j)) { return $true } } }; $false }
+$missed = @(); $places = @{}
+foreach ($spot in @($city.GetField('Npcs', $all).GetValue($null)) + @($city.GetField('MoreNpcs', $all).GetValue($null))) {
+    $a = [object[]]@([uint32]$spot[0], [uint32]1002, [uint16]$spot[1], [uint16]$spot[2]); [void]$city.GetMethod('PlaceNpc', $all).Invoke($null, $a)
+    if ($a[2] -ne $spot[3] -or $a[3] -ne $spot[4] -or -not (Beside $spot[3] $spot[4]) -or $places["$($spot[3]),$($spot[4])"]) { $missed += $spot[0] }; $places["$($spot[3]),$($spot[4])"] = 1 }
+Check "43 NPCs of Twin City can be reached ($missed)" ($places.Count -eq 43 -and -not $missed)
+$missed = @(); foreach ($spot in $city.GetField('Arrivals', $all).GetValue($null)) { if (-not (Free $spot[2] $spot[3])) { $missed += "$($spot[0]),$($spot[1])" } }
+Check "nobody arrives inside a wall ($missed)" (-not $missed)
+$portal = $game.GetType('Albetros.Game.Handlers.Portal', $true); $missed = @()
+foreach ($p in $city.GetField('Portals', $all).GetValue($null)) {
+    $a = [object[]]@([uint32]1002, [uint16]($p[0] - 1), [uint16]($p[1] + 1), [uint16]0, [uint16]0); $found = $portal.GetMethod('FindNearby', $all).Invoke($null, $a)
+    $way = [object[]]@([uint32]1002, $a[3], $a[4], [uint32]0, [uint16]0, [uint16]0)
+    if (-not $found -or -not $portal.GetMethod('FindPortal', $all).Invoke($null, $way) -or $way[3] -ne $p[2] -or $way[4] -ne $p[3] -or $way[5] -ne $p[4]) { $missed += "$($p[0])" }
+    foreach ($spot in $city.GetField('Arrivals', $all).GetValue($null)) { if ([Math]::Max([Math]::Abs($spot[2] - $p[0]), [Math]::Abs($spot[3] - $p[1])) -le 2) { $missed += "arrival on portal $($p[0])" } } }
+$portals = $kernel.GetField('Portals', $all)
+if (-not $portals.GetValue($null)) { $portals.SetValue($null, [Activator]::CreateInstance($portals.FieldType, [object[]]@([string](Join-Path (Split-Path $game.Location) 'Misc\Portals.ini')))) }
+foreach ($way in @(1011, 5, 376), @(1020, 376, 8), @(1004, 51, 73), @(1006, 41, 31), @(1015, 1018, 710)) {
+    $a = [object[]]@([uint32]$way[0], [uint16]$way[1], [uint16]$way[2], [uint32]0, [uint16]0, [uint16]0)
+    if (-not $portal.GetMethod('FindPortal', $all).Invoke($null, $a) -or $a[3] -ne 1002 -or -not (Free $a[4] $a[5])) { $missed += "back from $($way[0])" } }
+Check "the 6 portals of the client lead out ($missed)" (-not $missed)
+function Spawn-At([uint32]$monster, [int]$x, [int]$y) { $a = [object[]]@($monster, [uint32]1002, [uint16]$x, [uint16]$y); [void]$city.GetMethod('PlaceSpawn', $all).Invoke($null, $a); , @([int]$a[2], [int]$a[3]) }
+$missed = @(); foreach ($s in @(1, 382, 456, 347, 400), @(1, 534, 356, 347, 400), @(2, 692, 496, 380, 484), @(3, 570, 753, 438, 610), @(3587, 565, 793, 438, 610), @(4, 251, 639, 568, 569), @(5, 172, 391, 75, 275), @(64, 108, 442, 75, 275), @(900, 436, 436, 300, 330), @(900, 224, 192, 528, 328)) {
+    $q = Spawn-At $s[0] $s[1] $s[2]; if (-not (Free $q[0] $q[1]) -or [Math]::Max([Math]::Abs($q[0] - $s[3]), [Math]::Abs($q[1] - $s[4])) -gt 60) { $missed += "$($s[0]) at $q" } }
+Check "monsters live in the hunting zones of the client ($missed)" (-not $missed)
+Check 'the gateman still gives the pack, now to the job centre of the new map' ((Leave-Starter 0) -eq 'Committed/True/False')
+$city.GetField('Active', $all).SetValue($null, $false)
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
