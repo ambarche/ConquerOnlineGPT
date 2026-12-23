@@ -467,5 +467,12 @@ foreach ($i in 0..32) { [BitConverter]::GetBytes([uint32](1000 + $i)).CopyTo($ol
 Check 'attack and defence reach the status window' ($sent.Length -eq 148 -and [BitConverter]::ToUInt16($sent, 0) -eq 140 -and [BitConverter]::ToUInt32($sent, 4) -eq 77 -and
     -not @(0..32 | Where-Object { [BitConverter]::ToUInt32($sent, 8 + 4 * $_) -ne 1000 + $_ }) -and $stat.GetMethod('TryDecodeNativeRequest', $all).Invoke($null, $asked) -and $asked[1] -eq 1000)
 
+# A monster that comes back: the second form of 10010 is converted too.
+$data = $game.GetType('Albetros.Game.Packet.DataPacket', $true); $fixed = $data.GetMethod('EncodeNativeFixedAction', $all)
+[byte[]]$long = $data.GetMethod('GeneralDataA', $all).Invoke($null, [object[]]@([uint32]400045, [uint32]0, [uint32]0, [uint32]0, [uint16]134, [uint16]1, [uint16]864, [uint16]678)); [byte[]]$back = $fixed.Invoke($null, [object[]]@(, $long))
+Check 'the return of a monster is announced as action 134 at its place' ($back.Length -eq 50 -and [BitConverter]::ToUInt16($back, 0) -eq 42 -and [BitConverter]::ToUInt32($back, 8) -eq 400045 -and [BitConverter]::ToUInt16($back, 24) -eq 134 -and [BitConverter]::ToUInt16($back, 26) -eq 1 -and [BitConverter]::ToUInt16($back, 28) -eq 864 -and [BitConverter]::ToUInt16($back, 30) -eq 678)
+[byte[]]$other = New-Object byte[] 53; [BitConverter]::GetBytes([uint16]45).CopyTo($other, 0); [BitConverter]::GetBytes([uint16]1040).CopyTo($other, 2)
+Check 'other messages stay as they are' ([object]::ReferenceEquals($fixed.Invoke($null, [object[]]@(, $other)), $other))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

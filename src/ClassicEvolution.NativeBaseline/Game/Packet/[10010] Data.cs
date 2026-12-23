@@ -305,8 +305,10 @@ namespace Albetros.Game.Packet
 
         internal static byte[] EncodeNativeFixedAction(byte[] legacy)
         {
-            if (legacy == null || legacy.Length != 45 ||
-                BitConverter.ToUInt16(legacy, 0) != 37 || BitConverter.ToUInt16(legacy, 2) != 10010)
+            // GeneralDataA of the original writes the same fields into 45 bytes instead of 37; a monster that comes back
+            // is announced with it (action 134), and unconverted the client read its X as the action.
+            if (legacy == null || !(legacy.Length == 45 && BitConverter.ToUInt16(legacy, 0) == 37 ||
+                legacy.Length == 53 && BitConverter.ToUInt16(legacy, 0) == 45) || BitConverter.ToUInt16(legacy, 2) != 10010)
                 return legacy;
             var frame = new byte[50];
             frame[0] = 42;
