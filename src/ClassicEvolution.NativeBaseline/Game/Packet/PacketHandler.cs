@@ -401,7 +401,10 @@ namespace Albetros.Game
                     if (inBag && request.Data1 != 0 && user.Inventory.ContainsKey(request.Id)) user.SendSystemMsg("You cannot wear that there.");
                     return;
                 case ItemAction.Drop: DropNativeItem(request.Id); return;
-                case ItemAction.SocketEquipment: OpenNativeSocket(request.Id); return;
+                case ItemAction.SocketEquipment: OpenNativeSocket(request.Id, ItemPacket.NativeMaterials(frame)); return;
+                case ItemAction.Enchant: EnchantNativeItem(request.Id, request.Data1); return;
+                case (ItemAction)ItemPacket.GemCompose: ComposeNativeGems(request.Id); return;
+                case (ItemAction)ItemPacket.BlessItem: BlessNativeItem(request.Id, ItemPacket.NativeMaterials(frame)); return;
                 case ItemAction.Buy: if (user.Alive) Handler.BuyFromShop(request, user); return;
                 case ItemAction.Sell: if (user.Alive) Handler.SellToShop(request, user); return;
                 case ItemAction.Repair: user.TryNativeRepair(request.Id); return;
@@ -471,8 +474,8 @@ namespace Albetros.Game
         // Returns true only when the attempt was made and failed, so that the next material may be tried.
         internal bool UpgradeNativeItem(uint uid, uint material, bool quality)
         {
-            Structures.ItemInfo item;
-            if (!user.Alive || !user.Inventory.TryGetValue(uid, out item) || !item.ItemtypeData.HasValue) return false;
+            var item = user.NativeForgeItem(uid);
+            if (!user.Alive || item == null) return false;
             if (!quality && item.ItemtypeData.Value.Requirements.Level >= 120)
             {
                 user.SendMessage("SYSTEM", user.Name, "Cannot upgrade past level 120.", uint.MaxValue, ChatType.System);
@@ -483,6 +486,8 @@ namespace Albetros.Game
             if (!user.TryNativeUpgrade(uid, material, quality))
             {
                 if (!user.CanAcceptSessionInput()) user.Disconnect(false);
+                else user.SendSystemMsg(quality && before % 10 == 9 ? "This item already has the best quality." :
+                    item.Location != 0 && !quality ? "You are not strong enough to wear the next level. Take the item off first." : "This item cannot be upgraded with that.");
                 return false;
             }
             if (item.Gem1 != gem1) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " is so lucky to make the first socket in his/her " + name));
@@ -492,22 +497,74 @@ namespace Albetros.Game
             return item.StaticID == before;
         }
 
-        private void OpenNativeSocket(uint uid)
+        private void OpenNativeSocket(uint uid, uint[] materials)
+        {
+            var item = user.NativeForgeItem(uid);
+            if (item == null) return;
+            // Of the two drills the one that the player put in the window; without a list the one he has.
+            uint[] kinds = NativeKinds(materials);
+            bool tough = kinds.Contains(Handler.ToughDrill) || kinds.Length == 0 && !user.HasItem(Handler.StarDrill, 7);
+            string text; uint material; int count;
+            bool second = item.Gem1 != 0, opened = false;
+            if (item.Gem2 != 0) text = "This item already has dual sockets!";
+            else if (!Handler.TryPlanNativeSocket(item, tough, out material, out count)) text = "This item cannot have sockets!";
+            else if (kinds.Length > 0 && !kinds.Contains(material)) text = "Please put the right items in the window first!";
+            else if (!user.HasItem(material, count)) text = "You must have at least " + count + " " + (material == Handler.DragonBall ? "DragonBall" : tough ? "ToughDrill" : "StarDrill") + (count > 1 ? "s!" : "!");
+            else if (user.TryNativeOpenSocket(uid, tough, out opened)) text = !opened ? "The ToughDrill broke. A StarDrill is left of it." :
+                second ? "You have added a second socket successfully!" : "You have added your first socket successfully!";
+            else text = null;
+            EndNativeForge(ItemAction.SocketEquipment, uid, opened, text);
+        }
+
+        // What the player put in the window. Only a kind that is really there may be used up.
+        private uint[] NativeKinds(uint[] materials)
         {
             Structures.ItemInfo item;
-            if (!user.Inventory.TryGetValue(uid, out item)) return;
-            string text;
-            bool second = item.Gem1 != 0;
-            if (item.StaticID < 410003 || item.StaticID > 610439) text = "You can only socket weapons!";
-            else if (item.Gem2 != 0) text = "This item already has dual sockets!";
-            else if (!user.HasItem(1088000, second ? 5 : 1)) text = second ? "You must have at least five DragonBalls!" : "You must have at least one DragonBall!";
-            else if (user.TryNativeOpenSocket(uid)) text = second ? "You have added a second socket successfully!" : "You have added your first socket successfully!";
-            else
-            {
-                if (!user.CanAcceptSessionInput()) user.Disconnect(false);
-                return;
-            }
-            user.SendMessage("SYSTEM", user.Name, text, uint.MaxValue, ChatType.MessageBox);
+            return materials.Select(m => user.Inventory.TryGetValue(m, out item) ? item.StaticID : 0u).ToArray();
+        }
+
+        // The client waits for the result of its Forging window: 1 for done, 0 for not done.
+        private void EndNativeForge(ItemAction action, uint id, bool done, string text)
+        {
+            if (!user.CanAcceptSessionInput()) { user.Disconnect(false); return; }
+            user.Send(new ItemPacket { Action = action, Id = id, Data1 = done ? 1u : 0u });
+            user.SendMessage("SYSTEM", user.Name, text ?? "That could not be done now.", uint.MaxValue, ChatType.MessageBox);
+        }
+
+        private void ComposeNativeGems(uint gem)
+        {
+            uint price; string text = null; bool done = false;
+            if (!user.Alive || !Handler.TryPlanNativeGems(gem, out price)) return;
+            if (!user.HasItem(gem, 15)) text = "You must have 15 gems of the same kind!";
+            else if (user.Money < price) text = "You must have " + price + " silver!";
+            else if (done = user.TryNativeComposeGems(gem, price)) text = "You have composed a " + Kernel.Itemtypes[gem + 1].Name + "!";
+            EndNativeForge((ItemAction)ItemPacket.GemCompose, gem, done, text);
+        }
+
+        private void BlessNativeItem(uint uid, uint[] materials)
+        {
+            var item = user.NativeForgeItem(uid);
+            if (!user.Alive || item == null) return;
+            byte next; int gems; string text = null; bool done = false;
+            if (!Handler.TryPlanNativeBless(item, out next, out gems)) text = item.Bless >= 7 ? "This item already has the highest blessing!" : "This item cannot be blessed!";
+            else if (item.CurrentDura / 100 != item.MaximumDura / 100) text = "Please repair the item first!";
+            else if (materials.Length > 0 && !NativeKinds(materials).Contains(Handler.SuperTortoise)) text = "Please put Super Tortoise Gems in the window first!";
+            else if (!user.HasItem(Handler.SuperTortoise, gems)) text = "You must have at least " + gems + " Super Tortoise Gem" + (gems > 1 ? "s!" : "!");
+            else if (done = user.TryNativeBless(uid)) text = "The damage you take is now reduced by " + next + "% more with this item!";
+            if (done) user.SendToScreen(StringPacket.Create(StringAction.RoleEffect, "Aegis" + (next + 1) / 2, user.UID), true);
+            EndNativeForge((ItemAction)ItemPacket.BlessItem, uid, done, text);
+        }
+
+        private void EnchantNativeItem(uint uid, uint gemUid)
+        {
+            var item = user.NativeForgeItem(uid); Structures.ItemInfo gem; int least, most;
+            if (!user.Alive || item == null || !user.Inventory.TryGetValue(gemUid, out gem)) return;
+            string text = !Handler.IsNativeForgeGear(item.StaticID) ? "This item cannot be enchanted!" : item.Enchant == 255 ? "This item already has the most HP!" :
+                !Handler.TryNativeEnchantRange(gem.StaticID, out least, out most) ? "Please use a gem!" :
+                item.CurrentDura / 100 != item.MaximumDura / 100 ? "Please repair the item first!" :
+                user.TryNativeEnchant(uid, gemUid, Kernel.RandomNext(least, most + 1)) ? null : "That could not be done now.";
+            if (!user.CanAcceptSessionInput()) user.Disconnect(false);
+            else if (text != null) user.SendMessage("SYSTEM", user.Name, text, uint.MaxValue, ChatType.MessageBox);
         }
 
         // Original rules: a locked or suspicious item stays, a bound item is destroyed, anything else falls on the ground.

@@ -1702,9 +1702,12 @@ namespace Albetros.Game
             internal readonly byte OldPlus, Plus, OldGem1, OldGem2, Gem1, Gem2;
             internal readonly uint OldProgress, OldSocketProgress, Progress, SocketProgress, OldType, Type;
             internal readonly ushort OldDura, OldMaxDura, Dura, MaxDura;
+            internal readonly byte OldBless, Bless, OldEnchant, Enchant;
             internal ItemAttributeChange(Structures.ItemInfo item, byte plus, uint progress, uint socketProgress,
-                uint? type = null, byte? gem1 = null, byte? gem2 = null, ushort? dura = null, ushort? maxDura = null)
+                uint? type = null, byte? gem1 = null, byte? gem2 = null, ushort? dura = null, ushort? maxDura = null,
+                byte? bless = null, byte? enchant = null)
             {
+                OldBless = item.Bless; Bless = bless ?? OldBless; OldEnchant = item.Enchant; Enchant = enchant ?? OldEnchant;
                 OldPlus = item.Plus; OldProgress = item.Composition; OldSocketProgress = item.SocketProgress;
                 OldType = item.StaticID; OldGem1 = item.Gem1; OldGem2 = item.Gem2;
                 OldDura = item.CurrentDura; OldMaxDura = item.MaximumDura;
@@ -1716,16 +1719,18 @@ namespace Albetros.Game
             {
                 return item.Plus == OldPlus && item.Composition == OldProgress &&
                     item.SocketProgress == OldSocketProgress && item.StaticID == OldType &&
-                    item.Gem1 == OldGem1 && item.Gem2 == OldGem2 &&
+                    item.Gem1 == OldGem1 && item.Gem2 == OldGem2 && item.Bless == OldBless && item.Enchant == OldEnchant &&
                     item.CurrentDura == OldDura && item.MaximumDura == OldMaxDura;
             }
             internal bool Valid(Structures.ItemInfo item)
             {
                 // The original also repairs, upgrades and sockets bound and locked items.
                 return Matches(item) && !item.Suspicious &&
-                    Plus >= OldPlus && Plus <= 9 && Type != 0 && Dura <= MaxDura &&
+                    (Plus == OldPlus || Plus > OldPlus && Plus <= 9) && Type != 0 && Dura <= MaxDura &&
+                    (Bless == OldBless || Bless > OldBless && Bless <= 7) && Enchant >= OldEnchant &&
                     (Plus != OldPlus || Progress != OldProgress || SocketProgress != OldSocketProgress ||
-                    Type != OldType || Gem1 != OldGem1 || Gem2 != OldGem2 || Dura != OldDura || MaxDura != OldMaxDura);
+                    Type != OldType || Gem1 != OldGem1 || Gem2 != OldGem2 || Dura != OldDura || MaxDura != OldMaxDura ||
+                    Bless != OldBless || Enchant != OldEnchant);
             }
             internal void BindNext(System.Data.IDbCommand c)
             {
@@ -1737,6 +1742,8 @@ namespace Albetros.Game
                 BindItemParameter(c, "@newGem2", Gem2);
                 BindItemParameter(c, "@newDura", Dura);
                 BindItemParameter(c, "@newMaxDura", MaxDura);
+                BindItemParameter(c, "@newMinus", Bless);
+                BindItemParameter(c, "@newEnchant", Enchant);
             }
         }
 
@@ -1923,7 +1930,7 @@ namespace Albetros.Game
                             {
                                 w.Attributes.BindNext(c);
                                 c.CommandText = "UPDATE Items SET Plus=@newPlus,Progress=@newProgress,SocketProgress=@newSocketProgress," +
-                                    "ID=@newType,Soc1=@newGem1,Soc2=@newGem2,Dura=@newDura,MaxDura=@newMaxDura" + where;
+                                    "ID=@newType,Soc1=@newGem1,Soc2=@newGem2,Dura=@newDura,MaxDura=@newMaxDura,Minus=@newMinus,Enchant=@newEnchant" + where;
                             }
                             else if (w.Next.HasValue)
                             {
@@ -1959,7 +1966,7 @@ namespace Albetros.Game
                             {
                                 w.Attributes.BindNext(c);
                                 c.CommandText += " AND Plus=@newPlus AND Progress=@newProgress AND SocketProgress=@newSocketProgress" +
-                                    " AND ID=@newType AND Soc1=@newGem1 AND Soc2=@newGem2 AND Dura=@newDura AND MaxDura=@newMaxDura";
+                                    " AND ID=@newType AND Soc1=@newGem1 AND Soc2=@newGem2 AND Dura=@newDura AND MaxDura=@newMaxDura AND Minus=@newMinus AND Enchant=@newEnchant";
                             }
                         }
                         if (Convert.ToInt64(c.ExecuteScalar()) != (w.Next.HasValue ? 1 : 0))

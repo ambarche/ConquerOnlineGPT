@@ -61,6 +61,8 @@ namespace Albetros.Game.Packet
             Buffer.BlockCopy(legacy, 2, frame, 2, 2);
             Buffer.BlockCopy(BitConverter.GetBytes(Environment.TickCount), 0, frame, 4, 4);
             Buffer.BlockCopy(legacy, 4, frame, 8, position - 4);
+            // Types 6 (forge) and 7 (gems) opened a window of the old client itself; this client ignores a click on them (0x61B0DE).
+            if (frame[22] == 6 || frame[22] == 7) frame[22] = 2;
             return frame;
         }
 

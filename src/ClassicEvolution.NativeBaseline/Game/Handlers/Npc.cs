@@ -80,6 +80,29 @@ namespace Albetros.Game
             }
         }
         // Audited existing scripts, not a second NPC engine. Modified scripts must be requalified.
+        // The old client had a window for each of these; in the 5987 client they are tabs of its Forging window, 634, and the
+        // old numbers do nothing (0x7521EA). 33 is the upgrade window, 7 the gem smith, 105 the window for HP.
+        internal static string NativeForgingTab(uint window)
+        {
+            switch (window)
+            {
+                case 33: return "level or quality";
+                case 1: return "+1 to +9";
+                case 7: return "gems in sockets";
+                case 105: return "HP";
+                case 422: return "better gems";
+                case 425: return "sockets";
+                case 426: return "blessing";
+                case 455: return "artifacts";
+            }
+            return null;
+        }
+        private static int OpenNativeForging(Player user, uint window)
+        {
+            user.Send(new Packet.DataPacket { Action = Core.Enum.DataAction.OpenDialog, Id = user.UID, Data1 = 634, Data2Low = user.X, Data2High = user.Y });
+            user.SendSystemMsg("Forging: choose the tab for " + NativeForgingTab(window) + " at the top.");
+            return 0;
+        }
         internal static string NativeRecipeScriptHash(uint npc)
         {
             switch (npc)
@@ -253,6 +276,11 @@ namespace Albetros.Game
                 }
                 string code = "";
                 string fileP = Application.StartupPath + @"\NPCs\" + npcID + ".npc";
+                if (user.UsesNative5987Game && linkBack == 0 && !File.Exists(fileP) && user.Map != null)
+                {
+                    var smith = user.Map.Search(npcID) as Npc;
+                    if (smith != null && (smith.Flag == 6 || smith.Flag == 7)) { OpenNativeForging(user, smith.Flag == 7 ? 7u : 33u); return; }
+                }
                 if (user.Lang != Language.enUS && user.Lang != Language.xxx)
                     fileP = Application.StartupPath + @"\NPCs\" + user.Lang + npcID.ToString() + ".npc";
                 // Prevent the old nontransactional grant from bypassing the durable native claim.
@@ -1283,6 +1311,8 @@ namespace Albetros.Game
                     return;
                 }
             RUNSCRIPT:
+                // The original left this answer without an action; the Forging window has the place for it.
+                if (user.UsesNative5987Game && npcID == 35016) code = code.Replace("\"Enchant HP to my gears.\", 255", "\"Enchant HP to my gears.\", 3").Replace("    if(Option == 2):", "    if(Option == 3):\n        OpenWindow(105)\n    if(Option == 2):");
                 {
 
                     var scope = engine.CreateScope();
@@ -1413,6 +1443,7 @@ namespace Albetros.Game
                         }));
                     scope.SetVariable("OpenUpgrade", new Func<uint, int>(delegate(uint subtype)
                     {
+                        if (user.UsesNative5987Game && subtype == 33) return OpenNativeForging(user, subtype);
                         Packet.DataPacket pack = new Packet.DataPacket();
                         pack.Action = Core.Enum.DataAction.OpenUpgrade;
                         pack.Id = user.UID;
@@ -1424,6 +1455,7 @@ namespace Albetros.Game
                     }));
                     scope.SetVariable("OpenWindow", new Func<uint, int>(delegate(uint subtype)
                     {
+                        if (user.UsesNative5987Game && NativeForgingTab(subtype) != null) return OpenNativeForging(user, subtype);
                         Packet.DataPacket pack = new Packet.DataPacket();
                         pack.Action = Core.Enum.DataAction.OpenDialog;
                         pack.Id = user.UID;

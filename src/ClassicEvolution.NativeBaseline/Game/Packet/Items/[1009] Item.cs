@@ -131,7 +131,10 @@ namespace Albetros.Game.Packet
                 action != (uint)ItemAction.Durability && action != (uint)ItemAction.DisplayGears &&
                 // Booths, receiver 0x75AB4B: item at 8; at 12 the price (22, 29) or the booth (23, 24).
                 action != (uint)ItemAction.BoothAdd && action != (uint)ItemAction.BoothAddCP &&
-                action != (uint)ItemAction.BoothDelete && action != (uint)ItemAction.BoothBuy) return null;
+                action != (uint)ItemAction.BoothDelete && action != (uint)ItemAction.BoothBuy &&
+                // Forging, receiver 0x75AEAD: at 12 the result, 1 or 0; for Enchant the item at 8 and the HP that came out at 12.
+                action != (uint)ItemAction.Enchant && action != (uint)ItemAction.SocketEquipment &&
+                action != GemCompose && action != BlessItem) return null;
             bool display = action == (uint)ItemAction.DisplayGears;
             if (display && (BitConverter.ToUInt32(legacy, 4) == 0 || BitConverter.ToUInt32(legacy, 8) > 1)) return null;
             var frame = new byte[100];
@@ -164,18 +167,30 @@ namespace Albetros.Game.Packet
 
         // Requests built by the 5987 client: constructor 0x75A011, and 0x75A08F for the value at 24.
         // Tick 4, id 8, data1 12, 16-bit action 16, zero 18, data2 24: the legacy fields moved by the tick.
+        // The Forging window adds the chosen materials (0x759F8B, 0x75A1AE): their number at 24, the items from 88 on.
+        internal const uint GemCompose = 39, BlessItem = 40; // not in the original ItemAction list
         internal static bool TryDecodeNativeRequest(byte[] frame, out ItemPacket request)
         {
             request = new ItemPacket();
-            if (frame == null || frame.Length != 100 ||
-                BitConverter.ToUInt16(frame, 0) != 92 || BitConverter.ToUInt16(frame, 2) != 1009 ||
+            if (frame == null || frame.Length < 100 || (frame.Length & 3) != 0 ||
+                BitConverter.ToUInt16(frame, 0) != frame.Length - 8 || BitConverter.ToUInt16(frame, 2) != 1009 ||
                 BitConverter.ToUInt16(frame, 18) != 0) return false;
+            int extra = (frame.Length - 100) / 4; ushort action = BitConverter.ToUInt16(frame, 16);
+            if (extra != 0 && (extra > 40 || BitConverter.ToUInt32(frame, 24) != extra ||
+                action != (ushort)ItemAction.SocketEquipment && action != BlessItem)) return false;
             request.Timestamp = BitConverter.ToUInt32(frame, 4);
             request.Id = BitConverter.ToUInt32(frame, 8);
             request.Data1 = BitConverter.ToUInt32(frame, 12);
             request.Action = (ItemAction)BitConverter.ToUInt16(frame, 16);
             request.Data2 = BitConverter.ToUInt32(frame, 24);
             return true;
+        }
+
+        internal static uint[] NativeMaterials(byte[] frame)
+        {
+            var items = new uint[(frame.Length - 100) / 4];
+            Buffer.BlockCopy(frame, 88, items, 0, 4 * items.Length);
+            return items;
         }
 
 

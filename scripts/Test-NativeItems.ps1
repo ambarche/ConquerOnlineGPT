@@ -182,7 +182,7 @@ function Item([uint32]$uid, [uint32]$type, [byte]$plus, [bool]$bound, [bool]$loc
 }
 $changeType = $game.GetType('Albetros.Game.Database+ItemAttributeChange', $true)
 function Repairable($i) {
-    $c = $changeType.GetConstructors($all)[0].Invoke([object[]]@($i.PSObject.BaseObject, $i.Plus, $i.Composition, $i.SocketProgress, $null, $null, $null, [uint16]20, $null))
+    $c = $changeType.GetConstructors($all)[0].Invoke([object[]]@($i.PSObject.BaseObject, $i.Plus, $i.Composition, $i.SocketProgress, $null, $null, $null, [uint16]20, $null, $null, $null))
     $changeType.GetMethod('Valid', $all).Invoke($c, [object[]]@($i.PSObject.BaseObject))
 }
 Check 'a bound and a locked item can be repaired' ((Repairable (Item 1 410003 0 $true $false $false)) -and (Repairable (Item 1 410003 0 $false $true $false)))
@@ -559,6 +559,46 @@ Check 'with Cyclone the player is not thrown back' ((Jumps-After 311 $true) -and
     $steps.Invoke($null, [object[]]@($true)) -le 100 -and $steps.Invoke($null, [object[]]@($false)) -eq 150)
 Check 'and not in the second after it' ($quick.Invoke($null, [object[]]@($false, $false, [uint32]9000, [uint32]8500)) -and -not $quick.Invoke($null, [object[]]@($false, $false, [uint32]9000, [uint32]7000)) -and
     -not $quick.Invoke($null, [object[]]@($false, $false, [uint32]500, [uint32]0)) -and $quick.Invoke($null, [object[]]@($true, $false, [uint32]9000, [uint32]0)) -and $quick.Invoke($null, [object[]]@($false, $true, [uint32]9000, [uint32]0)))
+
+# The Forging window (634) of the 5987 client: its materials behind the request, the plan for each tab and the reply.
+function Forge([uint32]$id, [uint16]$action, [uint32[]]$list, [int]$said = -1) {
+    [byte[]]$f = New-Object byte[] (100 + 4 * $list.Count); (Frame $id 0 $action $(if ($said -ge 0) { $said } else { $list.Count })).CopyTo($f, 0)
+    [BitConverter]::GetBytes([uint16](92 + 4 * $list.Count)).CopyTo($f, 0); for ($n = 0; $n -lt $list.Count; $n++) { [BitConverter]::GetBytes($list[$n]).CopyTo($f, 88 + 4 * $n) }
+    , $f
+}
+$listed = $packet.GetMethod('NativeMaterials', $all)
+$r = Decode (Forge 7001 43 @(8001, 8002, 8003))
+Check 'a socket request brings its materials' ($r -and $r.Id -eq 7001 -and [int]$r.Action -eq 43 -and (($listed.Invoke($null, [object[]]@(, (Forge 7001 43 @(8001, 8002, 8003))))) -join ',') -eq '8001,8002,8003' -and
+    @($listed.Invoke($null, [object[]]@(, (Frame 7001 0 43)))).Count -eq 0 -and (Decode (Forge 7001 40 @(8001))))
+Check 'a wrong number of materials or another action is refused' (-not (Decode (Forge 7001 43 @(8001, 8002) 3)) -and -not (Decode (Forge 7001 4 @(8001))) -and -not (Decode (Forge 7001 43 @(1..41))))
+function Gear([uint32]$type, [byte]$one = 0, [byte]$two = 0, [byte]$bless = 0) {
+    $i = Item 1 $type 0 $false $false $false
+    foreach ($pair in @('Gem1', $one), @('Gem2', $two), @('Bless', $bless)) { $m = $itemType.GetMember($pair[0], $all)[0]; if ($m -is [Reflection.PropertyInfo]) { $m.SetValue($i, $pair[1], $null) } else { $m.SetValue($i, $pair[1]) } }
+    $i.PSObject.BaseObject
+}
+$planSocket = $rules.GetMethod('TryPlanNativeSocket', $all); $planBless = $rules.GetMethod('TryPlanNativeBless', $all); $range = $rules.GetMethod('TryNativeEnchantRange', $all)
+function Socket($gear, [bool]$tough = $false) { $a = [object[]]@($gear, $tough, [uint32]0, 0); if ($planSocket.Invoke($null, $a)) { "$($a[3])x$($a[2])" } else { 'no' } }
+Check 'sockets cost what the window shows' ((Socket (Gear 410339)) -eq '1x1088000' -and (Socket (Gear 410339 255)) -eq '5x1088000' -and (Socket (Gear 613339)) -eq '1x1088000' -and (Socket (Gear 130089)) -eq '12x1088000' -and
+    (Socket (Gear 900109)) -eq '12x1088000' -and (Socket (Gear 130089 13)) -eq '7x1200006' -and (Socket (Gear 130089 13) $true) -eq '1x1200005' -and (Socket (Gear 410339 13 13)) -eq 'no' -and (Socket (Gear 1050000)) -eq 'no' -and (Socket (Gear 181315)) -eq 'no')
+function Bless-Plan($gear) { $a = [object[]]@($gear, [byte]0, 0); if ($planBless.Invoke($null, $a)) { "$($a[1]):$($a[2])" } else { 'no' } }
+Check 'bless goes 1, 3, 5, 7' (((0, 1, 3, 5, 7 | ForEach-Object { Bless-Plan (Gear 410339 0 0 $_) }) -join ' ') -eq '1:5 3:1 5:3 7:5 no' -and (Bless-Plan (Gear 181315)) -eq 'no')
+function Hp([uint32]$gem) { $a = [object[]]@($gem, 0, 0); if ($range.Invoke($null, $a)) { "$($a[1])-$($a[2])" } else { 'no' } }
+Check 'each gem gives its own HP' (((700001, 700031, 700002, 700012, 700023, 700043, 700013, 700073, 700102, 700004, 730001 | ForEach-Object { Hp $_ }) -join ' ') -eq '1-59 1-59 60-109 100-159 90-149 70-119 200-255 170-229 no no no')
+$changes = $changeType.GetConstructors($all)[0]; $valid = $changeType.GetMethod('Valid', $all)
+function Change($i, $plus, $bless, $enchant) { [bool]$valid.Invoke($changes.Invoke([object[]]@($i, [byte]$plus, $i.Composition, $i.SocketProgress, $null, $null, $null, $null, $null, $bless, $enchant)), [object[]]@($i)) }
+$sword = (Item 1 410339 12 $false $false $false).PSObject.BaseObject
+Check 'bless and HP only go up, and a +12 item stays as it is' ((Change $sword 12 ([byte]1) $null) -and (Change $sword 12 $null ([byte]200)) -and -not (Change $sword 12 ([byte]8) $null) -and -not (Change $sword 12 $null $null) -and -not (Change $sword 13 $null $null) -and
+    -not (Change (Gear 410339 0 0 5) 0 ([byte]3) $null))
+foreach ($kind in 28, 39, 40, 43) {
+    [byte[]]$reply = New-Object byte[] 92; [BitConverter]::GetBytes([uint16]84).CopyTo($reply, 0); [BitConverter]::GetBytes([uint16]1009).CopyTo($reply, 2)
+    [BitConverter]::GetBytes([uint32]77).CopyTo($reply, 4); [BitConverter]::GetBytes([uint32]1).CopyTo($reply, 8); [BitConverter]::GetBytes([uint32]$kind).CopyTo($reply, 12)
+    [byte[]]$sent = $boothReply.Invoke($null, [object[]]@($reply, [uint32]5)); Check "forging reply $kind" ($sent.Length -eq 100 -and [BitConverter]::ToUInt32($sent, 8) -eq 77 -and [BitConverter]::ToUInt32($sent, 12) -eq 1 -and [BitConverter]::ToUInt16($sent, 16) -eq $kind)
+}
+$tab = $rules.GetMethod('NativeForgingTab', $all)
+Check 'the old window numbers lead to a tab, the warehouse does not' (-not @(1, 7, 33, 105, 422, 425, 426, 455 | Where-Object { -not $tab.Invoke($null, [object[]]@([uint32]$_)) }) -and -not $tab.Invoke($null, [object[]]@([uint32]4)))
+$smith = $game.GetType('Albetros.Game.Packet.SpawnNpc', $true).GetMethod('EncodeNative', $all)
+function Npc-Type([byte]$type) { [byte[]]$n = New-Object byte[] 33; [BitConverter]::GetBytes([uint16]25).CopyTo($n, 0); [BitConverter]::GetBytes([uint16]2030).CopyTo($n, 2); [BitConverter]::GetBytes([uint32]35).CopyTo($n, 4); $n[18] = $type; ([byte[]]$smith.Invoke($null, [object[]]@(, $n)))[22] }
+Check 'the gem smith can be clicked' ((Npc-Type 7) -eq 2 -and (Npc-Type 6) -eq 2 -and (Npc-Type 2) -eq 2 -and (Npc-Type 1) -eq 1 -and (Npc-Type 14) -eq 14)
 
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

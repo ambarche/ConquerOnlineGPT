@@ -1335,7 +1335,7 @@ namespace Albetros.Game
         // Serializes the migrated native inventory writers with session save.
         // Other legacy mutation owners must still be migrated before new wire admission.
         private bool CommitNativeInventoryWrites(Func<Database.InventoryWrite[]> plan, Func<Database.CurrencyWrite> currencyPlan = null,
-            Database.GroundEscrow ground = null, Database.PaidNpcService destination = null)
+            Database.GroundEscrow ground = null, Database.PaidNpcService destination = null, Action announce = null)
         {
             lock (persistenceGate)
             {
@@ -1438,6 +1438,8 @@ namespace Albetros.Game
                                     w.Item.ItemtypeData = itemTypes[w.Item.UniqueID];
                                     w.Item.Gem1 = w.Attributes.Gem1;
                                     w.Item.Gem2 = w.Attributes.Gem2;
+                                    w.Item.Bless = w.Attributes.Bless;
+                                    w.Item.Enchant = w.Attributes.Enchant;
                                     w.Item.CurrentDura = w.Attributes.Dura;
                                     w.Item.MaximumDura = w.Attributes.MaxDura;
                                     DbItemAddition addition;
@@ -1474,6 +1476,7 @@ namespace Albetros.Game
                     if (currency.OldMoney != currency.Money) Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, currency.Money));
                     if (currency.OldCp != currency.Cp) Send(Packet.UpdatePacket.Create(UID, UpdateType.CP, currency.Cp));
                 }
+                if (announce != null) announce(); // before the item itself: the client compares with what it still shows
                 foreach (var w in writes)
                 {
                     if (!w.Next.HasValue)
@@ -1657,19 +1660,19 @@ namespace Albetros.Game
         // Candidate domain writer only. Native2036 wire admission remains disabled.
         internal bool TryNativeComposition(uint mainUid, uint minorUid, byte mode)
         {
-            return CommitNativeInventoryWrites(() =>
+            return RunNativeForge(mainUid, () => CommitNativeInventoryWrites(() =>
             {
-                Structures.ItemInfo main, minor;
-                if (!Alive || mainUid == minorUid || !Inventory.TryGetValue(mainUid, out main) ||
+                Structures.ItemInfo main = NativeForgeItem(mainUid), minor;
+                if (!Alive || mainUid == minorUid || main == null ||
                     !Inventory.TryGetValue(minorUid, out minor)) return null;
                 Database.ItemAttributeChange change;
                 if (!global::Albetros.Game.Handler.TryPlanNativeComposition(main, minor, mode, out change)) return null;
                 return new[] {
-                    new Database.InventoryWrite(main, main.Amount, main.Amount, false, change),
+                    AttributeWrite(main, change),
                     new Database.InventoryWrite(minor, minor.Amount,
                         minor.Amount > 1 ? (ushort?)(minor.Amount - 1) : null)
                 };
-            });
+            }));
         }
 
         private static bool NativeAttributeEligible(Structures.ItemInfo item)
@@ -1685,7 +1688,69 @@ namespace Albetros.Game
 
         private static Database.InventoryWrite AttributeWrite(Structures.ItemInfo item, Database.ItemAttributeChange change)
         {
-            return new Database.InventoryWrite(item, item.Amount, item.Amount, false, change);
+            return new Database.InventoryWrite(item, item.Amount, item.Amount, false, change, item.Location);
+        }
+
+        // The Forging window offers what is in the bag and what is worn.
+        internal Structures.ItemInfo NativeForgeItem(uint uid)
+        {
+            Structures.ItemInfo item;
+            if (!Inventory.TryGetValue(uid, out item) && ((item = Equipment.GetItemByUID(uid)) == null ||
+                !Database.IsItemEquipmentPosition(item.Location) || object.ReferenceEquals(item, _disguiseGarment))) return null;
+            return item != null && item.ItemtypeData.HasValue && !item.Suspicious ? item : null;
+        }
+
+        // A worn item needs the same exclusive boundary as the upgrades at an NPC.
+        private bool RunNativeForge(uint uid, Func<bool> action)
+        {
+            if (Inventory.ContainsKey(uid)) return action();
+            if (NativeForgeItem(uid) == null || Trade != null || (Shop != null && Shop.Vending)) return false;
+            bool done = false;
+            if (Kernel.ExclusiveItemWorldBoundaryHeld) return action();
+            return Kernel.TryRunExclusiveItemMutation(() => done = action()) && done;
+        }
+
+        // 15 equal gems and silver for one of the next quality.
+        internal bool TryNativeComposeGems(uint gem, uint price)
+        {
+            Database.CurrencyWrite currency = null;
+            return CommitNativeInventoryWrites(() =>
+            {
+                var writes = new List<Database.InventoryWrite>();
+                if (!Alive || !nativeCurrencyLoaded || _money < price || !AppendNativeMaterials(writes, gem, 15, 0) ||
+                    !AppendNativeNpcReward(writes, gem + 1)) return null;
+                currency = new Database.CurrencyWrite(_money, _cp, _money - price, _cp);
+                return writes.ToArray();
+            }, () => currency);
+        }
+
+        internal bool TryNativeBless(uint uid)
+        {
+            return RunNativeForge(uid, () => CommitNativeInventoryWrites(() =>
+            {
+                var item = NativeForgeItem(uid); byte next; int gems;
+                var writes = new List<Database.InventoryWrite>();
+                if (!Alive || !global::Albetros.Game.Handler.TryPlanNativeBless(item, out next, out gems) ||
+                    !AppendNativeMaterials(writes, global::Albetros.Game.Handler.SuperTortoise, gems, uid)) return null;
+                writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress, bless: next)));
+                return writes.ToArray();
+            }));
+        }
+
+        // The gem is always used up; the item keeps the better of the old and the new HP.
+        internal bool TryNativeEnchant(uint uid, uint gemUid, int hp)
+        {
+            return RunNativeForge(uid, () => CommitNativeInventoryWrites(() =>
+            {
+                var item = NativeForgeItem(uid); Structures.ItemInfo gem; int least, most;
+                if (!Alive || item == null || uid == gemUid || !global::Albetros.Game.Handler.IsNativeForgeGear(item.StaticID) || item.Enchant == 255 ||
+                    !Inventory.TryGetValue(gemUid, out gem) || !NativeMaterialEligible(gem) ||
+                    !global::Albetros.Game.Handler.TryNativeEnchantRange(gem.StaticID, out least, out most) || hp < least || hp > most) return null;
+                var writes = new List<Database.InventoryWrite> { new Database.InventoryWrite(gem, gem.Amount, gem.Amount > 1 ? (ushort?)(gem.Amount - 1) : null) };
+                if (hp > item.Enchant)
+                    writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress, enchant: (byte)hp)));
+                return writes.ToArray();
+            }, announce: () => Send(new ItemPacket { Action = ItemAction.Enchant, Id = uid, Data1 = (uint)hp })));
         }
 
         private bool AppendNativeMaterials(List<Database.InventoryWrite> writes, uint type, int count, uint exclude)
@@ -2073,11 +2138,10 @@ namespace Albetros.Game
         // Domain candidates: no native packet decoder/route is enabled here.
         internal bool TryNativeSocketGem(uint uid, uint gemUid, byte socket, bool remove)
         {
-            return CommitNativeInventoryWrites(() =>
+            return RunNativeForge(uid, () => CommitNativeInventoryWrites(() =>
             {
-                Structures.ItemInfo item, gem;
-                if (!Alive || (socket != 1 && socket != 2) ||
-                    !Inventory.TryGetValue(uid, out item) || !NativeAttributeEligible(item) ||
+                Structures.ItemInfo item = NativeForgeItem(uid), gem;
+                if (!Alive || (socket != 1 && socket != 2) || item == null ||
                     Calculations.Items.ItemPosition(item.StaticID) == 0) return null;
                 byte old = socket == 1 ? item.Gem1 : item.Gem2;
                 byte next = 255;
@@ -2099,33 +2163,38 @@ namespace Albetros.Game
                     item.Composition, item.SocketProgress, gem1: socket == 1 ? next : item.Gem1,
                     gem2: socket == 2 ? next : item.Gem2)));
                 return writes.ToArray();
-            });
+            }));
         }
 
-        internal bool TryNativeOpenSocket(uint uid)
+        // opened stays false when a ToughDrill broke: about one of nine succeeds, any other leaves a StarDrill.
+        internal bool TryNativeOpenSocket(uint uid, bool toughDrill, out bool opened)
         {
-            return CommitNativeInventoryWrites(() =>
+            bool success = false;
+            bool saved = RunNativeForge(uid, () => CommitNativeInventoryWrites(() =>
             {
-                Structures.ItemInfo item;
-                if (!Alive || !Inventory.TryGetValue(uid, out item) || !NativeAttributeEligible(item) ||
-                    item.StaticID < 410003 || item.StaticID > 610439 || item.Gem2 != 0) return null;
+                var item = NativeForgeItem(uid); uint material; int count;
+                if (!Alive || !global::Albetros.Game.Handler.TryPlanNativeSocket(item, toughDrill, out material, out count)) return null;
                 bool first = item.Gem1 == 0;
                 var writes = new List<Database.InventoryWrite>();
-                if (!AppendNativeMaterials(writes, 1088000, first ? 1 : 5, uid)) return null;
+                if (!AppendNativeMaterials(writes, material, count, uid)) return null;
+                success = material != global::Albetros.Game.Handler.ToughDrill || Kernel.RandomNext(100) <= 10;
+                if (!success) return AppendNativeNpcReward(writes, global::Albetros.Game.Handler.StarDrill) ? writes.ToArray() : null;
                 writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus,
                     item.Composition, item.SocketProgress, gem1: first ? (byte)255 : item.Gem1,
                     gem2: first ? (byte)0 : (byte)255)));
                 return writes.ToArray();
-            });
+            }));
+            opened = saved && success;
+            return saved;
         }
 
         internal bool TryNativeUpgrade(uint uid, uint materialUid, bool quality)
         {
-            return CommitNativeInventoryWrites(() =>
+            return RunNativeForge(uid, () => CommitNativeInventoryWrites(() =>
             {
-                Structures.ItemInfo item, material;
-                if (!Alive || uid == materialUid || !Inventory.TryGetValue(uid, out item) ||
-                    !Inventory.TryGetValue(materialUid, out material) || !NativeAttributeEligible(item) ||
+                Structures.ItemInfo item = NativeForgeItem(uid), material;
+                if (!Alive || uid == materialUid || item == null ||
+                    !Inventory.TryGetValue(materialUid, out material) ||
                     !NativeMaterialEligible(material) || item.CurrentDura == 0 ||
                     Calculations.Items.ItemPosition(item.StaticID) == 0) return null;
                 if (quality ? material.StaticID != 1088000 :
@@ -2149,6 +2218,9 @@ namespace Albetros.Game
                     Calculations.Items.ItemPosition(next) != Calculations.Items.ItemPosition(item.StaticID) ||
                     (quality && Calculations.Items.LevelOfItem(next) != Calculations.Items.LevelOfItem(item.StaticID)) ||
                     (!quality && newType.Requirements.Level > 120)) return null;
+                // What is worn must stay wearable, as at the NPCs.
+                if (item.Location != 0 && !quality && (newType.Requirements.Level > Level ||
+                    !Calculations.Items.CanEquip(this, new Structures.ItemInfo { StaticID = next, ItemtypeData = newType }))) return null;
                 bool success = Calculations.Damage.PercentSuccess(quality ? Calculations.Items.QualityChance(item.StaticID) :
                     Calculations.Items.Chance(item.StaticID));
                 byte g1 = item.Gem1, g2 = item.Gem2;
@@ -2165,7 +2237,7 @@ namespace Albetros.Game
                     maxDura: success && !quality ? newType.AmountLimit : item.MaximumDura);
                 return new[] { AttributeWrite(item, change), new Database.InventoryWrite(material, material.Amount,
                     material.Amount > 1 ? (ushort?)(material.Amount - 1) : null) };
-            });
+            }));
         }
 
         internal bool TryNativeRepair(uint uid)

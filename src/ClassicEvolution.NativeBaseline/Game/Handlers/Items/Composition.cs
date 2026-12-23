@@ -14,7 +14,7 @@ namespace Albetros.Game
         {
             change = null;
             if (main == null || minor == null || main.UniqueID == minor.UniqueID ||
-                main.Location != 0 || minor.Location != 0 || !main.ItemtypeData.HasValue || !minor.ItemtypeData.HasValue ||
+                (main.Location != 0 && !Database.IsItemEquipmentPosition(main.Location)) || minor.Location != 0 || !main.ItemtypeData.HasValue || !minor.ItemtypeData.HasValue ||
                 main.Suspicious || minor.Free || minor.Locked || minor.Suspicious ||
                 main.Plus >= 9 || minor.Plus == 0 || minor.Plus > 9) return false;
             bool stone = minor.StaticID >= 730001 && minor.StaticID <= 730009 &&
@@ -49,6 +49,54 @@ namespace Albetros.Game
             }
             change = new Database.ItemAttributeChange(main, plus, (uint)progress, socket);
             return change.Valid(main);
+        }
+
+        // Forging window of the 5987 client. The numbers of its own checks (0x47D74B: 12 DragonBalls, 1 ToughDrill, 7 StarDrills)
+        // and the rules of the Canyon server for the same actions (MsgItem.cs: 15 gems, Tortoise gems for bless, HP of a gem).
+        internal const uint DragonBall = 1088000, ToughDrill = 1200005, StarDrill = 1200006, SuperTortoise = 700073;
+        internal static bool IsNativeForgeGear(uint type)
+        {
+            var place = Calculations.Items.ItemPosition(type);
+            return !Calculations.Items.IsArrow(type) && (place == Core.Enum.ItemLocation.Head || place == Core.Enum.ItemLocation.Necklace ||
+                place == Core.Enum.ItemLocation.Armor || place == Core.Enum.ItemLocation.WeaponR || place == Core.Enum.ItemLocation.WeaponL ||
+                place == Core.Enum.ItemLocation.Ring || place == Core.Enum.ItemLocation.Boots);
+        }
+        internal static bool TryPlanNativeSocket(Structures.ItemInfo item, bool toughDrill, out uint material, out int count)
+        {
+            material = 0; count = 0;
+            if (item == null || !IsNativeForgeGear(item.StaticID) || item.Gem2 != 0) return false;
+            bool weapon = Calculations.Items.ItemPosition(item.StaticID) == Core.Enum.ItemLocation.WeaponR, second = item.Gem1 != 0;
+            material = weapon || !second ? DragonBall : toughDrill ? ToughDrill : StarDrill;
+            count = weapon ? (second ? 5 : 1) : !second ? 12 : toughDrill ? 1 : 7;
+            return true;
+        }
+        internal static bool TryPlanNativeBless(Structures.ItemInfo item, out byte next, out int gems)
+        {
+            next = 0; gems = 0;
+            if (item == null || !IsNativeForgeGear(item.StaticID) || item.Bless >= 7) return false;
+            next = (byte)(item.Bless < 1 ? 1 : item.Bless < 3 ? 3 : item.Bless < 5 ? 5 : 7);
+            gems = next == 1 ? 5 : next == 3 ? 1 : next == 5 ? 3 : 5;
+            return true;
+        }
+        internal static bool TryPlanNativeGems(uint gem, out uint price)
+        {
+            price = 0;
+            if (gem < 700001 || gem > 700999 || gem % 10 < 1 || gem % 10 > 2 ||
+                !Kernel.Itemtypes.ContainsKey(gem) || !Kernel.Itemtypes.ContainsKey(gem + 1)) return false;
+            price = gem % 10 == 1 ? 10000u : gem / 10 == 70007 ? 1000000u : 800000u;
+            return true;
+        }
+        internal static bool TryNativeEnchantRange(uint gem, out int least, out int most)
+        {
+            least = most = 0;
+            if (gem < 700001 || gem > 700073 || gem % 10 < 1 || gem % 10 > 3) return false;
+            if (gem % 10 == 1) { least = 1; most = 59; return true; }
+            // Phoenix, Dragon, Fury, Rainbow, Kylin, Violet, Moon, Tortoise: refined, then super.
+            int[] low = { 60, 100, 40, 80, 40, 60, 60, 40, 170, 200, 90, 170, 70, 140, 140, 170 };
+            int[] high = { 109, 159, 89, 129, 89, 109, 109, 89, 229, 255, 149, 229, 119, 199, 199, 229 };
+            int i = (int)(gem / 10 % 10) + (gem % 10 == 3 ? 8 : 0);
+            least = low[i]; most = high[i];
+            return true;
         }
 
         // 5987 builders 0x76DD7D and 0x76DE0B: mode 4, count 5, main item 8, then the items that are used up.
