@@ -120,12 +120,12 @@ namespace Albetros.Game
             new[]{"/help", ""}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
             new[]{"/set", "Money 0-999999999 or /set CP 0-2147483647"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 65, 135, 145"},
             new[]{"/str", "0-275"}, new[]{"/agi", "0-275"}, new[]{"/vit", "0-275"}, new[]{"/spi", "0-275"}, new[]{"/stat", "0-275"},
-            new[]{"/skill", "SkillID level"}, new[]{"/prof", "WeaponType 0-20"}, new[]{"/heal", ""}, new[]{"/revive", ""}, new[]{"/xp", ""},
+            new[]{"/skill", "SkillID level"}, new[]{"/prof", "WeaponType 0-20 or /prof all 20"}, new[]{"/heal", ""}, new[]{"/revive", ""}, new[]{"/xp", ""},
             new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""} };
 
         internal static readonly string[] NativeHelp = {
             "Places:  /map X Y MapID  and  /locate.   Life:  /heal  and  /revive.   ",
-            "Character:  /level 1-140,  /job number,  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20,  /xp.   ",
+            "Character:  /level 1-140,  /job number,  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
             "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /set Money amount,  /set CP amount,  ",
             "/clearinventory (deletes everything in the bag).   /permission shows your rank." };
 
@@ -164,7 +164,7 @@ namespace Albetros.Game
                 case "/str": case "/agi": case "/vit": case "/spi": case "/stat":
                     good = data.Length == 2 && NativeNumber(data[1], 0, 275, out value); break;
                 case "/skill": good = data.Length == 3 && NativeNumber(data[1], 1, ushort.MaxValue, out value) && NativeNumber(data[2], 0, byte.MaxValue, out second); break;
-                case "/prof": good = data.Length == 3 && NativeNumber(data[1], 1, ushort.MaxValue, out value) && NativeNumber(data[2], 0, 20, out second); break;
+                case "/prof": good = data.Length == 3 && (String.Equals(data[1], "all", StringComparison.OrdinalIgnoreCase) || NativeNumber(data[1], 1, ushort.MaxValue, out value)) && NativeNumber(data[2], 0, 20, out second); break;
                 case "/finditem": good = data.Length == 2 && data[1].Length >= 3; break;
                 case "/itemid":
                     good = data.Length >= 2 && data.Length <= 7 && NativeNumber(data[1], 1, uint.MaxValue, out value);
@@ -244,7 +244,17 @@ namespace Albetros.Game
                 case "/itemid": return Command_ItemID(user, data);
                 case "/set": return Command_Set(user, data); // the Money and CP properties commit before publication
                 case "/level": return SetNativeLevel(user, byte.Parse(data[1]));
-                case "/job": return Set_Job(user, data);
+                case "/job":
+                    // The original changes only the class; the stats of the old one stay, so a Taoist had no mana.
+                    // Points that were put into the old stats come back as free points.
+                    var before = ClassStats(user.ProfessionSort, user.Level);
+                    int spent = before == null ? 0 : Math.Max(0, user.Strength + user.Agility + user.Vitality + user.Spirit - before.Sum(v => v));
+                    if (!Set_Job(user, data)) return false;
+                    var stats = ClassStats(user.ProfessionSort, user.Level);
+                    if (stats == null) return false;
+                    user.SetCharacterAttributes(stats[0], stats[2], stats[1], stats[3], (ushort)Math.Min(ushort.MaxValue, user.StatPoint + spent));
+                    user.Health = user.MaxHealth; user.Mana = user.MaxMana;
+                    return true;
                 case "/str": return Set_Str(user, data);
                 case "/agi": return Set_Agi(user, data);
                 case "/vit": return Set_Vit(user, data);
@@ -255,9 +265,23 @@ namespace Albetros.Game
                 case "/revive": return user.TryNativeCommandRevive();
                 // Through the transaction of trainers and books, which never lowers a level.
                 case "/skill":
+                    ushort skill = ushort.Parse(data[1]);
+                    if (!SpellTable.SpellInformations.ContainsKey(skill)) { user.SendSystemMsg("There is no skill with the number {0}.", skill); return false; }
+                    if (!SpellTable.SpellInformations[skill].ContainsKey(byte.Parse(data[2])))
+                    { user.SendSystemMsg("Skill {0} has the levels 0 to {1}.", skill, SpellTable.SpellInformations[skill].Count - 1); return false; }
+                    if (user.Skills.TryGetValue(skill, out known) && known.Level > byte.Parse(data[2]))
+                    { user.SendSystemMsg("You already have skill {0} on level {1}.", skill, known.Level); return false; }
                     user.AddSkill(ushort.Parse(data[1]), ushort.Parse(data[2]), 0);
                     return user.Skills.TryGetValue(ushort.Parse(data[1]), out known) && known.Level == ushort.Parse(data[2]);
                 case "/prof":
+                    if (String.Equals(data[1], "all", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Every kind of weapon that asks for skill before it can be worn.
+                        ushort wanted = ushort.Parse(data[2]);
+                        foreach (var kind in Kernel.Itemtypes.Values.Where(i => i.Requirements.WeaponSkill > 0).Select(i => (ushort)Calculations.Items.TypeOfItem(i.Id)).Distinct().ToArray())
+                            user.AddProf(kind, wanted, 0);
+                        return true;
+                    }
                     user.AddProf(ushort.Parse(data[1]), ushort.Parse(data[2]), 0);
                     return user.Profs.TryGetValue(ushort.Parse(data[1]), out known) && known.Level == ushort.Parse(data[2]);
                 case "/clearinventory":
@@ -265,6 +289,24 @@ namespace Albetros.Game
                     return user.Inventory.Count == 0;
             }
             return false;
+        }
+
+        // Strength, vitality, agility and spirit from the original tables, which end at level 120.
+        internal static ushort[] ClassStats(ProfessionSort sort, byte level)
+        {
+            byte row = Math.Max((byte)1, Math.Min(level, (byte)120)); Dictionary<byte, string> table; string text;
+            switch (sort)
+            {
+                case ProfessionSort.Archer: table = Calculations.Experience.ArcherStats; break;
+                case ProfessionSort.InternTaoist: case ProfessionSort.WaterTaoist: case ProfessionSort.FireTaoist: table = Calculations.Experience.TaoistStats; break;
+                case ProfessionSort.Warrior: table = Calculations.Experience.WarriorStats; break;
+                case ProfessionSort.Trojan: table = Calculations.Experience.TrojanStats; break;
+                case ProfessionSort.Ninja: table = Calculations.Experience.NinjaStats; break;
+                case ProfessionSort.Monk: table = Calculations.Experience.MonkStats; break;
+                default: return null;
+            }
+            if (!table.TryGetValue(row, out text)) return null;
+            return text.Split(',').Select(s => ushort.Parse(s)).ToArray();
         }
 
         // The original sets the level below and then calls LevelUp, which takes the stats of a level up to 120 from the
@@ -301,6 +343,13 @@ namespace Albetros.Game
             return String.Join("|", user.Money, user.CP, user.WarehouseMoney,
                 String.Join(",", user.Inventory.Values.OrderBy(i => i.UniqueID).Select(one)),
                 String.Join(",", worn.Select(slot => one(user.Equipment.GetItemBySlot(slot)))));
+        }
+
+        // What an NPC can change besides items.
+        internal static string NpcState(Player user)
+        {
+            return String.Join("|", ItemState(user), user.Profession, user.Level, user.Reborn, user.StatPoint, user.VirtuePoints, user.Hair, user.Mesh, user.MapID, user.X, user.Y,
+                String.Join(",", user.Skills.Values.Select(s => s.ID + ":" + s.Level)), String.Join(",", user.Profs.Values.Select(s => s.ID + ":" + s.Level)));
         }
 
         // The owner plays, the log tells what worked and what did nothing: one line for each request, no chat text, no names.

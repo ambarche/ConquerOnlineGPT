@@ -578,7 +578,10 @@ namespace Albetros.Game
                     return;
                 }
                 if (!nativeNpcReady || !nativeNpcOptions.Contains(option)) return;
+                uint asked = nativeDialogNpc.UID; string before = Handler.NpcState(user);
                 DispatchNativeNpc(nativeDialogNpc, option, input);
+                Handler.PlayJournal.Write(user, "npc", "uid=" + asked + " option=" + option + (before == Handler.NpcState(user) ? " talked" : " CHANGED") + " job=" + user.Profession +
+                    " level=" + user.Level + " money=" + user.Money + " cp=" + user.CP + " bag=" + user.Inventory.Count + " skills=" + user.Skills.Count);
             }
         }
 

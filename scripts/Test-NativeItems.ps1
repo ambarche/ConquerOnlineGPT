@@ -443,8 +443,8 @@ Check 'every refusal has its reason' ($dead -match 'now' -and (Buy 2152153 1) -m
 # GM commands of the 5987 client.
 $classify = $rules.GetMethod('ClassifyNativeGmCommand', $all); $rank = $classify.GetParameters()[0].ParameterType
 function Ask-Gm([string]$line, [string]$as = 'GM', [bool]$talk = $true) { "$($classify.Invoke($null, [object[]]@([Enum]::Parse($rank, $as), [string[]]$line.Split(' '), $talk)))" }
-$good = '/help', '/map 300 278 1002', '/locate', '/set money 1000000', '/set CP 1000', '/level 1', '/LEVEL 140', '/job 15', '/job 145', '/str 275', '/stat 0', '/skill 1000 4', '/prof 410 20', '/heal', '/revive', '/xp', '/finditem dragon', '/itemid 410009', '/itemid 410009 12 7 255 13 13', '/clearinventory'
-$wrong = '/map 300 278', '/set gold 5', '/set money -1', '/level 0', '/level 141', '/level', '/job 16', '/job 35', '/job 102', '/job 146', '/str 276', '/skill 1000', '/prof 410 21', '/heal 5', '/finditem ab', '/itemid', '/itemid 410009 13', '/itemid 410009 1 2', '/itemid 410009 1 9', '/itemid x'
+$good = '/help', '/map 300 278 1002', '/locate', '/set money 1000000', '/set CP 1000', '/level 1', '/LEVEL 140', '/job 15', '/job 145', '/str 275', '/stat 0', '/skill 1000 4', '/prof 410 20', '/prof all 20', '/prof ALL 5', '/heal', '/revive', '/xp', '/finditem dragon', '/itemid 410009', '/itemid 410009 12 7 255 13 13', '/clearinventory'
+$wrong = '/map 300 278', '/set gold 5', '/set money -1', '/level 0', '/level 141', '/level', '/job 16', '/job 35', '/job 102', '/job 146', '/str 276', '/skill 1000', '/prof 410 21', '/prof all', '/prof all 21', '/prof every 20', '/heal 5', '/finditem ab', '/itemid', '/itemid 410009 13', '/itemid 410009 1 2', '/itemid 410009 1 9', '/itemid x'
 Check 'commands of a GM' (-not @($good | Where-Object { (Ask-Gm $_) -ne 'Allowed' }) -and -not @($wrong | Where-Object { (Ask-Gm $_) -ne 'Usage' }))
 Check 'commands of everybody else' (-not @($good | Where-Object { (Ask-Gm $_ 'PM') -ne 'Denied' }) -and (Ask-Gm '/permission' 'Player') -eq 'Permission' -and (Ask-Gm '/runpoker') -eq 'Unavailable' -and (Ask-Gm '/heal' 'GM' $false) -eq 'Unavailable')
 
@@ -454,9 +454,17 @@ $amount = $item.GetType().GetMember('Amount', $all)[0]; $bag2 = [Activator]::Cre
 [void]$bagType.GetMethod('Add', [type[]]@([uint32], $item.GetType())).Invoke($bag2, [object[]]@([uint32]7001, $item)); $a1 = $state.Invoke($null, [object[]]@(, $player)); $a2 = $state.Invoke($null, [object[]]@(, $player))
 $amount.SetValue($item, [uint16]9); $a3 = $state.Invoke($null, [object[]]@(, $player))
 Check 'a change of the bag is seen' ($a1 -eq $a2 -and $a1 -ne $a3)
+foreach ($called in '_skills', 'Profs') { $listField = Find-Field $playerType $called; if (-not $listField.GetValue($player)) { $listField.SetValue($player, [Activator]::CreateInstance($listField.FieldType)) } }
+$loc = Find-Field $playerType '_location'; if (-not $loc.GetValue($player)) { $loc.SetValue($player, [Activator]::CreateInstance($loc.FieldType, [object[]]@([int]10, [int]10))) }
+$npcState = $rules.GetMethod('NpcState', $all); $n1 = $npcState.Invoke($null, [object[]]@(, $player)); $n2 = $npcState.Invoke($null, [object[]]@(, $player)); $amount.SetValue($item, [uint16]8)
+Check 'the log sees what an NPC changed' ($n1 -and $n1 -eq $n2 -and $n1 -ne $npcState.Invoke($null, [object[]]@(, $player)))
 $hide = $game.GetType('Albetros.Game.Handler+PlayJournal', $true).GetMethod('WithoutText', $all); [byte[]]$note = 28, 0, 0x57, 4, 65, 66, 67, 0, 115, 101, 99, 114, 101, 116, 0, 200
 $numbers = $game.GetType('Albetros.Game.Handler+PlayJournal', $true).GetMethod('Numbers', $all)
 Check 'the log keeps the numbers of a command and nothing else' (($numbers.Invoke($null, [object[]]@(, [string[]]('/itemid', '601239', 'secret', '3', '-5', '1x'))) -eq ' 601239 3') -and ($numbers.Invoke($null, [object[]]@(, [string[]]@('/heal'))) -eq ''))
+$classStats = $rules.GetMethod('ClassStats', $all); $jobs = $classStats.GetParameters()[0].ParameterType
+function Stats-Of([string]$class, [int]$level) { $classStats.Invoke($null, [object[]]@([Enum]::Parse($jobs, $class), [byte]$level)) }
+$tables = $game.GetType('Albetros.Game.Calculations.Experience', $true); $tables.GetField('TaoistStats', $all).GetValue($null)[[byte]120] = '25,22,95,288'; $tables.GetField('NinjaStats', $all).GetValue($null)[[byte]120] = '170,48,215,0'
+Check 'a class has its own stats, above 120 those of 120' (((Stats-Of 'FireTaoist' 120) -join ',') -eq '25,22,95,288' -and ((Stats-Of 'WaterTaoist' 140) -join ',') -eq '25,22,95,288' -and ((Stats-Of 'Ninja' 130) -join ',') -eq '170,48,215,0' -and $null -eq (Stats-Of 'Monk' 7))
 Check 'text never gets into the log' (($hide.Invoke($null, [object[]]@(, $note))) -eq '1C 00 57 04 41 42 43 00 .. .. .. .. .. .. 00 C8')
 
 # Which item goes where: job as the class number, slot by its name.
