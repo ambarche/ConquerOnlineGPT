@@ -1048,14 +1048,14 @@ namespace Albetros.Game
                             if (role == null)
                                 break;
                             if (role.Equipment.Steed == null)
-                                break;
+                            { if (role.UsesNative5987Game) role.SendSystemMsg("Please equip a steed first."); break; }
                             if (role.ContainsFlag1(Effect1.Riding))
                             {
                                 role.RemoveFlag1(Effect1.Riding);
                                 break;
                             }
                             if (role.Stamina < 100)
-                                break;
+                            { if (role.UsesNative5987Game) role.SendSystemMsg("You need 100 stamina to mount, you have {0}.", role.Stamina); break; }
                             role.Stamina -= 100;
                             role.Vigor = role.MaxVigor;
                             if (role.MapID == 1039 && role.Equipment.Steed.Plus < 6)
@@ -2349,6 +2349,7 @@ namespace Albetros.Game
             catch { return false; }
         }
 
+        internal const PkMode PkRevenge = (PkMode)4, PkGuild = (PkMode)5; // as the 5987 client counts them
         public static bool ValidTarget(Entity attacker, Entity attacked)
         {
             try
@@ -2434,6 +2435,16 @@ namespace Albetros.Game
                             case PkMode.Peace:
                                 {
                                     return false;
+                                }
+                            // The original of 2011 knew four modes; the 5987 client also has Revenge and Guild.
+                            case PkRevenge:
+                                {
+                                    return main.Enemies.ContainsKey(minor.UID);
+                                }
+                            case PkGuild:
+                                {
+                                    var own = main.GuildId == 0 ? null : GuildManager.GetGuild(main.MasterGuildId);
+                                    return own != null && minor.GuildId != 0 && own.IsEnemied(minor.GuildId);
                                 }
                             case PkMode.Team:
                                 {

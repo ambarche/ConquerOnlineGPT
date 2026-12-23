@@ -700,5 +700,19 @@ Check 'the old class and skill levels are read again at login' ($read -and $a[1]
 $whole = $plan.GetMethod('ForRebirth', $all).Invoke($null, [object[]]@($trojan.PSObject.BaseObject))
 Check 'stone, character, skills and entry are one transaction' ((Pay-Ball $whole $null $false 721259) -eq 'Committed/True/DELETE FROM+UPDATE Characters+DELETE FROM+DELETE FROM+UPDATE skills+UPDATE skills+INSERT INTO+INSERT INTO')
 
+# Riding: steps of the horse (mode 9) and the price of a jump.
+$walk = $game.GetType('Albetros.Game.Packet.WalkPacket', $true)
+function Step([int]$direction, [int]$mode) {
+    [byte[]]$f = New-Object byte[] 32; $f[0] = 24; [BitConverter]::GetBytes([uint16]10005).CopyTo($f, 2); $f[4] = $direction; [BitConverter]::GetBytes([uint32]77).CopyTo($f, 8); $f[12] = $mode
+    $a = [object[]]@($f, [uint32]77, $null); if ($walk.GetMethod('TryDecodeNativeWalk', $all).Invoke($null, $a)) { "$($walk.GetField('Direction').GetValue($a[2]))" } else { 'no' } }
+Check 'steps on foot and on a horse are read' ((Step 11 0) -eq '3' -and (Step 255 1) -eq '7' -and (Step 71 9) -eq '23' -and (Step 24 9) -eq '0' -and (Step 3 2) -eq 'no' -and (Step 3 8) -eq 'no')
+$mx = $walk.GetField('MountX', $all).GetValue($null); $my = $walk.GetField('MountY', $all).GetValue($null); $way = @{}
+Check 'every step of a horse is two tiles and leads somewhere' ($mx.Count -eq 24 -and $my.Count -eq 24 -and -not @(0..23 | Where-Object { [Math]::Max([Math]::Abs([int]$mx[$_]), [Math]::Abs([int]$my[$_])) -ne 2 }) -and @(0..15 | ForEach-Object { "$($mx[$_]),$($my[$_])" } | Select-Object -Unique).Count -eq 16)
+$ridden = $handler.GetMethod('RideJumpCost', $all)
+function Rides([int]$toX, [int]$toY, [string[]]$walls) { $free = $handler.GetMethod('RidePassable', $all).GetParameters()[6].ParameterType; $script:walls = $walls
+    [bool]$handler.GetMethod('RidePassable', $all).Invoke($null, [object[]]@(100, 100, 50, 50, $toX, $toY, ({ param($a, $b) $script:walls -notcontains "$a,$b" } -as $free))) }
+Check 'a horse does not go through a wall of one tile' ((Rides 52 50 @()) -and -not (Rides 52 50 @('51,50')) -and -not (Rides 48 48 @('49,49')) -and (Rides 51 52 @('50,51')) -and (Rides 51 52 @('51,51')) -and -not (Rides 51 52 @('50,51', '51,51')))
+Check 'a jump on a horse costs vigour as in the original' ((@(@(10, 10, 14, 10), @(10, 10, 20, 10), @(10, 10, 26, 10) | ForEach-Object { $ridden.Invoke($null, [object[]]@([uint16]$_[0], [uint16]$_[1], [uint16]$_[2], [uint16]$_[3])) }) -join ' ') -eq '3 7 12')
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

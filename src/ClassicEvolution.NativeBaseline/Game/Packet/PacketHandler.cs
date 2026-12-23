@@ -236,6 +236,16 @@ namespace Albetros.Game
                 user.UID, user.MapID, user.X, user.Y, user.Health);
         }
 
+        // A double step passes one of the two tiles in between; for a straight or a diagonal step they are the same tile.
+        internal static bool RidePassable(int width, int height, int x, int y, int toX, int toY, Func<int, int, bool> check)
+        {
+            int halfX = (toX - x) / 2, halfY = (toY - y) / 2;
+            return IsWalkableSpawn(width, height, x + halfX, y + halfY, check) || IsWalkableSpawn(width, height, toX - halfX, toY - halfY, check);
+        }
+        // As in the original: half of the distance and a half more.
+        internal static ushort RideJumpCost(ushort x, ushort y, ushort toX, ushort toY)
+        { return (ushort)(1.5F * (Calculations.Movement.GetDistance(x, y, toX, toY) / 2)); }
+
         private void HandleNativeJump(byte[] packet)
         {
             DataPacket jump;
@@ -245,16 +255,19 @@ namespace Albetros.Game
             user.TraceNativeMovement("jump_received", jump.Data1Low, jump.Data1High);
             user.TraceNativeMovement("jump_origin", jump.Data3Low, jump.Data3High);
             uint now = Native.timeGetTime(); bool fast = FastNow(now);
-            if (user.ContainsFlag1(Effect1.Riding) ||
-                !NativeJumpAllowed(user.X, user.Y, jump.Data3Low, jump.Data3High, jump.Data1Low, jump.Data1High,
+            if (!NativeJumpAllowed(user.X, user.Y, jump.Data3Low, jump.Data3High, jump.Data1Low, jump.Data1High,
                     nativeJumpSeen, now, user.LastServerJump, jump.Timestamp, user.LastClientJump, JumpPause(fast)) ||
                 (user.LastWalk != 0 && unchecked(now - user.LastWalk) < StepPause(fast)))
             { CorrectNativePosition("jump_rejected_state", jump.Data1Low, jump.Data1High); return; }
+            ushort ride = user.ContainsFlag1(Effect1.Riding) ? RideJumpCost(user.X, user.Y, jump.Data1Low, jump.Data1High) : (ushort)0;
+            if (ride > user.Vigor)
+            { user.RemoveFlag1(Effect1.Riding); CorrectNativePosition("jump_out_of_vigor", jump.Data1Low, jump.Data1High); return; }
             DMapLoader.DMap map;
             if (!Kernel.DmapHandler.Maps.TryGetValue((int)user.MapID, out map) || map == null ||
                 !IsWalkableSpawn(map.Width, map.Height, jump.Data1Low, jump.Data1High, map.Check) ||
                 !user.TryTranslateNative(new Point(jump.Data1Low, jump.Data1High)))
             { CorrectNativePosition("jump_rejected_map", jump.Data1Low, jump.Data1High); return; }
+            if (ride != 0) { user.Vigor -= ride; user.Send(Packet.SteedVigor.Create(user.Vigor)); }
             SetNativeAway(false); nativeJumpSeen = true;
             user.LastJump = now; user.LastServerJump = now; user.LastClientJump = jump.Timestamp;
             if (user.StatusSet.ContainsKey(StatusType.ReviveProtection)) user.DetachStatus(StatusType.ReviveProtection);
@@ -3241,7 +3254,11 @@ namespace Albetros.Game
                                         !WalkPacket.TryDecodeNativeWalk(packet, user.UID, out receive)) { TraceNativeWalkShape(packet); CorrectNativePosition("walk_rejected_shape"); return; }
                                     if (!Player.NativeWalkModeAllowed(user.Alive, receive.Mode)) { CorrectNativePosition("walk_rejected_mode"); return; }
                                     uint stepTime = Native.timeGetTime();
-                                    if (unchecked(stepTime - user.LastWalk) < StepPause(FastNow(stepTime))) { CorrectNativePosition("walk_rejected_timing"); return; }
+                                    bool riding = user.ContainsFlag1(Effect1.Riding);
+                                    if (receive.Mode == MoveMode.Mount && !riding) { CorrectNativePosition("walk_rejected_no_horse"); return; }
+                                    if (riding && user.Vigor < (receive.Mode == MoveMode.Mount ? 2u : 1u))
+                                    { user.RemoveFlag1(Effect1.Riding); CorrectNativePosition("walk_out_of_vigor"); return; }
+                                    if (unchecked(stepTime - user.LastWalk) < StepPause(riding || FastNow(stepTime))) { CorrectNativePosition("walk_rejected_timing"); return; }
                                 }
                                 else receive = ptr;
                                 if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))
@@ -3263,7 +3280,7 @@ namespace Albetros.Game
                                             dir = (int)receive.Direction % 8;
                                             newX = user.X + Common.DeltaX[dir];
                                             newY = user.Y + Common.DeltaY[dir];
-                                            if (user.ContainsFlag1(Effect1.Riding))
+                                            if (!user.UsesNative5987Game && user.ContainsFlag1(Effect1.Riding))
                                             {
                                                 user.Vigor -= 1;
                                             }
@@ -3272,9 +3289,9 @@ namespace Albetros.Game
                                     case MoveMode.Mount:
                                         {
                                             dir = (int)receive.Direction % 24;
-                                            newX = user.X + Common.DeltaMountX[dir];
-                                            newY = user.Y + Common.DeltaMountY[dir];
-                                            if (user.ContainsFlag1(Effect1.Riding))
+                                            newX = user.X + (user.UsesNative5987Game ? WalkPacket.MountX[dir] : Common.DeltaMountX[dir]);
+                                            newY = user.Y + (user.UsesNative5987Game ? WalkPacket.MountY[dir] : Common.DeltaMountY[dir]);
+                                            if (!user.UsesNative5987Game && user.ContainsFlag1(Effect1.Riding))
                                             {
                                                 user.Vigor -= 2;
                                             }
@@ -3286,12 +3303,18 @@ namespace Albetros.Game
                                 {
                                     DMapLoader.DMap nativeMap;
                                     if (!Kernel.DmapHandler.Maps.TryGetValue((int)user.MapID, out nativeMap) ||
-                                        nativeMap == null || !IsWalkableSpawn(nativeMap.Width, nativeMap.Height, newX, newY, nativeMap.Check))
+                                        nativeMap == null || !IsWalkableSpawn(nativeMap.Width, nativeMap.Height, newX, newY, nativeMap.Check) ||
+                                        (receive.Mode == MoveMode.Mount && !RidePassable(nativeMap.Width, nativeMap.Height, user.X, user.Y, newX, newY, nativeMap.Check)))
                                     { CorrectNativePosition("walk_rejected_map", newX, newY); return; }
                                 }
                                 if (user.UsesNative5987Game ? user.TryTranslateNative(new Point(newX, newY)) : user.Map.Translate(user, new Point(newX, newY)))
                                 {
-                                    if (user.UsesNative5987Game) { user.LastWalk = Native.timeGetTime(); SetNativeAway(false); }
+                                    if (user.UsesNative5987Game) { user.LastWalk = Native.timeGetTime(); SetNativeAway(false); dir %= 8; }
+                                    if (user.UsesNative5987Game && user.ContainsFlag1(Effect1.Riding))
+                                    {
+                                        user.Vigor -= Math.Min(user.Vigor, receive.Mode == MoveMode.Mount ? 2u : 1u);
+                                        user.Send(Packet.SteedVigor.Create(user.Vigor));
+                                    }
                                     user.Direction = (byte)dir;
                                     user.SendToScreen(receive, true);
                                     if (user.UsesNative5987Game) user.TraceNativeMovement("walk_accepted", user.X, user.Y);

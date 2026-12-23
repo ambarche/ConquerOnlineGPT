@@ -31,11 +31,16 @@ namespace Albetros.Game.Packet
                 BitConverter.ToUInt16(frame, 0) != 24 ||
                 BitConverter.ToUInt16(frame, 2) != 10005 ||
                 BitConverter.ToUInt32(frame, 8) != uid ||
-                frame[12] > 1) return false;
-            // Pinned 5987 receiver 0x7B5A6B and 0x7B5B52 normalize unsigned direction modulo 8.
-            result = Create(uid, (uint)(frame[4] & 7), (MoveMode)frame[12]);
+                frame[12] > 1 && frame[12] != (byte)MoveMode.Mount) return false;
+            // Pinned 5987 receiver 0x7B5A6B and 0x7B5B52 normalize unsigned direction modulo 8, and modulo 24 on a horse
+            // (mode 9, 0x7B5B4C and 0x7B5B9A); the sender adds a random multiple (0x693C63, 0x693D73).
+            result = Create(uid, (uint)(frame[12] == (byte)MoveMode.Mount ? frame[4] % 24 : frame[4] & 7), (MoveMode)frame[12]);
             return true;
         }
+
+        // The 24 double steps of a horse in the 5987 client, 0x958D18 and 0x958CB8. From the eighth on they are not those of 2011.
+        internal static readonly sbyte[] MountX = { 0, -2, -2, -2, 0, 2, 2, 2, -1, -2, -2, -1, 1, 2, 2, 1, -1, -2, -2, -1, 1, 2, 2, 1 };
+        internal static readonly sbyte[] MountY = { 2, 2, 0, -2, -2, -2, 0, 2, 2, 1, -1, -2, -2, -1, 1, 2, 2, 1, -1, -2, -2, -1, 1, 2 };
 
         public static implicit operator WalkPacket(byte* ptr)
         {

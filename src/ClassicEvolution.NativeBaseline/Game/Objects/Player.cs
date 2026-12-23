@@ -807,6 +807,8 @@ namespace Albetros.Game
         public const int BaseReceiveBufferSize = 65535;
         public const int BaseSendBufferSize = 1025;
         public PkMode AttackMode = PkMode.Capture;
+        // Who killed this player since the login; Revenge mode is against them. The original database has no table for enemies.
+        internal readonly System.Collections.Concurrent.ConcurrentDictionary<uint, bool> Enemies = new System.Collections.Concurrent.ConcurrentDictionary<uint, bool>();
         private byte[] SendBuffer;    
         public bool Exchanging = true;
         public PlayerPermission Permission;      
@@ -3735,7 +3737,7 @@ namespace Albetros.Game
 
         internal static bool NativeWalkModeAllowed(bool alive, MoveMode mode)
         {
-            return mode == MoveMode.Walk || (alive && mode == MoveMode.Run);
+            return mode == MoveMode.Walk || (alive && (mode == MoveMode.Run || mode == MoveMode.Mount));
         }
 
         internal static bool NativeMovementStateAllowed(uint hp, bool dead, bool ghost, ushort transform)
@@ -4118,6 +4120,7 @@ namespace Albetros.Game
             RemoveFlag2(Effect2.Oblivion);
             AttackPacket = null;
             KilledAt = DateTime.Now;
+            if (killer is Player && killer.UID != UID) Enemies[killer.UID] = true;
             if (UsesNative5987Game && Handler != null) Handler.SetNativeAway(false);
             // AddFlag1 refuses further flags once Dead is set.
             if (UsesNative5987Game)
