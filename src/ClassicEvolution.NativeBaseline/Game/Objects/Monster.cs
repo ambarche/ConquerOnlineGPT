@@ -53,6 +53,13 @@ namespace Albetros.Game
                catch {}
            }
        }
+       // The kinds a boss can drop. The original picked the refinery with the length of the soul list (90 against 75),
+       // so a strong boss could end in an exception and lose the rest of its loot.
+       internal static uint[] BossDrops(uint first, uint last, int belowLevel)
+       {
+           return Kernel.Itemtypes.Values.Where(t => t.Id >= first && t.Id <= last && t.Requirements.Level < belowLevel).Select(t => t.Id).ToArray();
+       }
+       internal static uint AnyOf(uint[] kinds) { return kinds[Kernel.RandomNext(0, kinds.Length)]; }
        void DropItems(Entity killer)
        {
            if (killer is Player)
@@ -110,31 +117,31 @@ namespace Albetros.Game
                        }
                        else
                            role.GainExpBall(300, true);//half exp ball
-                       var posSouls = from I in Kernel.Itemtypes where I.Value.Requirements.Level < Level + 10 && I.Value.Id >= 800000 && I.Value.Id <= 800612 select I;
-                       if (posSouls.Count() > 0)
+                       var souls = BossDrops(800000, 800612, Level + 10);
+                       if (souls.Length > 0)
                        {
                            for (int i = 0; i < Calculations.Items.ProgressiveCount(3, 75); i++)
                            {
-                               var soulDrop = posSouls.ToArray()[Kernel.RandomNext(0, posSouls.Count())];
+                               uint soulDrop = AnyOf(souls);
                                Point dropLoc = Calculations.Movement.FindItemLoc(this);
                                if (Calculations.Movement.ItemCheck(Map, dropLoc))
                                {
-                                   GroundItem gi = new GroundItem(new Structures.ItemInfo(soulDrop.Value.Id), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, killer is Player ? killer.UID : 0);
+                                   GroundItem gi = new GroundItem(new Structures.ItemInfo(soulDrop), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, killer is Player ? killer.UID : 0);
                                    SendToScreen(Packet.GroundItem.Create(gi, 1), false);
                                }
                                else
                                    break;
                            }
                        }
-                       var posRefinery = from I in Kernel.Itemtypes where I.Value.Id >= 721350 && I.Value.Id <= 721499 select I;
-                       if(posRefinery.Count() > 0)
+                       var refineries = BossDrops(721350, 721499, int.MaxValue);
+                       if (refineries.Length > 0)
                            for (int i = 0; i < Calculations.Items.ProgressiveCount(3, 75); i++)
                            {
-                               var refineryDrop = posRefinery.ToArray()[Kernel.RandomNext(0, posSouls.Count())];
+                               uint refineryDrop = AnyOf(refineries);
                                Point dropLoc = Calculations.Movement.FindItemLoc(this);
                                if (Calculations.Movement.ItemCheck(Map, dropLoc))
                                {
-                                   GroundItem gi = new GroundItem(new Structures.ItemInfo(refineryDrop.Value.Id), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, killer is Player ? killer.UID : 0);
+                                   GroundItem gi = new GroundItem(new Structures.ItemInfo(refineryDrop), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, killer is Player ? killer.UID : 0);
                                    SendToScreen(Packet.GroundItem.Create(gi, 1), false);
                                }
                                else

@@ -1029,5 +1029,22 @@ Check "F62 every newer item can get plus ($($missing62 -join ' '))" ($kinds62.Co
 [string[]]$broken62 = '138000 9 0 0 0 22 0 15 0', '138000 9 0 0 0 -22 0 15 0 0', '138000 9 0 0 0 40000 0 15 0 0'
 $bad62 = $load62.Invoke($null, [object[]]@(, $broken62))
 Check 'F62 a broken row is counted and not used' ($bad62 -eq 3 -and (Plus62 138009 9) -eq 'none')
+# F11: what a boss drops, with as many souls (90, five of them for level 130) and refineries (75) as the database has.
+$monster11 = $game.GetType('Albetros.Game.Monster', $true); $drops11 = $monster11.GetMethod('BossDrops', $all); $any11 = $monster11.GetMethod('AnyOf', $all)
+$types11 = $kernel.GetField('Itemtypes', $all).GetValue($null); $types11.Clear()
+function Add-Type11([uint32]$id, [byte]$level) {
+    $t = [Activator]::CreateInstance($typeType); $need = $typeType.GetField('Requirements', $all); $r = $need.GetValue($t)
+    $r.GetType().GetField('Level', $all).SetValue($r, $level); $need.SetValue($t, $r); $typeType.GetField('Id', $all).SetValue($t, $id); $types11.Add($id, $t)
+}
+# Not $n: it is a [byte[]] variable since the player frame above, and a loop would turn each number into bytes.
+foreach ($row11 in 0..89) { Add-Type11 ([uint32](800000 + $row11)) $(if ($row11 -lt 5) { 130 } else { 120 }) }
+foreach ($row11 in 0..74) { Add-Type11 ([uint32](721350 + $row11)) 0 }
+Add-Type11 721349 0; Add-Type11 721500 0; Add-Type11 800613 0
+$souls11 = $drops11.Invoke($null, [object[]]@([uint32]800000, [uint32]800612, 131)); $fewer11 = $drops11.Invoke($null, [object[]]@([uint32]800000, [uint32]800612, 130))
+$low11 = $drops11.Invoke($null, [object[]]@([uint32]800000, [uint32]800612, 20)); $stones11 = $drops11.Invoke($null, [object[]]@([uint32]721350, [uint32]721499, [int]::MaxValue))
+Check 'F11 a boss drops only souls near its level and every refinery' ($souls11.Length -eq 90 -and $fewer11.Length -eq 85 -and $low11.Length -eq 0 -and $stones11.Length -eq 75)
+$seen11 = @{}; $broken11 = 0
+foreach ($row11 in 1..3000) { try { $seen11[[uint32]$any11.Invoke($null, [object[]]@(, $stones11.PSObject.BaseObject))] = 1 } catch { $broken11++ } }
+Check 'F11 the refinery of a boss always comes from the list of refineries, and each can come' ($broken11 -eq 0 -and $seen11.Count -eq 75 -and -not @($seen11.Keys | Where-Object { $stones11 -notcontains $_ }))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

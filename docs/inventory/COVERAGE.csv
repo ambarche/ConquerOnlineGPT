@@ -688,7 +688,7 @@ Server source file inventory (logic ownership candidates),AI,Albetros/Albetros.G
 Server source file inventory (logic ownership candidates),Companion,Albetros/Albetros.Game/Objects/Companion.cs,15,K,BLOCKED Unclassified contract; package 15 owns resolution before reuse.
 Server source file inventory (logic ownership candidates),Entity,Albetros/Albetros.Game/Objects/Entity.cs,15,K,BLOCKED Unclassified contract; package 15 owns resolution before reuse.
 Server source file inventory (logic ownership candidates),GroundItem,Albetros/Albetros.Game/Objects/GroundItem.cs,3,D,OPEN
-Server source file inventory (logic ownership candidates),Monster,Albetros/Albetros.Game/Objects/Monster.cs,6,E,OPEN
+Server source file inventory (logic ownership candidates),Monster,Albetros/Albetros.Game/Objects/Monster.cs,6,E,OPEN F11 boss refinery picked from its own list (original used the soul count); UNVERIFIED in the game.
 Server source file inventory (logic ownership candidates),Npc,Albetros/Albetros.Game/Objects/Npc.cs,7,"E,I",OPEN
 Server source file inventory (logic ownership candidates),Player,Albetros/Albetros.Game/Objects/Player.cs,2,"C,I",OPEN
 Server source file inventory (logic ownership candidates),PlayerShop,Albetros/Albetros.Game/Objects/PlayerShop.cs,2,"C,I",OPEN
