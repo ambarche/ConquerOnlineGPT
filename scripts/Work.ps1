@@ -29,7 +29,7 @@ $utf8 = New-Object Text.UTF8Encoding $false
 
 function Stop-Work([string]$message) { [Console]::Out.WriteLine("STOP: $message"); exit 1 }
 function Invoke-Git {
-    $output = & git.exe -C $repo -c core.quotepath=false @args
+    $output = & git.exe -C $repo -c core.quotepath=false -c core.safecrlf=false @args
     if ($LASTEXITCODE -ne 0) { Stop-Work "git $($args -join ' ') failed." }
     $output
 }
