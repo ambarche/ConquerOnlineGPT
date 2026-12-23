@@ -20,7 +20,11 @@ Set-Location -LiteralPath $repo
 
 function Say([string]$text) { $line = "$(Get-Date -Format 'HH:mm:ss') $text"; Write-Host $line; [IO.File]::AppendAllText((Join-Path $state 'relay.log'), $line + "`r`n") }
 function Get-Other([string]$agent) { if ($agent -eq 'codex') { 'claude' } else { 'codex' } }
-function Invoke-Work { (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Work.ps1') @args | Out-String).Trim() }
+# A double quote in a text would end the argument there, so it becomes a single one.
+function Invoke-Work {
+    $words = @($args | ForEach-Object { "$_".Replace('"', "'") })
+    (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Work.ps1') @words | Out-String).Trim()
+}
 # Waits, and keeps the lock young if this script holds it: after 60 quiet minutes another agent could take it.
 function Wait-Until([DateTime]$at) {
     $lock = Join-Path $state 'driver.json'
