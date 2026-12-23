@@ -38,6 +38,7 @@ namespace Albetros.Game.Packet
         public uint Unknown11;
         public ushort Unknown87;
         public PlayerTitle Title;
+        public byte FirstProfession;
         public byte Unknown90;
         public uint Unknown91;
         public uint Unknown95;
@@ -81,6 +82,7 @@ namespace Albetros.Game.Packet
             var info = Create(player);
             if (!player.UsesNative5987Game) return (byte[])info;
             info.Metempsychosis = player.Reborn;
+            info.FirstProfession = player.FirstProfession;
             info.Pk = player.PkPoints;
             return EncodeNative(info, (uint)System.Math.Max(0, player.Health));
         }
@@ -112,6 +114,7 @@ namespace Albetros.Game.Packet
                 *((short*)(ptr + 72)) = p.Pk;
                 *(ptr + 74) = p.Level;
                 *(ptr + 75) = p.Profession;
+                *(ptr + 76) = p.FirstProfession; // 77 is the class before the second rebirth
                 *(ptr + 79) = p.Metempsychosis;
                 *(ptr + 80) = p.NamesDisplayed;
             }

@@ -1206,6 +1206,61 @@ namespace Albetros.Game
             }
         }
 
+        // Everything that the first rebirth changes on the character; made by Rebirth.Plan, written with the items in one transaction.
+        internal sealed class RebirthChange
+        {
+            internal byte OldJob, OldLevel, NewJob; internal ushort OldBody, NewBody, Strength, Vitality, Agility, Spirit, Points;
+            internal string Name, Entry; // the entry in `bugs` keeps the old class and the old levels of the skills: characters and skills have no column for them
+            internal readonly List<Structures.ProficiencySpellStructure> Removed = new List<Structures.ProficiencySpellStructure>(), Reset = new List<Structures.ProficiencySpellStructure>();
+            internal readonly List<ushort> Learned = new List<ushort>();
+        }
+
+        private static void WriteRebirth(System.Data.IDbCommand c, uint owner, RebirthChange r)
+        {
+            Action<string> once = sql => { c.CommandText = sql; if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Rebirth conflict"); };
+            c.Parameters.Clear();
+            BindItemParameter(c, "@owner", owner); BindItemParameter(c, "@oldJob", r.OldJob); BindItemParameter(c, "@oldLevel", r.OldLevel); BindItemParameter(c, "@oldBody", r.OldBody);
+            BindItemParameter(c, "@job", r.NewJob); BindItemParameter(c, "@level", Rebirth.NewLevel); BindItemParameter(c, "@body", r.NewBody); BindItemParameter(c, "@points", r.Points);
+            BindItemParameter(c, "@str", r.Strength); BindItemParameter(c, "@vit", r.Vitality); BindItemParameter(c, "@agi", r.Agility); BindItemParameter(c, "@spi", r.Spirit);
+            once("UPDATE Characters SET Profession1=@job,Level=@level,Experience=0,Strength=@str,Vitality=@vit,Agility=@agi,Spirit=@spi,StatPoints=@points,Reborns=1,Mesh=@body" +
+                " WHERE UID=@owner AND Profession1=@oldJob AND Level=@oldLevel AND Reborns=0 AND Mesh=@oldBody");
+            c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Profession1=@job AND Level=@level AND Reborns=1 AND StatPoints=@points AND Mesh=@body";
+            if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Rebirth readback");
+            foreach (var skill in r.Removed.Concat(r.Reset))
+            {
+                c.Parameters.Clear();
+                BindItemParameter(c, "@owner", owner); BindItemParameter(c, "@skill", skill.ID); BindItemParameter(c, "@rank", skill.Level);
+                if (r.Removed.Contains(skill)) once("DELETE FROM skills WHERE Owner=@owner AND ID=@skill AND Level=@rank");
+                else if (skill.Level != 0 || skill.Exp != 0) once("UPDATE skills SET Level=0,Exp=0 WHERE Owner=@owner AND ID=@skill AND Level=@rank");
+            }
+            foreach (ushort id in r.Learned)
+            {
+                c.Parameters.Clear(); BindItemParameter(c, "@owner", owner); BindItemParameter(c, "@skill", id);
+                c.CommandText = "SELECT COUNT(*) FROM skills WHERE Owner=@owner AND ID=@skill";
+                if (Convert.ToInt64(c.ExecuteScalar()) != 0) throw new InvalidOperationException("Rebirth skill exists");
+                once("INSERT INTO skills (Owner,ID,Level,Exp) VALUES (@owner,@skill,0,0)");
+            }
+            c.Parameters.Clear();
+            BindItemParameter(c, "@owner", owner); BindItemParameter(c, "@name", r.Name); BindItemParameter(c, "@entry", r.Entry);
+            BindItemParameter(c, "@time", (uint)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds);
+            once("INSERT INTO bugs (user_id,user_name,time,bug) VALUES (@owner,@name,@time,@entry)");
+        }
+
+        internal static string RebirthEntry(uint owner)
+        {
+            try
+            {
+                using (var connection = OpenGroundConnection())
+                using (var c = connection.CreateCommand())
+                {
+                    connection.Open(); c.CommandTimeout = 5; BindItemParameter(c, "@owner", owner);
+                    c.CommandText = "SELECT bug FROM bugs WHERE user_id=@owner AND bug LIKE '" + Rebirth.EntryStart + "%' ORDER BY id DESC LIMIT 1";
+                    return Convert.ToString(c.ExecuteScalar());
+                }
+            }
+            catch (Exception error) { Console.WriteLine("NATIVE_REBIRTH_ENTRY_FAIL " + error.GetType().Name); return null; }
+        }
+
         // Class NPCs reuse the character lock and serializable currency owner without changing currency.
         // The pinned scripts do not grant items or attributes on promotion.
         internal sealed class ClassNpcChange
@@ -1214,6 +1269,7 @@ namespace Albetros.Game
             internal readonly ushort[] Skills;
             internal readonly ushort SkillLevel;
             internal readonly ushort? OldHair, NewHair, OldBody, NewBody;
+            internal RebirthChange Rebirth { get; private set; }
             internal readonly Structures.ProficiencySpellStructure? PriorProgress, NextProgress;
             internal readonly bool IsProficiency;
             internal readonly Structures.ProficiencySpellStructure? OldSkill;
@@ -1250,6 +1306,7 @@ namespace Albetros.Game
                 if(style==0 || next>ushort.MaxValue) return null;
                 return new ClassNpcChange(job,job,level,new ushort[0],0,null,hair,(ushort)next);
             }
+            internal static ClassNpcChange ForRebirth(RebirthChange r) { return new ClassNpcChange(r.OldJob, r.NewJob, r.OldLevel, new ushort[0], 0, null) { Rebirth = r }; }
             // The two men are 1003 and 1004, the two women 2001 and 2002; each has the other size of the same sex.
             internal static ushort OtherSize(ushort body)
             {
@@ -1435,6 +1492,7 @@ namespace Albetros.Game
 
         private static void WriteClassNpcChange(System.Data.IDbCommand c, uint owner, ClassNpcChange change)
         {
+            if (change.Rebirth != null) { WriteRebirth(c, owner, change.Rebirth); return; }
             c.Parameters.Clear();
             BindItemParameter(c,"@owner",owner);
             BindItemParameter(c,"@oldJob",change.OldProfession);
@@ -1873,6 +1931,11 @@ namespace Albetros.Game
                     c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
                         (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow','itemrefine')") + " AND ENGINE='InnoDB'";
                     if (Convert.ToInt64(c.ExecuteScalar()) != (ground == null ? 2 : 4)) return ItemMoveResult.Rejected;
+                    if (character != null && character.Rebirth != null)
+                    {
+                        c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('skills','bugs') AND ENGINE='InnoDB'";
+                        if (Convert.ToInt64(c.ExecuteScalar()) != 2) return ItemMoveResult.Rejected;
+                    }
                     if (character != null && character.NextProgress.HasValue)
                     {
                         c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)=" +
@@ -2410,6 +2473,8 @@ namespace Albetros.Game
                 user.Vitality = reader.ReadUInt16("Vitality");
                 user.Spirit = reader.ReadUInt16("Spirit");
                 user.StatPoint = reader.ReadUInt16("StatPoints");
+                user.Reborn = reader.ReadByte("Reborns");
+                if (user.Reborn > 0 && user.UsesNative5987Game) user.LoadRebirth(RebirthEntry(user.UID));
                 user.Health = reader.ReadUInt16("Health");
                 user.Mana = reader.ReadUInt16("Mana");
                 Enum.TryParse(reader.ReadString("Language"), out user.Lang);

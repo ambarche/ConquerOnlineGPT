@@ -394,9 +394,86 @@ namespace Albetros.Game
             }
         }
 
+        internal byte FirstProfession; // the class before the first rebirth
+        // Levels of the skills before the rebirth: at half of it a skill comes back step by step without more practice.
+        private Dictionary<ushort, ushort> rebornSkills = new Dictionary<ushort, ushort>();
+        internal void LoadRebirth(string entry)
+        {
+            byte job; Dictionary<ushort, ushort> levels;
+            if (Rebirth.TryReadEntry(entry, out job, out levels)) { FirstProfession = job; rebornSkills = levels; }
+        }
+
+        private void PublishRebirth(Database.RebirthChange r)
+        {
+            if (Profession != r.OldJob || Level != r.OldLevel || Reborn != 0 || _body != r.OldBody ||
+                r.Removed.Concat(r.Reset).Any(s => !Skills.ContainsKey(s.ID) || Skills[s.ID].Level != s.Level) || r.Learned.Any(id => Skills.ContainsKey(id)))
+                throw new InvalidOperationException("Rebirth publication snapshot changed");
+            foreach (var skill in r.Removed)
+            {
+                Skills.Remove(skill.ID);
+                Send(new DataPacket { Action = DataAction.DropMagic, Id = UID, Data1 = skill.ID });
+            }
+            foreach (ushort id in r.Reset.Select(s => s.ID).Concat(r.Learned))
+            {
+                Skills[id] = new Structures.ProficiencySpellStructure(id, 0, 0);
+                Send(Packet.SendSpell.Create(Skills[id]));
+            }
+            LoadRebirth(r.Entry);
+            Reborn = 1; _exp = 0; _level = Rebirth.NewLevel; _statpt = r.Points; _body = r.NewBody;
+            Strength = r.Strength; Vitality = r.Vitality; Agility = r.Agility; Spirit = r.Spirit;
+            Profession = r.NewJob;
+            Mesh = (uint)(Transformation * 10000000 + Face * 10000 + _body);
+            var update = UpdatePacket.Create(UID, UpdateType.Reborn, Reborn);
+            update.AddUpdate(UpdateType.Level, _level); update.AddUpdate(UpdateType.Experience, 0);
+            update.AddUpdate(UpdateType.Strength, Strength); update.AddUpdate(UpdateType.Agility, Agility);
+            update.AddUpdate(UpdateType.Vitality, Vitality); update.AddUpdate(UpdateType.Spirit, Spirit); update.AddUpdate(UpdateType.Stats, _statpt);
+            Send(update);
+        }
+
+        // Null when it is done, otherwise what the NPC answers.
+        internal string TryNativeRebirth(uint npc, int target, bool big, int gem)
+        {
+            string why = Rebirth.Refusal(this);
+            if (why == null && Inventory.Count > 37) why = "Please leave three places in your inventory.";
+            if (why != null) return why;
+            // The original empties the left hand, and takes the bow from everybody but an archer. Here the player does it, so that a rebirth
+            // that does not succeed has changed nothing at all.
+            var right = Equipment.GetItemBySlot(ItemLocation.WeaponR); var left = Equipment.GetItemBySlot(ItemLocation.WeaponL);
+            bool noBow = right != null && right.StaticID / 1000 == 500 && Rebirth.Jobs[target] / 10 != 4;
+            if (noBow) return "Please take off your bow and arrows first.";
+            if (left != null && left.StaticID / 1000 != 1050) return "Please take off what you hold in your left hand first.";
+            Database.ClassNpcChange change = null;
+            bool done = RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            {
+                var writes = new List<Database.InventoryWrite>();
+                if (Rebirth.Refusal(this) != null || !AppendNativeMaterials(writes, Rebirth.Stone, 1, 0) || !AppendNativeNpcReward(writes, Rebirth.Gems[gem]) ||
+                    (Rebirth.Weapons[target] != 0 && !AppendNativeNpcReward(writes, Rebirth.Weapons[target]))) return null;
+                foreach (ushort slot in new ushort[] { 1, 2, 3, 4, 5, 6, 8 })
+                {
+                    var item = Equipment.GetItemBySlot((ItemLocation)slot); Structures.Itemtype first;
+                    if (item == null || item.Location != slot || !item.ItemtypeData.HasValue || item.Suspicious || object.ReferenceEquals(item, _disguiseGarment) ||
+                        !Kernel.Itemtypes.TryGetValue(Rebirth.FirstType(item.StaticID), out first) || first.Id == item.StaticID ||
+                        first.Requirements.Level >= item.ItemtypeData.Value.Requirements.Level ||
+                        (item.Plus != 0 && ServerDatabase.Context.ItemAdditions.GetByTypeAndLevel(first.Id, item.Plus) == null)) continue;
+                    writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
+                        type: first.Id, dura: first.Amount, maxDura: first.AmountLimit)));
+                }
+                var plan = Rebirth.Plan(Name, Profession, Level, _body, target, big, Skills.Values);
+                change = plan == null ? null : Database.ClassNpcChange.ForRebirth(plan);
+                return change == null ? null : writes.ToArray();
+            }, characterPlan: () => change));
+            if (!done) return "The rebirth could not be completed. Nothing was taken.";
+            Console.WriteLine("NATIVE_REBIRTH uid={0} class={1} gem={2}", UID, Profession, Rebirth.Gems[gem]);
+            Recalculate(); Health = MaxHealth; Mana = MaxMana;
+            Send(DataPacket.Create(UID, DataAction.LevelUp, 0, 0, 0, 0, 0, 0));
+            Kernel.SendToServer("Congratulations! " + Name + " got reborn!");
+            return null;
+        }
+
         // After the commit only: what the database holds now goes into memory and to the client. Throws when memory had changed.
         private void PublishClassChange(Database.ClassNpcChange classChange)
         {
+            if (classChange.Rebirth != null) { PublishRebirth(classChange.Rebirth); return; }
             if (Profession!=classChange.OldProfession || Level!=classChange.Level)
                 throw new InvalidOperationException("Class publication snapshot changed");
             foreach(ushort id in classChange.Skills)
@@ -3129,8 +3206,11 @@ namespace Albetros.Game
                 if(!TryScaleNativeProgress(amount,DateTime.Now<ExpBoostEnds,DateTime.Now<BlessingEnds,
                     Kernel.SkillRate,MoonPercentage,out scaled)) return;
                 if(Map.ID==1039) scaled/=40;
-                if(!TryAdvanceNativeProgress(prior,scaled,spell.NeedExperience,false,out next) ||
-                    !SpellTable.SpellInformations[skillId].ContainsKey((byte)next.Level)) return;
+                ushort before;
+                if(rebornSkills.TryGetValue(skillId,out before) && Rebirth.ComesBack(prior.Level,before))
+                    next=new Structures.ProficiencySpellStructure(skillId,(ushort)(prior.Level+1),0);
+                else if(!TryAdvanceNativeProgress(prior,scaled,spell.NeedExperience,false,out next)) return;
+                if(!SpellTable.SpellInformations[skillId].ContainsKey((byte)next.Level)) return;
                 CommitNativeProgress(false,prior,next);
             }
         }
@@ -3248,7 +3328,7 @@ namespace Albetros.Game
 
             var update = UpdatePacket.Create(UID, UpdateType.Level, Level);
 
-            if (Level <= 120)
+            if (Level <= 120 && Reborn == 0) // after a rebirth every level gives three free points
             {
                 string levString = "";
                 switch (ProfessionSort)
@@ -3321,7 +3401,7 @@ namespace Albetros.Game
 
             var update = UpdatePacket.Create(UID, UpdateType.Level, Level);
 
-            if (Level <= 120)
+            if (Level <= 120 && Reborn == 0)
             {
                 var levString = string.Empty;
                 switch (ProfessionSort)

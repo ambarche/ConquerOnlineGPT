@@ -286,10 +286,11 @@ namespace Albetros.Game
                 case "/job":
                     // The original changes only the class; the stats of the old one stay, so a Taoist had no mana.
                     // Points that were put into the old stats come back as free points.
-                    var before = ClassStats(user.ProfessionSort, user.Level);
+                    byte row = user.Reborn > 0 ? (byte)1 : user.Level;
+                    var before = ClassStats(user.ProfessionSort, row);
                     int spent = before == null ? 0 : Math.Max(0, user.Strength + user.Agility + user.Vitality + user.Spirit - before.Sum(v => v));
                     if (!Set_Job(user, data)) return false;
-                    var stats = ClassStats(user.ProfessionSort, user.Level);
+                    var stats = ClassStats(user.ProfessionSort, row);
                     if (stats == null) return false;
                     user.SetCharacterAttributes(stats[0], stats[2], stats[1], stats[3], (ushort)Math.Min(ushort.MaxValue, user.StatPoint + spent));
                     user.Health = user.MaxHealth; user.Mana = user.MaxMana;
@@ -354,6 +355,17 @@ namespace Albetros.Game
         private static bool SetNativeLevel(Player user, byte level)
         {
             user.Experience = 0;
+            if (user.Reborn > 0)
+            {
+                // Three free points for every level, so going down takes them back as far as they are not used.
+                if (level < user.Level)
+                {
+                    int left = Math.Max(0, user.StatPoint - 3 * (user.Level - level + 1));
+                    user.Level = (byte)(level - 1); user.StatPoint = (ushort)left; user.LevelUp();
+                }
+                while (user.Level < level) user.LevelUp();
+                return user.Level == level;
+            }
             if (level <= 120 || level <= user.Level)
             {
                 int points = Math.Max(0, user.StatPoint - 3 * Math.Max(0, Math.Max(user.Level, (byte)120) - Math.Max(level, (byte)120)));

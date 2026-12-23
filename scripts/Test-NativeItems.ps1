@@ -323,7 +323,7 @@ public class FakeDb : IDbConnection, IDbTransaction {
     public List<string> Log = new List<string>(); public int Columns; public int Map = 1010; public int Packs; public int ItemRow; public int Used; public int Taken; public bool Done;
     public object Scalar(string q) {
         if (q.Contains("information_schema.COLUMNS")) return (long)Columns;
-        if (q.Contains("IN ('characters','bugs')")) return 2L; if (q.Contains("FROM bugs")) return (long)Used; if (q.EndsWith("WHERE Name=@newName")) return (long)Taken;
+        if (q.Contains("IN ('characters','bugs')") || q.Contains("IN ('skills','bugs')")) return 2L; if (q == "SELECT COUNT(*) FROM skills WHERE Owner=@owner AND ID=@skill") return 0L; if (q.Contains("FROM bugs")) return (long)Used; if (q.EndsWith("WHERE Name=@newName")) return (long)Taken;
         if (q.Contains("IN ('items','characters')")) return 2L;
         if (q.Contains("information_schema")) return 1L;
         if (q == "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid") return Log.Exists(l => l.StartsWith("DELETE FROM Items")) ? 0L : 1L;
@@ -645,7 +645,7 @@ function Pay-Ball($character, $to, [bool]$bound, [uint32]$kind = 723700) {
     $writes = [Array]::CreateInstance($writeType, 1); $writes.SetValue($write, 0); $rows = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'; $rows.Add([uint32]5000002, [uint16]$ball.Amount)
     $a = New-Object object[] 9; $a[0] = $db.PSObject.BaseObject; $a[1] = [uint32]10000043; $a[2] = $rows.PSObject.BaseObject; $a[3] = $writes; $a[4] = [Func[bool]] { $true }
     if ($to) { $a[7] = $to.PSObject.BaseObject }; if ($character) { $a[8] = $character.PSObject.BaseObject }
-    $r = $dbType.GetMethod('ExecuteInventoryTransaction', $all).Invoke($null, $a); "$r/$($db.Done)/$(@($db.Log | Where-Object { $_ -match '^(DELETE FROM Items|UPDATE Characters SET Mesh|UPDATE proficiency)' } | ForEach-Object { ($_ -split ' ')[0..1] -join ' ' }) -join '+')"
+    $r = $dbType.GetMethod('ExecuteInventoryTransaction', $all).Invoke($null, $a); "$r/$($db.Done)/$(@($db.Log | Where-Object { $_ -match '^(DELETE FROM Items|UPDATE Characters SET Mesh|UPDATE proficiency|UPDATE Characters SET Profession1|DELETE FROM skills|UPDATE skills|INSERT INTO)' } | ForEach-Object { ($_ -split ' ')[0..1] -join ' ' }) -join '+')"
 }
 $size = $plan.GetMethod('ForSize', $all).Invoke($null, [object[]]@([byte]15, [byte]120, [uint16]1003))
 $shop = $service.GetMethod('TokenTravelFor', $all).Invoke($null, [object[]]@([uint32]10063, [uint32]3)); $shop = $service.GetMethod('WithPreviousMap', $all).Invoke($shop, [object[]]@([uint32]1002))
@@ -672,6 +672,33 @@ $window = $game.GetType('Albetros.Game.Packet.NameChangePacket', $true); $answer
 $window.GetField('Action').SetValue($answer, [Enum]::ToObject($window.GetField('Action').FieldType, 3)); $window.GetField('EditAllowed').SetValue($answer, [uint16]1); $window.GetProperty('Name').SetValue($answer, 'NewName', $null)
 [byte[]]$sent = ($window.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implicit' -and $_.ReturnType -eq [byte[]] }).Invoke($null, [object[]]@($answer))
 Check 'the answer to the name window is what the client reads' ([BitConverter]::ToUInt16($sent, 0) -eq 26 -and [BitConverter]::ToUInt16($sent, 2) -eq 2080 -and $sent[4] -eq 3 -and $sent[6] -eq 0 -and $sent[8] -eq 1 -and [Text.Encoding]::ASCII.GetString($sent, 10, 7) -eq 'NewName' -and $sent[17] -eq 0)
+
+# The first rebirth.
+$reborn = $game.GetType('Albetros.Game.Rebirth', $true)
+$pointsAt = $reborn.GetMethod('Points', $all); $firstType = $reborn.GetMethod('FirstType', $all); $backTo = $reborn.GetMethod('ComesBack', $all)
+Check 'points after the rebirth' ((@(@(15, 120), @(15, 121), @(25, 125), @(145, 130), @(45, 140), @(135, 110), @(135, 120), @(135, 130) | ForEach-Object { $pointsAt.Invoke($null, [object[]]@([byte]$_[0], [byte]$_[1])) }) -join ' ') -eq '45 46 60 100 100 45 60 100')
+Check 'equipment goes back to its first level' ((@(410339, 130109, 120249, 150239, 160249, 500229, 900109, 601339, 1050002, 181315 | ForEach-Object { $firstType.Invoke($null, [object[]]@([uint32]"$_")) }) -join ' ') -eq '410029 130009 120009 150019 160019 500029 900009 601029 1050002 181315')
+Check 'a skill comes back from half of its old level' ([bool]$backTo.Invoke($null, [object[]]@([uint32]4, [uint32]9)) -and -not $backTo.Invoke($null, [object[]]@([uint32]3, [uint32]9)) -and -not $backTo.Invoke($null, [object[]]@([uint32]9, [uint32]9)))
+$refusal = $reborn.GetMethod('Refusal', $all, $null, [type[]]@([byte], [byte]), $null)
+Check 'the highest title and level 120, for Water 110' (-not $refusal.Invoke($null, [object[]]@([byte]15, [byte]120)) -and -not $refusal.Invoke($null, [object[]]@([byte]135, [byte]110)) -and $refusal.Invoke($null, [object[]]@([byte]145, [byte]119)) -and
+    $refusal.Invoke($null, [object[]]@([byte]14, [byte]130)) -and $refusal.Invoke($null, [object[]]@([byte]65, [byte]130)))
+$tables = $game.GetType('Albetros.Game.Calculations.Experience', $true); if ($tables) { foreach ($t in 'TrojanStats', 'WarriorStats', 'ArcherStats', 'NinjaStats', 'TaoistStats') { $d = $tables.GetField($t, $all).GetValue($null); if (-not $d.ContainsKey([byte]1)) { $d.Add([byte]1, @{ TrojanStats = '5,3,2,0'; WarriorStats = '5,3,2,0'; ArcherStats = '2,1,7,0'; NinjaStats = '1,1,8,0'; TaoistStats = '0,3,2,5' }[$t]) } } }
+function Plan-Rebirth([int]$job, [int]$target, [string]$skills, [int]$level = 130) {
+    $list = [Array]::CreateInstance($progress, @($skills -split ' ' | Where-Object { $_ }).Count); $n = 0
+    foreach ($s in @($skills -split ' ' | Where-Object { $_ })) { $p = $s -split ':'; $list.SetValue([Activator]::CreateInstance($progress, [object[]]@([uint16]$p[0], [uint16]$p[1], [uint32]5)).PSObject.BaseObject, $n); $n++ }
+    $reborn.GetMethod('Plan', $all).Invoke($null, [object[]]@('Tester', [byte]$job, [byte]$level, [uint16]1003, $target, $true, $list)) }
+function Ids($plan, [string]$field) { (@((Find-Field $plan.GetType() $field).GetValue($plan)) | ForEach-Object { if ($field -eq 'Learned') { $_ } else { "$($_.ID):$($_.Level)" } }) -join ' ' }
+$trojan = Plan-Rebirth 15 1 '1015:5 1110:4 1115:4 1045:9 1190:2 7001:0'
+Check 'Trojan to Warrior: Accuracy and Hercules go, Cyclone stays, IronShirt is new' ((Ids $trojan 'Removed') -eq '1015:5 1115:4' -and (Ids $trojan 'Reset') -eq '1045:9 1190:2' -and (Ids $trojan 'Learned') -eq '5100' -and
+    (Find-Field $trojan.GetType() 'Entry').GetValue($trojan) -eq 'rebirth: 1;15;130;1015:5,1115:4,1045:9,1190:2' -and (Find-Field $trojan.GetType() 'Points').GetValue($trojan) -eq 100 -and (Find-Field $trojan.GetType() 'NewBody').GetValue($trojan) -eq 1004)
+$same = Plan-Rebirth 135 4 '1000:4 1055:3 1095:4 10309:0'
+Check 'the same class keeps its skills from the beginning and learns one more' ((Ids $same 'Removed') -eq '' -and (Ids $same 'Reset') -eq '1000:4 1055:3 1095:4' -and (Ids $same 'Learned') -eq '3090')
+$again = 0; foreach ($from in 1, 2, 4, 5, 13, 14) { foreach ($to in 1, 2, 4, 5, 13, 14) { $a = [object[]]@($from, $to, $null, $null, [uint16]0); [void]$reborn.GetMethod('Skills', $all).Invoke($null, $a); if (@($a[2] | Where-Object { $a[3] -contains $_ }).Count -or ($from -eq $to) -ne (@($a[2]).Count -eq 0) -or $a[3] -notcontains 1045) { $again++ } } }
+Check 'every way from class to class has its rule' ($again -eq 0)
+$a = [object[]]@('rebirth: 1;15;130;1015:5,1045:9', [byte]0, $null); $read = $reborn.GetMethod('TryReadEntry', $all).Invoke($null, $a)
+Check 'the old class and skill levels are read again at login' ($read -and $a[1] -eq 15 -and $a[2].Count -eq 2 -and $a[2][[uint16]1045] -eq 9)
+$whole = $plan.GetMethod('ForRebirth', $all).Invoke($null, [object[]]@($trojan.PSObject.BaseObject))
+Check 'stone, character, skills and entry are one transaction' ((Pay-Ball $whole $null $false 721259) -eq 'Committed/True/DELETE FROM+UPDATE Characters+DELETE FROM+DELETE FROM+UPDATE skills+UPDATE skills+INSERT INTO+INSERT INTO')
 
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

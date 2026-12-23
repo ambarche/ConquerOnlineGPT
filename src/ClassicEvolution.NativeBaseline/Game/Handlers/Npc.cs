@@ -12,12 +12,116 @@ using Albetros.Game.Packet;
 
 namespace Albetros.Game
 {
+    // The first rebirth. The original server stopped at the choice of the class; the rules are those of the official tables in Canyon 6090:
+    // cq_rebirth (levels), cq_magictypeop with rebirth_time 1 and cq_action 302595 to 303254 (skills), 303600 (weapon), Item.GetFirstId (equipment).
+    internal static class Rebirth
+    {
+        internal const byte NewLevel = 15;
+        internal const uint Stone = 721259;
+        internal const string EntryStart = "rebirth: ";
+        internal static readonly string[] Names = { "Trojan", "Warrior", "Archer", "Ninja", "Water Taoist", "Fire Taoist" };
+        internal static readonly byte[] Jobs = { 11, 21, 41, 51, 132, 142 };
+        internal static readonly uint[] Weapons = { 410077, 410077, 500067, 0, 421077, 421077 };
+        internal static readonly string[] GemNames = { "Phoenix", "Dragon", "Fury", "Rainbow", "Kylin", "Violet", "Moon" };
+        internal static readonly uint[] Gems = { 700003, 700013, 700023, 700033, 700043, 700053, 700063 };
+
+        internal static string Refusal(Player user)
+        {
+            return user.Reborn > 0 ? "You have got reborn. Please work harder." : Refusal(user.Profession, user.Level) ?? (user.HasItem(Stone) ? null : "I cannot help you with the rebirth for you don`t have a CelestialStone.");
+        }
+        internal static string Refusal(byte job, byte level)
+        {
+            if (Array.IndexOf(new byte[] { 15, 25, 45, 55, 135, 145 }, job) < 0) return "You have not got the highest title of your occupation, please work hard.";
+            return level < (job == 135 ? 110 : 120) ? "Your Level is lower than the required. Please train harder." : null;
+        }
+
+        // 45 for the 15 levels and up to 55 more for the levels above the required one.
+        internal static int Points(byte job, byte level)
+        {
+            int over = job == 135 ? (level - 110) / 2 : level - 120;
+            return NewLevel * 3 + (over <= 0 ? 0 : Math.Min((1 + over) * over / 2, 55));
+        }
+
+        internal static uint FirstType(uint type)
+        {
+            uint kind = type / 1000, start = kind >= 150 && kind <= 160 ? 10u : kind >= 400 && kind < 700 ? 20u : 0u;
+            return kind >= 110 && kind <= 160 || kind >= 400 && kind < 700 || kind == 900 ? kind * 1000 + start + type % 10 : type;
+        }
+
+        internal static bool ComesBack(uint now, uint before) { return now < before && now >= before / 2; }
+
+        private const string Weapon = "1045 1046 1250 1260 1290 1300 1360 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 ", NinjaSkills = "6001 6002 6003 6004 6010 6011 ",
+            Water = "1000 1001 1005 1010 1050 1055 1075 1085 1090 1095 1100 1125 1170 1175 1195 1280 1350 5001 ", Fire = "1000 1001 1002 1005 1120 1150 1160 1165 1180 1195 ", TaoistWeapon = "1045 1046 1360 5030 11000 11005 ";
+        // What is forgotten and what starts again at level 0, from the first two digits of the old class to those of the new one.
+        // Everything else stays as it is, for example Cyclone of a Trojan. What stands in both is forgotten.
+        internal static void Skills(int from, int to, out ushort[] forgotten, out ushort[] again, out ushort learned)
+        {
+            string gone = "", reset = ""; learned = 0;
+            switch (from)
+            {
+                case 1: gone = to == 1 ? "" : "1015 1115"; reset = Weapon + "1190 1270 " + (to == 1 ? "1115" : ""); learned = (ushort)(to == 1 ? 3050 : to == 2 ? 5100 : 0); break;
+                case 2: gone = to == 2 ? "" : to == 1 ? "1020 1025 1051" : to == 13 ? "1015 1051 1320" : "1015 1025 1051 1320"; reset = Weapon + (to == 2 ? "1051 1320" : to == 1 ? "1320" : ""); break;
+                case 4: gone = to == 4 ? "" : "8000 8001 8002 8003 8030 9000"; reset = Weapon + "1115 1190 1270 " + (to == 4 ? "8000 8001 8003 8030 9000" : ""); learned = (ushort)(to == 4 ? 5000 : 5002); break;
+                case 5: gone = to == 5 ? "" : "6002 6003 6004 6010 6011"; reset = Weapon + (to == 5 ? NinjaSkills : "6001"); break;
+                case 13:
+                    if (to == 13) { reset = TaoistWeapon + Water; learned = 3090; }
+                    else if (to == 14) { gone = "1000 1001 1005 1010 1085 1090 1095 1100 1125 1170 1195 5001"; reset = TaoistWeapon + "1055 1075 1175 1280 1350"; }
+                    else
+                    {
+                        gone = "1000 1001 1010 1050 1055 1100 1125 1170 1175 5001 10309 " + (to == 4 ? "1085" : "1075");
+                        reset = TaoistWeapon + "1005 1090 1095 1195 1280 1350 " + (to == 4 ? "1075" : "1085");
+                    }
+                    break;
+                case 14:
+                    if (to == 14) { reset = TaoistWeapon + Fire; learned = 3080; }
+                    else if (to == 13) { gone = "1000 1001 1002 1005 1010 1125 1150 1160 1165 1180 5001"; reset = TaoistWeapon + "1120 1195"; }
+                    else { gone = "1002 1010 1120 1125 1150 1160 1165 1180 5001 10309"; reset = TaoistWeapon + "1000 1001 1005 1195"; }
+                    break;
+            }
+            if (to == 5 && from != 5) reset += " " + NinjaSkills;
+            Func<string, ushort[]> read = s => s.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(ushort.Parse).Distinct().ToArray();
+            var out1 = read(gone); forgotten = out1; again = read(reset).Except(out1).ToArray();
+        }
+
+        internal static Database.RebirthChange Plan(string name, byte job, byte level, ushort body, int target, bool big, IEnumerable<Structures.ProficiencySpellStructure> known)
+        {
+            if (target < 0 || target >= Jobs.Length || Refusal(job, level) != null || (body != 1003 && body != 1004 && body != 2001 && body != 2002)) return null;
+            var stats = Handler.ClassStats((ProfessionSort)(Jobs[target] / 10), 1); if (stats == null) return null;
+            ushort[] forgotten, again; ushort learned;
+            Skills(job / 10, Jobs[target] / 10, out forgotten, out again, out learned);
+            var change = new Database.RebirthChange
+            {
+                Name = name, OldJob = job, OldLevel = level, NewJob = Jobs[target], OldBody = body, NewBody = (ushort)(body / 1000 == 1 ? (big ? 1004 : 1003) : (big ? 2002 : 2001)),
+                Strength = stats[0], Vitality = stats[1], Agility = stats[2], Spirit = stats[3], Points = (ushort)Points(job, level)
+            };
+            foreach (var skill in known.OrderBy(s => s.ID))
+                if (forgotten.Contains(skill.ID)) change.Removed.Add(skill); else if (again.Contains(skill.ID)) change.Reset.Add(skill);
+            if (learned != 0 && !known.Any(s => s.ID == learned)) change.Learned.Add(learned);
+            change.Entry = EntryStart + "1;" + job + ";" + level + ";" + String.Join(",", change.Removed.Concat(change.Reset).Where(s => s.Level > 0).Select(s => s.ID + ":" + s.Level));
+            return change.Entry.Length > 1000 ? null : change;
+        }
+
+        internal static bool TryReadEntry(string entry, out byte job, out Dictionary<ushort, ushort> levels)
+        {
+            job = 0; levels = new Dictionary<ushort, ushort>();
+            if (entry == null || !entry.StartsWith(EntryStart, StringComparison.Ordinal)) return false;
+            var parts = entry.Substring(EntryStart.Length).Split(';');
+            if (parts.Length != 4 || !byte.TryParse(parts[1], out job)) return false;
+            foreach (string one in parts[3].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                ushort id, level; var pair = one.Split(':');
+                if (pair.Length == 2 && ushort.TryParse(pair[0], out id) && ushort.TryParse(pair[1], out level)) levels[id] = level;
+            }
+            return true;
+        }
+    }
+
     // NPCs whose script in the original database has only its first page. The pages after it, the prices and the conditions are those
     // of the official tables, cq_action in Canyon 6090; the number of the first action stands at each NPC.
     internal static class NpcServices
     {
-        internal const uint Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935;
-        internal static bool Handles(uint npc) { return npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar; }
+        internal const uint Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500;
+        internal static bool Handles(uint npc) { return npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity; }
 
         internal static readonly string[] WeaponNames = { "blade", "sword", "backsword", "hook", "whip", "axe", "hammer", "club", "scepter", "dagger",
             "poleaxe", "longhammer", "spear", "halbert", "wand", "pickaxe", "bow", "boxing", "shield" };
@@ -50,6 +154,7 @@ namespace Albetros.Game
                 case ExpBalls: TalkExpBalls(user, option); return; // 5050400
                 case DyeShop: TalkDyeShop(user, option); return; // 7104050
                 case Tinter: TalkTinter(user, option); return; // 19040
+                case Eternity: TalkEternity(user, option); return; // 302500 and 303200
                 case Registrar: TalkRegistrar(user, option); return; // window 489, message 2080
             }
         }
@@ -61,6 +166,59 @@ namespace Albetros.Game
                 "Teleport me there.", 2, "I changed my mind.", 255);
             else if (option == 2 && !user.TryNativePaidNpcService(Moon, 2) && user.CanAcceptSessionInput())
                 Page(user, 116, user.Money < 300 ? "Sorry, you do not have 300 silver." : "I cannot teleport you now.", "I see.", 255);
+        }
+
+        // Pages 20 to 25 are the class, 30 to 41 class and size, 100 to 183 class, size and gem.
+        private static void TalkEternity(Player user, uint option)
+        {
+            const byte face = 15;
+            if (option == 0)
+            {
+                if (user.Reborn > 0) Page(user, face, "You have got reborn. Please work harder.", "Oh, I see.", 255);
+                else Page(user, face, "I devote all my life to the research of eternity, finally I know the arcanum of rebirth of the life.", "I would like to know it.", 1, "I just passed by here.", 255);
+            }
+            else if (option == 1) Page(user, face, "If you want to rebirth, you should reach level 120 (a Water Taoist 110), get the highest occupation title and get a CelestialStone. After the rebirth, " +
+                "you can distribute your attribute more freely. And you can learn more powerful skill.", "What is CelestialStone?", 2, "Allot attribute freely.", 3, "More powerful skill.", 4,
+                "I would like to reborn.", 5, "Let me think it over.", 255);
+            else if (option == 2) Page(user, face, "CelestialStone syncretizes the gems in the world, and I will pave the way for rebirth. I can make it from one refined gem of each of the eight kinds: " +
+                "Phoenix, Dragon, Fury, Rainbow, Kylin, Violet, Moon and Tortoise.", "Please make a CelestialStone.", 10, "I see.", 1);
+            else if (option == 3) Page(user, face, "After the rebirth you start at level 15, and get some bonus points. You can distribute every ability points gained in level up.", "I see.", 1);
+            else if (option == 4) Page(user, face, "The skills before the rebirth will disappear. But some only disappear for a while, and it will come back when the level reaches half of the preexistence; " +
+                "you can learn a new skill if you remain the same occupation as preexistence.", "I see.", 1);
+            else if (option == 10)
+            {
+                bool made = user.TryNativeCelestialStone();
+                if (!user.CanAcceptSessionInput()) return;
+                Page(user, face, made ? "The stone has now been created!" : user.Level < 120 || user.Reborn > 0 ? "You do not qualify for my help! Please do not try to trick me." :
+                    "The stone could not be created. Check your gems.", made ? "I wish to reborn!" : "I see.", made ? 5 : 255);
+            }
+            else if (option == 5)
+            {
+                string why = Rebirth.Refusal(user);
+                if (why != null) { Page(user, face, why, "Oh, I see.", 255); return; }
+                var links = new List<object>();
+                for (int i = 0; i < Rebirth.Names.Length; i++) { links.Add(Rebirth.Names[i]); links.Add(20 + i); }
+                links.Add("Let me think it over."); links.Add(255);
+                Page(user, face, "You have the highest title of your occupation, there are six occupations for you to choose:", links.ToArray());
+            }
+            else if (option >= 20 && option < 26)
+            {
+                int target = (int)option - 20;
+                Page(user, face, "You will be a " + Rebirth.Names[target] + " of level 15 with " + Rebirth.Points(user.Profession, user.Level) + " points to distribute, and your equipment goes back to its first level. " +
+                    "You can change your appearance. Which one do you like best?", "Small character.", 30 + 2 * target, "Big character.", 31 + 2 * target, "Let me think it over.", 255);
+            }
+            else if (option >= 30 && option < 42)
+            {
+                var links = new List<object>();
+                for (int i = 0; i < Rebirth.Gems.Length; i++) { links.Add("Super " + Rebirth.GemNames[i] + " Gem"); links.Add(100 + ((int)option - 30) * 7 + i); }
+                Page(user, face, "Your CelestialStone is refined to a gem in the rebirth. Which gem do you like best?", links.ToArray());
+            }
+            else if (option >= 100 && option < 184)
+            {
+                int choice = ((int)option - 100) / 7; string why = user.TryNativeRebirth(Eternity, choice / 2, choice % 2 == 1, ((int)option - 100) % 7);
+                if (!user.CanAcceptSessionInput()) return;
+                Page(user, face, why ?? "Congratulations! You got reborn. Distribute your points and work hard.", why == null ? "Thank you." : "Oh, I see.", 255);
+            }
         }
 
         // The script promised the new name for the next maintenance; here it is there at once.
