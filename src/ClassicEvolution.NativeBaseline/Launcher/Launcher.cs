@@ -116,14 +116,15 @@ internal static partial class Launcher {
             else File.Move(temp,destination);
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
-    static void Fetch(string name,string destination,string expected,long limit){
-        // Fixed loopback origin, fixed filenames, no redirects, no proxy, bounded transfer.
+    // Without an expected hash only for the signed list, which UpdateList.Read checks.
+    static void Fetch(Uri origin,string name,string destination,string expected,long limit,string label){
+        // Fixed origin, no redirects, no proxy, bounded transfer.
         if(File.Exists(destination))Ordinary(destination);
-        string temp=Path.Combine(Root,".download-"+Guid.NewGuid().ToString("N")+".tmp");
+        string temp=destination+"."+Guid.NewGuid().ToString("N")+".tmp";
         Exception last=null;
         for(int attempt=1;attempt<=2;attempt++){
             try{
-                var request=(HttpWebRequest)WebRequest.Create(new Uri(new Uri(ReleasePin.PatchOrigin),name));
+                var request=(HttpWebRequest)WebRequest.Create(new Uri(origin,name));
                 request.AllowAutoRedirect=false;request.Proxy=null;request.Timeout=4000;request.ReadWriteTimeout=4000;
                 using(var response=(HttpWebResponse)request.GetResponse()){
                     Require(response.StatusCode==HttpStatusCode.OK,"Patch server returned an error.");
@@ -133,33 +134,36 @@ internal static partial class Launcher {
                     using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
                         var buffer=new byte[32768];long done=0;var clock=Stopwatch.StartNew();
                         while(done<size){
-                            Require(clock.ElapsedMilliseconds<20000,"Patch download timed out.");
+                            Require(clock.ElapsedMilliseconds<20000+size/20,"Patch download timed out."); // at least 20 KB a second
                             int n=input.Read(buffer,0,(int)Math.Min(buffer.Length,size-done));
                             Require(n>0,"Patch download incomplete.");
                             output.Write(buffer,0,n);done+=n;
-                            Progress("Downloading "+name+" ("+done+" / "+size+" bytes)",(int)(done*100/size));
+                            Progress("Downloading "+label+" ("+done+" / "+size+" bytes)",(int)(done*100/size));
                         }
                         Require(input.ReadByte()==-1,"Patch length mismatch.");output.Flush(true);
                     }
                 }
-                Require(Matches(temp,expected),"Downloaded patch hash mismatch.");
-                AtomicCopy(temp,destination,expected);
-                Downloaded++;Log("DOWNLOAD PASS "+name);return;
-            }catch(Exception e){last=e;Log("DOWNLOAD RETRY "+name+" attempt="+attempt+" "+e.GetType().Name);}
+                Require(expected==null||Matches(temp,expected),"Downloaded patch hash mismatch.");
+                if(File.Exists(destination))File.Replace(temp,destination,null);else File.Move(temp,destination);
+                Downloaded++;Note("DOWNLOAD PASS "+label);return;
+            }catch(Exception e){last=e;Note("DOWNLOAD RETRY "+label+" attempt="+attempt+" "+e.GetType().Name);}
             finally{if(File.Exists(temp))File.Delete(temp);}
         }
-        throw new IOException("Download failed for "+name+". Repair / Update to retry.",last);
+        throw new IOException("Download failed: "+label+". Press Verify files to try again.",last);
     }
     static void EnsureCached(string name,string expected,long limit){
         string path=Path.Combine(Cache,name);
         if(Matches(path,expected))return;
-        Fetch(name,path,expected,limit);
+        Fetch(new Uri(ReleasePin.PatchOrigin),name,path,expected,limit,name);
     }
     static string ApplyPatch(){
 #if ORIGINAL_CLIENT_REPAIR
         return ApplyOriginalRepair();
 #elif LOCAL_ALBETROS_EVALUATION || ORIGINAL_CLIENT_BASELINE
         CheckNotRunning();
+#if ORIGINAL_NEW_GENERATION
+        LookForUpdates();
+#endif
         string host;string localVersion=Verify(out host);
         Progress("Local client files verified.",100);
         Log("LOCAL VERIFY PASS version="+localVersion);
@@ -197,6 +201,11 @@ internal static partial class Launcher {
         throw new InvalidOperationException("Fixture package: game launch disabled.");
 #else
         Require(display=="windowed"||display=="maximized","Invalid display mode.");
+#if ORIGINAL_NEW_GENERATION
+        // The lock of the updates, until the game runs or did not start: no other launcher changes its files meanwhile.
+        using(LockGame(NewGenerationDirectory()))
+#endif
+        {
         CheckNotRunning();
         string runtime;string version=Verify(out runtime);
  #if ORIGINAL_CLIENT_BASELINE
@@ -235,6 +244,7 @@ internal static partial class Launcher {
             // On failure, close only the child process started by this launcher.
             try{if(!p.HasExited&&p.CloseMainWindow())p.WaitForExit(2000);}catch{}
             p.Dispose();throw;
+        }
         }
  #endif
     }
@@ -303,9 +313,11 @@ internal static partial class Launcher {
 #if ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
                     string refusal=await System.Threading.Tasks.Task.Run(()=>ServerRefusal());
                     if(form.IsDisposed)return;
-                    if(refusal!=null){status.Text="Files verified.\n"+refusal+lastStart;WaitingForServer=true;return;}
-#endif
+                    if(refusal!=null){status.Text="Files verified.\n"+refusal+UpdateNotice+lastStart;WaitingForServer=true;return;}
+                    status.Text="Version "+version+" | Files verified.\nReady to play."+UpdateNotice+lastStart;play.Enabled=true;
+#else
                     status.Text="Version "+version+" | Files verified.\nReady to play."+lastStart;play.Enabled=true;
+#endif
 #if ORIGINAL_FIXTURE_ONLY
                     play.Enabled=false;status.Text="Fixture files verified. Game launch disabled.";
 #endif

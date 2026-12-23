@@ -12,6 +12,7 @@ internal static class ServerWindow
 {
     [STAThread] static int Main(string[] args)
     {
+        if(args.Length==1 && args[0]=="--update-key") return UpdateKey.WriteForBuild(); // asked by the build, without a window
         bool smoke=args.Length==1 && args[0]=="--cp03-start-stop"; // the start and stop test without a window
         if(args.Length!=0 && !smoke) return 1;
         Application.EnableVisualStyles();
@@ -33,7 +34,7 @@ internal static class ServerWindow
 
     internal static Form Create()
     {
-        var form=new Form { Text="Classic Evolution Server",ClientSize=new Size(640,500),FormBorderStyle=FormBorderStyle.FixedDialog,
+        var form=new Form { Text="Classic Evolution Server",ClientSize=new Size(640,590),FormBorderStyle=FormBorderStyle.FixedDialog,
             MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen };
         var heading=new Label { Text="CLASSIC EVOLUTION SERVER",Font=new Font("Segoe UI",15,FontStyle.Bold),AutoSize=true,Location=new Point(22,18) };
         var status=new Label { Text="Press Start Server.",Location=new Point(24,56),Size=new Size(592,40) };
@@ -47,6 +48,7 @@ internal static class ServerWindow
         var log=new TextBox { Location=new Point(24,224),Size=new Size(592,256),Multiline=true,ReadOnly=true,WordWrap=false,
             ScrollBars=ScrollBars.Both,Font=new Font("Consolas",8.5f) };
         form.Controls.AddRange(new Control[]{heading,status,game,login,address,start,stop,restart,open,log});
+        AddUpdates(form);
 
         bool busy=false,passwordRefused=false;
         long shown=-1;
@@ -147,6 +149,90 @@ internal static class ServerWindow
         refresh();
         timer.Start();
         return form;
+    }
+
+    // Updates for the players. Off until the owner switches them on, and off again when this window closes. This does not
+    // change the firewall; when Windows itself asks about it, the owner decides.
+    static void AddUpdates(Form form)
+    {
+        const string help="Updates are off. Put changed game files in the update folder, then press Make update.";
+        var text=new Label { Text=help,Location=new Point(24,488),Size=new Size(592,48) };
+        var folder=new Button { Text="Open update folder",Location=new Point(24,542),Size=new Size(140,34) };
+        var make=new Button { Text="Make update",Location=new Point(174,542),Size=new Size(140,34) };
+        var give=new Button { Text="Give out updates",Location=new Point(324,542),Size=new Size(140,34) };
+        form.Controls.AddRange(new Control[]{text,folder,make,give});
+        UpdateServer running=null;
+        bool busy=false;
+        Action refresh=delegate
+        {
+            make.Enabled=!busy;
+            give.Enabled=!busy && (running!=null || File.Exists(UpdateServer.ListFile(UpdateServer.Folder)));
+            give.Text=running!=null?"Stop updates":"Give out updates";
+        };
+        Action<string,Exception> failed=(what,error)=>
+        {
+            text.Text=what+": "+error.Message;
+            try { Program.Log("UPDATES_FAIL "+error.GetType().Name); } catch(IOException) { }
+        };
+        Action stop=delegate { if(running==null) return; running.Dispose(); running=null; Program.Log("UPDATES_OFF"); };
+        Func<Task> begin=async delegate
+        {
+            string publicKey=await Task.Run(()=>
+            {
+                byte[] key=UpdateKey.Open(UpdateServer.Folder);
+                try { return UpdateKey.Public(key); } finally { Array.Clear(key,0,key.Length); }
+            });
+            if(form.IsDisposed) return;
+            // The private address, where the launcher asks for the game server too.
+            running=new UpdateServer(UpdateServer.Folder,System.Net.IPAddress.Parse(PrivateEndpoint.Resolve(OriginalClientPin.PrivateAddress)),UpdateList.Port,publicKey);
+            Program.Log("UPDATES_ON version="+running.Version);
+        };
+        folder.Click+=delegate
+        {
+            try
+            {
+                string path=UpdateServer.Source(UpdateServer.Folder);
+                Directory.CreateDirectory(path);
+                string explorer=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
+                using(Process.Start(new ProcessStartInfo(explorer,"\""+path+"\"") { UseShellExecute=false })) { }
+            }
+            catch(Exception error) { failed("The folder did not open",error); }
+        };
+        make.Click+=async delegate
+        {
+            if(busy) return;
+            busy=true; refresh(); text.Text="Copying and signing the files...";
+            try
+            {
+                long version=await Task.Run(()=>
+                {
+                    byte[] key=UpdateKey.Open(UpdateServer.Folder);
+                    try { return UpdateServer.Make(UpdateServer.Folder,key); } finally { Array.Clear(key,0,key.Length); }
+                });
+                if(form.IsDisposed) return;
+                if(version!=0 && running!=null) { stop(); await begin(); }
+                if(!form.IsDisposed) text.Text=version==0?"Nothing is new in the update folder.":"Update "+version+" is ready."+(running==null?" Press Give out updates.":" Players get it now.");
+            }
+            catch(Exception error) { if(!form.IsDisposed) failed("No update was made",error); }
+            finally { busy=false; if(!form.IsDisposed) refresh(); }
+        };
+        give.Click+=async delegate
+        {
+            if(busy) return;
+            busy=true; refresh();
+            try
+            {
+                if(running!=null) { stop(); text.Text=help; }
+                else { await begin(); if(running!=null) text.Text="Players get update "+running.Version+"."; }
+            }
+            catch(Exception error) { if(!form.IsDisposed) failed("Updates are not given out",error); }
+            finally { busy=false; if(!form.IsDisposed) refresh(); }
+        };
+        var timer=new Timer { Interval=1000 };
+        timer.Tick+=delegate { if(!busy && running!=null) text.Text="Players get update "+running.Version+". Files given out: "+running.Given+"."; };
+        form.Disposed+=delegate { timer.Dispose(); if(running!=null) running.Dispose(); };
+        refresh();
+        timer.Start();
     }
 
     // The end of the log. The servers write it at the same time, so it is opened for sharing.

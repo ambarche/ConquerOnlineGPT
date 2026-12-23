@@ -63,9 +63,7 @@ internal static partial class Launcher
     // (place of the question boxes, 0x5DA978), GuiSetup.ini, and from Chat.dll ini\chatSetup.ini and ini\CHATGUI.ini.
     static bool WrittenByClient(string relative)
     {
-        return System.Text.RegularExpressions.Regex.IsMatch(relative,
-            @"\A(ini\\(GameSetup|MsgBoxEx|GuiSetup|chatSetup|CHATGUI)\.ini|(debug|leavewordsystem)\.log|debug\\[^\\]+\.(log|dmp)|Log\\([^\\]+\\)?[0-9]+\\setup\.ini|Log\\[^\\]+\\[0-9]+\\CHAT\\[^\\]+\.(log|txt|dat)|temp\\Slient_[0-9]+\.tmp|screenshot\\[^\\]+\.(bmp|jpg|png|tga))\z",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        return UpdateList.WrittenByGame(relative); // the same rule for the updates, in both programs
     }
     static void CheckOriginalTree(string root,Dictionary<string,string> manifest,HashSet<string> repairable)
     {
@@ -83,6 +81,9 @@ internal static partial class Launcher
                 if(NewGenerationInstallation.IsLauncherPath(relative))continue;
 #endif
                 if(Directory.Exists(item)){pending.Push(item);continue;}
+#if ORIGINAL_NEW_GENERATION
+                if(UpdateStateFile(relative))continue;
+#endif
                 if(WrittenByClient(relative)){expected.Remove(relative);continue;}
                 string hash;
                 Require(expected.TryGetValue(relative,out hash),"Unexpected original client file: "+relative);
@@ -146,9 +147,15 @@ internal static partial class Launcher
         }
 #endif
         var manifest=ReadOriginalManifest();
+        string version=OriginalClientPin.Version+"-original";
+#if ORIGINAL_NEW_GENERATION
+        // Files of the installed, signed update take the place of those in the list of the build. No program is among them.
+        byte[] record;var update=InstalledUpdate(UpdateState(root),UpdatePin.PublicKey,out record);
+        if(update!=null){foreach(var file in update.Files.Values)manifest[file.Path]=file.Hash;version+=", update "+update.Version;}
+#endif
         CheckOriginalTree(root,manifest,new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         executable=Path.Combine(root,OriginalClientPin.EntryFile);
-        return OriginalClientPin.Version+"-original";
+        return version;
     }
 
     // Windows Authenticode policy, including certificate revocation. Fail closed
@@ -402,6 +409,7 @@ static void VerifyOriginalExecutableTrust(string path,string relative)
     {
         RequireNewGenerationRealmReady();
         string executable=Path.Combine(OriginalClientDirectory(),OriginalClientPin.EntryFile);
+        using(LockGame(OriginalClientDirectory())) // no other launcher installs an update meanwhile
         using(var first=TrackedClient(Path.Combine(Root,"client-process.txt")))
             Require(first!=null&&String.Equals(first.MainModule.FileName,executable,StringComparison.OrdinalIgnoreCase),"Press Play first. The second game is started beside the first one.");
         Require(!SecondClientRunning(),"The second game is still running.");

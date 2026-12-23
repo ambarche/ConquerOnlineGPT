@@ -40,14 +40,16 @@ Case 'owner_files_elsewhere_refused' (@('Net.dll','sub\Assist.dll','Conquer.exe'
 $built=@([IO.File]::ReadAllLines((Join-Path $players 'original-client-manifest.txt'))|Where-Object {$_ -match '(^79065DABFE9160D3)|(\|(.*\\)?Conquer\.exe$)'})
 Case 'manifest_names_the_owner_Conquer_once' ($built.Count -eq 1 -and $built[0] -ceq '2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916|Conquer.exe')
 # The places of the windows belong to the same patch as Conquer.exe; without [0-634] Forging opens with size 0.
+# A signed update that the owner's launcher installed in this copy counts too; its list has the same "hash|path".
+$lists=@((Join-Path $players 'original-client-manifest.txt'),(Join-Path $stage 'update-state\installed.txt')|Where-Object {Test-Path -LiteralPath $_})
 $gui=@('GUI.ini','GUI800X600.ini'|Where-Object {
    $file=Join-Path $stage "ini\$_"; $line=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash+"|ini\$_"
-   @(Select-String -LiteralPath (Join-Path $players 'original-client-manifest.txt') -SimpleMatch $line).Count -eq 1 -and
+   @(Select-String -LiteralPath $lists -SimpleMatch $line).Count -ge 1 -and
    @(Select-String -LiteralPath $file -Pattern '^\[(0-634|634-5179|335-2280)\]').Count -eq 3 })
 Case 'forging_window_has_a_place' ($gui.Count -eq 2)
 $pages=@('OperateWeb.ini','Common.ini','Compatible.ini','Cn_Res.ini','flashLogin.ini'|Where-Object {
    $file=Join-Path $stage "ini\$_"; $line=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash+"|ini\$_"
-   @(Select-String -LiteralPath (Join-Path $players 'original-client-manifest.txt') -SimpleMatch $line).Count -eq 1 -and -not (Select-String -LiteralPath $file -SimpleMatch 'newgenerationco.com') })
+   @(Select-String -LiteralPath $lists -SimpleMatch $line).Count -ge 1 -and -not (Select-String -LiteralPath $file -SimpleMatch 'newgenerationco.com') })
 Case 'no_page_of_a_stranger' ($pages.Count -eq 5)
 Case 'NdSafeDll_official6090' (Allowed $expired (Join-Path $stage 'NdSafeDll.dll') 'NdSafeDll.dll')
 $patch5986=@('Chat.dll','GameData.dll','RoleView.dll')

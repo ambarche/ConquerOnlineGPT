@@ -10,7 +10,7 @@ checks=[]
 def check(name,ok):
     checks.append({'name':name,'pass':bool(ok)})
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest().upper()
-for part,count in (('Game',146),('Login',11),('Launcher',12)):
+for part,count in (('Game',146),('Login',11),('Launcher',15)):
     paths=list((src/part).rglob('*.cs'))
     check(part+' single source list',len(paths)==count and len(set(x.relative_to(src/part).as_posix().lower() for x in paths))==count)
 for part,filename,key in (('Game','Albetros.Game.exe','gameSha256'),
@@ -58,14 +58,20 @@ check('Launcher holds nothing of the server, no password, no path of this PC; on
       b'StartSecondClient' in test_file and b'StartSecondClient' not in launcher_file and
       not (out/'ClassicEvolution.IntegratedLauncher.exe').exists() and
       not any(x.name.lower().startswith(('albetros','mysql','config_','cp03')) for x in launcher_out.iterdir()))
-if len(checks)!=14:raise RuntimeError('Exactly fourteen assertions required')
-details={'Unit':'OWNER_GATE1_BASELINE','Assertions':f"{sum(c['pass'] for c in checks)}/14",
+# The key that signs the updates stays in the server program: the launcher can only check a signature, with the public half.
+update_key=(out/'update-key.txt').read_text(encoding='utf-8-sig').strip()
+check('Launcher holds only the public key of the updates and cannot sign',
+      all(update_key.encode('utf-16-le') in f and b'VerifyData' in f and
+          not any(x in f for x in (b'SignData',b'ExportCspBlob',b'UpdateServer',b'UpdateKey')) for f in (launcher_file,test_file)) and
+      all(x in server_file for x in (b'SignData',b'ProtectedData',b'UpdateServer',b'UpdateKey')))
+if len(checks)!=15:raise RuntimeError('Exactly fifteen assertions required')
+details={'Unit':'OWNER_GATE1_BASELINE','Assertions':f"{sum(c['pass'] for c in checks)}/15",
          'Checks':checks,'GameSha256':result['gameSha256'],
          'LoginSha256':result['loginSha256'],'LauncherSha256':result['launcherSha256'],
          'BuildWarnings':result['warnings'],'ClientExecuted':False,'GameExecuted':False,
          'NoActiveDeployment':True,'RuntimeQualification':'UNVERIFIED'}
 (out/'Test.Result.json').write_text(json.dumps(details,indent=2)+'\n',encoding='utf-8')
-if details['Assertions']!='14/14':
+if details['Assertions']!='15/15':
     print('GATE1_TEST_FAIL='+','.join(x['name'] for x in checks if not x['pass']))
     sys.exit(1)
 # Guard against accidental publication of obvious embedded runtime credentials.
@@ -77,7 +83,7 @@ for file in src.rglob('*.cs'):
 if suspects:
     print('SOURCE_CREDENTIAL_REVIEW_REQUIRED='+','.join(suspects[:2]))
     sys.exit(2)
-print('GATE1_ASSERTIONS=14/14')
+print('GATE1_ASSERTIONS=15/15')
 print('BUILD_OUTPUT_MATCHES_GENERATED_PINS=PASS')
 print('NO_SOURCE_CREDENTIAL_LITERALS_FOUND=PASS')
 print('GAME_LOGIN_LAUNCHER_EXECUTION=NOT_ATTEMPTED')

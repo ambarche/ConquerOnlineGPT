@@ -1159,7 +1159,7 @@ Add-Type -AssemblyName System.Windows.Forms
 $server1 = [Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot '..\build\ClassicEvolution.Native\ClassicEvolution.Server.exe' | Resolve-Path).Path)
 $program1 = $server1.GetType('Program', $true); $window1 = $server1.GetType('ServerWindow', $true).GetMethod('Create', $all).Invoke($null, @())
 try { $buttons1 = @($window1.Controls | Where-Object { $_ -is [Windows.Forms.Button] } | ForEach-Object { $_.Text }); $on1 = @($window1.Controls | Where-Object { $_ -is [Windows.Forms.Button] -and $_.Enabled } | ForEach-Object { $_.Text }) } finally { $window1.Dispose() }
-Check 'S1 the server window has Start, Stop, Restart and the log, and no Play' (($buttons1 -join ',') -eq 'Start Server,Stop Server,Restart Server,Open log' -and -not $server1.GetType('Launcher'))
+Check 'S1 the server window has Start, Stop, Restart and the log, and no Play' (($buttons1 -join ',') -eq 'Start Server,Stop Server,Restart Server,Open log,Open update folder,Make update,Give out updates' -and -not $server1.GetType('Launcher'))
 Check 'S1 without a running server only Start can be pressed' ($on1 -contains 'Start Server' -and $on1 -notcontains 'Stop Server' -and $on1 -notcontains 'Restart Server')
 $state1 = $program1.GetMethod('ServerState', $all); $reason1 = $program1.GetMethod('FailureReason', $all)
 Check 'S1 Login and Game are shown as stopped' ($state1.Invoke($null, [object[]]@('Game')) -eq 'stopped' -and $state1.Invoke($null, [object[]]@('Login')) -eq 'stopped')
@@ -1178,5 +1178,114 @@ Check 'S2 Play is off until the files are checked and the server answers' ($play
 Check 'S2 the launcher holds no type of the server program and no database library' (@('Program', 'ServerWindow', 'PrivateEndpoint' | Where-Object { $player2.Dll.GetType($_) -or $test2.Dll.GetType($_) }).Count -eq 0 -and
     @($player2.Dll.GetReferencedAssemblies() + $test2.Dll.GetReferencedAssemblies() | Where-Object { $_.Name -notin 'mscorlib', 'System', 'System.Core', 'System.Drawing', 'System.Windows.Forms' }).Count -eq 0)
 Check 'S2 the launcher knows only the hash of the client list, not of the server files' ((@($player2.Dll.GetType('RuntimePins', $true).GetFields($all) | ForEach-Object { $_.Name }) -join ',') -eq 'ApprovedClientManifest')
+# S3: updates from the server program to the launcher, with a key made here, a small folder in place of the game and 127.0.0.1.
+$root3 = [string](Join-Path ([IO.Path]::GetTempPath()) ('ce-update-' + [Guid]::NewGuid().ToString('N'))); $folder3 = "$root3\server"; $game3 = "$root3\game"; $state3 = "$game3\update-state"
+function Put3([string]$file, [string]$text) { [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file)); [IO.File]::WriteAllText($file, $text) }
+function Get3([string]$name) { if ([IO.File]::Exists("$game3\$name")) { [IO.File]::ReadAllText("$game3\$name") } else { 'none' } }
+function New-Key3 { $rsa = New-Object Security.Cryptography.RSACryptoServiceProvider 2048; try { [pscustomobject]@{ Secret = [byte[]]$rsa.ExportCspBlob($true); Public = [Convert]::ToBase64String($rsa.ExportCspBlob($false)) } } finally { $rsa.Dispose() } }
+$key3 = New-Key3; $other3 = New-Key3
+$giver3 = $server1.GetType('UpdateServer', $true); $signer3 = $server1.GetType('UpdateKey', $true); $launcher3 = $player2.Dll.GetType('Launcher', $true); $list3 = $player2.Dll.GetType('UpdateList', $true)
+function Make3 { try { [long]$giver3.GetMethod('Make', $all).Invoke($null, [object[]]@($folder3, $key3.Secret)) } catch { $_.Exception.GetBaseException().Message } }
+function Give3 { , $giver3.GetConstructors([Reflection.BindingFlags]'Instance,NonPublic')[0].Invoke([object[]]@($folder3, [Net.IPAddress]::Loopback, 0, $key3.Public)) }
+function Update3([int]$port, [string]$public = $key3.Public) {
+    try { [string]$launcher3.GetMethod('RunUpdates', $all).Invoke($null, [object[]]@($game3, ([Uri]"http://127.0.0.1:$port/"), $public)) } catch { 'STOP ' + $_.Exception.GetBaseException().Message }
+}
+function Port3($server) { [int]$giver3.GetProperty('Port', $all).GetValue($server, $null) }
+function Ask3([int]$port, [string]$line) {
+    $tcp = New-Object Net.Sockets.TcpClient '127.0.0.1', $port
+    try { $tcp.ReceiveTimeout = 5000; $b = [Text.Encoding]::ASCII.GetBytes("$line HTTP/1.1`r`nHost: x`r`n`r`n"); $tcp.GetStream().Write($b, 0, $b.Length); (New-Object IO.StreamReader $tcp.GetStream()).ReadLine() } finally { $tcp.Close() }
+}
+function Read3([byte[]]$bytes) { try { [void]$list3.GetMethod('Read', $all).Invoke($null, [object[]]@($bytes, $key3.Public)); 'accepted' } catch { $_.Exception.GetBaseException().Message } }
+$on3 = $null; $held3 = $null; $run3 = $null
+try {
+    Put3 "$game3\ini\info.ini" 'old'; Put3 "$game3\ini\GameSetup.ini" 'of the player'; Put3 "$game3\screenshot\1.bmp" 'of the player'
+    Put3 "$folder3\files\ini\info.ini" 'one'; Put3 "$folder3\files\data\new\b.txt" 'one'
+    $first3 = Make3; $signed3 = [IO.File]::ReadAllBytes("$folder3\given\updates.txt"); $on3 = Give3; $port3 = Port3 $on3
+    $wrong3 = Update3 $port3 $other3.Public
+    Check 'S3 an update signed with another key is not installed' ($wrong3 -like '*not signed by the owner*' -and (Get3 'ini\info.ini') -eq 'old' -and (Get3 'data\new\b.txt') -eq 'none')
+    $done3 = Update3 $port3
+    Check 'S3 the launcher installs a signed update and keeps the settings and screenshots' ($first3 -is [long] -and $done3 -like "*Update $first3 was installed*" -and (Get3 'ini\info.ini') -eq 'one' -and (Get3 'data\new\b.txt') -eq 'one' -and
+        (Get3 'ini\GameSetup.ini') -eq 'of the player' -and (Get3 'screenshot\1.bmp') -eq 'of the player' -and (Make3) -eq 0 -and (Update3 $port3) -eq '')
+    Put3 "$game3\ini\info.ini" 'broken'
+    Check 'S3 a damaged file of the update is repaired' ((Update3 $port3) -like '*was installed*' -and (Get3 'ini\info.ini') -eq 'one')
+    # A repair has the same list as before. It stops at the second file, then the PC goes off in the middle of one.
+    Put3 "$game3\ini\info.ini" 'broken'; Put3 "$game3\data\new\b.txt" 'broken'
+    $held3 = New-Object IO.FileStream "$game3\ini\info.ini", 'Open', 'Read', 'Read'; $repair3 = Update3 $port3; $held3.Dispose()
+    Check 'S3 a repair is all files or none' ($repair3 -like '*the game is as before*' -and (Get3 'ini\info.ini') -eq 'broken' -and (Get3 'data\new\b.txt') -eq 'broken' -and -not [IO.File]::Exists("$state3\journal.txt"))
+    $old3 = (Get-FileHash -LiteralPath "$game3\data\new\b.txt" -Algorithm SHA256).Hash; Put3 "$game3\update-before\1" 'broken'; Put3 "$game3\update-before\2" 'broken'; Put3 "$game3\data\new\b.txt" 'one'
+    Put3 "$state3\journal.txt" "-`n$old3|data\new\b.txt`n$old3|ini\info.ini"
+    $launcher3.GetMethod('FinishUpdate', $all).Invoke($null, [object[]]@($game3, $state3, $false))
+    Check 'S3 an interrupted repair is taken back and then done again' ((Get3 'data\new\b.txt') -eq 'broken' -and (Get3 'ini\info.ini') -eq 'broken' -and -not [IO.File]::Exists("$state3\journal.txt") -and
+        (Update3 $port3) -like '*was installed*' -and (Get3 'ini\info.ini') -eq 'one' -and (Get3 'data\new\b.txt') -eq 'one')
+    Check 'S3 the server program gives out only the list and its files' ((Ask3 $port3 'GET /updates.txt') -like '*200 OK' -and (Ask3 $port3 'GET /../update-key.dpapi') -like '*404*' -and (Ask3 $port3 'GET /files/../updates.txt') -like '*404*' -and
+        (Ask3 $port3 ('GET /files/' + '0' * 64)) -like '*404*' -and (Ask3 $port3 'GET /') -like '*404*' -and (Ask3 $port3 'PUT /updates.txt') -like '*405*')
+    $text3 = [Text.Encoding]::UTF8.GetString($signed3)
+    Check 'S3 a changed or unsigned list is refused' ((Read3 $signed3) -eq 'accepted' -and (Read3 ([Text.Encoding]::UTF8.GetBytes($text3.Replace('b.txt', 'c.txt')))) -like '*not signed*' -and
+        (Read3 ([Text.Encoding]::UTF8.GetBytes($text3.Substring(0, $text3.IndexOf('signature='))))) -like '*not signed*')
+    $on3.Dispose()
+    Check 'S3 without an answer the game stays as it is' ((Update3 $port3) -eq '' -and (Get3 'ini\info.ini') -eq 'one')
+    # The second file cannot be written, so the first one goes back too.
+    Put3 "$folder3\files\ini\info.ini" 'two'; Put3 "$folder3\files\data\new\b.txt" 'two'; $second3 = Make3; $on3 = Give3; $port3 = Port3 $on3
+    [void](New-Item -ItemType HardLink -Path "$root3\same.txt" -Value "$game3\data\new\b.txt")
+    $held3 = New-Object IO.FileStream "$game3\ini\info.ini", 'Open', 'Read', 'Read'; $half3 = Update3 $port3; $held3.Dispose()
+    Check 'S3 all files or none' ($half3 -like '*the game is as before*' -and (Get3 'ini\info.ini') -eq 'one' -and (Get3 'data\new\b.txt') -eq 'one' -and -not [IO.File]::Exists("$state3\journal.txt") -and @([IO.Directory]::GetFiles($game3, '*.update-new', 'AllDirectories')).Count -eq 0)
+    # A second name of the old file still leads to it: it was renamed back, not copied, so a full disk cannot stop that.
+    Put3 "$root3\same.txt" 'same'; $same3 = Get3 'data\new\b.txt'; Put3 "$root3\same.txt" 'one'
+    Check 'S3 going back needs no free space and leaves nothing in the game folder' ($same3 -eq 'same' -and (Get3 'data\new\b.txt') -eq 'one' -and -not [IO.Directory]::Exists("$game3\update-before"))
+    $again3 = Update3 $port3
+    Check 'S3 the next check installs it' ($second3 -gt $first3 -and $again3 -like "*Update $second3 was installed*" -and (Get3 'ini\info.ini') -eq 'two' -and (Get3 'data\new\b.txt') -eq 'two')
+    # A second launcher started the game during the download: a small program that only waits stands in for Conquer.exe.
+    Add-Type -TypeDefinition 'static class Wait3 { static void Main() { System.Threading.Thread.Sleep(120000); } }' -OutputAssembly "$game3\Conquer.exe" -OutputType WindowsApplication
+    Put3 "$game3\ini\info.ini" 'broken'; $run3 = Start-Process -FilePath "$game3\Conquer.exe" -PassThru
+    $open3 = Update3 $port3; $kept3 = (Get3 'ini\info.ini') -eq 'broken' -and -not [IO.File]::Exists("$state3\journal.txt")
+    Put3 "$state3\journal.txt" '-'; $back3 = Update3 $port3; $kept3 = $kept3 -and [IO.File]::Exists("$state3\journal.txt")
+    $run3.Kill(); $run3.WaitForExit()
+    Check 'S3 nothing is installed or taken back while the game runs, whoever started it' ($open3 -like '*the game is as before*still running*' -and $back3 -like 'STOP *Close the game*' -and $kept3)
+    $held3 = $launcher3.GetMethod('HoldGame', $all).Invoke($null, [object[]]@($game3)); $began3 = $true
+    try { $run3 = Start-Process -FilePath "$game3\Conquer.exe" -PassThru -ErrorAction Stop } catch { $began3 = $false }
+    if ($began3) { $run3.Kill(); $run3.WaitForExit() }; $held3.Dispose()
+    Check 'S3 the game cannot start while files are installed' (-not $began3)
+    $held3 = $launcher3.GetMethod('LockGame', $all).Invoke($null, [object[]]@($game3)); $starting3 = Update3 $port3; $held3.Dispose()
+    $source3 = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\ClassicEvolution.NativeBaseline\Launcher\Launcher.cs' | Resolve-Path).Path)
+    Check 'S3 no update begins while another launcher starts the game' ($starting3 -like 'STOP Another launcher*' -and (Get3 'ini\info.ini') -eq 'broken' -and
+        $source3 -match 'using\(LockGame\(NewGenerationDirectory\(\)\)\)\s+#endif\s+\{\s+CheckNotRunning\(\);\s+string runtime;string version=Verify\(out runtime\);')
+    Check 'S3 the closed game is repaired' ((Update3 $port3) -like '*was installed*' -and (Get3 'ini\info.ini') -eq 'two')
+    [IO.File]::Delete("$game3\Conquer.exe")
+    $on3.Dispose(); $newer3 =[IO.File]::ReadAllBytes("$folder3\given\updates.txt"); [IO.File]::WriteAllBytes("$folder3\given\updates.txt", $signed3); $on3 = Give3
+    Check 'S3 an older update is refused' ((Update3 (Port3 $on3)) -like '*older update*' -and (Get3 'ini\info.ini') -eq 'two')
+    # A damaged record must not make the launcher forget its version, or the older update would come in.
+    function Same3([string]$name) { [Convert]::ToBase64String([IO.File]::ReadAllBytes("$state3\$name")) -ceq [Convert]::ToBase64String($newer3) }
+    Put3 "$state3\installed.txt" 'broken'; $one3 = Update3 (Port3 $on3); $healed3 = Same3 'installed.txt'
+    Put3 "$state3\installed-copy.txt" 'broken'; $two3 = Update3 (Port3 $on3); $healed3 = $healed3 -and (Same3 'installed-copy.txt')
+    Put3 "$state3\installed.txt" 'broken'; Put3 "$state3\installed-copy.txt" 'broken'; $none3 = Update3 (Port3 $on3)
+    Check 'S3 an older update stays refused when the record is damaged' ($one3 -like '*older update*' -and $two3 -like '*older update*' -and $healed3 -and $none3 -like '*record of the installed updates is damaged*' -and
+        (Get3 'ini\info.ini') -eq 'two' -and (Get3 'data\new\b.txt') -eq 'two')
+    [IO.File]::WriteAllBytes("$state3\installed.txt", $newer3); [IO.File]::Delete("$state3\installed-copy.txt")
+    $on3.Dispose(); [IO.File]::WriteAllBytes("$folder3\given\updates.txt", $newer3)
+    # A copy that changed after the signature: same length, other content.
+    Put3 "$folder3\files\ini\info.ini" 'six'; [void](Make3); $sum3 = (Get-FileHash -LiteralPath "$folder3\files\ini\info.ini" -Algorithm SHA256).Hash; Put3 "$folder3\given\files\$sum3" 'bad'; $on3 = Give3
+    Check 'S3 a file with another hash is not installed' ((Update3 (Port3 $on3)) -like '*Download failed*' -and (Get3 'ini\info.ini') -eq 'two')
+    $on3.Dispose()
+    # The PC went off in the middle of an installation: one file replaced, one added, the new list not written yet.
+    $old3 = (Get-FileHash -LiteralPath "$game3\ini\info.ini" -Algorithm SHA256).Hash; Put3 "$game3\update-before\1" 'two'; Put3 "$game3\ini\info.ini" 'half'; Put3 "$game3\data\c.txt" 'half'
+    Put3 "$state3\journal.txt" (('0' * 64) + "`n$old3|ini\info.ini`n-|data\c.txt")
+    $held3 = New-Object IO.FileStream "$state3\lock.txt", 'OpenOrCreate', 'ReadWrite', 'None'; $busy3 = Update3 $port3; $held3.Dispose()
+    Check 'S3 a second launcher leaves an installation of the first one alone' ($busy3 -like 'STOP Another launcher*' -and [IO.File]::Exists("$state3\journal.txt") -and (Get3 'update-before\1') -eq 'two' -and (Get3 'ini\info.ini') -eq 'half')
+    $known3 = $launcher3.GetMethod('UpdateStateFile', $all)
+    $records3 = @('update-state\installed.txt', 'update-state\installed-copy.txt', 'update-state\lock.txt', ('update-state\files\' + '0A' * 32), 'update-state\x.dll', 'update-state\files\x.exe', 'ini\installed.txt', 'update-before\1' |
+        ForEach-Object { [int][bool]$known3.Invoke($null, [object[]]@([string]$_)) }) -join ''
+    Check 'S3 the check of the game files leaves only the records of the updates alone' ($records3 -eq '11110000')
+    Check 'S3 an interrupted installation is taken back at the next start' ((Update3 $port3) -eq '' -and (Get3 'ini\info.ini') -eq 'two' -and (Get3 'data\c.txt') -eq 'none' -and -not [IO.File]::Exists("$state3\journal.txt"))
+    [IO.File]::Delete("$folder3\files\data\new\b.txt"); $less3 = Make3; Put3 "$folder3\files\data\new\b.txt" 'two'; Put3 "$folder3\files\x.dll" 'x'
+    Check 'S3 the server program refuses a missing file and a program' ($less3 -like '*missing in the folder*' -and (Make3) -like 'x.dll cannot be in an update*')
+    $refusal3 = $list3.GetMethod('Refusal', $all)
+    $bad3 = '..\x.txt', 'a\..\..\x.txt', 'C:\x.txt', '\x.txt', 'a/b.txt', 'a\\b.txt', 'a.txt:b', 'a. \b.txt', 'nul.txt', 'ini\GAMESE~1.INI', 'ini\GameSetup.ini', 'screenshot\1.bmp', 'Conquer.exe', 'Server.dat', 'version.dat', 'ini\x.update-new', 'update-before\1', 'update-state\installed.txt'
+    Check 'S3 no path outside the game, no program and no file of the player' (@($bad3 | Where-Object { -not $refusal3.Invoke($null, [object[]]@([string]$_)) }).Count -eq 0 -and -not $refusal3.Invoke($null, [object[]]@('ini\itemtype.dat')))
+    $open3 = $signer3.GetMethod('Open', $all); $public3 = $signer3.GetMethod('Public', $all); $own3 = "$root3\key"
+    $a3 = [byte[]]$open3.Invoke($null, [object[]]@($own3)); $b3 = [byte[]]$open3.Invoke($null, [object[]]@($own3))
+    Check 'S3 the key is made once and stored encrypted' ([Convert]::ToBase64String($a3) -ceq [Convert]::ToBase64String($b3) -and @([IO.Directory]::GetFiles($own3)).Count -eq 1 -and
+        -not [BitConverter]::ToString([IO.File]::ReadAllBytes("$own3\update-key.dpapi")).Contains([BitConverter]::ToString($a3, 20, 64)) -and $public3.Invoke($null, [object[]]@(, $a3)).Length -lt $a3.Length)
+}
+finally { if ($run3 -and -not $run3.HasExited) { $run3.Kill(); $run3.WaitForExit() }; if ($held3) { $held3.Dispose() }; if ($on3) { $on3.Dispose() }; if ([IO.Directory]::Exists($root3)) { [IO.Directory]::Delete($root3, $true) } }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -113,14 +113,16 @@ for x in launcher_sources:
 server_shared={'IntegratedAlbetrosLifecycle.cs','BoundPort.cs','PrivateEndpoint.cs','BlockedInstallationPins.cs','Program.Native5987.cs','Cp03Smoke.cs'}
 player_sources={'Launcher.cs','OriginalBaseline.cs','NewGenerationProfile.cs','NewGenerationInstallation.cs','OriginalRepair.cs','BlockedInstallationPins.cs'}
 server_window=tree/'Launcher'/'ServerWindow.cs'
-if not server_window.is_file():raise RuntimeError('Server window source missing')
+# Updates (part S3): the format of the signed list is in both programs, the key and the giving out only in the server program.
+update_list=tree/'Launcher'/'Updates.cs';update_server=tree/'Launcher'/'UpdateServer.cs';update_client=tree/'Launcher'/'LauncherUpdates.cs'
+if not all(x.is_file() for x in (server_window,update_list,update_server,update_client)):raise RuntimeError('Server window or update source missing')
 if server_shared|player_sources!={x.name for x in launcher_map.values()} or server_shared&player_sources!={'BlockedInstallationPins.cs'}:
     raise RuntimeError('Sources of the two programs changed')
 print('CHANGED_SINCE_IMPORT='+str(len(changed_since_import))+' '+' '.join(changed_since_import))
 # Verify exactly one materialized version of each source.
 for group in ('Game','Login','Launcher'):
     n=len(list((tree/group).rglob('*.cs')))
-    target={'Game':146,'Login':11,'Launcher':12}[group] # 11 of the launcher and ServerWindow.cs
+    target={'Game':146,'Login':11,'Launcher':15}[group] # 11 of the launcher, ServerWindow.cs and three for the updates
     if n!=target:raise RuntimeError('Unexpected duplicate '+group+' sources: '+str(n))
 out.mkdir(parents=True,exist_ok=True)
 def rewrite_rsp(text,refs,dest_exe):
@@ -240,9 +242,16 @@ if sha(staged_client.parent/'original-client-manifest.txt')!=verified_manifest_s
 # What the 5987 client shows in shops that the server also has, and the item types behind it. The files are taken from
 # the client copy only after their hashes match the manifest; build\\ is not in Git.
 pinned={l.split(b'|',1)[1].decode('utf-8-sig').lower():l[:64].decode() for l in v10_manifest.read_bytes().splitlines()}
+# The owner's launcher installs his signed updates in this same client copy. Exactly those bytes are accepted here too and stay
+# there; the launcher checks the signature of this list each time.
+installed_update=staged_client/'update-state'/'installed.txt'
+updated={}
+if installed_update.is_file():
+    for l in installed_update.read_text(encoding='utf-8').split('\n')[3:-2]:
+        size,digest,path=l.split('|',2);updated[path.lower()]=digest
 def client_ini(name):
     f=staged_client/'ini'/name
-    if sha(f)!=pinned['ini\\'+name.lower()]:raise RuntimeError('Client file differs from the manifest: '+name)
+    if sha(f) not in (pinned['ini\\'+name.lower()],updated.get('ini\\'+name.lower())):raise RuntimeError('Client file differs from the manifest: '+name)
     return f.read_bytes()
 def shop_lists(text):
     lists={};current=None
@@ -303,7 +312,7 @@ patch_gui={'GUI.ini':'18740E8BC83778E9128816C74084343DD73E4FF05ADB948BB5156AFD4E
            'GUI800X600.ini':'0A917CDF3AA4A920A187A3BE34DCEC63B11FCA6E05FAD222F98055FE339A4A02'}
 for name,want in patch_gui.items():
     if sha(patch_ini/name)!=want:raise RuntimeError('Patch 5986 file changed: '+name)
-    if sha(staged_client/'ini'/name) not in (want,pinned['ini\\'+name.lower()]):raise RuntimeError('Client file differs from the manifest: '+name)
+    if sha(staged_client/'ini'/name) not in (want,pinned['ini\\'+name.lower()],updated.get('ini\\'+name.lower())):raise RuntimeError('Client file differs from the manifest: '+name)
 gui_lines={'ini\\'+name.lower():want for name,want in patch_gui.items()}
 # The makers of the client gave up their address newgenerationco.com. It now shows the page of a stranger, with scripts, inside the
 # window of the game (Bulletin Board, "Script Error"). In the client copy these five files open an empty page instead; the owner's
@@ -317,7 +326,7 @@ for name in ('OperateWeb.ini','Common.ini','Compatible.ini','Cn_Res.ini','flashL
     data=source.read_bytes()
     if dead_page not in data:raise RuntimeError('No address in '+name)
     data=data.replace(dead_page,own_page);page_files[name]=(data,hashlib.sha256(data).hexdigest().upper())
-    if sha(staged_client/'ini'/name) not in (want,page_files[name][1]):raise RuntimeError('Client file differs from the manifest: '+name)
+    if sha(staged_client/'ini'/name) not in (want,page_files[name][1],updated.get('ini\\'+name.lower())):raise RuntimeError('Client file differs from the manifest: '+name)
     gui_lines['ini\\'+name.lower()]=page_files[name][1]
 original_lines=v10_manifest.read_bytes().splitlines(keepends=True)
 kept=[]
@@ -380,10 +389,6 @@ generated='internal static class RuntimePins {\n'+''.join(
     ' internal const string '+key+'="'+value+'";\n' for key,value in sorted(file_hashes.items()))+'}\n'
 pins=out/'RuntimePins.Generated.cs'
 pins.write_text(generated,encoding='utf-8')
-# The launcher gets one pin only, the list of the client files; the others name the server files.
-player_pins=out/'LauncherPins.Generated.cs'
-player_pins.write_text('internal static class RuntimePins {\n internal const string ApprovedClientManifest="'+
-    file_hashes['ApprovedClientManifest']+'";\n}\n',encoding='utf-8')
 def compile_program(unit,exe,names,changes,extra):
     # The same options for all, but each program only gets its own sources, references and pins.
     text=rewrite_rsp(launcher_rsp,launcher_map,exe).rstrip('\n')+'\n'
@@ -400,14 +405,26 @@ def compile_program(unit,exe,names,changes,extra):
     if not exe.is_file():raise RuntimeError(unit+' output absent')
     return warnings
 no_database=[(r'^/reference:"[^"\n]+\\MySql\.Data\.dll"\n',''),(r'^/reference:"[^"\n]+\\System\.Data\.dll"\n','')]
-warn_launcher=compile_program('Launcher',launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$','')],['"'+str(player_pins)+'"'])
-warn_test=compile_program('TestLauncher',test_launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$',',OWNER_TEST_BUILD')],['"'+str(player_pins)+'"'])
 warn_server=compile_program('Server',server_exe,server_shared,[(r'^/main:Launcher$','/main:ServerWindow')],['"'+str(pins)+'"','"'+str(server_window)+'"',
+    '"'+str(update_list)+'"','"'+str(update_server)+'"',
     '/reference:"C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Security.dll"'])
+# The public half of the key that signs the updates. The server program makes the key once and keeps it for the owner's Windows account;
+# it refuses when update-key.txt of an earlier build names another key, because then the launchers of the players could not update any more.
+asked=subprocess.run([str(server_exe),'--update-key'],timeout=120)
+if asked.returncode:raise RuntimeError('The key of the updates is '+('another one than before' if asked.returncode==2 else 'not available, see launch-native5987.log'))
+update_key=(out/'update-key.txt').read_text(encoding='utf-8-sig').strip()
+if not re.fullmatch(r'[A-Za-z0-9+/]{400,800}={0,2}',update_key):raise RuntimeError('The public key of the updates is invalid')
+# The launcher gets the hash of the list of the client files and this public key; the other pins name the server files.
+player_pins=out/'LauncherPins.Generated.cs'
+player_pins.write_text('internal static class RuntimePins {\n internal const string ApprovedClientManifest="'+
+    file_hashes['ApprovedClientManifest']+'";\n}\ninternal static class UpdatePin {\n internal const string PublicKey="'+update_key+'";\n}\n',encoding='utf-8')
+player_extra=['"'+str(x)+'"' for x in (player_pins,update_list,update_client)]
+warn_launcher=compile_program('Launcher',launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$','')],player_extra)
+warn_test=compile_program('TestLauncher',test_launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$',',OWNER_TEST_BUILD')],player_extra)
 # Last, when nothing else can fail: the client copy gets the two files that the new launcher expects.
 for name,want in patch_gui.items():
     target=staged_client/'ini'/name
-    if sha(target)==want:continue
+    if sha(target) in (want,updated.get('ini\\'+name.lower())):continue
     own=staged_client.parent/'owner-ini'/name;own.parent.mkdir(exist_ok=True)
     if not own.is_file() or sha(own)!=sha(target): # the target still is his own file; an interrupted copy is made again
         part=own.with_name(name+'.part');shutil.copy2(target,part);os.replace(part,own)
@@ -415,7 +432,7 @@ for name,want in patch_gui.items():
     if sha(target)!=want:raise RuntimeError('Copy failed: '+name)
 for name,(data,want) in page_files.items():
     target=staged_client/'ini'/name
-    if sha(target)==want:continue
+    if sha(target) in (want,updated.get('ini\\'+name.lower())):continue
     own=staged_client.parent/'owner-ini'/name;own.parent.mkdir(exist_ok=True)
     if not own.is_file() or sha(own)!=sha(target):
         part=own.with_name(name+'.part');shutil.copy2(target,part);os.replace(part,own)
@@ -427,9 +444,9 @@ for name in (old_launcher_exe.name+'.config','original-client-manifest.txt','new
 result={
     'unit':'ONE_NATIVE_BASELINE','sourceRoot':str(tree),'buildRoot':str(out),
     'gameSources':len(game_sources),'loginSources':len(login_sources),
-    'launcherSources':len(player_sources),'Game':'PASS','Login':'PASS','Launcher':'PASS','TestLauncher':'PASS','Server':'PASS',
+    'launcherSources':len(player_sources)+2,'Game':'PASS','Login':'PASS','Launcher':'PASS','TestLauncher':'PASS','Server':'PASS',
     'warnings':{'Game':warn_game,'Login':warn_login,'Launcher':warn_launcher,'TestLauncher':warn_test,'Server':warn_server},
-    'serverSources':len(server_shared)+1,'serverSha256':sha(server_exe),
+    'serverSources':len(server_shared)+3,'serverSha256':sha(server_exe),
     'gameSha256':sha(game_exe),'loginSha256':sha(login_exe),
     'launcherSha256':sha(launcher_exe),'testLauncherSha256':sha(test_launcher_exe),'pinMatch':True,
     'ConfigSha256':file_hashes['SharedConfig'],
@@ -439,7 +456,7 @@ result={
 (out/'Build.Result.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
 manifest_path=repo/'docs'/'inventory'/'cp03-native-cumulative-source-manifest-20261222.json'
 manifest_path.write_text(json.dumps({'sourceRoot':str(tree),'sourceFiles':manifest},indent=2)+'\n',encoding='utf-8')
-print('ONE_TREE=PASS GAME_SOURCE='+str(len(game_sources))+' LOGIN_SOURCE='+str(len(login_sources))+' LAUNCHER_SOURCE='+str(len(player_sources))+' SERVER_SOURCE='+str(len(server_shared)+1))
+print('ONE_TREE=PASS GAME_SOURCE='+str(len(game_sources))+' LOGIN_SOURCE='+str(len(login_sources))+' LAUNCHER_SOURCE='+str(len(player_sources)+2)+' SERVER_SOURCE='+str(len(server_shared)+3))
 print('ONE_BUILD=PASS GAME='+result['gameSha256'][:14]+' LOGIN='+result['loginSha256'][:14])
 print('LAUNCHER_AUTO_PINS=PASS '+result['launcherSha256'][:14])
 print('WARNINGS Game='+str(warn_game)+' Login='+str(warn_login)+' Launcher='+str(warn_launcher)+' Server='+str(warn_server))

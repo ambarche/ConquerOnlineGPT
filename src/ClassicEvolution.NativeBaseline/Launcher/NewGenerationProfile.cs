@@ -196,8 +196,9 @@ internal static partial class Launcher
                 string refusal=await Task.Run(()=>ServerRefusal());
                 // Not when a new check of the files began meanwhile.
                 if(form.IsDisposed||!WaitingForServer||!verify.Enabled)return;
-                if(refusal==null){WaitingForServer=false;status.Text="Files verified.\nReady to play.";play.Enabled=true;}
-                else status.Text="Files verified.\n"+refusal;
+                if(refusal==null&&!UpdatesAsked){WaitingForServer=false;check();} // the server came later than the launcher: updates first
+                else if(refusal==null){WaitingForServer=false;status.Text="Files verified.\nReady to play."+UpdateNotice;play.Enabled=true;}
+                else status.Text="Files verified.\n"+refusal+UpdateNotice;
             }
             catch(Exception error){try{Log("SERVER_STATUS "+error.GetType().Name);}catch{}}
             finally{asking=false;}
