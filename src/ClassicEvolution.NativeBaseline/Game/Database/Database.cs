@@ -1021,6 +1021,7 @@ namespace Albetros.Game
             }
             internal static PaidNpcService TokenTravelFor(uint npc, uint option)
             {
+                if (npc == NpcServices.DyeShop && option == 3) return new PaidNpcService(1008,22,26,0,0,false,1088001);
                 if (option != 1) return null;
                 if (npc == 1339) return new PaidNpcService(1352,27,230,0,0,false,721537);
                 if (npc == 1340) return new PaidNpcService(1353,27,269,0,0,false,721538);
@@ -1033,6 +1034,7 @@ namespace Albetros.Game
                     return new PaidNpcService(1002,430,378,0,0,true);
                 if (npc == 5600 && option >= 1 && option <= 3)
                     return new PaidNpcService((ushort)(7000 + option),option == 1 ? 50000u : option == 2 ? 100000u : 1000000u);
+                if (npc == NpcServices.Moon && option == 2) return new PaidNpcService(1100,187,162,0,300,true);
                 if (npc == 1010 && option == 1) return new PaidNpcService(1037,330,339,0,100,false);
                 if (npc == 1010 && option == 2) return new PaidNpcService(1005,51,71,0,100,false);
                 if (npc == 5322 && option == 5) return new PaidNpcService(1039,217,215,0,15000,false);
@@ -1082,7 +1084,7 @@ namespace Albetros.Game
                 service.Cost != 0 || writes == null || writes.Length != 1) return false;
             var w = writes[0];
             return w != null && w.Item != null && !w.Insert && w.Attributes == null &&
-                w.Position == 0 && w.RequireUnrestricted && w.Item.StaticID == service.TokenType &&
+                w.Position == 0 && w.RequireUnrestricted == !w.Item.Free && !w.Item.Locked && !w.Item.Suspicious && w.Item.StaticID == service.TokenType &&
                 w.Next == (w.Expected > 1 ? (ushort?)(w.Expected - 1) : null);
         }
 
@@ -1211,15 +1213,15 @@ namespace Albetros.Game
             internal readonly byte OldProfession, NewProfession, Level;
             internal readonly ushort[] Skills;
             internal readonly ushort SkillLevel;
-            internal readonly ushort? OldHair, NewHair;
+            internal readonly ushort? OldHair, NewHair, OldBody, NewBody;
             internal readonly Structures.ProficiencySpellStructure? PriorProgress, NextProgress;
             internal readonly bool IsProficiency;
             internal readonly Structures.ProficiencySpellStructure? OldSkill;
             private ClassNpcChange(byte oldJob, byte newJob, byte level, ushort[] skills, ushort skillLevel,
                 Structures.ProficiencySpellStructure? oldSkill, ushort? oldHair = null, ushort? newHair = null,
                 Structures.ProficiencySpellStructure? priorProgress = null,
-                Structures.ProficiencySpellStructure? nextProgress = null, bool isProficiency = false)
-            { OldProfession=oldJob; NewProfession=newJob; Level=level; Skills=skills; SkillLevel=skillLevel; OldSkill=oldSkill; OldHair=oldHair; NewHair=newHair; PriorProgress=priorProgress; NextProgress=nextProgress; IsProficiency=isProficiency; }
+                Structures.ProficiencySpellStructure? nextProgress = null, bool isProficiency = false, ushort? oldBody = null, ushort? newBody = null)
+            { OldBody=oldBody; NewBody=newBody; OldProfession=oldJob; NewProfession=newJob; Level=level; Skills=skills; SkillLevel=skillLevel; OldSkill=oldSkill; OldHair=oldHair; NewHair=newHair; PriorProgress=priorProgress; NextProgress=nextProgress; IsProficiency=isProficiency; }
             // Original NPC10002 links, not arbitrary client-provided hairstyles.
             internal static ushort BarberStyle(uint option)
             {
@@ -1248,11 +1250,22 @@ namespace Albetros.Game
                 if(style==0 || next>ushort.MaxValue) return null;
                 return new ClassNpcChange(job,job,level,new ushort[0],0,null,hair,(ushort)next);
             }
+            // The two men are 1003 and 1004, the two women 2001 and 2002; each has the other size of the same sex.
+            internal static ushort OtherSize(ushort body)
+            {
+                switch (body) { case 1003: return 1004; case 1004: return 1003; case 2001: return 2002; case 2002: return 2001; }
+                return 0;
+            }
+            internal static ClassNpcChange ForSize(byte job, byte level, ushort body)
+            {
+                ushort next = OtherSize(body);
+                return next == 0 ? null : new ClassNpcChange(job, job, level, new ushort[0], 0, null, oldBody: body, newBody: next);
+            }
             // Both progress tables use the existing character-lock transaction, never a caller-provided SQL table.
             internal static ClassNpcChange ForProgress(byte job, byte level, bool proficiency,
                 Structures.ProficiencySpellStructure? prior, Structures.ProficiencySpellStructure next)
             {
-                if(next.ID==0 || next.Exp>int.MaxValue || next.Level>(proficiency?20:byte.MaxValue) ||
+                if((next.ID==0 && !proficiency) || next.Exp>int.MaxValue || next.Level>(proficiency?20:byte.MaxValue) ||
                     (prior.HasValue && (prior.Value.ID!=next.ID || prior.Value.Exp>int.MaxValue ||
                      prior.Value.Level>(proficiency?20:byte.MaxValue)))) return null;
                 return new ClassNpcChange(job,job,level,new ushort[0],0,null,null,null,prior,next,proficiency);
@@ -1441,6 +1454,15 @@ namespace Albetros.Game
                 }
                 c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Hair=@hair";
                 if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Hair readback");
+            }
+            if(change.OldBody.HasValue)
+            {
+                BindItemParameter(c,"@oldBody",change.OldBody.Value);
+                BindItemParameter(c,"@body",change.NewBody.Value);
+                c.CommandText="UPDATE Characters SET Mesh=@body WHERE UID=@owner AND Mesh=@oldBody";
+                if(c.ExecuteNonQuery()!=1) throw new InvalidOperationException("Body conflict");
+                c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Mesh=@body";
+                if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Body readback");
             }
             if(change.NewProfession!=change.OldProfession)
             {
@@ -1702,11 +1724,12 @@ namespace Albetros.Game
             internal readonly byte OldPlus, Plus, OldGem1, OldGem2, Gem1, Gem2;
             internal readonly uint OldProgress, OldSocketProgress, Progress, SocketProgress, OldType, Type;
             internal readonly ushort OldDura, OldMaxDura, Dura, MaxDura;
-            internal readonly byte OldBless, Bless, OldEnchant, Enchant;
+            internal readonly byte OldBless, Bless, OldEnchant, Enchant, OldColor, Color;
             internal ItemAttributeChange(Structures.ItemInfo item, byte plus, uint progress, uint socketProgress,
                 uint? type = null, byte? gem1 = null, byte? gem2 = null, ushort? dura = null, ushort? maxDura = null,
-                byte? bless = null, byte? enchant = null)
+                byte? bless = null, byte? enchant = null, byte? color = null)
             {
+                OldColor = item.Color; Color = color ?? OldColor;
                 OldBless = item.Bless; Bless = bless ?? OldBless; OldEnchant = item.Enchant; Enchant = enchant ?? OldEnchant;
                 OldPlus = item.Plus; OldProgress = item.Composition; OldSocketProgress = item.SocketProgress;
                 OldType = item.StaticID; OldGem1 = item.Gem1; OldGem2 = item.Gem2;
@@ -1719,7 +1742,7 @@ namespace Albetros.Game
             {
                 return item.Plus == OldPlus && item.Composition == OldProgress &&
                     item.SocketProgress == OldSocketProgress && item.StaticID == OldType &&
-                    item.Gem1 == OldGem1 && item.Gem2 == OldGem2 && item.Bless == OldBless && item.Enchant == OldEnchant &&
+                    item.Gem1 == OldGem1 && item.Gem2 == OldGem2 && item.Bless == OldBless && item.Enchant == OldEnchant && item.Color == OldColor &&
                     item.CurrentDura == OldDura && item.MaximumDura == OldMaxDura;
             }
             internal bool Valid(Structures.ItemInfo item)
@@ -1728,9 +1751,10 @@ namespace Albetros.Game
                 return Matches(item) && !item.Suspicious &&
                     (Plus == OldPlus || Plus > OldPlus && Plus <= 9) && Type != 0 && Dura <= MaxDura &&
                     (Bless == OldBless || Bless > OldBless && Bless <= 7) && Enchant >= OldEnchant &&
+                    (Color == OldColor || Color >= 2 && Color <= 9) &&
                     (Plus != OldPlus || Progress != OldProgress || SocketProgress != OldSocketProgress ||
                     Type != OldType || Gem1 != OldGem1 || Gem2 != OldGem2 || Dura != OldDura || MaxDura != OldMaxDura ||
-                    Bless != OldBless || Enchant != OldEnchant);
+                    Bless != OldBless || Enchant != OldEnchant || Color != OldColor);
             }
             internal void BindNext(System.Data.IDbCommand c)
             {
@@ -1744,6 +1768,7 @@ namespace Albetros.Game
                 BindItemParameter(c, "@newMaxDura", MaxDura);
                 BindItemParameter(c, "@newMinus", Bless);
                 BindItemParameter(c, "@newEnchant", Enchant);
+                BindItemParameter(c, "@newColor", Color);
             }
         }
 
@@ -1821,7 +1846,7 @@ namespace Albetros.Game
 
         internal static ItemMoveResult ExecuteInventoryTransaction(System.Data.IDbConnection connection,
             uint owner, IDictionary<uint, ushort> expectedRows, InventoryWrite[] writes, Func<bool> owns,
-            CurrencyWrite currency = null, GroundEscrow ground = null, PaidNpcService destination = null)
+            CurrencyWrite currency = null, GroundEscrow ground = null, PaidNpcService destination = null, ClassNpcChange character = null)
         {
             if (connection == null || owner == 0 || writes == null || writes.Length == 0 ||
                 writes.Length > MaxInventoryWrites || owns == null || !owns() || (currency != null && !currency.Valid))
@@ -1830,6 +1855,7 @@ namespace Albetros.Game
             var opening=currency==null?null:currency.PackOpening;
             if(opening!=null && (ground!=null || destination!=null || expectedRows==null ||
                 !opening.Matches(writes,expectedRows.Count))) return ItemMoveResult.Rejected;
+            if (character != null && (ground != null || destination != null || opening != null)) return ItemMoveResult.Rejected;
             if (destination != null && (currency != null || ground != null || (!ValidTokenTravel(destination, writes) && !ValidNovicePackTravel(destination, writes))))
                 return ItemMoveResult.Rejected;
             if (ground != null && (currency != null || writes.Length != 1 || writes[0] == null ||
@@ -1847,6 +1873,12 @@ namespace Albetros.Game
                     c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
                         (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow','itemrefine')") + " AND ENGINE='InnoDB'";
                     if (Convert.ToInt64(c.ExecuteScalar()) != (ground == null ? 2 : 4)) return ItemMoveResult.Rejected;
+                    if (character != null && character.NextProgress.HasValue)
+                    {
+                        c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)=" +
+                            (character.IsProficiency ? "'proficiency'" : "'skills'") + " AND ENGINE='InnoDB'";
+                        if (Convert.ToInt64(c.ExecuteScalar()) != 1) return ItemMoveResult.Rejected;
+                    }
                     bool novice = destination != null && destination.GrantType == 727026;
                     bool claimMarkers = false;
                     if (novice || opening != null)
@@ -1930,7 +1962,7 @@ namespace Albetros.Game
                             {
                                 w.Attributes.BindNext(c);
                                 c.CommandText = "UPDATE Items SET Plus=@newPlus,Progress=@newProgress,SocketProgress=@newSocketProgress," +
-                                    "ID=@newType,Soc1=@newGem1,Soc2=@newGem2,Dura=@newDura,MaxDura=@newMaxDura,Minus=@newMinus,Enchant=@newEnchant" + where;
+                                    "ID=@newType,Soc1=@newGem1,Soc2=@newGem2,Dura=@newDura,MaxDura=@newMaxDura,Minus=@newMinus,Enchant=@newEnchant,Color=@newColor" + where;
                             }
                             else if (w.Next.HasValue)
                             {
@@ -1966,7 +1998,7 @@ namespace Albetros.Game
                             {
                                 w.Attributes.BindNext(c);
                                 c.CommandText += " AND Plus=@newPlus AND Progress=@newProgress AND SocketProgress=@newSocketProgress" +
-                                    " AND ID=@newType AND Soc1=@newGem1 AND Soc2=@newGem2 AND Dura=@newDura AND MaxDura=@newMaxDura AND Minus=@newMinus AND Enchant=@newEnchant";
+                                    " AND ID=@newType AND Soc1=@newGem1 AND Soc2=@newGem2 AND Dura=@newDura AND MaxDura=@newMaxDura AND Minus=@newMinus AND Enchant=@newEnchant AND Color=@newColor";
                             }
                         }
                         if (Convert.ToInt64(c.ExecuteScalar()) != (w.Next.HasValue ? 1 : 0))
@@ -1978,6 +2010,7 @@ namespace Albetros.Game
                         BindItemParameter(c, "@owner", owner);
                         WriteCurrencySnapshot(c, currency);
                     }
+                    if (character != null) WriteClassNpcChange(c, owner, character);
                     if (destination != null) WritePaidNpcService(c, owner, destination, claimMarkers);
                 }
                 if (!owns()) throw new InvalidOperationException("Inventory owner changed");
@@ -2375,7 +2408,7 @@ namespace Albetros.Game
             MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
             command.Select("npcs");
             MySqlReader reader = new MySqlReader(command);
-            int count = 0;
+            int count = 0; bool tinter = false;
             while(reader.Read())
             {
                 ushort npcX = reader.ReadUInt16("X"), npcY = reader.ReadUInt16("Y");
@@ -2384,7 +2417,14 @@ namespace Albetros.Game
                 if (reader.ReadString("name") != "NONE")
                     npc.Name = reader.ReadString("name");
                 npc.Map.Insert(npc);
+                if (npc.UID == NpcServices.Tinter) tinter = true;
                 count++;
+            }
+            // The original database has the dye shop and its two exits, but not the man inside. His place and look are those of cq_npc.
+            if (Handlers.NewTwinCity.Active && !tinter && Kernel.CQMAP.ContainsKey(1008))
+            {
+                var npc = new Npc(27, 16, 1008, NpcServices.Tinter, NpcServices.Tinter, 2, 5030);
+                npc.Map.Insert(npc); count++;
             }
             Kernel.WriteLine("loaded: " + count + " npcs from database");
         }

@@ -394,6 +394,54 @@ namespace Albetros.Game
             }
         }
 
+        // After the commit only: what the database holds now goes into memory and to the client. Throws when memory had changed.
+        private void PublishClassChange(Database.ClassNpcChange classChange)
+        {
+            if (Profession!=classChange.OldProfession || Level!=classChange.Level)
+                throw new InvalidOperationException("Class publication snapshot changed");
+            foreach(ushort id in classChange.Skills)
+            {
+                Structures.ProficiencySpellStructure old;
+                bool exists=Skills.TryGetValue(id,out old);
+                if (exists!=classChange.OldSkill.HasValue ||
+                    (exists && (old.ID!=id || old.Level!=classChange.OldSkill.Value.Level ||
+                     old.Exp!=classChange.OldSkill.Value.Exp)))
+                    throw new InvalidOperationException("Skill publication snapshot changed");
+            }
+            foreach(ushort id in classChange.Skills)
+                Skills[id]=new Structures.ProficiencySpellStructure(id,classChange.SkillLevel,0);
+            if (classChange.NewProfession!=classChange.OldProfession)
+                Profession=classChange.NewProfession; // existing Job publication; no queued DB write
+            if(classChange.OldHair.HasValue)
+            {
+                if(_hair!=classChange.OldHair.Value)
+                    throw new InvalidOperationException("Hair publication snapshot changed");
+                _hair=classChange.NewHair.Value;
+                // Do not call Hair setter: it queues a second, nontransactional write.
+                Send(Packet.UpdatePacket.Create(UID,UpdateType.Hair,_hair));
+            }
+            if(classChange.OldBody.HasValue)
+            {
+                if(_body!=classChange.OldBody.Value) throw new InvalidOperationException("Body publication snapshot changed");
+                _body=classChange.NewBody.Value; // not the Body setter: it queues a second write
+                Mesh=(uint)(Transformation*10000000+Face*10000+_body);
+            }
+            if(classChange.NextProgress.HasValue)
+            {
+                var next=classChange.NextProgress.Value;
+                var prior=classChange.PriorProgress;
+                var rows=classChange.IsProficiency?Profs:Skills;
+                Structures.ProficiencySpellStructure old;
+                bool exists=rows.TryGetValue(next.ID,out old);
+                if(exists!=prior.HasValue || (exists && (old.ID!=prior.Value.ID ||
+                    old.Level!=prior.Value.Level || old.Exp!=prior.Value.Exp)))
+                    throw new InvalidOperationException("Progress publication snapshot changed");
+                rows[next.ID]=next;
+                if(classChange.IsProficiency) Send(Packet.SendProf.Create(next));
+                else Send(Packet.SendSpell.Create(next));
+            }
+            foreach(ushort id in classChange.Skills) Send(Packet.SendSpell.Create(Skills[id]));
+        }
         private Database.ItemMoveResult CommitNativeCurrency(uint money, uint cp, Database.PaidNpcService service = null, Database.ClassNpcChange classChange = null, uint? saved = null)
         {
             Func<bool> owns = () => UsesNative5987Game && nativeCurrencyLoaded && FinishedLogin &&
@@ -421,47 +469,7 @@ namespace Albetros.Game
                     if (saved.HasValue) WarehouseMoney = saved.Value;
                     if (classChange != null)
                     {
-                        try
-                        {
-                            if (Profession!=classChange.OldProfession || Level!=classChange.Level)
-                                throw new InvalidOperationException("Class publication snapshot changed");
-                            foreach(ushort id in classChange.Skills)
-                            {
-                                Structures.ProficiencySpellStructure old;
-                                bool exists=Skills.TryGetValue(id,out old);
-                                if (exists!=classChange.OldSkill.HasValue ||
-                                    (exists && (old.ID!=id || old.Level!=classChange.OldSkill.Value.Level ||
-                                     old.Exp!=classChange.OldSkill.Value.Exp)))
-                                    throw new InvalidOperationException("Skill publication snapshot changed");
-                            }
-                            foreach(ushort id in classChange.Skills)
-                                Skills[id]=new Structures.ProficiencySpellStructure(id,classChange.SkillLevel,0);
-                            if (classChange.NewProfession!=classChange.OldProfession)
-                                Profession=classChange.NewProfession; // existing Job publication; no queued DB write
-                            if(classChange.OldHair.HasValue)
-                            {
-                                if(_hair!=classChange.OldHair.Value)
-                                    throw new InvalidOperationException("Hair publication snapshot changed");
-                                _hair=classChange.NewHair.Value;
-                                // Do not call Hair setter: it queues a second, nontransactional write.
-                                Send(Packet.UpdatePacket.Create(UID,UpdateType.Hair,_hair));
-                            }
-                            if(classChange.NextProgress.HasValue)
-                            {
-                                var next=classChange.NextProgress.Value;
-                                var prior=classChange.PriorProgress;
-                                var rows=classChange.IsProficiency?Profs:Skills;
-                                Structures.ProficiencySpellStructure old;
-                                bool exists=rows.TryGetValue(next.ID,out old);
-                                if(exists!=prior.HasValue || (exists && (old.ID!=prior.Value.ID ||
-                                    old.Level!=prior.Value.Level || old.Exp!=prior.Value.Exp)))
-                                    throw new InvalidOperationException("Progress publication snapshot changed");
-                                rows[next.ID]=next;
-                                if(classChange.IsProficiency) Send(Packet.SendProf.Create(next));
-                                else Send(Packet.SendSpell.Create(next));
-                            }
-                            foreach(ushort id in classChange.Skills) Send(Packet.SendSpell.Create(Skills[id]));
-                        }
+                        try { PublishClassChange(classChange); }
                         catch(Exception) { result=Database.ItemMoveResult.Indeterminate; }
                     }
                     if (service != null)
@@ -1342,14 +1350,14 @@ namespace Albetros.Game
         // Serializes the migrated native inventory writers with session save.
         // Other legacy mutation owners must still be migrated before new wire admission.
         private bool CommitNativeInventoryWrites(Func<Database.InventoryWrite[]> plan, Func<Database.CurrencyWrite> currencyPlan = null,
-            Database.GroundEscrow ground = null, Database.PaidNpcService destination = null, Action announce = null)
+            Database.GroundEscrow ground = null, Database.PaidNpcService destination = null, Action announce = null, Func<Database.ClassNpcChange> characterPlan = null)
         {
             lock (persistenceGate)
             {
-                bool equipped = false, packOpening = false;
+                bool equipped = false, packOpening = false, personal = characterPlan != null;
                 Func<bool> owns = () => UsesNative5987Game && FinishedLogin &&
                     OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested &&
-                    (!(equipped || packOpening || destination != null) || (Kernel.ExclusiveItemWorldBoundaryHeld && Alive && Trade == null &&
+                    (!(equipped || packOpening || personal || destination != null) || (Kernel.ExclusiveItemWorldBoundaryHeld && Alive && Trade == null &&
                     (Shop == null || !Shop.Vending)));
                 if (!owns()) return false;
                 var writes = plan();
@@ -1362,6 +1370,8 @@ namespace Albetros.Game
                 if (currencyPlan != null && (!nativeCurrencyLoaded || currency == null || !currency.Valid ||
                     currency.OldMoney != _money || currency.OldCp != _cp)) return false;
                 packOpening=currency!=null && currency.PackOpening!=null;
+                var character = personal ? characterPlan() : null;
+                if (personal && character == null) return false;
                 if(!owns()) return false;
                 var rows = Inventory.Values.ToDictionary(i => i.UniqueID, i => i.Amount);
                 if (!Database.ValidInventoryWrites(rows, writes)) return false;
@@ -1401,7 +1411,7 @@ namespace Albetros.Game
                     var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
                     cs.ConnectionTimeout = 5;
                     using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
-                        result = Database.ExecuteInventoryTransaction(c, UID, rows, writes, owns, currency, ground, destination);
+                        result = Database.ExecuteInventoryTransaction(c, UID, rows, writes, owns, currency, ground, destination, character);
                 }
                 catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
                 if (result == Database.ItemMoveResult.Rejected) return false;
@@ -1449,6 +1459,7 @@ namespace Albetros.Game
                                     w.Item.Gem2 = w.Attributes.Gem2;
                                     w.Item.Bless = w.Attributes.Bless;
                                     w.Item.Enchant = w.Attributes.Enchant;
+                                    w.Item.Color = w.Attributes.Color;
                                     w.Item.CurrentDura = w.Attributes.Dura;
                                     w.Item.MaximumDura = w.Attributes.MaxDura;
                                     DbItemAddition addition;
@@ -1463,6 +1474,7 @@ namespace Albetros.Game
                             _money = currency.Money;
                             _cp = currency.Cp;
                         }
+                        if (character != null) PublishClassChange(character);
                         if (destination != null)
                         {
                             PreviousMap = destination.PreviousMap;
@@ -2070,6 +2082,53 @@ namespace Albetros.Game
                 }
                 return writes.Count == 0 ? null : writes.ToArray();
             }, npc == 2071 ? (Func<Database.CurrencyWrite>)(() => currency) : null));
+        }
+
+        // One DragonBall for the other size of the same sex.
+        internal bool TryNativeSize(uint npc)
+        {
+            Database.ClassNpcChange change = null;
+            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            {
+                var writes = new List<Database.InventoryWrite>();
+                if (Transformation != 0 || (change = Database.ClassNpcChange.ForSize(Profession, Level, _body)) == null ||
+                    !AppendNativeMaterials(writes, 1088000, 1, 0)) return null;
+                return writes.ToArray();
+            }, characterPlan: () => change));
+        }
+
+        // ExpBalls for the next level of a proficiency, up to 12.
+        internal bool TryNativeExpBall(uint npc, ushort weapon)
+        {
+            Database.ClassNpcChange change = null;
+            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            {
+                Structures.ProficiencySpellStructure prior; int balls, level;
+                var writes = new List<Database.InventoryWrite>();
+                if (!Profs.TryGetValue(weapon, out prior) || !NpcServices.ExpBallRule(prior.Level, out balls, out level) || Level < level ||
+                    (change = Database.ClassNpcChange.ForProgress(Profession, Level, true, prior,
+                        new Structures.ProficiencySpellStructure(weapon, (ushort)(prior.Level + 1), 0))) == null ||
+                    !AppendNativeMaterials(writes, 723700, balls, 0)) return null;
+                return writes.ToArray();
+            }, characterPlan: () => change));
+        }
+
+        // Only what is worn as headgear, armor or shield has a colour.
+        internal Structures.ItemInfo NativeDyeable(uint slot)
+        {
+            var item = slot == 1 || slot == 3 || slot == 5 ? Equipment.GetItemBySlot((ItemLocation)slot) : null;
+            return item != null && item.Location == slot && item.ItemtypeData.HasValue && !item.Suspicious &&
+                !object.ReferenceEquals(item, _disguiseGarment) && (slot != 5 || item.StaticID / 1000 == 900) ? item : null;
+        }
+        internal bool TryNativeDye(uint npc, uint slot, byte color, uint price)
+        {
+            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            {
+                var item = NativeDyeable(slot); var writes = new List<Database.InventoryWrite>();
+                if (item == null || item.Color == color || (price != 0 && !AppendNativeMaterials(writes, price, 1, item.UniqueID))) return null;
+                writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress, color: color)));
+                return writes.ToArray();
+            }));
         }
 
         internal bool TryNativeCelestialStone()
@@ -2967,7 +3026,7 @@ namespace Albetros.Game
             lock(persistenceGate)
             {
                 if(!FinishedLogin || !OwnsSession() || !CanAcceptSessionInput() || !nativeCurrencyLoaded ||
-                    Kernel.ShutdownRequested || profType==0) return;
+                    Kernel.ShutdownRequested) return;
                 uint scaled;
                 if(!TryScaleNativeProgress(amount,DateTime.Now<ExpBoostEnds,DateTime.Now<BlessingEnds,
                     Kernel.ProfRate,VioletPercentage,out scaled) || scaled==0) return;

@@ -182,7 +182,7 @@ function Item([uint32]$uid, [uint32]$type, [byte]$plus, [bool]$bound, [bool]$loc
 }
 $changeType = $game.GetType('Albetros.Game.Database+ItemAttributeChange', $true)
 function Repairable($i) {
-    $c = $changeType.GetConstructors($all)[0].Invoke([object[]]@($i.PSObject.BaseObject, $i.Plus, $i.Composition, $i.SocketProgress, $null, $null, $null, [uint16]20, $null, $null, $null))
+    $c = $changeType.GetConstructors($all)[0].Invoke([object[]]@($i.PSObject.BaseObject, $i.Plus, $i.Composition, $i.SocketProgress, $null, $null, $null, [uint16]20, $null, $null, $null, $null))
     $changeType.GetMethod('Valid', $all).Invoke($c, [object[]]@($i.PSObject.BaseObject))
 }
 Check 'a bound and a locked item can be repaired' ((Repairable (Item 1 410003 0 $true $false $false)) -and (Repairable (Item 1 410003 0 $false $true $false)))
@@ -320,11 +320,12 @@ Check 'no second login at another moment or with another message' (-not (@(0, 1,
 Add-Type -ReferencedAssemblies 'System.Data', 'System.Xml' -TypeDefinition @"
 using System; using System.Collections; using System.Collections.Generic; using System.Data;
 public class FakeDb : IDbConnection, IDbTransaction {
-    public List<string> Log = new List<string>(); public int Columns; public int Map = 1010; public int Packs; public bool Done;
+    public List<string> Log = new List<string>(); public int Columns; public int Map = 1010; public int Packs; public int ItemRow; public bool Done;
     public object Scalar(string q) {
         if (q.Contains("information_schema.COLUMNS")) return (long)Columns;
         if (q.Contains("IN ('items','characters')")) return 2L;
         if (q.Contains("information_schema")) return 1L;
+        if (q == "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid") return Log.Exists(l => l.StartsWith("DELETE FROM Items")) ? 0L : 1L;
         if (q.StartsWith("SELECT NovicePackClaimed")) { bool written = Log.Exists(l => l.StartsWith("UPDATE Accounts")); return written ? 1 : 0; }
         if (q.StartsWith("SELECT UID FROM Characters")) return 10000043;
         if (q.Contains("AND Map=1010")) return Map == 1010 ? 1L : 0L;
@@ -345,7 +346,7 @@ public class FakeCommand : IDbCommand {
     public IDataParameterCollection Parameters { get { return list; } } public void Cancel() {} public IDbDataParameter CreateParameter() { return new FakeParameter(); } public void Prepare() {} public void Dispose() {}
     public int ExecuteNonQuery() { db.Log.Add(CommandText); return 1; } public object ExecuteScalar() { db.Log.Add(CommandText); return db.Scalar(CommandText); }
     public IDataReader ExecuteReader(CommandBehavior b) { return ExecuteReader(); }
-    public IDataReader ExecuteReader() { db.Log.Add(CommandText); var t = new DataTable(); t.Columns.Add("UID", typeof(int)); t.Columns.Add("Amount", typeof(int)); if (CommandText.Contains("FROM Accounts")) t.Rows.Add(10000043, 0); return t.CreateDataReader(); }
+    public IDataReader ExecuteReader() { db.Log.Add(CommandText); var t = new DataTable(); t.Columns.Add("UID", typeof(int)); t.Columns.Add("Amount", typeof(int)); if (CommandText.Contains("FROM Accounts")) t.Rows.Add(10000043, 0); if (CommandText.StartsWith("SELECT UID,Amount FROM Items") && db.ItemRow != 0) t.Rows.Add(db.ItemRow, 0); return t.CreateDataReader(); }
 }
 "@
 $dbType = $game.GetType('Albetros.Game.Database', $true); $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true); $writeType = $game.GetType('Albetros.Game.Database+InventoryWrite', $true)
@@ -356,7 +357,7 @@ function Leave-Starter([int]$columns, [int]$map = 1010, [int]$packs = 0) {
     $write = $writeType.GetConstructors($all)[0].Invoke([object[]]@($pack.PSObject.BaseObject, [uint16]0, [uint16]0, $true, $null, [uint16]0, $false))
     $writes = [Array]::CreateInstance($writeType, 1); $writes.SetValue($write, 0)
     $rows = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'; $owns = [Func[bool]] { $true }
-    $a = New-Object object[] 8; $a[0] = $db.PSObject.BaseObject; $a[1] = [uint32]10000043; $a[2] = $rows.PSObject.BaseObject; $a[3] = $writes; $a[4] = $owns; $a[7] = $to.PSObject.BaseObject
+    $a = New-Object object[] 9; $a[0] = $db.PSObject.BaseObject; $a[1] = [uint32]10000043; $a[2] = $rows.PSObject.BaseObject; $a[3] = $writes; $a[4] = $owns; $a[7] = $to.PSObject.BaseObject
     $r = $dbType.GetMethod('ExecuteInventoryTransaction', $all).Invoke($null, $a)
     "$r/$($db.Done)/$(@($db.Log | Where-Object { $_ -match 'NovicePackClaimed[ =]|NovicePackClaimed$' }).Count -gt 0)"
 }
@@ -585,7 +586,7 @@ Check 'bless goes 1, 3, 5, 7' (((0, 1, 3, 5, 7 | ForEach-Object { Bless-Plan (Ge
 function Hp([uint32]$gem) { $a = [object[]]@($gem, 0, 0); if ($range.Invoke($null, $a)) { "$($a[1])-$($a[2])" } else { 'no' } }
 Check 'each gem gives its own HP' (((700001, 700031, 700002, 700012, 700023, 700043, 700013, 700073, 700102, 700004, 730001 | ForEach-Object { Hp $_ }) -join ' ') -eq '1-59 1-59 60-109 100-159 90-149 70-119 200-255 170-229 no no no')
 $changes = $changeType.GetConstructors($all)[0]; $valid = $changeType.GetMethod('Valid', $all)
-function Change($i, $plus, $bless, $enchant) { [bool]$valid.Invoke($changes.Invoke([object[]]@($i, [byte]$plus, $i.Composition, $i.SocketProgress, $null, $null, $null, $null, $null, $bless, $enchant)), [object[]]@($i)) }
+function Change($i, $plus, $bless, $enchant) { [bool]$valid.Invoke($changes.Invoke([object[]]@($i, [byte]$plus, $i.Composition, $i.SocketProgress, $null, $null, $null, $null, $null, $bless, $enchant, $null)), [object[]]@($i)) }
 $sword = (Item 1 410339 12 $false $false $false).PSObject.BaseObject
 Check 'bless and HP only go up, and a +12 item stays as it is' ((Change $sword 12 ([byte]1) $null) -and (Change $sword 12 $null ([byte]200)) -and -not (Change $sword 12 ([byte]8) $null) -and -not (Change $sword 12 $null $null) -and -not (Change $sword 13 $null $null) -and
     -not (Change (Gear 410339 0 0 5) 0 ([byte]3) $null))
@@ -626,6 +627,35 @@ Check 'their skills and the teacher are closed' (-not @(10381, 10415, 10490, 103
 $rankOf = Find-Field $playerType 'Permission'; if (-not $rankOf) { $rankOf = $playerType.GetProperty('Permission', $all) }
 function Opened([string]$name) { $p = New-Raw $playerType; $v = [Enum]::Parse($rank, $name); if ($rankOf -is [Reflection.PropertyInfo]) { $rankOf.SetValue($p, $v, $null) } else { $rankOf.SetValue($p, $v) }; [bool]$closed.GetMethod('Open', $all).Invoke($null, [object[]]@($p.PSObject.BaseObject)) }
 Check 'only a GM reaches them' ((Opened 'GM') -and -not (Opened 'PM') -and -not (Opened 'Player') -and -not (Opened 'Helper'))
+
+# NPCs whose script stopped after the first page: Moon Platform, size, ExpBall, dyeing.
+$services = $game.GetType('Albetros.Game.NpcServices', $true); $plan = $game.GetType('Albetros.Game.Database+ClassNpcChange', $true); $changeType = $game.GetType('Albetros.Game.Database+ItemAttributeChange', $true)
+function Ball-Rule([int]$at) { $a = [object[]]@([uint32]$at, 0, 0); if ($services.GetMethod('ExpBallRule', $all).Invoke($null, $a)) { "$($a[1])/$($a[2])" } else { '-' } }
+Check 'ExpBalls lift a proficiency from 1 to 12 at the official prices' ((@(0..12 | ForEach-Object { Ball-Rule $_ }) -join ' ') -eq '- 1/0 1/10 1/20 1/30 1/40 2/50 3/60 5/70 6/80 10/90 12/100 -' -and
+    $services.GetField('Weapons', $all).GetValue($null).Count -eq 19 -and $services.GetField('WeaponNames', $all).GetValue($null).Count -eq 19)
+$progress = $game.GetType('Albetros.Game.Structures+ProficiencySpellStructure', $true)
+function Progress-Plan([int]$id, [bool]$prof) { $next = [Activator]::CreateInstance($progress, [object[]]@([uint16]$id, [uint16]2, [uint32]0)); $was = [Activator]::CreateInstance($progress, [object[]]@([uint16]$id, [uint16]1, [uint32]7))
+    $plan.GetMethod('ForProgress', $all).Invoke($null, [object[]]@([byte]15, [byte]120, $prof, $was.PSObject.BaseObject, $next.PSObject.BaseObject)) }
+Check 'boxing is proficiency 0; there is no skill 0' ((Progress-Plan 0 $true) -and (Progress-Plan 410 $true) -and -not (Progress-Plan 0 $false))
+Check 'the size changes only to the other one of the same sex' ((@(1003, 1004, 2001, 2002, 1005, 0 | ForEach-Object { $plan.GetMethod('OtherSize', $all).Invoke($null, [object[]]@([uint16]"$_")) }) -join ',') -eq '1004,1003,2002,2001,0,0')
+function Pay-Ball($character, $to, [bool]$bound, [uint32]$kind = 723700) {
+    $db = New-Object FakeDb; $ball = Item 5000002 $kind 0 $bound $false $false; $db.ItemRow = 5000002
+    $write = $writeType.GetConstructors($all)[0].Invoke([object[]]@($ball.PSObject.BaseObject, [uint16]$ball.Amount, $null, $false, $null, [uint16]0, (-not $bound)))
+    $writes = [Array]::CreateInstance($writeType, 1); $writes.SetValue($write, 0); $rows = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'; $rows.Add([uint32]5000002, [uint16]$ball.Amount)
+    $a = New-Object object[] 9; $a[0] = $db.PSObject.BaseObject; $a[1] = [uint32]10000043; $a[2] = $rows.PSObject.BaseObject; $a[3] = $writes; $a[4] = [Func[bool]] { $true }
+    if ($to) { $a[7] = $to.PSObject.BaseObject }; if ($character) { $a[8] = $character.PSObject.BaseObject }
+    $r = $dbType.GetMethod('ExecuteInventoryTransaction', $all).Invoke($null, $a); "$r/$($db.Done)/$(@($db.Log | Where-Object { $_ -match '^(DELETE FROM Items|UPDATE Characters SET Mesh|UPDATE proficiency)' } | ForEach-Object { ($_ -split ' ')[0..1] -join ' ' }) -join '+')"
+}
+$size = $plan.GetMethod('ForSize', $all).Invoke($null, [object[]]@([byte]15, [byte]120, [uint16]1003))
+$shop = $service.GetMethod('TokenTravelFor', $all).Invoke($null, [object[]]@([uint32]10063, [uint32]3)); $shop = $service.GetMethod('WithPreviousMap', $all).Invoke($shop, [object[]]@([uint32]1002))
+Check 'payment and change are one transaction' ((Pay-Ball $size $null $false 1088000) -eq 'Committed/True/DELETE FROM+UPDATE Characters' -and (Pay-Ball (Progress-Plan 410 $true) $null $true) -eq 'Committed/True/DELETE FROM+UPDATE proficiency' -and
+    (Pay-Ball $size $shop $false 1088001) -eq 'Rejected/False/')
+Check 'a free or a bound meteor opens the dye shop, another item does not' ((Pay-Ball $null $shop $false 1088001) -like 'Committed/True/DELETE FROM*' -and (Pay-Ball $null $shop $true 1088001) -like 'Committed/True/DELETE FROM*' -and (Pay-Ball $null $shop $false 1088000) -like 'Rejected*')
+$robe = Item 5000003 134009 0 $false $false $false
+function Dye([int]$color) { $c = $changeType.GetConstructors($all)[0].Invoke([object[]]@($robe.PSObject.BaseObject, $robe.Plus, $robe.Composition, $robe.SocketProgress, $null, $null, $null, $null, $null, $null, $null, [byte]$color)); [bool]$changeType.GetMethod('Valid', $all).Invoke($c, [object[]]@($robe.PSObject.BaseObject)) }
+Check 'colours are 2 (black) to 9' (-not (Dye 1) -and (Dye 2) -and (Dye 9) -and -not (Dye 10) -and -not (Dye ([int]$robe.Color)))
+$moon = $service.GetMethod('For', $all).Invoke($null, [object[]]@([uint32]8695, [uint32]2, [int16]0))
+Check 'Moon Platform costs 300 silver' ((Find-Field $service 'Cost').GetValue($moon) -eq 300 -and (Find-Field $service 'Map').GetValue($moon) -eq 1100)
 
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

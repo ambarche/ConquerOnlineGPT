@@ -12,6 +12,153 @@ using Albetros.Game.Packet;
 
 namespace Albetros.Game
 {
+    // NPCs whose script in the original database has only its first page. The pages after it, the prices and the conditions are those
+    // of the official tables, cq_action in Canyon 6090; the number of the first action stands at each NPC.
+    internal static class NpcServices
+    {
+        internal const uint Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064;
+        internal static bool Handles(uint npc) { return npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter; }
+
+        internal static readonly string[] WeaponNames = { "blade", "sword", "backsword", "hook", "whip", "axe", "hammer", "club", "scepter", "dagger",
+            "poleaxe", "longhammer", "spear", "halbert", "wand", "pickaxe", "bow", "boxing", "shield" };
+        internal static readonly ushort[] Weapons = { 410, 420, 421, 430, 440, 450, 460, 480, 481, 490, 530, 540, 560, 580, 561, 562, 500, 0, 900 };
+        private static readonly byte[] Balls = { 1, 1, 1, 1, 1, 2, 3, 5, 6, 10, 12 }; // from level 1 to 2, 2 to 3, ... 11 to 12
+        // The first step has no condition, the others need level 10, 20, ... 100.
+        internal static bool ExpBallRule(uint proficiency, out int balls, out int level)
+        {
+            balls = 0; level = 0;
+            if (proficiency < 1 || proficiency > (uint)Balls.Length) return false;
+            balls = Balls[proficiency - 1]; level = (int)(proficiency - 1) * 10;
+            return true;
+        }
+
+        private static void Page(Player user, byte face, string text, params object[] links)
+        {
+            var page = new Handler.NpcTalk(user, face);
+            for (int at = 0; at < text.Length; at += 200) page.AddTextLine(text.Substring(at, Math.Min(200, text.Length - at)));
+            for (int i = 0; i < links.Length; i += 2) page.AddOption((string)links[i], Convert.ToByte(links[i + 1]));
+            page.SendFinal();
+        }
+
+        internal static void Talk(Player user, uint npc, uint option)
+        {
+            if (option >= 255) return;
+            switch (npc)
+            {
+                case Moon: TalkMoon(user, option); return; // 420001
+                case Size: TalkSize(user, option); return; // 5029001
+                case ExpBalls: TalkExpBalls(user, option); return; // 5050400
+                case DyeShop: TalkDyeShop(user, option); return; // 7104050
+                case Tinter: TalkTinter(user, option); return; // 19040
+            }
+        }
+
+        private static void TalkMoon(Player user, uint option)
+        {
+            if (option == 0) Page(user, 116, "What can I do for you?", "Enter Moon Platform.", 1, "Just passing by.", 255);
+            else if (option == 1) Page(user, 116, "You may enjoy the bright moon and twinkle stars on Moon Platform. I can teleport you there for a fee of 300 silver.",
+                "Teleport me there.", 2, "I changed my mind.", 255);
+            else if (option == 2 && !user.TryNativePaidNpcService(Moon, 2) && user.CanAcceptSessionInput())
+                Page(user, 116, user.Money < 300 ? "Sorry, you do not have 300 silver." : "I cannot teleport you now.", "I see.", 255);
+        }
+
+        private static void TalkSize(Player user, uint option)
+        {
+            if (option == 0) Page(user, 67, "Do you want to have your size changed so that you can become much more adorable? Now here is a precious chance for you.",
+                "I want to change my size.", 1, "I don`t want to change.", 255);
+            else if (option == 1) Page(user, 67, "If you pay me one DragonBall, I can have your size changed. You will become more attractive and start a fresh life. " +
+                "By the way, to avoid some unexpected things, make sure you are not in any disguise form.", "Here is a DragonBall.", 2, "I have no DragonBall.", 255);
+            else if (option == 2)
+            {
+                bool done = user.TryNativeSize(Size);
+                if (!user.CanAcceptSessionInput()) return;
+                Page(user, 67, done ? "Well, have a good look at yourself. Are you satisfied with your new appearance? You can start a fresh life now." :
+                    !user.HasItem(1088000) ? "Sorry, there is no DragonBall in your inventory. I can`t have your size changed." :
+                    "I can`t change your size now. Make sure you are not in any disguise form.", done ? "Yeah. Thank you very much." : "I see.", 255);
+            }
+        }
+
+        private static object[] WeaponLinks(int from, int to, params object[] more)
+        {
+            var links = new List<object>();
+            for (int i = from; i <= to; i++) { links.Add("I want to upgrade the proficiency of " + WeaponNames[i] + "."); links.Add(10 + i); }
+            links.AddRange(more); links.Add("Just passing by."); links.Add(255);
+            return links.ToArray();
+        }
+
+        private static void TalkExpBalls(Player user, uint option)
+        {
+            const byte face = 91; int balls, level;
+            if (option == 0) Page(user, face, "Good day! Have you ever heard of the magical EXP Ball? With the energy of the EXP Ball, I can help you greatly enhance the Proficiency of your weapons!",
+                "Upgrade One-handed Proficiency", 1, "Upgrade Two-handed Proficiency", 3, "Upgrade Boxing Proficiency", 10 + 17, "Upgrade Shield Proficiency", 10 + 18, "I don`t need it.", 255);
+            else if (option <= 3) Page(user, face, "ExpBall can help you to promote the proficiency of " + (option == 3 ? "two-handed" : "one-handed") +
+                " weapon up to level 12 level by level. But you should train the weapon proficiency to level 1 first.",
+                option == 1 ? WeaponLinks(0, 4, "Next page.", 2) : option == 2 ? WeaponLinks(5, 9, "Previous page.", 1) : WeaponLinks(10, 16));
+            else if (option >= 10 && option < 10 + Weapons.Length)
+            {
+                uint i = option - 10; Structures.ProficiencySpellStructure known; uint now = user.Profs.TryGetValue(Weapons[i], out known) ? known.Level : 0u;
+                if (now == 0) Page(user, face, "You need to obtain at least 1 level of the weapon`s proficiency before utilizing the power of ExpBall.", "I see.", 255);
+                else if (!ExpBallRule(now, out balls, out level)) Page(user, face, "The proficiency of your " + WeaponNames[i] + " is level " + now +
+                    " now. I can`t upgrade it with ExpBalls any more. Please train harder by yourself.", "What a pity.", 255);
+                else Page(user, face, "To upgrade the proficiency of " + WeaponNames[i] + " to level " + (now + 1) + ", " + (balls == 1 ? "one ExpBall is" : balls + " ExpBalls are") + " required" +
+                    (level == 0 ? "" : " and you should reach level " + level) + ". Would you like to have a try now? I will never let you down.", "Yes, please.", 40 + (int)i, "No, thanks.", 255);
+            }
+            else if (option >= 40 && option < 40 + Weapons.Length)
+            {
+                uint i = option - 40; Structures.ProficiencySpellStructure known; user.Profs.TryGetValue(Weapons[i], out known);
+                bool possible = ExpBallRule(known.Level, out balls, out level), done = user.TryNativeExpBall(ExpBalls, Weapons[i]);
+                if (!user.CanAcceptSessionInput()) return;
+                if (done) Page(user, face, "With the magical power of the ExpBall, the Proficiency God has increased your " + WeaponNames[i] + " proficiency by 1 level!", "One more, please.", 10 + (int)i, "Thank you.", 255);
+                else if (possible && user.Level < level) Page(user, face, "Young man, it is too early for you to accept the power of ExpBall. Just be patient, and come to me again when you have a higher character level.",
+                    "Thanks for your guidance.", 255);
+                else Page(user, face, "Sorry. Without the power of ExpBall, I can`t promote your proficiency. Please come back when you obtain some.", "I`ll find some ExpBalls later.", 255);
+            }
+        }
+
+        private static void TalkDyeShop(Player user, uint option)
+        {
+            const byte face = 7;
+            if (option == 0) Page(user, face, "Our shop is famous for dyeing. If you want to have your equipment dyed, please wear them before you enter. You have a wide choice of colors. " +
+                "One meteor will be charged before you try the colors. Do you want a try?", "Yes, here is a meteor.", 1, "Can you dye my armor black?", 2, "Just passing by.", 255);
+            else if (option == 1) Page(user, face, "Are you sure you would like to spend one meteor?", "Please let me in.", 3, "No!", 255);
+            else if (option == 2) Page(user, face, "Sure. Once your armor is dyed black, it will never fade no matter how it is updated, unless I dye it to other colors. " +
+                "I will charge 1 DragonBall to do it.", "Yes. Here`s a DragonBall.", 4, "Let me think it over.", 255);
+            else if (option == 3)
+            {
+                bool done = user.TryNativeTokenTravel(DyeShop, 3);
+                if (!done && user.CanAcceptSessionInput())
+                    Page(user, face, user.HasItem(1088001) ? "I cannot let you in now." : "Sorry, you do not have a meteor.", "Oh. I am sorry.", 255);
+            }
+            else if (option == 4)
+            {
+                var armor = user.NativeDyeable(3); bool black = armor != null && armor.Color == 2, done = user.TryNativeDye(DyeShop, 3, 2, 1088000);
+                if (!user.CanAcceptSessionInput()) return;
+                Page(user, face, done ? "Congratulations! Your armor has been dyed black." : armor == null ? "Sorry, you do not wear the armors you want me to dye. Please wear first." :
+                    black ? "Your armor is black already." : "Sorry, you do not have a DragonBall.", done ? "Thank you." : "Oh.. I forgot it.", 255);
+            }
+        }
+
+        // The meteor was paid at the door; inside, every colour may be tried.
+        private static void TalkTinter(Player user, uint option)
+        {
+            const byte face = 7; uint slot = option < 10 ? option : option / 10, color = option < 10 ? 0 : option % 10;
+            if (option == 0) { Page(user, face, "Welcome! Please wear the equipment you like to dye. What do you want me to dye?", "Helmet", 1, "Armor", 3, "Shield", 5, "Just passing by.", 255); return; }
+            if ((slot != 1 && slot != 3 && slot != 5) || (color != 0 && (color < 3 || color > 9))) return;
+            var item = user.NativeDyeable(slot);
+            if (item == null) { Page(user, face, slot == 1 ? "Please wear the helmets you want me to dye first." : slot == 3 ? "Sorry, you do not wear the armors you want me to dye. Please wear first." :
+                "Sorry, you do not hold a shield. Please equip your shield first.", "Oh. I am sorry.", 0); return; }
+            if (color == 0)
+            {
+                var links = new List<object>();
+                for (int i = 1; i <= 7; i++) { links.Add("Color " + i); links.Add((int)slot * 10 + 2 + i); }
+                Page(user, face, "There are seven colors for you to choose. You can try all the colors for no more charges. What color do you like best?", links.ToArray()); return;
+            }
+            bool done = item.Color == color || user.TryNativeDye(Tinter, slot, (byte)color, 0);
+            if (!user.CanAcceptSessionInput()) return;
+            Page(user, face, done ? "Do you like this color? If you are not satisfied, you may try other colors for free." : "I cannot dye it now.", "Another color, please.", (int)slot, "Something else.", 0, "It is fine.", 255);
+        }
+    }
+
     public partial class Handler
     {
         public static void Finish(Player user)
@@ -274,6 +421,7 @@ namespace Albetros.Game
                     }
                     return;
                 }
+                if (user.UsesNative5987Game && NpcServices.Handles(npcID)) { NpcServices.Talk(user, npcID, linkBack); return; }
                 string code = "";
                 string fileP = Application.StartupPath + @"\NPCs\" + npcID + ".npc";
                 if (user.UsesNative5987Game && linkBack == 0 && !File.Exists(fileP) && user.Map != null)
