@@ -12,6 +12,8 @@ namespace Albetros.Game
             private StatusType _status;
             private int _data;
             private int _secs;
+            private int _until; // tick at which it ends
+            internal int SecondsLeft { get { return IsValid ? Math.Max(0, (unchecked(_until - Environment.TickCount) + 999) / 1000) : 0; } }
             private Timer _timer;
 
             //private StatusTickDelegate _tickDelegate;
@@ -30,6 +32,7 @@ namespace Albetros.Game
                 _secs = secs * 1000;
                 _expiredDelegate = onExpired;
 
+                _until = unchecked(Environment.TickCount + _secs);
                 _timer = new Timer(ProcessTimer, null, _secs, Timeout.Infinite);
             }
 
@@ -92,6 +95,7 @@ namespace Albetros.Game
 
                 _data = power;
                 _secs = secs * 1000;
+                _until = unchecked(Environment.TickCount + _secs);
                 _timer.Change(_secs, Timeout.Infinite);
                 Kernel.WriteLine("{0} changed status {1}", _owner.UID, _status);
 

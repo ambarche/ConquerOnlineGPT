@@ -600,5 +600,21 @@ $smith = $game.GetType('Albetros.Game.Packet.SpawnNpc', $true).GetMethod('Encode
 function Npc-Type([byte]$type) { [byte[]]$n = New-Object byte[] 33; [BitConverter]::GetBytes([uint16]25).CopyTo($n, 0); [BitConverter]::GetBytes([uint16]2030).CopyTo($n, 2); [BitConverter]::GetBytes([uint32]35).CopyTo($n, 4); $n[18] = $type; ([byte[]]$smith.Invoke($null, [object[]]@(, $n)))[22] }
 Check 'the gem smith can be clicked' ((Npc-Type 7) -eq 2 -and (Npc-Type 6) -eq 2 -and (Npc-Type 2) -eq 2 -and (Npc-Type 1) -eq 1 -and (Npc-Type 14) -eq 14)
 
+# What the owner reported on 2026-12-23: monsters that vanish, skills that can be repeated, /help for one command.
+$stays = $playerType.GetMethod('MonsterStaysOnScreen', $all); function Stays([bool]$living, [bool]$corpse, [bool]$shown) { [bool]$stays.Invoke($null, [object[]]@($living, $corpse, $shown)) }
+Check 'a monster that falls is seen until its time is over' ((Stays $true $false $false) -and (Stays $false $true $true) -and -not (Stays $false $true $false) -and -not (Stays $false $false $true))
+$refusal = $game.GetType('Albetros.Game.AttackProcessor', $true).GetMethod('NativeBuffRefusal', $all); function Refusal([uint16]$skill, [int]$same, [int]$shield) { [string]$refusal.Invoke($null, [object[]]@($skill, $same, $shield)) }
+Check 'Magic Shield is not cast twice and shuts out the other skills' ((Refusal 1090 0 0) -eq '' -and (Refusal 1090 25 25) -like '*25 seconds*' -and (Refusal 1095 0 0) -eq '' -and (Refusal 1095 0 12) -like 'Magic Shield*12 seconds*healing*' -and (Refusal 1095 7 0) -like '*7 seconds*')
+$once = $game.GetType('Albetros.Game.Structures+StatusOnce', $true); $kinds = $once.GetConstructors($all)[0].GetParameters()[1].ParameterType
+$status = $once.GetConstructors($all) | Where-Object { $_.GetParameters().Count -eq 4 } | ForEach-Object { $_.Invoke([object[]]@($player.PSObject.BaseObject, [Enum]::Parse($kinds, 'Defense1'), 120, 600)) }
+$leftNow = $once.GetProperty('SecondsLeft', $all).GetValue($status, $null); [void]$once.GetMethod('ChangeData', $all).Invoke($status, [object[]]@(120, 300, 0)); $leftThen = $once.GetProperty('SecondsLeft', $all).GetValue($status, $null)
+Check 'the remaining time of a skill is known' ($leftNow -ge 598 -and $leftNow -le 600 -and $leftThen -ge 298 -and $leftThen -le 300)
+$helped = $rules.GetMethod('NativeHelpText', $all); $about = $rules.GetField('NativeHelpFor', $all).GetValue($null)
+Check 'every command has its own help that fits into the window' (-not @($rules.GetField('NativeGmCommands', $all).GetValue($null) | ForEach-Object { $_[0] } | Where-Object { $_ -ne '/help' -and $helped.Invoke($null, [object[]]@("$_")) -like 'There is no*' }) -and
+    -not @($about.Values | Where-Object { $_.Length -ge 255 }) -and $helped.Invoke($null, [object[]]@('/map')) -like '/map*1002*' -and $helped.Invoke($null, [object[]]@('x')) -like 'There is no*')
+function Typed([string]$line) { [string]$classify.Invoke($null, [object[]]@([Enum]::Parse($rank, 'GM'), [string[]]($line -split ' '), $true)) }
+Check '/help map, /items and /set Virtue are understood' ((Typed '/help map') -eq 'Allowed' -and (Typed '/help') -eq 'Allowed' -and (Typed '/help a b') -eq 'Usage' -and (Typed '/items 700012 15') -eq 'Allowed' -and (Typed '/items 700012 41') -eq 'Usage' -and (Typed '/items 700012') -eq 'Usage' -and
+    (Typed '/set Virtue 5000') -eq 'Allowed' -and (Typed '/set Virtue 1000000') -eq 'Usage' -and (Typed '/set Str 5') -eq 'Usage')
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

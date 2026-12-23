@@ -804,6 +804,10 @@ namespace Albetros.Game
                 Console.WriteLine("NATIVE_ENTITY phase={0} opcode={1} size={2}", phase, opcode, size);
         }
 
+        // A monster that falls stays on the screen that saw it until its own timer takes it away (MonsterThread: 10 seconds).
+        // It was taken away at the next step of the player, so nobody saw it die.
+        internal static bool MonsterStaysOnScreen(bool living, bool corpse, bool shown) { return living || corpse && shown; }
+
         public bool UpdateBroadcastSet(bool clearSet = false)
         {
             if (!FinishedLogin)
@@ -854,9 +858,12 @@ namespace Albetros.Game
                         else if (target is Monster)
                         {
                             rolemonster = target as Monster;
-                            if (rolemonster != null && rolemonster.UID != UID && (!UsesNative5987Game || (rolemonster.Alive && !rolemonster.ContainsFlag1(Core.Enum.Effect1.Dead))))
+                            bool living = rolemonster != null && rolemonster.Alive && !rolemonster.ContainsFlag1(Core.Enum.Effect1.Dead);
+                            if (rolemonster != null && rolemonster.UID != UID && (!UsesNative5987Game ||
+                                MonsterStaysOnScreen(living, rolemonster.Removed, _screenMonster.Contains(rolemonster.UID))))
                             {
                                 newMobList.Add(rolemonster);
+                                if (!living && UsesNative5987Game) continue;
                                 if (!UsesNative5987Game || HasNativeMonsterSpawn(rolemonster))
                                     RegisterMonsterTarget(rolemonster);
                             }

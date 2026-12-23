@@ -117,17 +117,45 @@ namespace Albetros.Game
 
         // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
         internal static readonly string[][] NativeGmCommands = {
-            new[]{"/help", ""}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
-            new[]{"/set", "Money 0-999999999 or /set CP 0-2147483647"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 65, 135, 145"},
+            new[]{"/help", "[command]"}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
+            new[]{"/set", "Money 0-999999999 or /set CP 0-2147483647 or /set Virtue 0-999999"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 65, 135, 145"},
             new[]{"/str", "0-275"}, new[]{"/agi", "0-275"}, new[]{"/vit", "0-275"}, new[]{"/spi", "0-275"}, new[]{"/stat", "0-275"},
             new[]{"/skill", "SkillID level"}, new[]{"/prof", "WeaponType 0-20 or /prof all 20"}, new[]{"/heal", ""}, new[]{"/revive", ""}, new[]{"/xp", ""},
-            new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""} };
+            new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""}, new[]{"/items", "ItemID 1-40"} };
 
         internal static readonly string[] NativeHelp = {
             "Places:  /map X Y MapID  and  /locate.   Life:  /heal  and  /revive.   ",
             "Character:  /level 1-140,  /job number,  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
-            "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /set Money amount,  /set CP amount,  ",
-            "/clearinventory (deletes everything in the bag).   /permission shows your rank." };
+            "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /items ItemID count,  /set Money amount,  /set CP amount,  ",
+            "/set Virtue points,  /clearinventory (deletes everything in the bag).   /permission shows your rank.   ",
+            "More about one of them, with an example:  /help map,  /help itemid,  /help job,  /help skill." };
+
+        // What /help <command> shows: what it does and one that can be typed as it stands.
+        internal static readonly Dictionary<string, string> NativeHelpFor = new Dictionary<string, string> {
+            {"help", "/help shows all commands.  /help and a command shows more about it, with an example."},
+            {"map", "/map X Y MapID takes you to a place.  Example: /map 300 278 1002 is Twin City.  /locate shows where you are now."},
+            {"locate", "/locate shows the place where you stand, written as /map would need it."},
+            {"set", "/set Money 5000000 sets your silver.  /set CP 100000 sets your CPs.  /set Virtue 5000 sets your virtue points."},
+            {"level", "/level 1-140 changes your level.  Example: /level 120"},
+            {"job", "/job number changes your class.  15 Trojan, 25 Warrior, 45 Archer, 55 Ninja, 135 Water Taoist, 145 Fire Taoist.  Example: /job 15"},
+            {"str", "/str, /agi, /vit, /spi and /stat with 0-275 set strength, agility, vitality, spirit and the free points.  Example: /vit 200"},
+            {"skill", "/skill SkillID level gives a skill.  Example: /skill 1095 4 is Stigma, /skill 1090 4 is Magic Shield, /skill 1045 4 is Fast Blade."},
+            {"prof", "/prof WeaponType 0-20 sets one weapon skill, /prof all 20 sets all.  Example: /prof 410 20 is for blades."},
+            {"heal", "/heal fills your life and mana."},
+            {"revive", "/revive brings you back to life on the same place. It works only when you are dead."},
+            {"xp", "/xp fills the XP circle, so that you can use an XP skill."},
+            {"finditem", "/finditem and a part of the name shows the numbers of items.  Example: /finditem DragonBall"},
+            {"itemid", "/itemid ItemID plus gives one item; a GM can write 1, 3 or 5 for the plus.  Example: /itemid 601239 5 is a CrownKatana +5.  Bless, HP and gems behind it need the rank PM."},
+            {"items", "/items ItemID count gives many of the same.  Example: /items 1088000 12 gives 12 DragonBalls, /items 700012 15 gives 15 Refined Dragon Gems."},
+            {"clearinventory", "/clearinventory deletes everything in your bag. It cannot be taken back."},
+            {"permission", "/permission shows your rank. The other commands need GM."} };
+        internal static string NativeHelpText(string word)
+        {
+            word = word.TrimStart('/').ToLowerInvariant();
+            if (word == "agi" || word == "vit" || word == "spi" || word == "stat") word = "str";
+            string text;
+            return NativeHelpFor.TryGetValue(word, out text) ? text : "There is no command " + (word.Length > 20 ? word.Substring(0, 20) : word) + ". /help shows all of them.";
+        }
 
         private static bool NativeNumber(string text, uint minimum, uint maximum, out uint value)
         {
@@ -157,7 +185,8 @@ namespace Albetros.Game
                 case "/set":
                     good = data.Length == 3 && NativeNumber(data[2], 0, uint.MaxValue, out value) &&
                         (String.Equals(data[1], "Money", StringComparison.OrdinalIgnoreCase) && Database.ValidNativeCurrency(value, 0) ||
-                         String.Equals(data[1], "CP", StringComparison.OrdinalIgnoreCase) && Database.ValidNativeCurrency(0, value));
+                         String.Equals(data[1], "CP", StringComparison.OrdinalIgnoreCase) && Database.ValidNativeCurrency(0, value) ||
+                         String.Equals(data[1], "Virtue", StringComparison.OrdinalIgnoreCase) && value <= 999999);
                     break;
                 case "/level": good = data.Length == 2 && NativeNumber(data[1], 1, 140, out value); break;
                 case "/job": good = data.Length == 2 && NativeNumber(data[1], 10, 145, out value) && NativeJobExists(value); break;
@@ -166,6 +195,8 @@ namespace Albetros.Game
                 case "/skill": good = data.Length == 3 && NativeNumber(data[1], 1, ushort.MaxValue, out value) && NativeNumber(data[2], 0, byte.MaxValue, out second); break;
                 case "/prof": good = data.Length == 3 && (String.Equals(data[1], "all", StringComparison.OrdinalIgnoreCase) || NativeNumber(data[1], 1, ushort.MaxValue, out value)) && NativeNumber(data[2], 0, 20, out second); break;
                 case "/finditem": good = data.Length == 2 && data[1].Length >= 3; break;
+                case "/help": good = data.Length <= 2; break;
+                case "/items": good = data.Length == 3 && NativeNumber(data[1], 1, uint.MaxValue, out value) && NativeNumber(data[2], 1, 40, out second); break;
                 case "/itemid":
                     good = data.Length >= 2 && data.Length <= 7 && NativeNumber(data[1], 1, uint.MaxValue, out value);
                     for (int i = 2; good && i < data.Length; i++)
@@ -203,7 +234,8 @@ namespace Albetros.Game
                 case "/help":
                     // In a window that stays open: twenty lines in the corner of the screen are gone before anybody reads them.
                     var window = new NpcTalk(user, 6);
-                    foreach (var line in NativeHelp) window.AddTextLine(line);
+                    if (data.Length == 2) window.AddTextLine(NativeHelpText(data[1]));
+                    else foreach (var line in NativeHelp) window.AddTextLine(line);
                     window.AddOption("OK", 255);
                     window.SendFinal();
                     return true;
@@ -242,7 +274,14 @@ namespace Albetros.Game
             switch (command)
             {
                 case "/itemid": return Command_ItemID(user, data);
-                case "/set": return Command_Set(user, data); // the Money and CP properties commit before publication
+                case "/items":
+                    int itemsAsked = int.Parse(data[2]), itemsGiven = 0;
+                    while (itemsGiven < itemsAsked && user.Inventory.Count < 40 && Command_ItemID(user, new[] { "/itemid", data[1] })) itemsGiven++;
+                    if (itemsGiven < itemsAsked) user.SendSystemMsg("{0} of {1}.", itemsGiven, itemsAsked);
+                    return itemsGiven > 0;
+                case "/set":
+                    if (String.Equals(data[1], "Virtue", StringComparison.OrdinalIgnoreCase)) { user.VirtuePoints = uint.Parse(data[2]); return true; }
+                    return Command_Set(user, data); // the Money and CP properties commit before publication
                 case "/level": return SetNativeLevel(user, byte.Parse(data[1]));
                 case "/job":
                     // The original changes only the class; the stats of the old one stay, so a Taoist had no mana.

@@ -174,8 +174,8 @@ namespace Albetros.Game
                     Mesh = uint.Parse(reader.ReadUInt32("avatar").ToString() + reader.ReadUInt32("mesh").ToString()),
                     Rank = Rank,
                     Job = reader.ReadUInt32("profession1"),
-                    Losses = reader.ReadUInt32("ArenaLosses"),
-                    Wins = reader.ReadUInt32("ArenaWins"),
+                    Losses = reader.ReadUInt32("LossesSeason"), // ArenaLosses and ArenaWins do not exist in the table
+                    Wins = reader.ReadUInt32("WinsSeason"),
                     Name = reader.ReadString("Name"),
                     Score = reader.ReadUInt32("ArenaPoints"),
                     UID = reader.ReadUInt32("UID"),

@@ -16,10 +16,10 @@ namespace Albetros.Game.Calculations
             Structures.StatusInfo inf;
             if (attacker.HasStatus(Core.Enum.StatusType.Attack))
                 if (attacker.QueryStatus(Core.Enum.StatusType.Attack).GetInfo(out inf))
-                    dmg += (dmg * inf.Power % 100) / 100;
+                    dmg += dmg * (inf.Power % 100) / 100;
             if (attacker.HasStatus(Core.Enum.StatusType.AttackPotion))
                 if (attacker.QueryStatus(Core.Enum.StatusType.AttackPotion).GetInfo(out inf))
-                    dmg += (dmg * inf.Power % 100) / 100; 
+                    dmg += dmg * (inf.Power % 100) / 100; 
             if (dmg < 1)
                 dmg = 1;
             return (int)dmg;

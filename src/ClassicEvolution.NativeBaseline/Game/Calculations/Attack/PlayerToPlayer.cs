@@ -20,10 +20,10 @@ namespace Albetros.Game.Calculations
             Structures.StatusInfo inf;
             if (attacked.HasStatus(Core.Enum.StatusType.Defense1))
                 if (attacked.QueryStatus(Core.Enum.StatusType.Defense1).GetInfo(out inf))
-                    dmg -= (dmg * inf.Power % 100) / 100;
+                    dmg -= dmg * (inf.Power % 100) / 100; // the original: (dmg * power % 100) / 100, always less than 1
             if (attacker.HasStatus(Core.Enum.StatusType.Attack))
                 if (attacker.QueryStatus(Core.Enum.StatusType.Attack).GetInfo(out inf))
-                    dmg += (dmg * inf.Power % 100) / 100;
+                    dmg += dmg * (inf.Power % 100) / 100;
             //increase by attacker stig
             //check for lucky time double dmg
             //reduce by attacked bless

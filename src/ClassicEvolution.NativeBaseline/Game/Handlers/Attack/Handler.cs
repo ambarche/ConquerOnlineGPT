@@ -366,6 +366,30 @@ namespace Albetros.Game
                 }
             }
         }
+        // Rules of the owner (2026-12-23): no second cast while the same skill still works, and with Magic Shield no other
+        // of these skills. Healing is not one of them. Nothing is paid for a refused cast.
+        internal static string NativeBuffRefusal(ushort skill, int sameLeft, int shieldLeft)
+        {
+            if (sameLeft > 0) return "This skill still works for " + sameLeft + " seconds.";
+            return skill != 1090 && shieldLeft > 0 ? "Magic Shield still works for " + shieldLeft + " seconds. Only healing is possible until then." : null;
+        }
+        private static int SecondsLeft(Entity target, StatusType status)
+        {
+            var active = target.QueryStatus(status) as Structures.StatusOnce;
+            return active == null ? 0 : active.SecondsLeft;
+        }
+        private static bool NativeBuffRefused(Entity user, Entity target, SpellInformation spell)
+        {
+            var caster = user as Player;
+            if (caster == null || !caster.UsesNative5987Game || target == null) return false;
+            var kind = spell.ID == 1075 ? StatusType.Hidden : spell.ID == 1085 ? StatusType.Hitrate : spell.ID == 1090 ? StatusType.Defense1 : StatusType.Attack;
+            string refusal = NativeBuffRefusal(spell.ID, SecondsLeft(target, kind), SecondsLeft(target, StatusType.Defense1));
+            if (refusal != null) { caster.SendSystemMsg(refusal); return true; }
+            if (Calculations.Damage.CanUseSkill(spell, user))
+                 caster.SendSystemMsg((spell.ID == 1075 ? "Invisibility" : spell.ID == 1085 ? "Star of Accuracy" : spell.ID == 1090 ? "Magic Shield" : "Stigma") + ": " + spell.Duration + " seconds.");
+            return false;
+        }
+
         public static void ProcessMagicAttack(Packet.InteractPacket packet, Entity user)
         {
             try
@@ -699,6 +723,7 @@ namespace Albetros.Game
                     #region Buffs
                     case 1075://invis
                         {
+                            if (NativeBuffRefused(user, Target, spell)) return;
                             if (!Calculations.Damage.CanUseSkill(spell, user))
                                 return;
                             Calculations.Damage.TakeCost(spell, user);
@@ -709,6 +734,7 @@ namespace Albetros.Game
                         }
                     case 1085://Accuracy
                         {
+                            if (NativeBuffRefused(user, Target, spell)) return;
                             if (!Calculations.Damage.CanUseSkill(spell, user))
                                 return;
                             Calculations.Damage.TakeCost(spell, user);
@@ -719,6 +745,7 @@ namespace Albetros.Game
                         }
                     case 1090://magic Shield
                         {
+                            if (NativeBuffRefused(user, Target, spell)) return;
                             if (!Calculations.Damage.CanUseSkill(spell, user))
                                 return;
                             Calculations.Damage.TakeCost(spell, user);
@@ -729,6 +756,7 @@ namespace Albetros.Game
                         }
                     case 1095://stigma
                         {
+                            if (NativeBuffRefused(user, Target, spell)) return;
                             if (!Calculations.Damage.CanUseSkill(spell, user))
                                 return;
                             Calculations.Damage.TakeCost(spell, user);
