@@ -181,17 +181,15 @@ namespace Albetros.Game
         internal static bool NativeTravelDenied(uint npc,uint option)
         {
             // Labyrinth charges advertised but absent from original writer; no invented debit.
-            // Guild winner and poker/VIP admission are not qualified.
+            // Guild winner is not qualified.
             // NPC950 has a script but no confirmed placement in the recovery snapshot.
             return (npc==1152 && option==8) || (npc==950 && option==1) ||
-                (npc==6297 && (option==1 || option==2)) ||
-                ((npc==6298 || npc==6299) && option==2) ||
                 ((npc==6701 || npc==6702) && (option==1 || option==2));
         }
         internal static bool NativeTravelReadOnly(uint npc,uint option)
         {
             if(npc==1152) return option<=5 || (option>=9 && option<=14);
-            if(npc==6297 || npc==950 || npc==6701 || npc==6702) return option==0;
+            if(npc==950 || npc==6701 || npc==6702) return option==0;
             // Into the waiting room of the events; Teleport itself checks the place and that one is about to start.
             if(npc==8588) return option<=2;
             if(npc==EventInvitation) return option==1;
@@ -204,7 +202,7 @@ namespace Albetros.Game
         }
         internal static bool NativeQuestMenu(uint npc,uint option)
         {
-            return (npc==31 && option==0) || (npc==390 && (option==0 || option==1));
+            return (npc==31 && option==0) || (npc==390 && option<=2);
         }
         internal static bool NativeQuestHelperDenied(uint npc,uint option)
         {
@@ -275,7 +273,7 @@ namespace Albetros.Game
                         goto RUNSCRIPT;
                     }
                     if(Database.PaidNpcService.IsFreeTravelNpc(npcID) || npcID==1152 || npcID==950 ||
-                        npcID==6297 || npcID==6701 || npcID==6702 || npcID==8588 || npcID==8589)
+                        npcID==6701 || npcID==6702 || npcID==8588 || npcID==8589)
                     {
                         if(linkBack==255) return;
                         bool denied=NativeTravelDenied(npcID,linkBack);
@@ -1557,10 +1555,9 @@ namespace Albetros.Game
                     }));
                     scope.SetVariable("MarriageIcon", new Func<int>(delegate()
                     {
-                        if(user.UsesNative5987Game) return 0;
                         DataPacket pack = new DataPacket();
                         pack.Id = user.UID;
-                        pack.Data1 = 1067;
+                        pack.Data1 = 1067; // the 5987 client passes it on as its own command (action 116, 0x751E52)
                         pack.Action = (DataAction)116;
                         pack.Data3Low = user.X;
                         pack.Data3High = user.Y;

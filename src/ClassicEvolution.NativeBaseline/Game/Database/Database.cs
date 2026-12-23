@@ -943,7 +943,7 @@ namespace Albetros.Game
                 switch(npc)
                 {
                     case 10: case 45: case 380: case 1338: case 1342: case 4293:
-                    case 5050: case 5672: case 6135: case 6298: case 6299:
+                    case 5050: case 5672: case 6135: case 6297: case 6298: case 6299:
                     case 7000: case 10054: case 600075: return true;
                     default: return false;
                 }
@@ -961,8 +961,8 @@ namespace Albetros.Game
                 if(npc==10) return option==0;
                 if(npc==4293) return option==2;
                 if(npc==5672) return option==3;
-                if(npc==6135) return option==1 || option==2;
-                // Only exits from poker/VIP maps; entry eligibility is unqualified.
+                // The poker room and its VIP hall have no condition in the original scripts either.
+                if(npc==6135 || npc==6297 || npc==6298 || npc==6299) return option==1 || option==2;
                 return option==1;
             }
             internal static bool FreeTravelSource(uint npc,uint map,uint instance,uint owner)
@@ -979,6 +979,7 @@ namespace Albetros.Game
                     case 1342: return map==1354;
                     case 5050: return map==1616;
                     case 5672: return map==1010;
+                    case 6297: return map==1036;
                     case 6298: return map==1858;
                     case 6299: return map==1860;
                     case 7000: return map==1038;
@@ -1001,7 +1002,10 @@ namespace Albetros.Game
                     case 5672: return new PaidNpcService(1010,89,43,0,0,true);
                     case 6135: return option==1?new PaidNpcService(1762,635,379,0,0,true):
                         new PaidNpcService(1999,175,224,0,0,true);
-                    case 6298: case 6299: return new PaidNpcService(1036,211,196,0,0,true);
+                    case 6297: return option==1?new PaidNpcService(1858,56,64,0,0,true):
+                        new PaidNpcService(1860,57,63,0,0,true);
+                    case 6298: case 6299: return option==1?new PaidNpcService(1036,211,196,0,0,true):
+                        new PaidNpcService(npc==6298?1860u:1858u,57,63,0,0,true);
                     case 7000: return new PaidNpcService(1002,430,380,0,0,true);
                     default: return null;
                 }

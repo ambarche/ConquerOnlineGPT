@@ -1723,7 +1723,7 @@ namespace Albetros.Game
                                         {
 
                                             var role = user.Map.Search<Player>(receive.TargetId);
-                                            if (role == null)
+                                            if (role == null || object.ReferenceEquals(role, user))
                                                 return;
 
                                             if (user.Spouse != "None")
@@ -1736,13 +1736,14 @@ namespace Albetros.Game
                                                 user.SendMessage("SYSTEM", user.Name, role.Name + " already has a spouse!", uint.MaxValue, ChatType.Center);
                                                 return;
                                             }
+                                            user.CourtedUid = role.UID;
                                             role.Send(receive);
                                             break;
                                         }
                                     case InteractAction.Marry:
                                         {
                                             var role = user.Map.Search<Player>(receive.TargetId);
-                                            if (role == null)
+                                            if (role == null || object.ReferenceEquals(role, user))
                                                 return;
 
                                             if (user.Spouse != "None")
@@ -1756,6 +1757,9 @@ namespace Albetros.Game
                                                 return;
                                             }
 
+                                            // Nobody is married without having asked for it.
+                                            if (user.UsesNative5987Game && role.CourtedUid != user.UID) return;
+                                            role.CourtedUid = 0;
                                             Kernel.SendToServer(new Packet.TalkPacket("SYSTEM", "", user.Name + " and " + role.Name + " have been united in marriage!", "", System.Drawing.Color.Azure, ChatType.Center));
                                             user.Spouse = role.Name;
                                             Database.ModifyCharacter(user.Spouse, "Spouse", user.UID);

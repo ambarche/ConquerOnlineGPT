@@ -519,7 +519,7 @@ Check 'OK to an invitation is understood, a page of an NPC is not taken for one'
 $leads = $rules.GetMethod('LeadsToWaitingRoom', $all); function Leads([uint32]$npc, [int]$x, [int]$y, [uint32]$map) { $leads.Invoke($null, [object[]]@($npc, [uint16]$x, [uint16]$y, $map)) }
 $deny = $rules.GetMethod('NativeTravelDenied', $all); $open = $rules.GetMethod('NativeTravelReadOnly', $all)
 function Reaches([uint32]$npc, [uint32]$option) { -not $deny.Invoke($null, [object[]]@($npc, $option)) -and $open.Invoke($null, [object[]]@($npc, $option)) }
-Check 'the scripts of the events are reached, guild winner and poker stay closed' ((Reaches 8589 1) -and (Reaches 8588 0) -and (Reaches 8588 1) -and (Reaches 8588 2) -and -not (Reaches 8589 0) -and -not (Reaches 8588 3) -and -not (Reaches 6297 1) -and -not (Reaches 6701 1))
+Check 'the scripts of the events are reached, guild winner stays closed' ((Reaches 8589 1) -and (Reaches 8588 0) -and (Reaches 8588 1) -and (Reaches 8588 2) -and -not (Reaches 8589 0) -and -not (Reaches 8588 3) -and -not (Reaches 6701 1))
 Check 'only the two scripts of the events lead into the waiting room' ((Leads 8589 54 65 1616) -and (Leads 8588 54 65 1616) -and -not (Leads 8588 54 65 1002) -and -not (Leads 10 54 65 1616) -and -not (Leads 8589 1 1 1616))
 
 $firework = $rules.GetMethod('FireworkEffect', $all)
@@ -543,6 +543,14 @@ foreach ($kind in 22, 23, 24, 29) {
     [BitConverter]::GetBytes([uint32]77).CopyTo($reply, 4); [BitConverter]::GetBytes([uint32]5000).CopyTo($reply, 8); [BitConverter]::GetBytes([uint32]$kind).CopyTo($reply, 12)
     [byte[]]$sent = $boothReply.Invoke($null, [object[]]@($reply, [uint32]5)); Check "booth reply $kind" ($sent.Length -eq 100 -and [BitConverter]::ToUInt32($sent, 8) -eq 77 -and [BitConverter]::ToUInt32($sent, 12) -eq 5000 -and [BitConverter]::ToUInt16($sent, 16) -eq $kind)
 }
+
+# The poker room, its VIP hall and the way back; the LoveStone up to the proposal.
+$service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true); $travel = $service.GetMethod('FreeTravelFor', $all); $from = $service.GetMethod('FreeTravelSource', $all)
+function Goes([uint32]$npc, [uint32]$option) { $s = $travel.Invoke($null, [object[]]@($npc, $option)); if ($s) { @('Map', 'X', 'Y' | ForEach-Object { $service.GetField($_, $all).GetValue($s) }) -join ' ' } else { 'nowhere' } }
+Check 'the poker room can be entered and left' ((Goes 6297 1) -eq '1858 56 64' -and (Goes 6297 2) -eq '1860 57 63' -and (Goes 6298 2) -eq '1860 57 63' -and (Goes 6299 2) -eq '1858 57 63' -and (Goes 6298 1) -eq '1036 211 196' -and (Goes 6297 3) -eq 'nowhere' -and
+    $from.Invoke($null, [object[]]@([uint32]6297, [uint32]1036, [uint32]1036, [uint32]1000001)) -and -not $from.Invoke($null, [object[]]@([uint32]6297, [uint32]1002, [uint32]1002, [uint32]1000001)))
+$quest = $rules.GetMethod('NativeQuestMenu', $all)
+Check 'the LoveStone leads up to the proposal' ($quest.Invoke($null, [object[]]@([uint32]390, [uint32]2)) -and -not $quest.Invoke($null, [object[]]@([uint32]390, [uint32]3)) -and -not $quest.Invoke($null, [object[]]@([uint32]31, [uint32]1)))
 
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -110,6 +110,7 @@ namespace Albetros.Game
         }
         public Structures.Equipment Equipment;
         public PlayerShop Shop;
+        internal uint CourtedUid; // whom this player asked to marry
         public TournamentType Tournament = TournamentType.None;
         public Handlers.Events.IEvent Event;
         public Handlers.Events.ITeam EventTeam;
