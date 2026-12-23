@@ -1057,5 +1057,14 @@ $beast11 = New-Raw $monster11; $hunter11 = New-Raw $playerType; Set-Field $hunte
 Set-Field $beast11 'BaseMonster' ([Activator]::CreateInstance((Find-Field $monster11 'BaseMonster').FieldType, [object[]]@([uint32]1, [uint32]200000, [byte]100, 'Beast')))
 function Pays11([uint32]$life, [uint32]$hit) { Set-Field $beast11 '_health' $life; [uint64]$experience11.Invoke($null, [object[]]@($beast11.PSObject.BaseObject, $hunter11.PSObject.BaseObject, $hit)) }
 Check 'F11 a hit above 65535 gives its experience, but never more than the life that was left' ((Pays11 200000 65536) -eq 65536 -and (Pays11 200000 70000) -eq 70000 -and (Pays11 500 70000) -eq 500)
+# F11: the worker has forgotten this monster (its hunter stands outside the view of the monster); the kill must bring it back once.
+$active11 = $kernel.GetField('ActiveMonsters', $all).GetValue($null); $active11.Clear(); $kill11 = $monster11.GetMethod('Kill', $all)
+function Kill11 { Set-Field $beast11 'RespawnRate' 30; [void]$kill11.Invoke($beast11.PSObject.BaseObject, [object[]]@($null)) }
+Kill11; $first11 = $active11.Count
+$back11 = (Find-Field $monster11 'ReadytoBeRevived').GetValue($beast11)
+Check 'F11 a monster killed from outside its view is taken away and comes back' ($first11 -eq 1 -and [object]::ReferenceEquals($active11[0], $beast11.PSObject.BaseObject) -and (Find-Field $monster11 'Removed').GetValue($beast11) -and $back11 -gt [DateTime]::Now.AddSeconds(25))
+Kill11
+Check 'F11 a monster that the worker still knows is not listed twice' ($active11.Count -eq 1)
+$active11.Clear()
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

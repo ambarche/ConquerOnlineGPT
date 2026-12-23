@@ -303,6 +303,9 @@ namespace Albetros.Game
                var randomExtra = Kernel.RandomNext(100, 2000);
                ReadyToBeRemoved = DateTime.Now.AddMilliseconds(randomExtra);
                ReadytoBeRevived = DateTime.Now.AddSeconds(RespawnRate).AddMilliseconds(randomExtra);
+               // Only the worker takes the corpse away and revives it, and it forgets a monster whose hunters stand outside its
+               // ViewRange (10 for many, arrows reach 15). After the timers, so that it never sees those of the last death.
+               if (!Kernel.ActiveMonsters.Contains(this)) Kernel.ActiveMonsters.Add(this);
                DropItems(killer);
                KilledAt = DateTime.Now.AddMilliseconds(randomExtra);
            }
