@@ -53,10 +53,14 @@ partial class Program {
   }
  }
  static void Tls(MySqlConnection c){using(var q=new MySqlCommand("SHOW SESSION STATUS LIKE 'Ssl_cipher'",c))using(var r=q.ExecuteReader()){if(!r.Read()||String.IsNullOrEmpty(r.GetString(1)))throw new InvalidOperationException("TLS not negotiated");}}
+ // The 42 tables of the original, and GroundItemEscrow once the owner has run Add-GroundItems.cmd.
+ static bool KnownTables(MySqlConnection c){
+  return Count(c,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND LOWER(table_name)<>'grounditemescrow'")==42;
+ }
  static void VerifyDatabase(string password){
   using(var c=new MySqlConnection(Conn(User,password))){c.Open();Tls(c);
    if(Convert.ToString(Query(c,"SELECT DATABASE()"))!=Db||Convert.ToString(Query(c,"SELECT CURRENT_USER()"))!=User+"@127.0.0.1"||Convert.ToString(Query(c,"SELECT CURRENT_ROLE()"))!="NONE")throw new InvalidOperationException("Unexpected database identity or active role");
-   if(Count(c,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()")!=42||Count(c,"SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE()")!=19)throw new InvalidOperationException("Database schema mismatch");
+   if(!KnownTables(c)||Count(c,"SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE()")!=19)throw new InvalidOperationException("Database schema mismatch");
    const string grantee="GRANTEE=CONCAT(QUOTE('ce_cp03_local'),'@',QUOTE('127.0.0.1'))";
    if(Count(c,"SELECT COUNT(DISTINCT PRIVILEGE_TYPE) FROM information_schema.SCHEMA_PRIVILEGES WHERE "+grantee+" AND TABLE_SCHEMA=DATABASE() AND PRIVILEGE_TYPE IN ('SELECT','INSERT','UPDATE','DELETE','EXECUTE') AND IS_GRANTABLE='NO'")!=5 ||
       Count(c,"SELECT COUNT(*) FROM information_schema.SCHEMA_PRIVILEGES WHERE "+grantee+" AND (TABLE_SCHEMA<>DATABASE() OR PRIVILEGE_TYPE NOT IN ('SELECT','INSERT','UPDATE','DELETE','EXECUTE') OR IS_GRANTABLE='YES')")!=0 ||
@@ -72,7 +76,7 @@ partial class Program {
   FreePorts();VerifyFiles();
   Console.Write("Enter MySQL root password locally: ");var root=ReadSecret();
   using(var c=new MySqlConnection(Conn("root",root))){c.Open();Tls(c);
-   if(Count(c,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()")!=42||Count(c,"SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE()")!=19)throw new InvalidOperationException("Database schema mismatch");
+   if(!KnownTables(c)||Count(c,"SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE()")!=19)throw new InvalidOperationException("Database schema mismatch");
    if(Count(c,"SELECT COUNT(*) FROM mysql.user WHERE User='ce_cp03_local' AND Host='127.0.0.1' AND account_locked='N' AND password_expired='N' AND plugin='caching_sha2_password' AND ssl_type='ANY'")!=1)throw new InvalidOperationException("Dedicated runtime account prerequisites not met");
    const string g="GRANTEE=CONCAT(QUOTE('ce_cp03_local'),'@',QUOTE('127.0.0.1'))";
    if(Count(c,"SELECT COUNT(DISTINCT PRIVILEGE_TYPE) FROM information_schema.SCHEMA_PRIVILEGES WHERE "+g+" AND TABLE_SCHEMA=DATABASE() AND PRIVILEGE_TYPE IN ('SELECT','INSERT','UPDATE','DELETE','EXECUTE') AND IS_GRANTABLE='NO'")!=5 ||
