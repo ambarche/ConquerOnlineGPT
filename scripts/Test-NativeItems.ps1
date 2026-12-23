@@ -1106,5 +1106,10 @@ $rules11 = [regex]::Match($source11, '(?s)#region Drop ItemTypes(.*?)#endregion'
 Check 'F11 configured boss drops allow a five level gap' ($rules11.Contains('if(!Boss||Level+5>=role.Level)foreach(Structures.DropRuleiinBaseMonster.DropRules)'))
 Check 'F11 repeat each rule with a fresh tile per success' ($rules11.Contains('while(Calculations.Damage.PercentSuccess(i.Chance)){PointdropLoc=Calculations.Movement.FindItemLoc(this);if(Calculations.Movement.ItemCheck(Map,dropLoc)){'))
 Check 'F11 configured loot kind and owner, stop on invalid tile' ($rules11.Contains('newGroundItem(newStructures.ItemInfo(i.ItemID),(ushort)dropLoc.X,(ushort)dropLoc.Y,(Map)Map,killerisPlayer?killer.UID:0);SendToScreen(Packet.GroundItem.Create(gi,1),false);}elsebreak;'))
+# Build-Original Monster.cs 172-192
+$normal11 = [regex]::Match($source11, '(?s)#region Normal Drops(.*?)#endregion').Groups[1].Value -replace '\s+', ''
+Check 'F11 normal loot rerolls count and stops on failed generation' ($normal11.StartsWith('for(inti=0;i<Calculations.Items.ProgressiveCount(4,10);i++){Structures.ItemInfodrop;if(Calculations.Items.GenerateItemDrop(this,outdrop)){') -and $normal11.EndsWith('}elsebreak;}'))
+Check 'F11 normal loot counts super elite and plus before placement' ($normal11.Contains('if(drop.StaticID%10==9)Kernel.SupersDropped++;if(drop.StaticID%10==8)Kernel.ElitesDropped++;if(drop.Plus>0)Kernel.PlusItemsDropped++;PointdropLoc=Calculations.Movement.FindItemLoc(this);'))
+Check 'F11 normal loot stops on invalid tile and preserves item and owner' ($normal11.Contains('if(!Calculations.Movement.ItemCheck(Map,dropLoc))break;GroundItemgi=newGroundItem(drop,(ushort)dropLoc.X,(ushort)dropLoc.Y,(Map)Map,killerisPlayer?killer.UID:0);SendToScreen(Packet.GroundItem.Create(gi,1),false);'))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
