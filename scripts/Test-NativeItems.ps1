@@ -1092,5 +1092,15 @@ $stone11 = $monster11.GetMethod('PlusStoneKind', $all)
 foreach ($step11 in 0,1,2,3,4,7) {
     Check "F11 plus stone after $step11 increments" ($stone11.Invoke($null, [object[]]@($step11)) -eq (730001 + $step11))
 }
+foreach ($drop11 in @(
+    @{Name='Meteor'; Chance='.8'; Kind=1088001; Counter='MetsDropped'}
+    @{Name='DragonBall'; Chance='.09'; Kind=1088000; Counter='DbsDropped'}
+)) {
+    $body11 = [regex]::Match($source11, "(?s)#region Drop$($drop11.Name)\s+(.*?)#endregion").Groups[1].Value
+    $compact11 = $body11 -replace '//[^\r\n]*', '' -replace '\s+', ''
+    Check "F11 $($drop11.Name) independent roll" ($compact11.StartsWith("if(Calculations.Damage.PercentSuccess($($drop11.Chance))){"))
+    Check "F11 $($drop11.Name) valid tile before counting" ($compact11.Contains("if(Calculations.Movement.ItemCheck(Map,dropLoc)){Kernel.$($drop11.Counter)++;"))
+    Check "F11 $($drop11.Name) ground kind and owner" ($compact11.Contains("newGroundItem(newStructures.ItemInfo($($drop11.Kind)),(ushort)dropLoc.X,(ushort)dropLoc.Y,(Map)Map,killerisPlayer?killer.UID:0);SendToScreen(Packet.GroundItem.Create(gi,1),false);"))
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

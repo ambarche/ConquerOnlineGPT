@@ -14538,3 +14538,4 @@ F28,Permanent Stone point shortfall,Player.cs StonesNeeded and NativeSolidify,3,
 F11,Monster silver pile kinds,Monster.SilverPileKind and Test-NativeItems.ps1,6,Build-Original Albetros.Game/Objects/Monster.cs lines 201-211,UNVERIFIED
 F11,Monster gem quality,Monster.GemDropKind and Test-NativeItems.ps1,6,Build-Original Albetros.Game/Objects/Monster.cs lines 158-163,UNVERIFIED
 F11,Plus stone IDs and early return on missing ID,Monster.PlusStoneKind and Test-NativeItems.ps1,6,Build-Original Albetros.Game/Objects/Monster.cs 226-240,UNVERIFIED
+F11,Meteor and DragonBall rolls tile counters and ownership,Monster.DropItems and Test-NativeItems.ps1,6,Build-Original Albetros.Game/Objects/Monster.cs 242-271,UNVERIFIED
