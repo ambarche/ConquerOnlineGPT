@@ -274,6 +274,16 @@ owner_conquer=re.search(r'EntryHash="([A-F0-9]{64})"',(tree/'Launcher'/'BlockedI
 replaced=0
 if sha(staged_client/'Conquer.exe')!=owner_conquer.decode():
     raise RuntimeError("The client copy does not hold the owner's Conquer.exe")
+# His Conquer.exe is the one of patch 5986, but the GUI.ini in his folder belongs to another version: it has no place for
+# window 634 (Forging) and window 335 (+N), so Forging opened with size 0. The two files come from the official patch 5986
+# on this PC, the same place as its Conquer.exe. His own two are kept beside the client copy, in owner-ini.
+patch_ini=Path('D:/CQ GPT/ClientCandidates/5987-Repair-Isolated-20261217/5986/ini')
+patch_gui={'GUI.ini':'18740E8BC83778E9128816C74084343DD73E4FF05ADB948BB5156AFD4E72BBFA',
+           'GUI800X600.ini':'0A917CDF3AA4A920A187A3BE34DCEC63B11FCA6E05FAD222F98055FE339A4A02'}
+for name,want in patch_gui.items():
+    if sha(patch_ini/name)!=want:raise RuntimeError('Patch 5986 file changed: '+name)
+    if sha(staged_client/'ini'/name) not in (want,pinned['ini\\'+name.lower()]):raise RuntimeError('Client file differs from the manifest: '+name)
+gui_lines={'ini\\'+name.lower():want for name,want in patch_gui.items()}
 original_lines=v10_manifest.read_bytes().splitlines(keepends=True)
 kept=[]
 removed=set()
@@ -290,9 +300,12 @@ for line in original_lines:
     elif rel=='conquer.exe':
         if fields[0].upper()!=patch_conquer:raise RuntimeError('V10 manifest has another Conquer.exe')
         kept.append(owner_conquer+line[64:]);replaced+=1
+    elif rel in gui_lines:
+        kept.append(gui_lines.pop(rel).encode()+line[64:])
     else:
         kept.append(line)
 if replaced!=1:raise RuntimeError('Conquer.exe must be in the V10 manifest exactly once')
+if gui_lines:raise RuntimeError('Not in the V10 manifest: '+', '.join(gui_lines))
 if removed!=approved_absent:
     raise RuntimeError('Approved staged-delete manifest set changed: '+str(approved_absent-removed))
 derived=b''.join(kept)
@@ -339,6 +352,16 @@ launch_rsp_file=out/'Launcher.rsp'
 launch_rsp_file.write_text(launch_rsp_new,encoding='utf-8')
 warn_launcher=compile_unit('Launcher',launch_rsp_file)
 if not launcher_exe.is_file():raise RuntimeError('Launcher output absent')
+# Last, when nothing else can fail: the client copy gets the two files that the new launcher expects.
+for name,want in patch_gui.items():
+    target=staged_client/'ini'/name
+    if sha(target)==want:continue
+    own=staged_client.parent/'owner-ini'/name;own.parent.mkdir(exist_ok=True)
+    if not own.is_file() or sha(own)!=sha(target): # the target still is his own file; an interrupted copy is made again
+        part=own.with_name(name+'.part');shutil.copy2(target,part);os.replace(part,own)
+    new=staged_client.parent/(name+'.new');shutil.copy2(patch_ini/name,new);os.replace(new,target)
+    if sha(target)!=want:raise RuntimeError('Copy failed: '+name)
+print('CLIENT_WINDOWS=PASS GUI.ini of patch 5986')
 result={
     'unit':'ONE_NATIVE_BASELINE','sourceRoot':str(tree),'buildRoot':str(out),
     'gameSources':len(game_sources),'loginSources':len(login_sources),
