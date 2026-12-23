@@ -186,7 +186,7 @@ for name in (f'config_{computer}.cfg',f'{computer}.cfg.xml','cp03-db-scope.cfg')
 for f in runtime.glob('*.dll'):
     if not (out/f.name).exists():shutil.copy2(f,out/f.name)
     if sha(out/f.name)!=sha(f):raise RuntimeError('Existing output DLL mismatch: '+f.name)
-for folder in ('Map','Misc','Native5987Maps','NPCs'):
+for folder in ('Map','Misc','NPCs'):
     data=[f for f in (runtime/folder).rglob('*') if f.is_file()]
     if not data:raise RuntimeError('Server data missing: '+folder)
     for f in data:
@@ -242,6 +242,13 @@ client_shops[2888]=shop_lists(client_ini('emoneyshopv2.ini').decode('latin1'))[2
 server_shops[2888]=server_mall[2888]
 more={k:[i for i in v if i not in server_shops[k]] for k,v in client_shops.items() if k in server_shops}
 (out/'Misc'/'Client5987Shops.txt').write_text(''.join(' '.join(map(str,[k]+v))+'\n' for k,v in sorted(more.items()) if v),encoding='ascii')
+# Walls of the maps as this client has them; the server refuses any other set (Kernel.NativeMapsHash).
+import native_maps
+maps_hash=re.search(r'NativeMapsHash = "([0-9A-F]{64})"',(tree/'Game'/'Kernel.cs').read_text(encoding='utf-8-sig')).group(1)
+if not native_maps.verified(out/'Native5987Maps',maps_hash):
+    made=native_maps.write(staged_client,pinned,out/'Map'/'Map'/'smap',out/'Native5987Maps')
+    if made!=maps_hash:raise RuntimeError('Maps of the client gave '+made+', Kernel.cs expects '+maps_hash)
+print('CLIENT_MAPS=PASS '+str(len((out/'Native5987Maps'/'maps.txt').read_text('ascii').splitlines())-1))
 # itemtype.dat: the cipher of the client, seed 9527 (docs/SOURCE_MAP.md), with a period of 128 bytes.
 raw=client_ini('itemtype.dat');plain=bytearray(len(raw));seed=9527
 for i in range(128):

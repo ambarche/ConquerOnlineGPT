@@ -327,12 +327,15 @@ namespace Albetros.Game
             }
         }
 
-        internal static DMap LoadNativeCentralPlain(string root)
+        // Made by scripts\native_maps.py from the maps of the 5987 client: every map whose walls differ from the
+        // server's of 2011. maps.txt names each file with its width and hash, this is the hash of maps.txt.
+        internal const string NativeMapsHash = "E49172075CF9157213EE3AEECCD6B6041DC9FB8053C9D110844ABB3237281582";
+        internal static readonly HashSet<uint> NativeMaps = new HashSet<uint>();
+        internal static Dictionary<int, DMap> LoadNativeMaps(string root)
         {
-            VerifyNativeMapFile(Path.Combine(root, "ini", "GameMap.dat"),
-                "D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F");
-            VerifyNativeMapFile(Path.Combine(root, "map", "smap", "1002.smap"),
-                "C454D719FFBAE85C8B974BE8C7CF10762EE1072F60592B3E4ECCF14E79B9E5BA");
+            VerifyNativeMapFile(Path.Combine(root, "maps.txt"), NativeMapsHash);
+            var listed = File.ReadAllLines(Path.Combine(root, "maps.txt")).Select(l => l.Split(' ')).ToArray();
+            foreach (var file in listed) VerifyNativeMapFile(Path.Combine(root, file[0].Replace('/', Path.DirectorySeparatorChar)), file[2]);
             var loader = new DMapServer();
             var previous = loader.ConquerPath;
             try
@@ -340,10 +343,15 @@ namespace Albetros.Game
                 loader.ConquerPath = root + Path.DirectorySeparatorChar;
                 loader.Load(true);
                 WaitForNativeMapLoad(loader);
-                DMap map;
-                if (!loader.Maps.TryGetValue(1002, out map) || map == null || map.Width != 824 || map.Height != 824)
-                    throw new InvalidOperationException("Native map dimensions invalid");
-                return map;
+                var maps = new Dictionary<int, DMap>();
+                foreach (var file in listed.Where(f => f[1] != "0"))
+                {
+                    DMap map; int id = int.Parse(Path.GetFileNameWithoutExtension(file[0])), width = int.Parse(file[1]);
+                    if (!loader.Maps.TryGetValue(id, out map) || map == null || map.Width != width || map.Height != width)
+                        throw new InvalidOperationException("Native map dimensions invalid: " + id);
+                    maps.Add(id, map);
+                }
+                return maps;
             }
             finally { loader.ConquerPath = previous; }
         }
@@ -366,9 +374,10 @@ namespace Albetros.Game
                 if (String.Equals(Environment.GetEnvironmentVariable("ALBETROS_GAME_NATIVE5987"), "1", StringComparison.Ordinal))
                 {
                     WaitForNativeMapLoad(DmapHandler);
-                    DmapHandler.Maps[1002] = LoadNativeCentralPlain(Path.Combine(Application.StartupPath, "Native5987Maps"));
+                    foreach (var map in LoadNativeMaps(Path.Combine(Application.StartupPath, "Native5987Maps")))
+                    { DmapHandler.Maps[map.Key] = map.Value; NativeMaps.Add((uint)map.Key); }
                     Handlers.NewTwinCity.Active = true;
-                    Console.WriteLine("NATIVE_MAP_SYNC map=1002 width=824 height=824");
+                    Console.WriteLine("NATIVE_MAP_SYNC maps=" + NativeMaps.Count);
                 }
                 Portals = new Core.Util.IniFile(Application.StartupPath + @"\Misc\Portals.ini");
                 Cp03Stage("ORM_CONNECT"); ServerDatabase.ConnectToSql();

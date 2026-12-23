@@ -55,9 +55,15 @@ namespace Albetros.Game.Handlers
             new[]{3,515,745,438,610}, new[]{23,515,745,438,610}, new[]{3587,515,745,438,610}, new[]{4,295,605,568,569}, new[]{24,295,605,568,569},
             new[]{5,125,410,75,275}, new[]{25,125,410,75,275}, new[]{64,125,410,75,275} };
 
+        // The quest places in the north west and south of Bird Island are under water on the new map. The shopkeepers of its
+        // city keep the places the client names, some of them behind a counter.
+        private static readonly uint[] InWater = { 4569, 4575, 4576, 4577, 4579, 4587, 4588, 4589, 4590, 4591, 4706 };
+        private static readonly List<int[]> onLand = new List<int[]>();
         internal static void PlaceNpc(uint uid, uint map, ref ushort x, ref ushort y)
         {
-            if (!Active || map != MapId) return;
+            if (!Active) return;
+            if (map == 1015 && Array.IndexOf(InWater, uid) >= 0) { Nearest(map, ref x, ref y, 60, onLand); onLand.Add(new int[]{x, y}); }
+            if (map != MapId) return;
             foreach (var n in Npcs) if (n[0] == uid && n[1] == x && n[2] == y) { x = n[3]; y = n[4]; return; }
             foreach (var n in MoreNpcs) if (n[0] == uid && n[1] == x && n[2] == y) { x = (ushort)n[3]; y = (ushort)n[4]; return; }
         }
@@ -68,7 +74,14 @@ namespace Albetros.Game.Handlers
         }
         internal static void PlaceSpawn(uint monster, uint map, ref ushort x, ref ushort y)
         {
-            if (!Active || map != MapId) return;
+            if (!Active) return;
+            if (map != MapId)
+            {
+                // The bandits of Bird Island (55 and 79) live elsewhere on the new map: MapDestination.dat 1015-5-3.
+                if (map == 1015 && (monster == 55 || monster == 79)) { x = (ushort)(345 + (x - 487) / 2); y = (ushort)(263 + (y - 500) / 2); }
+                if (Kernel.NativeMaps.Contains(map)) Nearest(map, ref x, ref y, 60);
+                return;
+            }
             int nx = x - 130, ny = y - 100; // guards keep their distance to the centre
             if (x == 229 && y == 200) { nx = 522; ny = 333; } // the two at the portal to Bird Island
             else if (x == 224 && y == 192) { nx = 533; ny = 322; }
@@ -79,10 +92,20 @@ namespace Albetros.Game.Handlers
                     for (int b = ny - d; b <= ny + d; b++)
                         if (Math.Max(Math.Abs(a - nx), Math.Abs(b - ny)) == d && Free(a, b)) { x = (ushort)a; y = (ushort)b; return; }
         }
-        internal static bool Free(int x, int y)
+        internal static bool Free(int x, int y) { return Free(MapId, x, y); }
+        internal static bool Free(uint id, int x, int y)
         {
-            var map = Kernel.DmapHandler.Maps[(int)MapId];
+            var map = Kernel.DmapHandler.Maps[(int)id];
             return x >= 0 && y >= 0 && x < map.Width && y < map.Height && map.Check(x, y);
+        }
+        // The nearest free tile, three steps from the ones already taken; nothing changes when none is found.
+        internal static void Nearest(uint map, ref ushort x, ref ushort y, int far, List<int[]> taken = null)
+        {
+            for (int d = 0; d <= far; d++)
+                for (int a = x - d; a <= x + d; a++)
+                    for (int b = y - d; b <= y + d; b++)
+                        if (Math.Max(Math.Abs(a - x), Math.Abs(b - y)) == d && Free(map, a, b) && (taken == null || taken.All(t => Math.Max(Math.Abs(t[0] - a), Math.Abs(t[1] - b)) > 2)))
+                        { x = (ushort)a; y = (ushort)b; return; }
         }
     }
 

@@ -138,7 +138,8 @@ namespace Albetros.Game
         }
         private uint lastNativeCorrection;
 
-        private void CorrectNativePosition(string reason)
+        private int nativeSentBack;
+        private void CorrectNativePosition(string reason, int toX = -1, int toY = -1)
         {
             if (!NativeRegistered() || !user.FinishedLogin || user.Map == null) return;
             uint now = Native.timeGetTime();
@@ -147,6 +148,8 @@ namespace Albetros.Game
             lastNativeCorrection = now;
             user.Send(DataPacket.CreateNativePositionCorrection(user.UID, user.MapID, user.X, user.Y, user.Direction));
             user.TraceNativeMovement(reason, user.X, user.Y);
+            // The player sees this as being thrown back, so the log says from where, where to and why.
+            if (++nativeSentBack <= 300) Handler.PlayJournal.Write(user, "sent_back", reason + " to=" + toX + "," + toY + " since_jump=" + unchecked(now - user.LastServerJump) + " since_walk=" + unchecked(now - user.LastWalk));
         }
 
         internal static ConquerAction NativeAwayPosture(bool alive, bool wasAway, bool away, ConquerAction current)
@@ -233,12 +236,12 @@ namespace Albetros.Game
                 !NativeJumpAllowed(user.X, user.Y, jump.Data3Low, jump.Data3High, jump.Data1Low, jump.Data1High,
                     nativeJumpSeen, now, user.LastServerJump, jump.Timestamp, user.LastClientJump) ||
                 (user.LastWalk != 0 && unchecked(now - user.LastWalk) < 150))
-            { CorrectNativePosition("jump_rejected_state"); return; }
+            { CorrectNativePosition("jump_rejected_state", jump.Data1Low, jump.Data1High); return; }
             DMapLoader.DMap map;
             if (!Kernel.DmapHandler.Maps.TryGetValue((int)user.MapID, out map) || map == null ||
                 !IsWalkableSpawn(map.Width, map.Height, jump.Data1Low, jump.Data1High, map.Check) ||
                 !user.TryTranslateNative(new Point(jump.Data1Low, jump.Data1High)))
-            { CorrectNativePosition("jump_rejected_map"); return; }
+            { CorrectNativePosition("jump_rejected_map", jump.Data1Low, jump.Data1High); return; }
             SetNativeAway(false); nativeJumpSeen = true;
             user.LastJump = now; user.LastServerJump = now; user.LastClientJump = jump.Timestamp;
             if (user.StatusSet.ContainsKey(StatusType.ReviveProtection)) user.DetachStatus(StatusType.ReviveProtection);
@@ -3144,7 +3147,7 @@ namespace Albetros.Game
                                     DMapLoader.DMap nativeMap;
                                     if (!Kernel.DmapHandler.Maps.TryGetValue((int)user.MapID, out nativeMap) ||
                                         nativeMap == null || !IsWalkableSpawn(nativeMap.Width, nativeMap.Height, newX, newY, nativeMap.Check))
-                                    { CorrectNativePosition("walk_rejected_map"); return; }
+                                    { CorrectNativePosition("walk_rejected_map", newX, newY); return; }
                                 }
                                 if (user.UsesNative5987Game ? user.TryTranslateNative(new Point(newX, newY)) : user.Map.Translate(user, new Point(newX, newY)))
                                 {

@@ -368,9 +368,12 @@ Check 'no second pack, not from another map, and not with half of the columns' (
 $city = $game.GetType('Albetros.Game.Handlers.NewTwinCity', $true); $kernel = $game.GetType('Albetros.Game.Kernel', $true)
 $a = [object[]]@([uint32]1, [uint32]1002, [uint16]415, [uint16]351); [void]$city.GetMethod('PlaceNpc', $all).Invoke($null, $a)
 Check 'the old map keeps its places' ($a[2] -eq 415 -and $a[3] -eq 351)
-$newMap = $kernel.GetMethod('LoadNativeCentralPlain', $all).Invoke($null, [object[]]@([string](Join-Path (Split-Path $game.Location) 'Native5987Maps')))
-$kernel.GetField('DmapHandler', $all).GetValue($null).Maps[1002] = $newMap; $city.GetField('Active', $all).SetValue($null, $true)
-function Free([int]$x, [int]$y) { [bool]$city.GetMethod('Free', $all).Invoke($null, [object[]]@($x, $y)) }
+$newMaps = $kernel.GetMethod('LoadNativeMaps', $all).Invoke($null, [object[]]@([string](Join-Path (Split-Path $game.Location) 'Native5987Maps')))
+foreach ($id in @($newMaps.Keys)) { $kernel.GetField('DmapHandler', $all).GetValue($null).Maps[$id] = $newMaps[$id]; [void]$kernel.GetField('NativeMaps', $all).GetValue($null).Add([uint32]$id) }; $city.GetField('Active', $all).SetValue($null, $true)
+$freeOn = $city.GetMethod('Free', $all, $null, [type[]]@([uint32], [int], [int]), $null); function Free-On([uint32]$id, [int]$x, [int]$y) { [bool]$freeOn.Invoke($null, [object[]]@($id, $x, $y)) }
+function Free([int]$x, [int]$y) { Free-On 1002 $x $y }
+Check "the server has the walls of the client on $($newMaps.Count) maps" ($newMaps.Count -gt 40 -and $newMaps.ContainsKey(1000) -and $newMaps.ContainsKey(1011) -and $newMaps.ContainsKey(1015) -and $newMaps.ContainsKey(1020) -and -not $newMaps.ContainsKey(1039) -and
+    (Free-On 1015 825 614) -and (Free-On 1015 507 685) -and (Free-On 1015 345 263) -and (Free-On 1015 1010 710) -and -not (Free-On 1015 192 212))
 function Beside([int]$x, [int]$y) { foreach ($i in -4..4) { foreach ($j in -4..4) { if (Free ($x + $i) ($y + $j)) { return $true } } }; $false }
 $missed = @(); $places = @{}
 foreach ($spot in @($city.GetField('Npcs', $all).GetValue($null)) + @($city.GetField('MoreNpcs', $all).GetValue($null))) {
@@ -396,6 +399,14 @@ $missed = @(); foreach ($s in @(1, 382, 456, 347, 400), @(1, 534, 356, 347, 400)
     $q = Spawn-At $s[0] $s[1] $s[2]; if (-not (Free $q[0] $q[1]) -or [Math]::Max([Math]::Abs($q[0] - $s[3]), [Math]::Abs($q[1] - $s[4])) -gt 60) { $missed += "$($s[0]) at $q" } }
 Check "monsters live in the hunting zones of the client ($missed)" (-not $missed)
 Check 'the gateman still gives the pack, now to the job centre of the new map' ((Leave-Starter 0) -eq 'Committed/True/False')
+$missed = @(); foreach ($s in @(55, 1015, 445, 475), @(79, 1015, 573, 574), @(19, 1015, 504, 771), @(18, 1015, 860, 675), @(11169, 1762, 368, 151), @(11170, 1999, 230, 538)) {
+    $a = [object[]]@([uint32]$s[0], [uint32]$s[1], [uint16]$s[2], [uint16]$s[3]); [void]$city.GetMethod('PlaceSpawn', $all).Invoke($null, $a); if (-not (Free-On $s[1] $a[2] $a[3])) { $missed += "$($s[0]) at $($a[2]),$($a[3])" } }
+$there = @{}; foreach ($s in @(4569, 192, 212), @(4575, 208, 216), @(4576, 222, 214), @(4577, 230, 209), @(4579, 189, 183), @(4587, 653, 700), @(4588, 664, 691), @(4589, 664, 705), @(4590, 668, 701), @(4591, 656, 693), @(4706, 641, 660)) {
+    $a = [object[]]@([uint32]$s[0], [uint32]1015, [uint16]$s[1], [uint16]$s[2]); [void]$city.GetMethod('PlaceNpc', $all).Invoke($null, $a)
+    if (-not (Free-On 1015 $a[2] $a[3]) -or $there["$($a[2]),$($a[3])"]) { $missed += "npc $($s[0])" }; $there["$($a[2]),$($a[3])"] = 1 }
+$a = [object[]]@([uint32]10056, [uint32]1015, [uint16]789, [uint16]566); [void]$city.GetMethod('PlaceNpc', $all).Invoke($null, $a); if ($a[2] -ne 789 -or $a[3] -ne 566) { $missed += 'the city moved' }
+$a = [object[]]@([uint32]1, [uint32]1036, [uint16]1, [uint16]1); [void]$city.GetMethod('PlaceSpawn', $all).Invoke($null, $a); if ($a[2] -ne 1 -or $a[3] -ne 1) { $missed += 'a map that is the same' }
+Check "nobody of the changed maps stands in a wall ($missed)" (-not $missed)
 $city.GetField('Active', $all).SetValue($null, $false)
 
 # An NPC with more than one page: the 255 that follows every answer must not take back the page that was just sent.
