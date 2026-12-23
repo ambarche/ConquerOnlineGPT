@@ -54,6 +54,9 @@ function Get-Usage { @((Get-ClaudeUsage), (Get-CodexUsage)) }
 function Select-Writer($usage, [string]$last) {
     $can = @($usage | Where-Object { $_.Known -and $_.Week -lt $empty })
     $fresh = @($can | Where-Object { $_.Five -lt $near })
+    # A week that ends within a day with something left goes first: what is left then is lost.
+    $ending = @($fresh | Where-Object { $_.WeekReset -and $_.WeekReset -lt (Get-Date).AddDays(1) -and $_.Week -lt 95 } | Sort-Object WeekReset)
+    if ($ending) { return $ending[0].Agent }
     if ($fresh) { if ($fresh.Agent -contains $last) { return $last }; return ($fresh | Sort-Object Five | Select-Object -First 1).Agent }
     # Both are nearly used: first the one that opened its 5 hours first, because its rest is lost first.
     ($can | Where-Object { $_.Five -lt $empty } | Sort-Object FiveReset | Select-Object -First 1).Agent
