@@ -372,7 +372,7 @@ $newMaps = $kernel.GetMethod('LoadNativeMaps', $all).Invoke($null, [object[]]@([
 foreach ($id in @($newMaps.Keys)) { $kernel.GetField('DmapHandler', $all).GetValue($null).Maps[$id] = $newMaps[$id]; [void]$kernel.GetField('NativeMaps', $all).GetValue($null).Add([uint32]$id) }; $city.GetField('Active', $all).SetValue($null, $true)
 $freeOn = $city.GetMethod('Free', $all, $null, [type[]]@([uint32], [int], [int]), $null); function Free-On([uint32]$id, [int]$x, [int]$y) { [bool]$freeOn.Invoke($null, [object[]]@($id, $x, $y)) }
 function Free([int]$x, [int]$y) { Free-On 1002 $x $y }
-Check "the server has the walls of the client on $($newMaps.Count) maps" ($newMaps.Count -gt 40 -and $newMaps.ContainsKey(1000) -and $newMaps.ContainsKey(1011) -and $newMaps.ContainsKey(1015) -and $newMaps.ContainsKey(1020) -and -not $newMaps.ContainsKey(1039) -and
+Check "the server has the walls of the client on $($newMaps.Count) maps" ($newMaps.Count -gt 40 -and $newMaps.ContainsKey(1000) -and $newMaps.ContainsKey(1011) -and $newMaps.ContainsKey(1015) -and $newMaps.ContainsKey(1020) -and $newMaps[1039].Width -eq 560 -and
     (Free-On 1015 825 614) -and (Free-On 1015 507 685) -and (Free-On 1015 345 263) -and (Free-On 1015 1010 710) -and -not (Free-On 1015 192 212))
 function Beside([int]$x, [int]$y) { foreach ($i in -4..4) { foreach ($j in -4..4) { if (Free ($x + $i) ($y + $j)) { return $true } } }; $false }
 $missed = @(); $places = @{}
@@ -407,6 +407,12 @@ $there = @{}; foreach ($s in @(4569, 192, 212), @(4575, 208, 216), @(4576, 222, 
 $a = [object[]]@([uint32]10056, [uint32]1015, [uint16]789, [uint16]566); [void]$city.GetMethod('PlaceNpc', $all).Invoke($null, $a); if ($a[2] -ne 789 -or $a[3] -ne 566) { $missed += 'the city moved' }
 $a = [object[]]@([uint32]1, [uint32]1036, [uint16]1, [uint16]1); [void]$city.GetMethod('PlaceSpawn', $all).Invoke($null, $a); if ($a[2] -ne 1 -or $a[3] -ne 1) { $missed += 'a map that is the same' }
 Check "nobody of the changed maps stands in a wall ($missed)" (-not $missed)
+# Training Ground: 44 kinds of stakes with 21 each in the original database.
+$missed = @(); $stood = @{}; foreach ($mesh in @(0..20 | ForEach-Object { 427 + 30 * $_; 437 + 30 * $_ }) + 1507, 1527) { foreach ($i in 1..21) {
+    $a = [object[]]@([uint32]1039, [uint16]$mesh, [uint16]1, [uint16]1); if (-not $city.GetMethod('PlaceStake', $all).Invoke($null, $a)) { continue }
+    $near = $false; foreach ($p in -2..2) { foreach ($q in -2..2) { if (Free-On 1039 ($a[2] + $p) ($a[3] + $q)) { $near = $true } } }
+    if (-not $near -or $stood["$($a[2]),$($a[3])"]) { $missed += "$mesh at $($a[2]),$($a[3])" }; $stood["$($a[2]),$($a[3])"] = $mesh } }
+Check "$($stood.Count) stakes stand on the training ground of the client ($missed)" ($stood.Count -eq 798 -and -not $missed -and $stood['472,522'] -eq 427 -and $stood['60,134'] -eq 1027 -and $stood['30,104'] -eq 1527 -and (Free-On 1039 217 215))
 $city.GetField('Active', $all).SetValue($null, $false)
 
 # An NPC with more than one page: the 255 that follows every answer must not take back the page that was just sent.

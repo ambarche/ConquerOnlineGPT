@@ -2328,6 +2328,9 @@ namespace Albetros.Game
                     Name = reader.ReadString("Name"),
                     Location = new Core.Space.Point(reader.ReadUInt16("X"), reader.ReadUInt16("Y")),
                 };
+                ushort sobX = npc.X, sobY = npc.Y;
+                if (!Handlers.NewTwinCity.PlaceStake(mapID, npc.Mesh, ref sobX, ref sobY)) continue;
+                npc.Location = new Core.Space.Point(sobX, sobY);
                 Kernel.Maps[mapID].Insert(npc);               
                 count++;
             }

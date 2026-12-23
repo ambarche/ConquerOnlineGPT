@@ -329,7 +329,7 @@ namespace Albetros.Game
 
         // Made by scripts\native_maps.py from the maps of the 5987 client: every map whose walls differ from the
         // server's of 2011. maps.txt names each file with its width and hash, this is the hash of maps.txt.
-        internal const string NativeMapsHash = "E49172075CF9157213EE3AEECCD6B6041DC9FB8053C9D110844ABB3237281582";
+        internal const string NativeMapsHash = "4BFA8C987E5B5AAD9441A1E783F31B8E8D3261CC01DBEDCDE9D91F2690AAB56A";
         internal static readonly HashSet<uint> NativeMaps = new HashSet<uint>();
         internal static Dictionary<int, DMap> LoadNativeMaps(string root)
         {

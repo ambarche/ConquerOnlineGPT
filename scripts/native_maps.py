@@ -7,8 +7,8 @@ unchanged maps, also for those with scenes (bridges, stairs), which proves the r
 """
 import hashlib, struct, subprocess
 
-# Training Ground: another size and other places for the stakes, so it needs its own translation first.
-LEFT_OUT = {1039}
+# Twin City and Training Ground have another size; their places are translated in NewTwinCity (Handlers\Portal.cs).
+TRANSLATED = {1002, 1039}
 FREE = bytes([1]) + bytes(255)
 BITS = [bytes((v >> i) & 1 for i in range(8)) for v in range(256)]
 
@@ -82,13 +82,13 @@ def write(client, pinned, server, target):
         return scenes[path]
     for f in sorted(server.glob('*.smap'), key=lambda p: int(p.stem)):
         number = int(f.stem)
-        if number not in names or number in LEFT_OUT: continue
+        if number not in names: continue
         name = names[number]; data = read(name)
         if name.lower().endswith('.7z'):
             data = subprocess.run([r'C:\Windows\System32\tar.exe', '-xOf', str(client / name)], stdout=subprocess.PIPE, check=True).stdout
         w, h, free, portals = walkable(data, scene); ow, oh, old = server_tiles(f.read_bytes())
-        # Another size means other places; only Twin City (1002) has its places translated, in NewTwinCity.
-        if w != h or w % 4 or number != 1002 and ((w, h) != (ow, oh) or free == old): continue
+        # Another size means other places, so without a translation the map stays as it is.
+        if w != h or w % 4 or number not in TRANSLATED and ((w, h) != (ow, oh) or free == old): continue
         files['map/smap/%d.smap' % number] = (w, server_map(number, w, free, portals))
     numbers = [int(n.split('/')[2][:-5]) for n in files]; listing = [struct.pack('<I', len(numbers))]
     for n in numbers: path = ('map/map/%d.DMap' % n).encode('ascii'); listing.append(struct.pack('<II', n, len(path)) + path + struct.pack('<I', 256))

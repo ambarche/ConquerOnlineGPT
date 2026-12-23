@@ -67,6 +67,25 @@ namespace Albetros.Game.Handlers
             foreach (var n in Npcs) if (n[0] == uid && n[1] == x && n[2] == y) { x = n[3]; y = n[4]; return; }
             foreach (var n in MoreNpcs) if (n[0] == uid && n[1] == x && n[2] == y) { x = (ushort)n[3]; y = (ushort)n[4]; return; }
         }
+        // Training Ground is one long field on this client, with the highest level in the north west. The stakes keep their
+        // kind; the places are those of cq_dynanpc in Canyon 6090, which uses the same map: 7 kinds with 16 stakes, 14 with
+        // 19 and the last with two rows of 19, magic stakes ten steps beside. Returns false when a row is full.
+        private static readonly Dictionary<ushort, int> stakes = new Dictionary<ushort, int>();
+        internal static bool PlaceStake(uint map, ushort mesh, ref ushort x, ref ushort y)
+        {
+            if (!Active || map != 1039) return true;
+            bool magic = (mesh - 437) % 30 == 0; int kind, side = magic ? 10 : 0;
+            if (mesh == 1507 || mesh == 1527) { kind = 21; side = mesh == 1527 ? 10 : 0; }
+            else if (mesh >= 427 && mesh <= 1037 && (magic || (mesh - 427) % 30 == 0)) kind = (mesh - (magic ? 437 : 427)) / 30;
+            else return true;
+            int number; stakes.TryGetValue(mesh, out number); stakes[mesh] = number + 1;
+            int row = kind < 7 ? 16 : 19;
+            if (number >= (kind == 21 ? 2 * row : row)) return false;
+            int startX = kind < 7 ? 472 - 20 * kind : 320 - 20 * (kind - 7), startY = kind < 7 ? 522 - 20 * kind : 394 - 20 * (kind - 7);
+            if (kind == 21 && number >= row) { startX -= 20; startY -= 20; number -= row; }
+            x = (ushort)(startX - side + 4 * number); y = (ushort)(startY - side - 4 * number);
+            return true;
+        }
         internal static void Arrive(uint map, ref ushort x, ref ushort y)
         {
             if (!Active || map != MapId) return;
