@@ -3,7 +3,7 @@ P9 [UNVERIFIED] Check island steps and jumps on 1100 and 1010, wall and height p
 P3 [UNVERIFIED] Verify forging orders through mall 2888 with full CP and space checks.
 P1/P4 [UNVERIFIED] Verify silent Market and shield flight refusals before costs, including XP.
 W3 [OPEN] Verify Qualifier points and counters after relogin, then 2205-2211, honor, purchases, reset and logout recovery.
-W2 [OPEN] Verify VIP flags at login and /vip until logout. Next remote warehouse and worn gear repair, then W2b-c and help.
+W2 [OPEN] Verify login flags, /vip and remote warehouse access by city. Next worn gear repair, then W2b-c and help.
 W1 [UNVERIFIED] Test Location Setting 2430 with two players after OK, screen reentry and relogin. 1006 strings at 122 preclude Canyon offset 124.
 K4 [UNVERIFIED] Check 9876 kneeling, Lucky Time, movement cancel and relogin. NewGeneration [98760] specifies luck, separate from training.
 K3 [UNVERIFIED] Verify Ninja 6000, Fire and Warrior ranks at both rebirths and Ninja-Warrior-Trojan relogin. Class membership UNVERIFIED for 1085, 11970/80/90 and 12070/90/12110.

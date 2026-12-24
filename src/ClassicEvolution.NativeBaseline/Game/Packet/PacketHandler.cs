@@ -289,12 +289,38 @@ namespace Albetros.Game
         // Only the already opened nearby normal warehouse may be queried.
         private bool NativeWarehouseAuthorized(uint npc)
         {
-            return Structures.Warehouse.WhToPos(npc) != 0 &&
-                nativeDialogNpc != null && nativeDialogNpc.UID == npc &&
-                user.LastNPC == npc && NativeNpcNearby(nativeDialogNpc);
+            if (Structures.Warehouse.WhToPos(npc) == 0) return false;
+            if (nativeDialogNpc != null && nativeDialogNpc.UID == npc &&
+                user.LastNPC == npc && NativeNpcNearby(nativeDialogNpc)) return true;
+
+            Structures.MapStatus info;
+            if (!user.UsesNative5987Game || !NativeRegistered() || !user.CanAcceptSessionInput() ||
+                !user.FinishedLogin || !user.Alive || user.Map == null || user.Map.DynamicID != user.Map.ID ||
+                user.Map.ID != user.MapID || user.Trade != null || user.Shop != null && user.Shop.Vending ||
+                user.QualifierMatch != null || user.EventTeam != null || user.CtfTeam != null ||
+                user.Tournament != TournamentType.None || Kernel.EventMaps.Any(e => e.MapID == user.MapID) ||
+                user.MapID == 700 || user.MapID == 1038 || user.MapID == 2060 ||
+                !Kernel.CQMAP.TryGetValue(user.MapID, out info) || info.ContainsFlag(MapTypeFlags.PrisonMap) ||
+                info.ContainsFlag(MapTypeFlags.GuildMap) || info.ContainsFlag(MapTypeFlags.PkGame)) return false;
+
+            // Canyon MsgPackage checks the keeper's city, independent of the player's location.
+            foreach (uint id in warehouseCities)
+            {
+                Map city;
+                if (VipWarehouseCity(user.VipLevel, id) && Kernel.Maps.TryGetValue(id, out city) && city.Search(npc) is Npc)
+                    return true;
+            }
+            return false;
         }
 
-        // Put in or take out one item, at the opened nearby warehouse only.
+        private static readonly uint[] warehouseCities = { 1002, 1036, 1000, 1020, 1015, 1011, 1213 };
+        internal static bool VipWarehouseCity(byte level, uint city)
+        {
+            int index = Array.IndexOf(warehouseCities, city);
+            return level >= 1 && level <= 6 && index >= 0 && index <= level;
+        }
+
+        // Recheck access on every deposit and withdrawal.
         internal Database.ItemMoveResult DispatchNativeWarehouseMutation(byte[] frame)
         {
             uint npc, uid;

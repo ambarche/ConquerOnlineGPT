@@ -1560,6 +1560,14 @@ $roomsMethod.Invoke($null,[object[]](,$rooms))
 $regularRoom = $rooms[[uint32]1858]
 $vipRoom = $rooms[[uint32]1860]
 Check 'P10 both rooms registered once with Albetros entry points' ($rooms.Count -eq 3 -and $regularRoom.DocID -eq 1858 -and $regularRoom.StartX -eq 56 -and $regularRoom.StartY -eq 64 -and $vipRoom.DocID -eq 1860 -and $vipRoom.StartX -eq 57 -and $vipRoom.StartY -eq 63 -and $rooms[[uint32]1036].MapID -eq 1036 -and (Goes 6299 1) -eq '1036 211 196')
+$vipCityW2 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('VipWarehouseCity',$all)
+foreach ($tierW2 in 0..7) {
+    $citiesW2 = @(1002,1036,1000,1020,1015,1011,1213,9999 | Where-Object {
+        $vipCityW2.Invoke($null,[object[]]@([byte]$tierW2,[uint32]$_))
+    })
+    $expectedW2 = @('', '1002,1036', '1002,1036,1000', '1002,1036,1000,1020', '1002,1036,1000,1020,1015', '1002,1036,1000,1020,1015,1011', '1002,1036,1000,1020,1015,1011,1213', '')
+    Check "W2 remote warehouse cities VIP $tierW2" (($citiesW2 -join ',') -eq $expectedW2[$tierW2])
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
