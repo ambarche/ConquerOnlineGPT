@@ -3067,6 +3067,25 @@ namespace Albetros.Game
                     Kernel.CQMAP.Add(toAdd.MapID, toAdd);
             }
             Kernel.WriteLine("loaded " + Kernel.CQMAP.Count + " map infos from database");
+            if (Handlers.NewTwinCity.Active) AddPokerRooms(Kernel.CQMAP);
+        }
+        internal static void AddPokerRooms(Dictionary<uint, Structures.MapStatus> maps)
+        {
+            // Albetros supplies terrain and guides but omits both cq_map rows.
+            // Inherit Market restrictions and revival until room flags are verified.
+            Structures.MapStatus market;
+            if (!maps.TryGetValue(1036, out market)) return;
+            for (uint option = 1; option <= 2; option++)
+            {
+                var entry = PaidNpcService.FreeTravelFor(6297, option);
+                if (maps.ContainsKey(entry.Map)) continue;
+                var room = market;
+                room.MapID = room.DocID = entry.Map;
+                room.Name = option == 1 ? "Poker" : "VIP Hall";
+                room.StartX = entry.X;
+                room.StartY = entry.Y;
+                maps.Add(entry.Map, room);
+            }
         }
         public static void PullNpcs()
         {

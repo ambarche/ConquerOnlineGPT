@@ -14574,3 +14574,4 @@ player,W2 VIP level and flags,Albetros PacketHandler:2549 + Canyon Character.Vip
 items,P3 forging purchases,Owner play log 1009 action 55 and Albetros Shops.BuyFromShop via TryNativeShopBuy,2,pending,UNVERIFIED
 arena,W3 Qualifier result,Albetros ArenaQualifier.Destroy and DoQuit with atomic points and daily and lifetime counters,13,pending,UNVERIFIED
 movement,P9 island anchors,5987 star01 and newbie DMap stand scenes vs 17 rejected targets,9,pending,UNVERIFIED
+travel,P8/P10 tinter and poker,Albetros PullMapTypes before PullNpcs and 6297-6299 plus GameMap.dat 1858/1860,8,pending,UNVERIFIED Market flags and revival inherited

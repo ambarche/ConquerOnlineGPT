@@ -1548,6 +1548,18 @@ Check 'Moon Platform accepts logged jumps and step but rejects the gap' (
     $moonFloor.Check(116,120) -and -not $moonFloor.Check(149,165))
 Check 'starter stand includes its anchor and excludes the old outer corner' (
     $starterFloor.Check(49,96) -and $starterFloor.Check(48,95) -and -not $starterFloor.Check(47,94))
+$loadOrder = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\ClassicEvolution.NativeBaseline\Game\Kernel.cs'))
+Check 'P8 map records loaded before tinter placement' ($loadOrder -match 'Database\.PullMapTypes\(\);[\s\S]*Database\.PullNpcs\(\);')
+$roomsMethod = $game.GetType('Albetros.Game.Database',$true).GetMethod('AddPokerRooms',$all)
+$rooms = [Activator]::CreateInstance($roomsMethod.GetParameters()[0].ParameterType)
+$marketRow = [Activator]::CreateInstance($rooms.GetType().GetGenericArguments()[1])
+$marketRow.MapID = [uint32]1036
+$rooms.Add([uint32]1036,$marketRow)
+$roomsMethod.Invoke($null,[object[]](,$rooms))
+$roomsMethod.Invoke($null,[object[]](,$rooms))
+$regularRoom = $rooms[[uint32]1858]
+$vipRoom = $rooms[[uint32]1860]
+Check 'P10 both rooms registered once with Albetros entry points' ($rooms.Count -eq 3 -and $regularRoom.DocID -eq 1858 -and $regularRoom.StartX -eq 56 -and $regularRoom.StartY -eq 64 -and $vipRoom.DocID -eq 1860 -and $vipRoom.StartX -eq 57 -and $vipRoom.StartY -eq 63 -and $rooms[[uint32]1036].MapID -eq 1036 -and (Goes 6299 1) -eq '1036 211 196')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)

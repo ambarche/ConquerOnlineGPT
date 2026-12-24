@@ -804,9 +804,9 @@ namespace Albetros.Game
             Database.GetGwWinner();
             Cp03Stage("SPELL_LOAD"); SpellTable.Load();
             Cp03Stage("SHOP_LOAD"); ShopFile.Load();
+            Cp03Stage("MAP_TYPES"); Database.PullMapTypes();
             Cp03Stage("NPC_LOAD"); Database.PullNpcs();
             Cp03Stage("SOB_LOAD"); Database.PullSobs();
-            Cp03Stage("MAP_TYPES"); Database.PullMapTypes();
             NextItemUID = new NextUid();
         }
 
