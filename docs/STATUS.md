@@ -1,4 +1,5 @@
 # QUEUE (take the first OPEN unit; one unit is one small change)
+- BOT1 [OPEN] Offline proof and Game DH/CAST check UNVERIFIED. Next loopback Login ticket, Game 1052, character, state and actions.
 1. P7/V3 A1 [OPEN] Lessons, knife check and Blistering Wave UNVERIFIED. Verify 5987 ranks/timing, implement Blade Flurry and Mortal Wound, then A2/A3 and progression.
 2. W2 [OPEN] VIP: 1129, GM /vip remote warehouse and B1 VIP 2+ worn repair UNVERIFIED. Open: teleports, perks, help.
 3. W3 [OPEN] Qualifier: result, signup, fight pages, daily/honor ranks UNVERIFIED. Open: yesterday, honor awards, watching, purchases, reset, logout recovery.
