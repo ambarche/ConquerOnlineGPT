@@ -1728,5 +1728,11 @@ foreach ($hitM2 in @(@(72,$true,30,$false),@(72,$true,10,$false),@(72,$true,0,$t
 }
 $resultM2 = $toggleM2.Invoke($null,$ownerM2)
 Check 'M2 duel counts only the first opponent and averages landed hits' ($resultM2[0] -like 'UID 71 hits=2 misses=1 avg=20.0 high=30 DPS=*' -and $resultM2[1] -like 'UID 72 hits=1 misses=0 avg=50.0 high=50 DPS=*')
+$iniP12 = 'D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client\ini'
+foreach ($fileP12 in 'Shop.dat','emoneyshopv2.ini') {
+    $idsP12 = [regex]::Matches([IO.File]::ReadAllText("$iniP12\$fileP12"), '(?m)^[ \t]*(?:Item\d+\s*=\s*)?(\d{5,8})\b')
+    $badP12 = @($idsP12 | Where-Object { Closed 'Item' ([uint32]$_.Groups[1].Value) })
+    Check "P12 $fileP12 retains stock and hides closed items" ($idsP12.Count -gt 0 -and $badP12.Count -eq 0)
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

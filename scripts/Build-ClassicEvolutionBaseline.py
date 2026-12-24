@@ -264,8 +264,15 @@ def shop_lists(text):
     return lists
 server_shops=shop_lists((out/'Misc'/'Shop.dat').read_text('latin1'))
 server_mall=shop_lists((out/'Misc'/'emoneyshop.ini').read_text('latin1'))
-client_shops=shop_lists(client_ini('Shop.dat').decode('latin1'))
-client_shops[2888]=shop_lists(client_ini('emoneyshopv2.ini').decode('latin1'))[2888]
+shop_sources={}
+for name in ('Shop.dat','emoneyshopv2.ini'):
+    key='ini\\'+name.lower()
+    source=next((f for f in (staged_client.parent/'owner-ini'/name,staged_client/'ini'/name)
+                 if f.is_file() and sha(f)==pinned[key]),None)
+    if source is None:raise RuntimeError('Missing original shop: '+name)
+    shop_sources[name]=source.read_bytes()
+client_shops=shop_lists(shop_sources['Shop.dat'].decode('latin1'))
+client_shops[2888]=shop_lists(shop_sources['emoneyshopv2.ini'].decode('latin1'))[2888]
 server_shops[2888]=server_mall[2888]
 more={k:[i for i in v if i not in server_shops[k]] for k,v in client_shops.items() if k in server_shops}
 (out/'Misc'/'Client5987Shops.txt').write_text(''.join(' '.join(map(str,[k]+v))+'\n' for k,v in sorted(more.items()) if v),encoding='ascii')
@@ -320,6 +327,47 @@ gui_lines={'ini\\'+name.lower():want for name,want in patch_gui.items()}
 # own files stay beside the copy, in owner-ini. When he has a page of his own, its address goes here.
 dead_page,own_page=b'http://newgenerationco.com/',b'about:blank'
 page_files={}
+# Keep the complete catalogue above for GM commands. Filter only the player files.
+rules=(tree/'Game'/'Structures'/'Itemtype.cs').read_text('utf-8-sig').split('class ClosedClasses',1)[1]
+closed=re.search(r'bool Closed\s*=\s*(true|false);',rules)[1]=='true'
+def closed_set(field):
+    return set(map(int,re.findall(r'\d+',re.search(field+r'\s*=.*?\{([^}]+)',rules)[1])))
+closed_kinds,closed_packs=closed_set('Kinds'),closed_set('Packs')
+prof_items=set()
+for line in plain.decode('gbk','replace').splitlines():
+    cols=line.split('@@',3)
+    if len(cols)>2 and cols[0].isdigit() and cols[2].isdigit() and 60<=int(cols[2])<90:
+        prof_items.add(int(cols[0]))
+def hidden(i):
+    return i//1000 in closed_kinds or i in closed_packs or i in prof_items
+def filter_shop(section):
+    count=0
+    def retain(m):
+        nonlocal count
+        if hidden(int(m[2])):return b''
+        count+=1
+        return b'Item'+str(count-1).encode()+m[1]
+    result=re.sub(rb'(?m)^[ \t]*Item\d+([ \t]*=[ \t]*(\d+)[^\n]*\n?)',retain,section)
+    if result==section:return section
+    result,n=re.subn(rb'(?m)^ItemAmount=\d+',b'ItemAmount='+str(count).encode(),result)
+    if n!=1:raise RuntimeError('Shop count missing')
+    return result
+def visible_shops(name,data):
+    if name=='Shop.dat':
+        return b''.join(map(filter_shop,re.split(rb'(?m)(?=^\[Shop\d+\])',data)))
+    return re.sub(rb'(?m)^[ \t]*(\d{5,8})\b[^\n]*\n?',lambda m:b'' if hidden(int(m[1])) else m[0],data)
+for name,original in shop_sources.items():
+    key='ini\\'+name.lower()
+    filtered=visible_shops(name,original)
+    data=filtered if closed else original
+    digest=hashlib.sha256(data).hexdigest().upper()
+    target=staged_client/'ini'/name
+    if sha(target) not in (pinned[key],hashlib.sha256(filtered).hexdigest().upper(),updated.get(key)):
+        raise RuntimeError('Client file differs from the manifest: '+name)
+    if sha(target)==updated.get(key) and closed and visible_shops(name,target.read_bytes())!=target.read_bytes():
+        raise RuntimeError('Signed update needs filtered shop rows: '+name)
+    gui_lines[key]=digest
+    page_files[name]=(data,digest)
 for name in ('OperateWeb.ini','Common.ini','Compatible.ini','Cn_Res.ini','flashLogin.ini'):
     want=pinned['ini\\'+name.lower()]
     source=next((f for f in (staged_client.parent/'owner-ini'/name,staged_client/'ini'/name) if f.is_file() and sha(f)==want),None)
@@ -444,7 +492,7 @@ for name,(data,want) in page_files.items():
     target=staged_client/'ini'/name
     if sha(target) in (want,updated.get('ini\\'+name.lower())):continue
     own=staged_client.parent/'owner-ini'/name;own.parent.mkdir(exist_ok=True)
-    if not own.is_file() or sha(own)!=sha(target):
+    if not own.is_file() or (name not in shop_sources and sha(own)!=sha(target)):
         part=own.with_name(name+'.part');shutil.copy2(target,part);os.replace(part,own)
     new=staged_client.parent/(name+'.new');new.write_bytes(data);os.replace(new,target)
     if sha(target)!=want:raise RuntimeError('Copy failed: '+name)
