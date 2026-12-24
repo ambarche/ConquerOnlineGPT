@@ -1992,6 +1992,14 @@ foreach ($idW7 in 2232,2252) {
     $qW7[4]=3; $qW7[0]=124
     Check "W7 $idW7 invalid length" ($null -eq $teamW7.Invoke($null,(,$qW7)))
 }
+# W9: the Cross-Server CTF button walks to NPC 8713 near 228,241 on 1002 (ini\info.ini of the client).
+$npcW9 = $services.GetMethod('WorldFlagNpc', $all).Invoke($null, @())
+Check 'W9 the NPC of the button stands where the client walks' ($npcW9.UID -eq 8713 -and $npcW9.MapID -eq 1002 -and $npcW9.X -eq 228 -and $npcW9.Y -eq 241 -and $npcW9.Flag -eq 2)
+Check 'W9 a player can come near and no other NPC stands there' ((Beside 228 241) -and -not $places['228,241'])
+Check 'W9 the NPC has its own answer' ([bool]$services.GetMethod('Handles', $all).Invoke($null, [object[]]@([uint32]8713)) -and $services.GetField('NoCrossServer', $all).GetRawConstantValue() -match 'not available')
+Check 'W9 the client accepts the NPC message' ($null -ne $spawn11.GetMethod('EncodeNative', $all).Invoke($null, [object[]]@(, [byte[]]$spawn11.GetMethod('op_Implicit', $all).Invoke($null, [object[]]@($spawn11.GetMethod('Create', $all).Invoke($null, [object[]]@($npcW9.PSObject.BaseObject)).PSObject.BaseObject)))))
+$loadW9 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Database/Database.cs')
+Check 'W9 the server puts the NPC on the map once' ($loadW9 -match '!worldFlag\)\s*\{\s*var npc = NpcServices\.WorldFlagNpc\(\);\s*npc\.Map\.Insert\(npc\);')
 # W8 static evidence only. Check the client writes, never execute the client.
 $clientW8='D:\CQ GPT\ClientCandidates\5987-ReadOnlyQualification\Conquer.exe'
 if (Test-Path -LiteralPath $clientW8) {
@@ -2001,4 +2009,5 @@ if (Test-Path -LiteralPath $clientW8) {
         if ([BitConverter]::ToInt32($bytesW8,$posW8) -ne $idW8 -or $bytesW8[$posW8+11] -ne $lenW8) { throw "W8 client header changed for $idW8" }
     }
 }
+if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

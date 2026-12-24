@@ -680,7 +680,7 @@ Server source file inventory (logic ownership candidates),ShopFile,Albetros/Albe
 Server source file inventory (logic ownership candidates),SpellDatabase,Albetros/Albetros.Game/Database/SpellDatabase.cs,4,"F,I",OPEN
 Server source file inventory (logic ownership candidates),Arena,Albetros/Albetros.Game/Handlers/Arena.cs,14,J,OPEN
 Server source file inventory (logic ownership candidates),Commands,Albetros/Albetros.Game/Handlers/Commands.cs,15,K,OPEN
-Server source file inventory (logic ownership candidates),Npc,Albetros/Albetros.Game/Handlers/Npc.cs,7,"E,I",OPEN
+Server source file inventory (logic ownership candidates),Npc,Albetros/Albetros.Game/Handlers/Npc.cs,7,W9 NPC 8713 from 5987 info.ini CrossFlagWar 1002 228 241 + look of 380 in Canyon 6090 cq_npc Test-NativeItems,UNVERIFIED
 Server source file inventory (logic ownership candidates),Portal,Albetros/Albetros.Game/Handlers/Portal.cs,8,B,OPEN
 Server source file inventory (logic ownership candidates),Team,Albetros/Albetros.Game/Handlers/Team.cs,10,H,OPEN
 Server source file inventory (logic ownership candidates),GuildManager,Albetros/Albetros.Game/Managers/GuildManager.cs,11,H,OPEN

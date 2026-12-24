@@ -3148,7 +3148,7 @@ namespace Albetros.Game
             MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
             command.Select("npcs");
             MySqlReader reader = new MySqlReader(command);
-            int count = 0; bool tinter = false;
+            int count = 0; bool tinter = false, worldFlag = false;
             while(reader.Read())
             {
                 ushort npcX = reader.ReadUInt16("X"), npcY = reader.ReadUInt16("Y");
@@ -3158,12 +3158,19 @@ namespace Albetros.Game
                     npc.Name = reader.ReadString("name");
                 npc.Map.Insert(npc);
                 if (npc.UID == NpcServices.Tinter) tinter = true;
+                if (npc.UID == NpcServices.WorldFlag) worldFlag = true;
                 count++;
             }
             // The original database has the dye shop and its two exits, but not the man inside. His place and look are those of cq_npc.
             if (Handlers.NewTwinCity.Active && !tinter && Kernel.CQMAP.ContainsKey(1008))
             {
                 var npc = new Npc(27, 16, 1008, NpcServices.Tinter, NpcServices.Tinter, 2, 5030);
+                npc.Map.Insert(npc); count++;
+            }
+            // The original database lacks the NPC to which the Cross-Server CTF button of this client walks.
+            if (Handlers.NewTwinCity.Active && !worldFlag)
+            {
+                var npc = NpcServices.WorldFlagNpc();
                 npc.Map.Insert(npc); count++;
             }
             Kernel.WriteLine("loaded: " + count + " npcs from database");

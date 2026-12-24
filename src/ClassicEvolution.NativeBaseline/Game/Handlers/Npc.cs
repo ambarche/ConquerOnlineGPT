@@ -427,7 +427,13 @@ namespace Albetros.Game
     internal static class NpcServices
     {
         internal const uint Alex = 3600, Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923, GuildDirector = 10003, ClanMan = 5533, CloudSaint = 2000;
-        internal static bool Handles(uint npc) { return npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        // The Cross-Server CTF button sends no message: the client walks to this NPC (ini\info.ini, CrossFlagWar, Entrance=1002,228,241,8713,4).
+        // No local source has its look, so it wears that of the GuildController 380 in cq_npc of Canyon 6090.
+        internal const uint WorldFlag = 8713;
+        internal const string NoCrossServer = "The Cross-Server CTF Contest is not available. It needs guilds from at least two servers, and this world has only one.";
+        internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
+
+        internal static bool Handles(uint npc) { return npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         internal const uint FlameTaoist = 4452, FirstFlameStone = 4453, LastFlameStone = 4462, FirstRune = 729960, LastRune = 729970;
         // What the scripts 4452.npc to 4462.npc take and give; takes 0 is the first rune, for nothing.
@@ -493,6 +499,7 @@ namespace Albetros.Game
             if (Handler.IsUnqualifiedFlameLitNpc(npc)) { TalkFlameLit(user, npc, option); return; } // 4452.npc to 4462.npc of the original
             switch (npc)
             {
+                case WorldFlag: if (option == 0) Page(user, 7, NoCrossServer, "I see.", 255); return;
                 case Moon: TalkMoon(user, option); return; // 420001
                 case Size: TalkSize(user, option); return; // 5029001
                 case ExpBalls: TalkExpBalls(user, option); return; // 5050400
