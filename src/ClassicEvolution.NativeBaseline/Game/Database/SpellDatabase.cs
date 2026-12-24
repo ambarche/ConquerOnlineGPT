@@ -101,6 +101,8 @@ namespace Albetros.Game
         public byte NeedLevel;
         public byte NeedXP;
 
+        internal uint NativeWeaponSubtype;
+        internal int NativeStatusData0;
         public ushort WeaponSubtype;
         public ushort OnlyWithThisWeaponSubtype;
         public ushort NextSpellID;
@@ -112,6 +114,89 @@ namespace Albetros.Game
     {
         public static Core.Util.SafeDictionary<ushort, Core.Util.SafeDictionary<byte, SpellInformation>> SpellInformations = new Core.Util.SafeDictionary<ushort, Core.Util.SafeDictionary<byte, SpellInformation>>(100000);
         public static Core.Util.SafeDictionary<ushort, ushort> WeaponSpells = new Core.Util.SafeDictionary<ushort, ushort>(100);
+        // 5987 magictype, columns named by Canyon cq_magictype. Keep SQL ranks authoritative.
+        internal static void AddTrojanRanks()
+        {
+            // BreathFocus
+            AddTrojanRank(11960, 0, 5, 100, 20243, 15, 0);
+            AddTrojanRank(11960, 1, 6, 100, 60000, 30, 0);
+            AddTrojanRank(11960, 2, 7, 100, 100000, 45, 0);
+            AddTrojanRank(11960, 3, 8, 100, 150000, 60, 0);
+            AddTrojanRank(11960, 4, 9, 100, 200000, 70, 0);
+            AddTrojanRank(11960, 5, 10, 100, 300000, 80, 0);
+            AddTrojanRank(11960, 6, 11, 100, 500000, 90, 0);
+            AddTrojanRank(11960, 7, 12, 100, 750000, 100, 0);
+            AddTrojanRank(11960, 8, 14, 100, 1000000, 110, 0);
+            AddTrojanRank(11960, 9, 20, 100, 0, 0, 0);
+            // SuperCyclone
+            AddTrojanRank(11970, 0, 30020, 100, 0, 0, 0);
+            // FatalCross
+            AddTrojanRank(11980, 0, 30085, 100, 300000, 40, 0);
+            AddTrojanRank(11980, 1, 30090, 100, 1000000, 70, 0);
+            AddTrojanRank(11980, 2, 30095, 100, 5000000, 80, 0);
+            AddTrojanRank(11980, 3, 30100, 100, 10000000, 90, 0);
+            AddTrojanRank(11980, 4, 30105, 100, 50000000, 100, 0);
+            AddTrojanRank(11980, 5, 30110, 100, 100000000, 110, 0);
+            AddTrojanRank(11980, 6, 30115, 100, 0, 0, 0);
+            // MortalStrike
+            AddTrojanRank(11990, 0, 30185, 30, 20243, 15, 30200);
+            AddTrojanRank(11990, 1, 30190, 31, 60000, 30, 30210);
+            AddTrojanRank(11990, 2, 30195, 32, 100000, 45, 30220);
+            AddTrojanRank(11990, 3, 30200, 33, 150000, 60, 30230);
+            AddTrojanRank(11990, 4, 30205, 34, 200000, 70, 30240);
+            AddTrojanRank(11990, 5, 30210, 35, 300000, 80, 30250);
+            AddTrojanRank(11990, 6, 30215, 36, 500000, 90, 30260);
+            AddTrojanRank(11990, 7, 30220, 37, 750000, 100, 30270);
+            AddTrojanRank(11990, 8, 30225, 38, 1000000, 110, 30280);
+            AddTrojanRank(11990, 9, 30230, 42, 0, 0, 30300);
+        }
+
+        private static void AddTrojanRank(ushort id, byte level, int power, byte percent,
+            uint experience, byte requiredLevel, int statusData0)
+        {
+            if (!SpellInformations.ContainsKey(id))
+                SpellInformations.Add(id, new Core.Util.SafeDictionary<byte, SpellInformation>(10));
+            var ranks = SpellInformations[id];
+            if (ranks.ContainsKey(level)) return;
+            var spell = new SpellInformation {
+                ID = id, Level = level, Percent = percent, NeedExperience = experience,
+                NeedLevel = requiredLevel, NativeStatusData0 = statusData0
+            };
+            switch (id)
+            {
+                case 11960:
+                    spell.Sort = 70;
+                    spell.Target = 8;
+                    break;
+                case 11970:
+                    spell.Sort = 6;
+                    spell.Target = 2;
+                    spell.Status = 150;
+                    spell.Duration = 40;
+                    spell.NeedXP = 1;
+                    break;
+                case 11980:
+                    spell.Sort = 71;
+                    spell.Target = 4;
+                    spell.CanKill = spell.OnlyGround = spell.Multi = true;
+                    spell.Range = 2;
+                    spell.Distance = 17; // Albetros caps client distance 26.
+                    spell.UseStamina = 25;
+                    spell.NativeWeaponSubtype = 61614614;
+                    break;
+                case 11990:
+                    spell.Sort = 69;
+                    spell.Target = 8;
+                    spell.CanKill = spell.OnlyGround = true;
+                    spell.Range = 5;
+                    spell.NativeWeaponSubtype = 61614614;
+                    break;
+            }
+            spell.Sector = spell.Range * 20;
+            spell.SetDatabasePower(power);
+            ranks.Add(level, spell);
+        }
+
         public static void Load()
         {
             MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
@@ -187,6 +272,7 @@ namespace Albetros.Game
                     }
                 }
             }
+            AddTrojanRanks();
             Kernel.WriteLine("Loaded a total of " + SpellInformations.Count + " spells from database");
         }
     }

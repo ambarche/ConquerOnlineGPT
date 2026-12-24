@@ -1594,6 +1594,15 @@ try {
     $restore12.Invoke($null,$args12)
     Check 'L12 replaces damaged bytes' ((Get-FileHash -LiteralPath $file12).Hash -eq $hash12)
 } finally { [IO.Directory]::Delete($root12,$true) }
+$table73 = $game.GetType('Albetros.Game.SpellTable',$true)
+$load73 = $table73.GetMethod('AddTrojanRanks',$all)
+$load73.Invoke($null,$null)
+$r73 = $table73.GetField('SpellInformations',$all).GetValue($null)
+$cross73 = $r73[[uint16]11980][[byte]0]
+$load73.Invoke($null,$null)
+Check 'F73 Trojan ranks preserve existing records' ([object]::ReferenceEquals($cross73,$r73[[uint16]11980][[byte]0]) -and $r73[[uint16]11960].Count -eq 10 -and $r73[[uint16]11970].Count -eq 1 -and $r73[[uint16]11980].Count -eq 7 -and $r73[[uint16]11990].Count -eq 10)
+Check 'F73 BreathFocus and SuperCyclone' ($r73[[uint16]11960][[byte]9].Power -eq 20 -and $r73[[uint16]11970][[byte]0].Status -eq 150 -and $r73[[uint16]11970][[byte]0].NeedXP -eq 1)
+Check 'F73 FatalCross and MortalStrike' ($cross73.Distance -eq 17 -and $cross73.UseStamina -eq 25 -and $cross73.NeedExperience -eq 300000 -and $r73[[uint16]11990][[byte]9].Percent -eq 42 -and $r73[[uint16]11990][[byte]9].Power -eq 30230)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
