@@ -75,7 +75,7 @@ namespace Albetros.Game
                         guild = System.Linq.Enumerable.FirstOrDefault(GuildManager.Select(g => g.LeaderId == _client.UID && !g.HasLeader()));
                         if (guild == null) return true;
                         _data = new DbGuildAttr { Id = _client.UID, GuildId = guild.Id, Rank = GuildRank.GuildLeader, JoinDate = Common.TimeGet(TimeType.Day) };
-                        ServerDatabase.Context.GuildAttributes.AddOrUpdate(_data);
+                        SaveInfo();
                         guild.AddMemberList(_client.Name, GuildRank.GuildLeader, _client.Level);
                         guild.Amount++;
                     }
@@ -147,7 +147,27 @@ namespace Albetros.Game
             public void SaveInfo()
             {
                 if (_data == null) return;
-                ServerDatabase.Context.GuildAttributes.AddOrUpdate(_data);
+                SaveMember(_data);
+            }
+
+            internal static void SaveMember(DbGuildAttr row)
+            {
+                using (var connection = Database.OpenGroundConnection())
+                using (var command = connection.CreateCommand())
+                {
+                    connection.Open();
+                    command.CommandTimeout = 5;
+                    WriteMember(command, row);
+                }
+            }
+
+            // DbGuildAttr.hbm.xml leaves MySQL 8's reserved rank unquoted on INSERT and UPDATE.
+            internal static void WriteMember(System.Data.IDbCommand command, DbGuildAttr row)
+            {
+                const string fields = "guild_id={1},`rank`={2},join_date={3},donate_silver={4},donate_pk={5},donate_cp={6},donate_arsenal={7},donate_guide={8}";
+                Database.Run(command, "INSERT INTO guildattr SET id={0}," + fields + " ON DUPLICATE KEY UPDATE " + fields,
+                    row.Id, row.GuildId, (ushort)row.Rank, row.JoinDate, row.SilverDonation, row.PkDonation,
+                    row.CPDonation, row.ArsenalDonation, row.GuideDonation);
             }
 
             public GuildAttrInfoStruct GetInfo()
@@ -412,22 +432,15 @@ namespace Albetros.Game
             {
                 if (_data != null) return false;
 
-                _data = new DbGuildAttr
+                var member = new DbGuildAttr
                 {
                     Id = _client.UID,
-                    GuildId = 0,
-                    Rank = GuildRank.None,
-                    JoinDate = 0
+                    GuildId = id,
+                    Rank = rank,
+                    JoinDate = Common.TimeGet(TimeType.Day)
                 };
-                ServerDatabase.Context.GuildAttributes.AddOrUpdate(_data);
-
-                _data.Id = _client.UID;
-                _data.GuildId = id;
-                _data.Rank = rank;
-                //_data.Donation = donation;
-                
-                _data.JoinDate = Common.TimeGet(TimeType.Day);
-                ServerDatabase.Context.GuildAttributes.Update(_data);
+                SaveMember(member);
+                _data = member;
 
                 var guild = GuildManager.GetGuild(GuildId);
                 if (guild != null)

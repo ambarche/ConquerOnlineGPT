@@ -2714,6 +2714,9 @@ namespace Albetros.Game
         {
             int rows = credit > 0 ? Run(c, "UPDATE bugs SET bug={0} WHERE id={1} AND user_id={2}", GuildPaid + guild, credit, owner) :
                 Run(c, "INSERT INTO bugs (user_id,user_name,time,bug) VALUES ({0},{1},{2},{3})", owner, player, UnixNow(), GuildPaid + guild);
+            // A retry with the same name may report zero changed rows.
+            if (credit > 0 && rows == 0 && Convert.ToInt64(Ask(c,
+                "SELECT COUNT(*) FROM bugs WHERE id={0} AND user_id={1} AND BINARY bug={2}", credit, owner, GuildPaid + guild)) == 1) return;
             if (rows != 1) throw new InvalidOperationException("Guild payment conflict");
         }
         internal static void DeleteGuildPayment(System.Data.IDbCommand c, uint owner, string guild)

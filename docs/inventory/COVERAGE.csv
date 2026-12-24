@@ -733,7 +733,7 @@ Server source file inventory (logic ownership candidates),CQ_Map,Albetros/Albetr
 Server source file inventory (logic ownership candidates),Equipment,Albetros/Albetros.Game/Structures/Equipment.cs,3,D,OPEN
 Server source file inventory (logic ownership candidates),Friend,Albetros/Albetros.Game/Structures/Friend.cs,10,H,OPEN
 Server source file inventory (logic ownership candidates),Guild,Albetros/Albetros.Game/Structures/Guild.cs,11,H,OPEN
-Server source file inventory (logic ownership candidates),GuildAttr,Albetros/Albetros.Game/Structures/GuildAttr.cs,11,H,OPEN
+Server source file inventory (logic ownership candidates),GuildAttr,Albetros/Albetros.Game/Structures/GuildAttr.cs,11,K2 DbGuildAttr.hbm.xml fields with test schema quoted rank and paid retry,UNVERIFIED
 Server source file inventory (logic ownership candidates),IFriendData,Albetros/Albetros.Game/Structures/IFriendData.cs,10,H,OPEN
 Server source file inventory (logic ownership candidates),IStatus,Albetros/Albetros.Game/Structures/IStatus.cs,15,K,BLOCKED Unclassified contract; package 15 owns resolution before reuse.
 Server source file inventory (logic ownership candidates),ItemAddition,Albetros/Albetros.Game/Structures/ItemAddition.cs,3,D,OPEN F62 rows for nine newer kinds from client 5987 ini/ItemAdd.ini (SHA256 81643AC5); UNVERIFIED in the game.

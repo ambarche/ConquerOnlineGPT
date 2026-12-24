@@ -60,7 +60,7 @@ namespace Albetros.Game.Managers
             if (member != null && member.GuildId == gift.Guild && (member.SilverDonation < gift.SilverPart || member.CPDonation < gift.CpPart))
             {
                 member.SilverDonation = Math.Max(member.SilverDonation, gift.SilverPart); member.CPDonation = Math.Max(member.CPDonation, gift.CpPart);
-                ServerDatabase.Context.GuildAttributes.Update(member);
+                Structures.GuildAttr.SaveMember(member);
             }
             Database.CloseGuildGift(gift);
             return true;

@@ -1496,6 +1496,20 @@ foreach ($kind70 in 0..3) {
         [Text.Encoding]::ASCII.GetString($gift70,16,6) -eq 'Sender' -and [Text.Encoding]::ASCII.GetString($gift70,32,8) -eq 'Receiver' -and
         [BitConverter]::ToUInt32($gift70,48) -eq 999 -and [BitConverter]::ToUInt32($gift70,52) -eq $kind70 -and [BitConverter]::ToUInt32($gift70,56) -eq ($kind70 + 1))
 }
+$guildK2 = $game.GetType('Albetros.Game.Structures+GuildAttr', $true)
+$writeK2 = $guildK2.GetMethod('WriteMember', $all)
+$memberK2 = New-Raw ($writeK2.GetParameters()[1].ParameterType)
+$memberK2.Id = 77
+$memberK2.GuildId = 42
+$memberK2.Rank = 'GuildLeader'
+$memberK2.JoinDate = 20261224
+$dbK2 = New-Object FakeDb
+$cmdK2 = $dbK2.CreateCommand()
+[void]$writeK2.Invoke($null,[object[]]@($cmdK2,$memberK2))
+Check 'K2 one complete leader row with quoted rank on insert and update' ($dbK2.Log.Count -eq 1 -and $cmdK2.CommandText.StartsWith('INSERT INTO guildattr SET id=@w0,') -and ([regex]::Matches($cmdK2.CommandText,'guild_id=@w1,`rank`=@w2,join_date=@w3')).Count -eq 2 -and $cmdK2.Parameters[0].Value -eq 77 -and $cmdK2.Parameters[1].Value -eq 42 -and $cmdK2.Parameters[2].Value -eq 1000 -and $cmdK2.Parameters[3].Value -eq 20261224)
+$cmdK2 = $dbK2.CreateCommand()
+[void]$dbType.GetMethod('WriteGuildPayment',$all).Invoke($null,[object[]]@($cmdK2,[uint32]77,'Founder','GuildK2',[long]31))
+Check 'K2 retry reuses the founder payment line' ($cmdK2.CommandText.StartsWith('UPDATE bugs SET bug=@w0 WHERE id=@w1 AND user_id=@w2') -and $cmdK2.Parameters[0].Value -eq 'guild paid: GuildK2' -and $cmdK2.Parameters[1].Value -eq 31 -and $cmdK2.Parameters[2].Value -eq 77)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
