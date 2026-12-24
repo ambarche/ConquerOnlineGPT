@@ -1,0 +1,40 @@
+"""The bulletin board of the 5987 client: no page from the internet, and only events that this server really has.
+ini\\info.ini: the white box and VIP Forums opened newgenerationco.com, which now belongs to somebody who sells the name.
+ini\\Activity.ini: the times are those of Threads\\Floor.cs and of FlameLit (Handlers\\Npc.cs). A new event of the server gets its line here.
+Usage: bulletin.py <client folder> <folder for the changed files>"""
+import os, re, sys
+
+def every(hours, minute, join, last=None):  # start of each round, minutes to join, minutes it lasts (none: until somebody wins)
+    t = lambda h, m: b'%02d:%02d' % ((h + m // 60) % 24, m % 60)
+    r = [(t(h, minute), t(h, minute + join), last and t(h, minute + last)) for h in hours]
+    return [b'Times=%d' % len(r)] + [x for i, (a, b, c) in enumerate(r, 1) for x in (b'Enter%d=%s~%s' % (i, a, b), b'Last%d=' % i + (a + b'~' + c if c else a))]
+
+ALL = b'1|2|3|4|5|6|7'
+EVENTS = [  # number in the client, days, name, lowest level, picture, text, rounds
+    (15, ALL, b'Capture the Flag', 1, b'Newactivities_ActivitiesBtn', b'Starts every even hour. Enter in the first minute.', every(range(0, 24, 2), 0, 1, 59)),
+    (101, ALL, b'Team Deathmatch', 1, b'Newactivities_FightBtn', b'Starts every odd hour. Enter in the first minute.', every(range(1, 24, 2), 0, 1, 16)),
+    (102, ALL, b'Freeze War', 1, b'Newactivities_FightBtn', b'Starts every hour at :20. Enter in the first minute.', every(range(24), 20, 1)),
+    (103, ALL, b'Infection', 1, b'Newactivities_KillOgerBtn', b'Starts every hour at :40. Enter in the first minute.', every(range(24), 40, 1)),
+    (16, b'7', b'Flame Lit', 110, b'Newactivities_ActivitiesBtn', b'Sunday from 22:00. EXP Ball', every([22], 0, 119, 119)),
+]
+
+def activity(b):
+    parts = re.split(rb'(?m)^(?=\[)', b); head, first, rest = parts[0], parts[1], parts[2:]
+    if not first.startswith(b'[tasktoday]') or len(rest) != 31: raise SystemExit('Not the untouched Activity.ini')
+    keep = [re.sub(rb'^\[t\d+\]\s*', b'', p) for p in rest if not re.search(rb'(?m)^type=1\s*$', p)]
+    new = [b'\r\n'.join([b'id=%d' % i, b'type=1', b'Date=' + days, b'Name=' + name, b'Level_min=%d' % low, b'Level_max=200'] + rounds +
+                        [b'pic=' + pic, b'Explain=' + text, b'TipDesc=Go to ' + name]) + b'\r\n\r\n' for i, days, name, low, pic, text, rounds in EVENTS]
+    out = [b'[t%d]\r\n' % n + p for n, p in enumerate(new + keep, 1)]
+    print('events', len(new), 'kept', len(keep))
+    return head + re.sub(rb'Num=\d+', b'Num=%d' % len(out), first) + b''.join(out)
+
+def info(b):
+    for key in (b'ActivityUrl', b'Forum'):
+        b, n = re.subn(rb'(?m)^' + key + rb'=http://newgenerationco\.com/', key + b'=about:blank', b)
+        if n != 1: raise SystemExit('Not the untouched info.ini: ' + key.decode())
+    return b
+
+if __name__ == '__main__':
+    for name, change in (('Activity.ini', activity), ('info.ini', info)):
+        b = change(open(os.path.join(sys.argv[1], 'ini', name), 'rb').read()); os.makedirs(os.path.join(sys.argv[2], 'ini'), exist_ok=True)
+        open(os.path.join(sys.argv[2], 'ini', name), 'wb').write(b); print('READY', name, len(b))

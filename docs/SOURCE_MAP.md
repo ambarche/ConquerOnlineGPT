@@ -33,3 +33,4 @@ AGENTS.md, STATUS.md, README.md and *_BACKLOG.md files in other folders are hist
 - Patch 5986 Conquer.exe (signed, kept beside the client copy): 79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223
 - Server.dat: 8F25D1D72874EEFC5F8B82BDE4C9CAE3A694C53AE57253F33C1152ED649E5FCF
 - Game, Login, Launcher and Server program hashes: build\ClassicEvolution.Native\Build.Result.json after each build
+- C1 scripts\{class_window,login_window,bulletin,xp_flame}.py are exact copies from C:\Users\Nikola\frenemy-test that generate client images and lists for the update folder from untouched owner files.
