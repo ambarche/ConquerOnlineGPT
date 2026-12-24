@@ -747,6 +747,21 @@ namespace Albetros.Game
             return reply;
         }
 
+        // 5987 builders 74D9DD/74E116, action 3 readers 74DB79/74E280.
+        internal static byte[] IdleTeamPkStatus(byte[] request)
+        {
+            if (request == null || request.Length != 186 || BitConverter.ToUInt16(request, 0) != 178 ||
+                BitConverter.ToUInt16(request, 4) != 3 || BitConverter.ToUInt16(request, 14) > 3)
+                return null;
+            ushort type = BitConverter.ToUInt16(request, 2);
+            if (type != 2232 && type != 2252) return null;
+
+            var reply = new byte[186];
+            Buffer.BlockCopy(request, 0, reply, 0, 6);
+            reply[14] = request[14]; // Empty bracket, no countdown
+            return reply;
+        }
+
         // NewGeneration 0x7C0A54 builds 44 bytes, 0x7C1360 reads honor and points.
         // Canyon TeamArenaQualifier.GetInitialPoints, before the first team match.
         internal static byte[] InitialTeamQualifierStats(byte[] request, int level, uint totalHonor, uint currentHonor)
@@ -3122,6 +3137,14 @@ namespace Albetros.Game
                             {
                                 var eliteStatus = IdleElitePkStatus(packet);
                                 if (eliteStatus != null) user.Send(eliteStatus);
+                            }
+                            break;
+                        case 2232:
+                        case 2252:
+                            if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered())
+                            {
+                                var teamStatus = IdleTeamPkStatus(packet);
+                                if (teamStatus != null) user.Send(teamStatus);
                             }
                             break;
                         case 2245:

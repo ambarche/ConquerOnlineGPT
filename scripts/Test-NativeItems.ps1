@@ -1971,4 +1971,25 @@ $queryW6[15]=0; $queryW6[4]=0
 Check 'W6 main page is separate' ($null -eq $eliteW6.Invoke($null,(,$queryW6)))
 $queryW6[4]=4; $queryW6[0]=24
 Check 'W6 mismatched length' ($null -eq $eliteW6.Invoke($null,(,$queryW6)))
+$teamW7 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('IdleTeamPkStatus',$all)
+foreach ($idW7 in 2232,2252) {
+    $qW7 = [byte[]]::new(186)
+    $qW7[0]=178; $qW7[4]=3
+    [BitConverter]::GetBytes([uint16]$idW7).CopyTo($qW7,2)
+    $qW7[16]=9; $qW7[18]=5; $qW7[20]=1
+    foreach ($gW7 in 0..3) {
+        $qW7[14]=$gW7
+        $expectedW7 = [byte[]]::new(186)
+        [Array]::Copy($qW7,$expectedW7,6)
+        $expectedW7[14]=$gW7
+        $replyW7 = $teamW7.Invoke($null,(,$qW7))
+        Check "W7 idle $idW7 group $gW7" ([BitConverter]::ToString($replyW7) -eq [BitConverter]::ToString($expectedW7))
+    }
+    $qW7[15]=1
+    Check "W7 $idW7 invalid group" ($null -eq $teamW7.Invoke($null,(,$qW7)))
+    $qW7[15]=0; $qW7[4]=4
+    Check "W7 $idW7 separate action" ($null -eq $teamW7.Invoke($null,(,$qW7)))
+    $qW7[4]=3; $qW7[0]=124
+    Check "W7 $idW7 invalid length" ($null -eq $teamW7.Invoke($null,(,$qW7)))
+}
 "NATIVE_ITEMS=$count/$count PASS"
