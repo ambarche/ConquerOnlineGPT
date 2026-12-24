@@ -1749,5 +1749,22 @@ Set-Field $mob15 'Boss' $false
 Set-Field $mob15 'BaseMonster' ([Activator]::CreateInstance((Find-Field $monster11 'BaseMonster').FieldType, [object[]]@([uint32]900, [uint32]200000, [byte]100, 'Guard')))
 $start15.Invoke($mob15.PSObject.BaseObject, [object[]]@(75))
 Check 'P15 guard unchanged' ($mob15.Health -eq 200000 -and $mob15.BaseMonster.MaxAtk -eq 100)
+$guard5 = [Activator]::CreateInstance($monster11, [object[]]@($mob15.BaseMonster))
+$tick5 = $monster11.BaseType.GetMethod('ExpireMonsterEffects', $all)
+$guard5.AddEffect1('Shield', 60000, $true)
+$guard5.AddEffect2('AzureShield', 120000, $true)
+$guard5.AddEffect1('BlueName', 0, $false)
+Check 'P5 both timed effects visible' ($guard5.ContainsFlag1('Shield') -and $guard5.ContainsFlag2('AzureShield'))
+$tick5.Invoke($null, [object[]]@([datetime]::Now.AddSeconds(90)))
+Check 'P5 only shield expired off screen' (!$guard5.ContainsFlag1('Shield') -and $guard5.ContainsFlag2('AzureShield'))
+$tick5.Invoke($null, [object[]]@([datetime]::Now.AddSeconds(150)))
+Check 'P5 permanent flag survives both timers' (!$guard5.ContainsFlag2('AzureShield') -and $guard5.ContainsFlag1('BlueName'))
+Check 'P16 silver shorthand retains GM and currency checks' ((Ask-Gm '/set 20000') -eq 'Allowed' -and (Ask-Gm '/set 200000') -eq 'Allowed' -and (Ask-Gm '/set 100000' 'Player') -eq 'Denied' -and (Ask-Gm '/set 4294967295') -eq 'Usage' -and (Ask-Gm '/set -1') -eq 'Usage')
+$player16 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Objects/Player.cs')
+Check 'P16 character write precedes Virtue publication' ($player16 -match 'public uint VirtuePoints\s*\{\s*get\s*\{[^}]*\}\s*set\s*\{\s*if\s*\(FinishedLogin\)\s*Database\.ModifyCharacter\(value, "VirtuePoints", UID\);\s*_virtuePoints = value;')
+$numbers16 = $game.GetType('Albetros.Game.Handler+PlayJournal', $true).GetMethod('Numbers', $all)
+foreach ($case16 in @{'/set virtue 20000'=' Virtue 20000'; '/set CP 1'=' CP 1'; '/set 100000'=' Money 100000'; '/set secret 2'=' 2'}.GetEnumerator()) {
+    Check ('P16 journal ' + $case16.Key) ($numbers16.Invoke($null, [object[]]@(, [string[]]$case16.Key.Split(' '))) -ceq $case16.Value)
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

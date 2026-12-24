@@ -15,6 +15,7 @@ namespace Albetros.Game.Threads
                 if (!Kernel.TryEnterWorldActivity()) break;
                 try
                 {
+                    Entity.ExpireMonsterEffects(DateTime.Now);
                     if (Kernel.Clients.Count > 0)
                     {
                         foreach (Player role in Kernel.Clients.Values)

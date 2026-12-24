@@ -119,7 +119,7 @@ namespace Albetros.Game
         internal static readonly string[][] NativeGmCommands = {
             new[]{"/vip", "0-6"},
             new[]{"/monsters", "[10-200]"}, new[]{"/duel", ""}, new[]{"/help", "[command]"}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
-            new[]{"/set", "Money 0-999999999 or /set CP 0-2147483647 or /set Virtue 0-999999"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 135, 145"},
+            new[]{"/set", "0-999999999 or /set Money 0-999999999 or /set CP 0-2147483647 or /set Virtue 0-999999"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 135, 145"},
             new[]{"/str", "0-275"}, new[]{"/agi", "0-275"}, new[]{"/vit", "0-275"}, new[]{"/spi", "0-275"}, new[]{"/stat", "0-275"},
             new[]{"/skill", "SkillID level"}, new[]{"/prof", "WeaponType 0-20 or /prof all 20"}, new[]{"/heal", ""}, new[]{"/revive", ""}, new[]{"/xp", ""},
             new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""}, new[]{"/items", "ItemID 1-40"} };
@@ -188,7 +188,8 @@ namespace Albetros.Game
                 case "/monsters": good = data.Length == 1 || (data.Length == 2 && NativeNumber(data[1], 10, 200, out value)); break;
                 case "/map": good = TryNativeMapCommand(data, out x, out y, out value); break;
                 case "/set":
-                    good = data.Length == 3 && NativeNumber(data[2], 0, uint.MaxValue, out value) &&
+                    good = data.Length == 2 ? NativeNumber(data[1], 0, uint.MaxValue, out value) && Database.ValidNativeCurrency(value, 0) :
+                        data.Length == 3 && NativeNumber(data[2], 0, uint.MaxValue, out value) &&
                         (String.Equals(data[1], "Money", StringComparison.OrdinalIgnoreCase) && Database.ValidNativeCurrency(value, 0) ||
                          String.Equals(data[1], "CP", StringComparison.OrdinalIgnoreCase) && Database.ValidNativeCurrency(0, value) ||
                          String.Equals(data[1], "Virtue", StringComparison.OrdinalIgnoreCase) && value <= 999999);
@@ -279,7 +280,7 @@ namespace Albetros.Game
             catch (Exception ex)
             {
                 committed=false;
-                Console.WriteLine("NATIVE_GM_MUTATION_FAIL {0}",Albetros.Game.Kernel.WriteFailure(ex));
+                Console.WriteLine("NATIVE_GM_MUTATION_FAIL {0}{1} {2}", command, PlayJournal.SetAttribute(data), Albetros.Game.Kernel.WriteFailure(ex));
                 user.SendSystemMsg("GM mutation not confirmed.");
             }
             return committed;
@@ -297,6 +298,7 @@ namespace Albetros.Game
                     if (itemsGiven < itemsAsked) user.SendSystemMsg("{0} of {1}.", itemsGiven, itemsAsked);
                     return itemsGiven > 0;
                 case "/set":
+                    if (data.Length == 2) data = new[] { data[0], "Money", data[1] };
                     if (String.Equals(data[1], "Virtue", StringComparison.OrdinalIgnoreCase)) { user.VirtuePoints = uint.Parse(data[2]); return true; }
                     return Command_Set(user, data); // the Money and CP properties commit before publication
                 case "/vip":
@@ -549,9 +551,19 @@ namespace Albetros.Game
             }
 
             // The numbers typed after a command, nothing else of the line.
+            internal static string SetAttribute(string[] data)
+            {
+                if (data.Length < 2 || !String.Equals(data[0], "/set", StringComparison.OrdinalIgnoreCase)) return "";
+                uint amount;
+                if (data.Length == 2 && uint.TryParse(data[1], out amount)) return " Money";
+                foreach (string name in new[] { "Money", "CP", "Virtue" })
+                    if (String.Equals(data[1], name, StringComparison.OrdinalIgnoreCase)) return " " + name;
+                return "";
+            }
+
             internal static string Numbers(string[] data)
             {
-                uint number; string text = "";
+                uint number; string text = SetAttribute(data);
                 foreach (var word in data.Skip(1).Take(7)) if (uint.TryParse(word, System.Globalization.NumberStyles.None, null, out number)) text += " " + number;
                 return text;
             }

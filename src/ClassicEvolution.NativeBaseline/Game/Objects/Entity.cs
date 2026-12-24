@@ -102,8 +102,31 @@ namespace Albetros.Game
                 Data2 = MapID,
             }, true);
         }        
+        // Monsters can leave the AI list while their effects are still visible.
+        private static readonly HashSet<Monster> timedMonsters = new HashSet<Monster>();
+        private readonly object effectGate = new object();
+
+        internal static void ExpireMonsterEffects(DateTime now)
+        {
+            Monster[] pending;
+            lock (timedMonsters) pending = timedMonsters.ToArray();
+            foreach (Entity mob in pending)
+            {
+                lock (mob.effectGate)
+                {
+                    foreach (var effect in mob.ActiveStat1.Values.ToArray())
+                        if (effect.Remove && now > effect.RemoveAt) mob.RemoveFlag1(effect.flag);
+                    foreach (var effect in mob.ActiveStat2.Values.ToArray())
+                        if (effect.Remove && now > effect.RemoveAt) mob.RemoveFlag2(effect.flag);
+                    if (!mob.ActiveStat1.Values.Any() && !mob.ActiveStat2.Values.Any())
+                        lock (timedMonsters) timedMonsters.Remove((Monster)mob);
+                }
+            }
+        }
+
         public void AddEffect1(Core.Enum.Effect1 flag, int Time, bool expires = true)
         {
+            lock (effectGate)
             try
             {               
                 if (ActiveStat1.ContainsKey(flag))
@@ -113,18 +136,27 @@ namespace Albetros.Game
                     AddFlag1(flag);
                 }
                 if (expires)
+                {
                     ActiveStat1.Add(flag, new Stat1(flag, Time, expires));
+                    if (this is Monster) lock (timedMonsters) timedMonsters.Add((Monster)this);
+                }
             }
             catch { }
         }
         public void AddEffect2(Core.Enum.Effect2 flag, int Time, bool expires = true)
         {
+            lock (effectGate)
+            {
             if (ActiveStat2.ContainsKey(flag))
                 ActiveStat2.Remove(flag);
             if (!ContainsFlag2(flag))            
                 AddFlag2(flag);            
             if (expires)
-                ActiveStat2.Add(flag, new Stat2(flag, Time, expires));  
+            {
+                ActiveStat2.Add(flag, new Stat2(flag, Time, expires));
+                if (this is Monster) lock (timedMonsters) timedMonsters.Add((Monster)this);
+            }
+            }
         }
         public void AddFlag1(Core.Enum.Effect1 flag)
         {

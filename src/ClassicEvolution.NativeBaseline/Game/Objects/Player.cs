@@ -389,7 +389,11 @@ namespace Albetros.Game
         public uint VirtuePoints
         {
             get{return _virtuePoints;}
-            set { _virtuePoints = value; if(FinishedLogin) Database.ModifyAccount(value, "VirtuePoints", UID); }
+            set
+            {
+                if (FinishedLogin) Database.ModifyCharacter(value, "VirtuePoints", UID);
+                _virtuePoints = value;
+            }
         }
         public uint MaxVigor
         {
@@ -661,7 +665,11 @@ namespace Albetros.Game
                     result = Database.ExecuteCurrencyTransaction(c, UID, oldMoney, oldCp, money, cp, owns, service, classChange,
                         saved.HasValue ? (uint?)oldSaved : null, saved ?? 0);
             }
-            catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+            catch (Exception error)
+            {
+                Console.WriteLine("NATIVE_CURRENCY_FAIL " + Kernel.WriteFailure(error));
+                result = Database.ItemMoveResult.Indeterminate;
+            }
             if (result == Database.ItemMoveResult.Committed)
             {
                 if (!owns() || _money != oldMoney || _cp != oldCp || WarehouseMoney != oldSaved)
