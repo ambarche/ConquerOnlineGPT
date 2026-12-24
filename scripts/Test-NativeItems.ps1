@@ -2231,6 +2231,9 @@ Check 'SK11B missing starter rank restored' ($baseSK11.Power -eq 275 -and $baseS
 $limitSK11 = $attackV1.GetMethod('BoltLimit',$all)
 $damageSK11 = $attackV1.GetMethod('BoltDamage',$all)
 $encodeSK11 = $game.GetType('Albetros.Game.Packet.UseSpell',$true).GetMethod('EncodeNative',$all)
+$botSK11 = [Reflection.Assembly]::LoadFrom((Resolve-Path "$PSScriptRoot\..\$relayOutput\ClassicEvolution.Native\ClassicEvolution.Bot.exe").Path)
+$worldSK11 = $botSK11.GetType('BotWorld',$true)
+$hitSK11 = $botSK11.GetType('BotHit',$true)
 foreach ($rankSK11 in 0..4) {
     $nSK11 = $limitSK11.Invoke($null,[object[]]@($rankSK11))
     $legacySK11 = [Client1022]::RankedSpell(10309,$rankSK11,$nSK11)
@@ -2239,6 +2242,28 @@ foreach ($rankSK11 in 0..4) {
         $frameSK11[19] -eq $nSK11 -and [BitConverter]::ToUInt16($frameSK11,12) -eq 10309 -and
         [BitConverter]::ToUInt16($frameSK11,14) -eq $rankSK11 -and [BitConverter]::ToUInt32($frameSK11,20) -eq 400001 -and
         [BitConverter]::ToUInt32($frameSK11,20+32*($nSK11-1)) -eq (400000+$nSK11))
+    foreach ($sideSK11 in 'caster','observer') {
+        $receiverSK11 = [Activator]::CreateInstance($worldSK11,$true)
+        $uidSK11 = if ($sideSK11 -eq 'caster') { 1000001 } else { 1000002 }
+        $worldSK11.GetField('Uid',$all).SetValue($receiverSK11,[uint32]$uidSK11)
+        $worldSK11.GetMethod('Apply',$all).Invoke($receiverSK11,[object[]](,$frameSK11))
+        $hitsSK11 = $worldSK11.GetField('Hits',$all).GetValue($receiverSK11)
+        $targetsSK11 = foreach ($hit in $hitsSK11) {
+            if ($hitSK11.GetField('From',$all).GetValue($hit) -eq 1000001 -and
+                $hitSK11.GetField('Skill',$all).GetValue($hit) -eq 10309) {
+                $hitSK11.GetField('To',$all).GetValue($hit)
+            }
+        }
+        Check "SK11 $sideSK11 rank $rankSK11 decodes every hop" ($hitsSK11.Count -eq $nSK11 -and
+            ($targetsSK11 -join ',') -eq ((400001..(400000+$nSK11)) -join ','))
+        # An empty trace after valid hits must still be visible to boltcheck.
+        $emptySK11 = [Client1022]::RankedSpell(10309,$rankSK11,0)
+        $badSK11 = $encodeSK11.Invoke($null,[object[]](,$emptySK11))
+        $worldSK11.GetMethod('Apply',$all).Invoke($receiverSK11,[object[]](,$badSK11))
+        Check "SK11 $sideSK11 rank $rankSK11 records empty trace" ($hitsSK11.Count -eq $nSK11+1 -and
+            $hitSK11.GetField('Skill',$all).GetValue($hitsSK11[$nSK11]) -eq 10309 -and
+            $hitSK11.GetField('To',$all).GetValue($hitsSK11[$nSK11]) -eq 0)
+    }
 }
 foreach ($hopSK11 in 0..3) {
     Check "SK11B damage hop $hopSK11" ($damageSK11.Invoke($null,[object[]]@(1625,$hopSK11)) -eq @(1625,1300,975,650)[$hopSK11])
