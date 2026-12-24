@@ -2081,5 +2081,12 @@ Check 'A1 Wave fan and reach' ($waveHit.Invoke($null,[object[]]@(1,0,17,0,17)) -
 $costB1 = $game.GetType('Albetros.Game.Player',$true).GetMethod('RepairCost',$all)
 Check 'B1 Albetros subtracts the rounded-down remaining value per item' ($costB1.Invoke($null,[object[]]@([uint32]101,[uint16]1,[uint16]3)) -eq 68)
 Check 'B1 high price and durability do not overflow' ($costB1.Invoke($null,[object[]]@([uint32]200000,[uint16]30000,[uint16]40000)) -eq 50000)
+$gemT2 = $game.GetType('Albetros.Game.Player',$true).GetMethod('TalismanGem',$all)
+foreach ($fanT2 in @($true,$false)) {
+    $baseT2 = if ($fanT2) { 100 } else { 120 }
+    foreach ($tierT2 in 1..3) {
+        Check "T2 $baseT2 tier $tierT2" ($gemT2.Invoke($null,[object[]]@([byte]($baseT2+$tierT2),$fanT2)) -eq @(0,100,300,500)[$tierT2] -and $gemT2.Invoke($null,[object[]]@([byte]($baseT2+$tierT2),(-not $fanT2))) -eq 0)
+    }
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

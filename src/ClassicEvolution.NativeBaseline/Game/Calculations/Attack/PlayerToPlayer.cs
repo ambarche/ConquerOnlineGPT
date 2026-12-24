@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -29,6 +29,7 @@ namespace Albetros.Game.Calculations
             //reduce by attacked bless
             if (spell != null && spell.PowerPercent > 0)
                 dmg *= spell.PowerPercent;
+            dmg += attacker.FinalDmgPlus - attacked.FinalDmgReduct;
             if (dmg < 1)
                 dmg = 1;
             return (int)dmg; 
@@ -43,6 +44,7 @@ namespace Albetros.Game.Calculations
             dmg -= attacked.MagicDefense;
             dmg *= 1 - attacked.TortisePercentage;
             dmg *= 1 - attacked.BlessedPercentage;
+            dmg += attacker.FinalMagicDmgPlus - attacked.FinalMagicDmgReduct;
             if (dmg < 1)
                 dmg = 1;
             if (!PercentSuccess(spell.Percent))
@@ -59,6 +61,7 @@ namespace Albetros.Game.Calculations
             dmg *= 1 - attacked.BlessedPercentage;
             if (spell != null && spell.PowerPercent > 0)
                 dmg *= spell.PowerPercent;
+            dmg += attacker.FinalDmgPlus - attacked.FinalDmgReduct;
             if (dmg < 1)
                    dmg = 1;
             return (int)dmg;

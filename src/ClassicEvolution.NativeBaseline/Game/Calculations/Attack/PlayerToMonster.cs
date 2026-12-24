@@ -56,6 +56,7 @@ namespace Albetros.Game.Calculations
             dmg -= attacked.BaseMonster.Defence;
             if (spell != null && spell.PowerPercent > 0)
                 dmg *= spell.PowerPercent;
+            dmg += attacker.FinalDmgPlus - attacked.FinalDmgReduct;
             if (dmg < 1)
                 dmg = 1;
             return (int)dmg;
@@ -89,6 +90,7 @@ namespace Albetros.Game.Calculations
             }
             else
                 dmg *= 3;
+            dmg += attacker.FinalMagicDmgPlus - attacked.FinalMagicDmgReduct;
             if (dmg < 1)
                 dmg = 1;
             if (!PercentSuccess(spell.Percent))
@@ -129,6 +131,7 @@ namespace Albetros.Game.Calculations
 
             dmg *= attacked.BaseMonster.Dodge * .01;
 
+            dmg += attacker.FinalDmgPlus - attacked.FinalDmgReduct;
             if (dmg < 1)
                 dmg = 1;
             return (int)dmg;

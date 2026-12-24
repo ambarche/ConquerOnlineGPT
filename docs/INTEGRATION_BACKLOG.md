@@ -38,5 +38,6 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - P9 island steps and jumps on 1100 and 1010. F72 one refresh when a booth closes. W1 Location Setting 2430 with two players after OK, screen reentry, relogin.
 - K1 Stop, restart and close save. K2 NPC 10003 and relogin on the test schema. K4 kneeling 9876, Lucky Time (luck, not training), cancel by moving, relogin.
 - K3 Ninja 6000, Fire and Warrior ranks at both rebirths, Ninja-Warrior-Trojan relogin; class of 1085, 11970/80/90, 12070/90/12110 unproven.
+- T2 OPEN. Fan/tower combat and gems added. Verify display, persistence and refinery.
 ## CP03 priority
 Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do not transfer unverified 5517 packet layouts to Native5987.

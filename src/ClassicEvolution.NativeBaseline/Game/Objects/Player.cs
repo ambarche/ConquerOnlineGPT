@@ -3387,6 +3387,17 @@ namespace Albetros.Game
             }
 
         }
+        internal static int TalismanGem(byte gem, bool fan)
+        {
+            switch (gem - (fan ? 100 : 120))
+            {
+                case 1: return 100;
+                case 2: return 300;
+                case 3: return 500;
+                default: return 0;
+            }
+        }
+
         public void AddGemBonus(byte gem)
         {
             switch (gem)
@@ -3453,39 +3464,69 @@ namespace Albetros.Game
                 var item = Equipment.GetItemBySlot((ItemLocation)i);
                 if (item == null) continue;
                 if (item.ItemtypeData == null) continue;
-                _physicalDefense += item.ItemtypeData.Value.Defense;
-                _mAtk += item.ItemtypeData.Value.MagicAttack;
-                _mdefPct += item.ItemtypeData.Value.MagicDefense * .01;
-                Dodge = (ushort)(_dodge + (ushort)item.ItemtypeData.Value.Dodge);
-                BlessedPercentage += item.Bless * .01;
-                bonusHp += (ushort)item.ItemtypeData.Value.Life;
-                bonusHp += item.Enchant;
-                bonusMana += (ushort)item.ItemtypeData.Value.Mana;
-                if (item.Location == (ushort)ItemLocation.WeaponL)
+                bool fan = i == ItemLocation.Fan;
+                if (fan || i == ItemLocation.Tower)
                 {
-
-                    _attackMin += (item.ItemtypeData.Value.AttackMin / 2);
-                    _attackMax += (item.ItemtypeData.Value.AttackMax / 2);
-                } 
+                    var stats = item.ItemtypeData.Value;
+                    var plus = item.AdditionData;
+                    int gems = TalismanGem(item.Gem1, fan) + TalismanGem(item.Gem2, fan);
+                    if (fan)
+                    {
+                        FinalDmgPlus += stats.AttackMax + (plus == null ? 0 : (int)plus.AttackMax) + gems;
+                        FinalMagicDmgPlus += stats.MagicAttack + (plus == null ? 0 : (int)plus.MagicAttack) + gems;
+                    }
+                    else
+                    {
+                        FinalDmgReduct += stats.Defense + (plus == null ? 0 : (int)plus.Defense) + gems;
+                        FinalMagicDmgReduct += stats.MagicDefense + (plus == null ? 0 : (int)plus.MagicDefense) + gems;
+                    }
+                    Dodge = (ushort)(_dodge + stats.Dodge);
+                    BlessedPercentage += item.Bless * .01;
+                    bonusHp += (ushort)stats.Life;
+                    bonusHp += item.Enchant;
+                    bonusMana += (ushort)stats.Mana;
+                    if (plus != null)
+                    {
+                        bonusHp += (ushort)plus.Life;
+                        Dodge = (ushort)(_dodge + plus.Dodge);
+                    }
+                }
                 else
                 {
-                    _attackMin += item.ItemtypeData.Value.AttackMin;
-                    _attackMax += item.ItemtypeData.Value.AttackMax;
-                }
-                AddGemBonus(item.Gem1);
-                AddGemBonus(item.Gem2);
-                if (item.AdditionData != null)
-                {
-                    if (item.Location == (ushort)ItemLocation.Steed)
-                        _maxVigor += (uint) item.AdditionData.Agility;
-                    _attackMin += item.AdditionData.AttackMin;
-                    _attackMax += item.AdditionData.AttackMax;
-                    _physicalDefense += item.AdditionData.Defense;
-                    _mAtk += item.AdditionData.MagicAttack;
-                    _mDef += item.AdditionData.MagicDefense;
-                    bonusHp += (ushort) item.AdditionData.Life;
-                    Dodge = (ushort)(_dodge + item.AdditionData.Dodge);
-                    //load other stats as they become actually... USED
+                    _physicalDefense += item.ItemtypeData.Value.Defense;
+                    _mAtk += item.ItemtypeData.Value.MagicAttack;
+                    _mdefPct += item.ItemtypeData.Value.MagicDefense * .01;
+                    Dodge = (ushort)(_dodge + (ushort)item.ItemtypeData.Value.Dodge);
+                    BlessedPercentage += item.Bless * .01;
+                    bonusHp += (ushort)item.ItemtypeData.Value.Life;
+                    bonusHp += item.Enchant;
+                    bonusMana += (ushort)item.ItemtypeData.Value.Mana;
+                    if (item.Location == (ushort)ItemLocation.WeaponL)
+                    {
+
+                        _attackMin += (item.ItemtypeData.Value.AttackMin / 2);
+                        _attackMax += (item.ItemtypeData.Value.AttackMax / 2);
+                    } 
+                    else
+                    {
+                        _attackMin += item.ItemtypeData.Value.AttackMin;
+                        _attackMax += item.ItemtypeData.Value.AttackMax;
+                    }
+                    AddGemBonus(item.Gem1);
+                    AddGemBonus(item.Gem2);
+                    if (item.AdditionData != null)
+                    {
+                        if (item.Location == (ushort)ItemLocation.Steed)
+                            _maxVigor += (uint) item.AdditionData.Agility;
+                        _attackMin += item.AdditionData.AttackMin;
+                        _attackMax += item.AdditionData.AttackMax;
+                        _physicalDefense += item.AdditionData.Defense;
+                        _mAtk += item.AdditionData.MagicAttack;
+                        _mDef += item.AdditionData.MagicDefense;
+                        bonusHp += (ushort) item.AdditionData.Life;
+                        Dodge = (ushort)(_dodge + item.AdditionData.Dodge);
+                        //load other stats as they become actually... USED
+                    }
                 }
                 if (item.RefineryData != null)
                 {

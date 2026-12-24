@@ -1,4 +1,5 @@
 # QUEUE (take the first OPEN unit; one unit is one small change)
+- T2 OPEN. Equip slots existed. Final damage, plus and gems pending Relay. Verify display, persistence and refinery.
 - T1 UNVERIFIED. Bot to check GM event invites, duplicate starts, combat and map restrictions, broadcast, named items and titles after login.
 - BOT3 [OPEN] Offline basic list and replay. Verify owner step IDs and /map list, connect BOT1 actions and observations to BOT2 results.
 - BOT1 [OPEN] Offline proof and Game DH/CAST check UNVERIFIED. Next loopback Login ticket, Game 1052, character, state and actions.

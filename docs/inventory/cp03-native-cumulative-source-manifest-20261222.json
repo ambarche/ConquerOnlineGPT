@@ -29,19 +29,19 @@
       "group": "Game",
       "file": "Game/Calculations/Attack/MonsterToPlayer.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Calculations\\Attack\\MonsterToPlayer.cs",
-      "sha256": "7306E5CA86A82FA577F00FB810999377CBB8BF7CF6B9129BDF2598DC52FA91F4"
+      "sha256": "FAE2A652F4114FD1382432B7C22A315A68C6FC2E285D41E857B407E4808D4794"
     },
     {
       "group": "Game",
       "file": "Game/Calculations/Attack/PlayerToMonster.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Combat5517-MagicPower\\PlayerToMonster.cs",
-      "sha256": "38AE3227D0DD065AD9A674818C5BA87A08EF2C54D0CCFD9B3CB8350030F74C1A"
+      "sha256": "C383A4A7F372BA5141A9EED28C4A43626BE3038B4DF99347D97907663E765735"
     },
     {
       "group": "Game",
       "file": "Game/Calculations/Attack/PlayerToPlayer.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Calculations\\Attack\\PlayerToPlayer.cs",
-      "sha256": "286C2D97901D02CCD5891319FFCB00E84F284D9FA9403D4BAA7B2261AED48F33"
+      "sha256": "82B01E549B165F289CACAABE8F5DD05259E578AA9FF8B5034B730512E54E0FBD"
     },
     {
       "group": "Game",
@@ -695,7 +695,7 @@
       "group": "Game",
       "file": "Game/Objects/Player.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Player.cs",
-      "sha256": "4701D5C14F9BD200A0C454503241A70EF9F73A1A0BC2B9ADBCFBA1F12071E5EF"
+      "sha256": "F73427F86B04CB67B8524319FB9132193BD6470E82BF8EAACBED7944AF11F7C5"
     },
     {
       "group": "Game",
