@@ -762,6 +762,82 @@ namespace Albetros.Game
             return reply;
         }
 
+        // 5987 file 362FE0 builds 1063, 3636F9 reads action 10: page 10, count 14, total 18.
+        // Canyon MsgSelfSynMemAwardRank returns an event it does not have (3, Cross-Server CTF) without entries.
+        internal static byte[] NoCrossServerRewards(byte[] request)
+        {
+            if (request == null || request.Length != 100 || BitConverter.ToUInt16(request, 0) != 92 ||
+                BitConverter.ToUInt16(request, 2) != 1063 || BitConverter.ToUInt16(request, 4) != 10 ||
+                BitConverter.ToUInt32(request, 6) != 3)
+                return null;
+            var reply = new byte[100];
+            Buffer.BlockCopy(request, 0, reply, 0, 14);
+            return reply;
+        }
+
+        // Canyon MsgRank: 30000002 red roses, then 100 more for each kind; 400 more are the gifts for men, which this server does not have.
+        internal const uint FirstFlowerRank = 30000002;
+        internal static int FlowerKind(uint rank)
+        {
+            for (int kind = 0; kind < 8; kind++) if (rank == FirstFlowerRank + (uint)kind * 100) return kind;
+            return -1;
+        }
+
+        // Canyon MsgRank.Encode. 5987 file 3719CD reads mode 4, rank 8, count 16 and entries of 56 bytes from 24.
+        internal static byte[] RankFrame(byte mode, uint rank, int total, byte page, int first, int count, uint[] ids, long[] amounts, string[] names)
+        {
+            var data = new byte[24 + count * 56 + 8];
+            BitConverter.GetBytes((ushort)(data.Length - 8)).CopyTo(data, 0);
+            BitConverter.GetBytes((ushort)1151).CopyTo(data, 2);
+            data[4] = mode;
+            BitConverter.GetBytes(rank).CopyTo(data, 8);
+            BitConverter.GetBytes((ushort)total).CopyTo(data, 12);
+            data[14] = page;
+            BitConverter.GetBytes(count).CopyTo(data, 16);
+            for (int i = 0; i < count; i++)
+            {
+                int at = 24 + i * 56, row = first + i;
+                string name = names[row].Substring(0, Math.Min(15, names[row].Length));
+                BitConverter.GetBytes(mode == 1 ? (long)row + 1 : 1L).CopyTo(data, at);
+                BitConverter.GetBytes(amounts[row]).CopyTo(data, at + 8);
+                BitConverter.GetBytes(ids[row]).CopyTo(data, at + 16);
+                BitConverter.GetBytes(ids[row]).CopyTo(data, at + 20);
+                Packets.WriteString(name, at + 24, data);
+                Packets.WriteString(name, at + 40, data);
+            }
+            return data;
+        }
+
+        // The answers to one 1151: a page of ten (mode 1), or at login the own places (mode 2) between two mode 5.
+        internal static List<byte[]> FlowerRankReplies(byte[] request, uint self, Func<int, Database.FlowerRank> ranking)
+        {
+            var replies = new List<byte[]>();
+            if (request == null || request.Length != 88 || BitConverter.ToUInt16(request, 0) != 80 ||
+                BitConverter.ToUInt16(request, 2) != 1151) return replies;
+            if (request[4] == 1)
+            {
+                uint rank = BitConverter.ToUInt32(request, 8);
+                int kind = FlowerKind(rank);
+                if (kind < 0) return replies;
+                var list = kind > 3 ? new Database.FlowerRank() : ranking(kind);
+                if (list == null) return replies;
+                int first = request[14] * 10, count = Math.Max(0, Math.Min(10, list.Ids.Length - first));
+                replies.Add(RankFrame(1, rank, list.Ids.Length, request[14], first, count, list.Ids, list.Amounts, list.Names));
+            }
+            else if (request[4] == 2)
+            {
+                replies.Add(RankFrame(5, 0, 0, 0, 0, 0, null, null, null));
+                for (int kind = 0; kind < 4; kind++)
+                {
+                    var list = ranking(kind);
+                    int place = list == null ? -1 : Array.IndexOf(list.Ids, self);
+                    if (place >= 0) replies.Add(RankFrame(2, FirstFlowerRank + (uint)kind * 100, 0, 0, place, 1, list.Ids, list.Amounts, list.Names));
+                }
+                replies.Add(RankFrame(5, 0, 0, 0, 0, 0, null, null, null));
+            }
+            return replies;
+        }
+
         // NewGeneration 0x7C0A54 builds 44 bytes, 0x7C1360 reads honor and points.
         // Canyon TeamArenaQualifier.GetInitialPoints, before the first team match.
         internal static byte[] InitialTeamQualifierStats(byte[] request, int level, uint totalHonor, uint currentHonor)
@@ -3132,6 +3208,22 @@ namespace Albetros.Game
                                 break;
                             }
                         #endregion
+                        case 1063:
+                            if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered())
+                            {
+                                var noRewards = NoCrossServerRewards(packet);
+                                if (noRewards != null) user.Send(noRewards);
+                                else Handler.PlayJournal.Unknown(user, type, packet);
+                            }
+                            break;
+                        case 1151:
+                            if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered())
+                            {
+                                var ranks = FlowerRankReplies(packet, user.UID, Database.FlowerRanking);
+                                foreach (var reply in ranks) user.Send(reply);
+                                if (ranks.Count == 0) Handler.PlayJournal.Unknown(user, type, packet);
+                            }
+                            break;
                         case 2219:
                             if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered())
                             {

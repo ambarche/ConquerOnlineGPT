@@ -2000,6 +2000,45 @@ Check 'W9 the NPC has its own answer' ([bool]$services.GetMethod('Handles', $all
 Check 'W9 the client accepts the NPC message' ($null -ne $spawn11.GetMethod('EncodeNative', $all).Invoke($null, [object[]]@(, [byte[]]$spawn11.GetMethod('op_Implicit', $all).Invoke($null, [object[]]@($spawn11.GetMethod('Create', $all).Invoke($null, [object[]]@($npcW9.PSObject.BaseObject)).PSObject.BaseObject)))))
 $loadW9 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Database/Database.cs')
 Check 'W9 the server puts the NPC on the map once' ($loadW9 -match '!worldFlag\)\s*\{\s*var npc = NpcServices\.WorldFlagNpc\(\);\s*npc\.Map\.Insert\(npc\);')
+# W10: flower ranking (1151) and the reward list of the Cross-Server CTF (1063).
+$handlerW10 = $game.GetType('Albetros.Game.PacketHandler', $true)
+$rankTypeW10 = $handlerW10.GetMethod('FlowerRankReplies', $all).GetParameters()[2].ParameterType.GetGenericArguments()[1]
+$listW10 = [Activator]::CreateInstance($rankTypeW10, $true)
+$rankTypeW10.GetField('Ids', $all).SetValue($listW10, [uint32[]](1001..1012))
+$rankTypeW10.GetField('Amounts', $all).SetValue($listW10, [int64[]](1..12 | ForEach-Object { 13000 - $_ }))
+$rankTypeW10.GetField('Names', $all).SetValue($listW10, [string[]](1..12 | ForEach-Object { "Rose$_" }))
+# Red roses have a ranking, the other three kinds get no answer from the database.
+$kindsW10 = [Array]::CreateInstance($rankTypeW10, 4)
+$kindsW10.SetValue($listW10.PSObject.BaseObject, 0)
+$storeTypeW10 = [Collections.Generic.List`1].MakeGenericType($rankTypeW10)
+$storeW10 = [Activator]::CreateInstance($storeTypeW10, [object[]]@(, $kindsW10))
+$askW10 = [Delegate]::CreateDelegate($handlerW10.GetMethod('FlowerRankReplies', $all).GetParameters()[2].ParameterType, $storeW10, $storeTypeW10.GetMethod('get_Item'))
+function Get-RankW10([byte]$mode, [uint32]$rank, [byte]$page, [int]$length = 80) {
+    $q = [byte[]]::new(88); $q[0] = $length; $q[2] = 0x7F; $q[3] = 4; $q[4] = $mode; $q[14] = $page
+    [BitConverter]::GetBytes($rank).CopyTo($q, 8)
+    , @($handlerW10.GetMethod('FlowerRankReplies', $all).Invoke($null, [object[]]@($q, [uint32]1003, $askW10)))
+}
+$pageW10 = Get-RankW10 1 30000002 1
+$frameW10 = [byte[]]$pageW10[0]
+Check 'W10 second page of the flower ranking' ($pageW10.Count -eq 1 -and $frameW10.Length -eq 144 -and [BitConverter]::ToUInt16($frameW10,0) -eq 136 -and
+    [BitConverter]::ToUInt16($frameW10,2) -eq 1151 -and $frameW10[4] -eq 1 -and [BitConverter]::ToUInt32($frameW10,8) -eq 30000002 -and
+    [BitConverter]::ToUInt16($frameW10,12) -eq 12 -and $frameW10[14] -eq 1 -and [BitConverter]::ToInt32($frameW10,16) -eq 2)
+Check 'W10 entry at the places the client reads' ([BitConverter]::ToInt64($frameW10,24) -eq 11 -and [BitConverter]::ToInt64($frameW10,32) -eq 12989 -and
+    [BitConverter]::ToUInt32($frameW10,40) -eq 1011 -and [BitConverter]::ToUInt32($frameW10,44) -eq 1011 -and
+    [Text.Encoding]::ASCII.GetString($frameW10,48,7) -eq "Rose11`0" -and [Text.Encoding]::ASCII.GetString($frameW10,64,7) -eq "Rose11`0")
+$emptyW10 = @((Get-RankW10 1 30000002 200), (Get-RankW10 1 30000402 0)) | ForEach-Object { [BitConverter]::ToInt32([byte[]]$_[0],16) }
+Check 'W10 a page behind the end and the gifts for men are empty' (($emptyW10 -join ',') -eq '0,0')
+$loginW10 = Get-RankW10 2 0 0
+Check 'W10 login shows the own place between two refreshes' ((($loginW10 | ForEach-Object { $_[4] }) -join ',') -eq '5,2,5' -and
+    [BitConverter]::ToUInt32([byte[]]$loginW10[1],8) -eq 30000002 -and [BitConverter]::ToUInt32([byte[]]$loginW10[1],44) -eq 1003)
+Check 'W10 wrong requests and a silent database get no ranking' ((Get-RankW10 1 60000001 0).Count -eq 0 -and (Get-RankW10 1 30000102 0).Count -eq 0 -and (Get-RankW10 1 30000002 0 79).Count -eq 0)
+$rewardW10 = $handlerW10.GetMethod('NoCrossServerRewards', $all)
+$queryW10 = [byte[]]::new(100); $queryW10[0]=92; $queryW10[2]=0x27; $queryW10[3]=4; $queryW10[4]=10; $queryW10[6]=3; $queryW10[10]=1
+$expectedW10 = [BitConverter]::ToString($queryW10)
+$queryW10[14]=7; $queryW10[18]=9
+Check 'W10 Cross-Server CTF has an empty reward list' ([BitConverter]::ToString($rewardW10.Invoke($null,(,$queryW10))) -eq $expectedW10)
+$queryW10[6]=1
+Check 'W10 the rewards of another event are not answered as empty' ($null -eq $rewardW10.Invoke($null,(,$queryW10)))
 # W8 static evidence only. Check the client writes, never execute the client.
 $clientW8='D:\CQ GPT\ClientCandidates\5987-ReadOnlyQualification\Conquer.exe'
 if (Test-Path -LiteralPath $clientW8) {

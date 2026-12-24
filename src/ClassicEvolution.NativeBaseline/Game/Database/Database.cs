@@ -2922,6 +2922,38 @@ namespace Albetros.Game
         {
             return AskAlone("SELECT COALESCE(SUM(CAST(SUBSTRING(bug,{0}) AS UNSIGNED)),0) FROM bugs WHERE user_id={1} AND bug LIKE {2}", kind.Length + 1, owner, kind + "%");
         }
+        internal sealed class FlowerRank
+        {
+            internal uint[] Ids = new uint[0]; internal long[] Amounts = new long[0]; internal string[] Names = new string[0];
+            internal DateTime Read = DateTime.UtcNow;
+        }
+        private static readonly FlowerRank[] flowerRanks = new FlowerRank[4];
+        // The hundred characters with the most flowers of one kind (Canyon GetFlowerRanking 0 to 100), read again after 10 seconds; null when the database does not answer.
+        internal static FlowerRank FlowerRanking(int kind)
+        {
+            lock (flowerRanks)
+            {
+                var known = flowerRanks[kind];
+                if (known != null && (DateTime.UtcNow - known.Read).TotalSeconds < 10) return known;
+                try
+                {
+                    var ids = new List<uint>(); var amounts = new List<long>(); var names = new List<string>();
+                    string prefix = "flower:" + kind + ":";
+                    using (var connection = OpenGroundConnection())
+                    using (var c = connection.CreateCommand())
+                    {
+                        connection.Open(); c.CommandTimeout = 5;
+                        c.CommandText = "SELECT b.user_id,p.Name,SUM(CAST(SUBSTRING(b.bug," + (prefix.Length + 1) + ") AS UNSIGNED)) AS total FROM bugs b JOIN Characters p ON p.UID=b.user_id " +
+                            "WHERE b.bug LIKE @kind GROUP BY b.user_id,p.Name ORDER BY total DESC,b.user_id LIMIT 100";
+                        BindItemParameter(c, "@kind", prefix + "%");
+                        using (var r = c.ExecuteReader()) while (r.Read())
+                        { ids.Add(Convert.ToUInt32(r.GetValue(0))); names.Add(Convert.ToString(r.GetValue(1))); amounts.Add(Convert.ToInt64(r.GetValue(2))); }
+                    }
+                    return flowerRanks[kind] = new FlowerRank { Ids = ids.ToArray(), Amounts = amounts.ToArray(), Names = names.ToArray() };
+                }
+                catch (Exception error) { Console.WriteLine("NATIVE_FLOWER_RANK_FAIL " + Albetros.Game.Kernel.Failure(error)); return null; }
+            }
+        }
         internal const string LoginLine = "login: ";
         internal static uint LoginTime(string line)
         { uint time; return line != null && line.StartsWith(LoginLine, StringComparison.Ordinal) && uint.TryParse(line.Substring(LoginLine.Length), out time) ? time : 0; }

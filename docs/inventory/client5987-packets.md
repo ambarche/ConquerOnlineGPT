@@ -124,5 +124,11 @@ Same as the original: 1110, 1026, 1130, 10005 (32-byte frame).
 - 1008 (0x7D54B3): kind u8 at 16, table 0x7D6C83 for 1 to 12, only 6 does nothing. 9 (0x7D6443) shows the details of an item. The client asks with 1009 action 52 (0x6BB49D), id = uid of the item, also after a drop (log of 2026-12-23), so not the uid of the ground object.
 - 2078 (0x7CCF61): time u32 at 4 (0 shows no notice, 0x4222FD), warning u8 at 8, place u8 at 9 (0x4223E5): 0 adds "Login Place: Different from this time", 1 shows only the time.
 
+## 1151, 1063, 2220 and 1067 (W10, 2026-12-24; file offsets of Conquer.exe)
+- 1151 ranking (builder 37175F, reader 3719CD), request 80 bytes: mode u8 at 4 (1 page, 2 login), rank u32 at 8, page u8 at 14. Answer: count at 16, entries of 56 bytes from 24: place, amount u64 at 8, uid at 16 and 20, name at 24 and 40.
+- 1063 (builder 362FE0, action 10 at 3636F9), 92 bytes: action u16 at 4, event u32 at 6, page u32 at 10, count u32 at 14, total u32 at 18, entries of 62 bytes from 30.
+- 2220 PK record (builder 3BD00F, reader 3BD0AF), request 52 bytes: tick at 4, action u16 at 8 (0), page u32 at 16. Answer action 1: total at 12, count at 16 (Canyon has these two the other way round), entries of 32 bytes from 20: name 16, then u32 at 16, 20, 24 (Canyon: kills, date, battle power) and map u32 at 28. The number format of the date is not proven: Canyon yyyyMMHHmm, 5517 ddMMHHmm.
+- 1067 (builder 3BA807, reader 3BA8C0), 392 bytes: u32 at 4 (0 in the request at login), text 128 bytes at 8, text 256 bytes at 136. Its window is not known yet.
+
 ## 1040 details of the status window (F30, 2026-12-23)
 - Request (0x79A8B0) and answer have 140 bytes: tick u32 at 4, player u32 at 8, then 32 values u32 from 12 to 136 (receiver 0x79A930) in the order of the legacy packet, so only the tick is new. The client compares the uid at 8 with its own.
