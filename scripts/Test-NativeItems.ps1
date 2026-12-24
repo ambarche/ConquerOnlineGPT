@@ -611,8 +611,12 @@ Check 'the gem smith can be clicked' ((Npc-Type 7) -eq 2 -and (Npc-Type 6) -eq 2
 # What the owner reported on 2026-12-23: monsters that vanish, skills that can be repeated, /help for one command.
 $stays = $playerType.GetMethod('MonsterStaysOnScreen', $all); function Stays([bool]$living, [bool]$corpse, [bool]$shown) { [bool]$stays.Invoke($null, [object[]]@($living, $corpse, $shown)) }
 Check 'a monster that falls is seen until its time is over' ((Stays $true $false $false) -and (Stays $false $true $true) -and -not (Stays $false $true $false) -and -not (Stays $false $false $true))
-$refusal = $game.GetType('Albetros.Game.AttackProcessor', $true).GetMethod('NativeBuffRefusal', $all); function Refusal([uint16]$skill, [int]$same, [int]$shield) { [string]$refusal.Invoke($null, [object[]]@($skill, $same, $shield)) }
-Check 'Magic Shield is not cast twice and shuts out the other skills' ((Refusal 1090 0 0) -eq '' -and (Refusal 1090 25 25) -like '*25 seconds*' -and (Refusal 1095 0 0) -eq '' -and (Refusal 1095 0 12) -like 'Magic Shield*12 seconds*healing*' -and (Refusal 1095 7 0) -like '*7 seconds*')
+$refusal = $game.GetType('Albetros.Game.AttackProcessor', $true).GetMethod('NativeBuffRefusal', $all); function Refusal([uint16]$skill, [int]$same, [int]$shield) { [bool]$refusal.Invoke($null, [object[]]@($skill, $same, $shield)) }
+Check 'Magic Shield silently blocks repeats and other buffs' (-not (Refusal 1090 0 0) -and (Refusal 1090 25 25) -and -not (Refusal 1095 0 0) -and (Refusal 1095 0 12) -and (Refusal 1095 7 0))
+$skillGate = $game.GetType('Albetros.Game.AttackProcessor', $true).GetMethod('SkillBlocked', $all)
+function SkillBlocked([uint32]$mapId, [uint16]$skill, [int]$left) { $skillGate.Invoke($null, [object[]]@($mapId, $skill, $left)) }
+Check 'Market refuses normal, XP and Bless casts' ((SkillBlocked 1036 1090 0) -and (SkillBlocked 1036 8002 0) -and (SkillBlocked 1036 9876 0))
+Check 'Shield stops both flights until expiry and permits healing' ((SkillBlocked 1002 8002 1) -and (SkillBlocked 1002 8003 1) -and -not (SkillBlocked 1002 8002 0) -and -not (SkillBlocked 1002 8003 0) -and -not (SkillBlocked 1002 1000 1))
 $once = $game.GetType('Albetros.Game.Structures+StatusOnce', $true); $kinds = $once.GetConstructors($all)[0].GetParameters()[1].ParameterType
 $status = $once.GetConstructors($all) | Where-Object { $_.GetParameters().Count -eq 4 } | ForEach-Object { $_.Invoke([object[]]@($player.PSObject.BaseObject, [Enum]::Parse($kinds, 'Defense1'), 120, 600)) }
 $leftNow = $once.GetProperty('SecondsLeft', $all).GetValue($status, $null); [void]$once.GetMethod('ChangeData', $all).Invoke($status, [object[]]@(120, 300, 0)); $leftThen = $once.GetProperty('SecondsLeft', $all).GetValue($status, $null)

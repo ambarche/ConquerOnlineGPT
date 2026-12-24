@@ -1,4 +1,5 @@
 category,item,evidence,package,pass,status
+combat,P1/P4,Albetros Attack/Handler.cs 599/615 + owner 2026-12-24 Market and shield rules,5,Test-NativeItems pending Relay,UNVERIFIED
 zf5517 packet enum and class coverage,11 LOGIN_AUTH_REQUEST,zf5517/ServerCore/Networking/Packets/Packet Header.cs,1,A,OPEN
 zf5517 packet enum and class coverage,12 LOGIN_AUTH_CONFIRM,zf5517/ServerCore/Networking/Packets/Packet Header.cs,1,A,OPEN
 zf5517 packet enum and class coverage,13 LOGIN_COMPLETE_AUTHENTICATION,zf5517/ServerCore/Networking/Packets/Packet Header.cs,1,A,OPEN

@@ -249,7 +249,8 @@ namespace Albetros.Game
             try
             {
                 if (user is Player)
-                {     
+                {
+                    if (packet.Action == InteractAction.MagicAttack && RejectSkill(user, packet.MagicType)) return;
                     if (user.ContainsFlag2(Effect2.CaryingFlag))
                     { CombatDiagnostic.Mark("VALIDATE", "carrying_flag"); return; }
                     Player role = user as Player;
@@ -381,10 +382,24 @@ namespace Albetros.Game
         }
         // Rules of the owner (2026-12-23): no second cast while the same skill still works, and with Magic Shield no other
         // of these skills. Healing is not one of them. Nothing is paid for a refused cast.
-        internal static string NativeBuffRefusal(ushort skill, int sameLeft, int shieldLeft)
+        internal static bool SkillBlocked(uint map, ushort skill, int shieldLeft)
         {
-            if (sameLeft > 0) return "This skill still works for " + sameLeft + " seconds.";
-            return skill != 1090 && shieldLeft > 0 ? "Magic Shield still works for " + shieldLeft + " seconds. Only healing is possible until then." : null;
+            return map == 1036 || ((skill == 8002 || skill == 8003) && shieldLeft > 0);
+        }
+
+        private static bool RejectSkill(Entity user, ushort skill)
+        {
+            var player = user as Player;
+            if (player == null || !SkillBlocked(user.MapID, skill,
+                skill == 8002 || skill == 8003 ? SecondsLeft(user, StatusType.Defense1) : 0)) return false;
+            player.AttackPacket = null;
+            return true;
+        }
+
+        internal static bool NativeBuffRefusal(ushort skill, int sameLeft, int shieldLeft)
+        {
+            return sameLeft > 0 || (skill != 1090 && shieldLeft > 0);
+
         }
         private static int SecondsLeft(Entity target, StatusType status)
         {
@@ -396,10 +411,10 @@ namespace Albetros.Game
             var caster = user as Player;
             if (caster == null || !caster.UsesNative5987Game || target == null) return false;
             var kind = spell.ID == 1075 ? StatusType.Hidden : spell.ID == 1085 ? StatusType.Hitrate : spell.ID == 1090 ? StatusType.Defense1 : StatusType.Attack;
-            string refusal = NativeBuffRefusal(spell.ID, SecondsLeft(target, kind), SecondsLeft(target, StatusType.Defense1));
-            if (refusal != null) { caster.SendSystemMsg(refusal); return true; }
-            if (Calculations.Damage.CanUseSkill(spell, user))
-                 caster.SendSystemMsg((spell.ID == 1075 ? "Invisibility" : spell.ID == 1085 ? "Star of Accuracy" : spell.ID == 1090 ? "Magic Shield" : "Stigma") + ": " + spell.Duration + " seconds.");
+            if (NativeBuffRefusal(spell.ID, SecondsLeft(target, kind), SecondsLeft(target, StatusType.Defense1))) return true;
+
+            if (spell.ID != 1090 && Calculations.Damage.CanUseSkill(spell, user))
+                 caster.SendSystemMsg((spell.ID == 1075 ? "Invisibility" : spell.ID == 1085 ? "Star of Accuracy" : "Stigma") + ": " + spell.Duration + " seconds.");
             return false;
         }
 
@@ -407,12 +422,13 @@ namespace Albetros.Game
         {
             try
             {
+                if (RejectSkill(user, packet.MagicType)) return;
                 uint nextSpellDelay = 750;
                 //We set up the total targets BEFORE continuing. This lets us simply assign targets within the spell handler and execute them all at the end.
                 //Makes it far easier to handle things such as exp right at the end. Saves us some legwork of re-writing code.
                 ThreadSafeList<Targ> SpellTargets = new ThreadSafeList<Targ>();
 
-                // NewGeneration MagicEffect [98760] targets the caster even in Market.
+                // NewGeneration MagicEffect [98760] targets the caster.
                 if (packet.MagicType == (ushort)LeftToAdd.Bless)
                 {
                     var caster = user as Player;
