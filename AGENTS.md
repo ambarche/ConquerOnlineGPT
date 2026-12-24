@@ -25,6 +25,8 @@ Run as: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Work.ps1
 - One agent writes until 85% of its 5 hours, then the other one. When both are there, the one whose 5 hours end first uses up its rest, then the other. An agent with a used up week is left out; one whose week ends within a day writes first, because its rest is lost then. A wish of the owner (.worker-state\prefer.txt: codex or claude) goes before that, also only until 85%.
 - You are not the NEXT WRITER: let that one write through Frenemy and review it yourself, or finish, write the resume point in STATUS, and tell the owner to say "continue" in the other window.
 - Without any window: Relay.cmd (scripts\Relay.ps1) does all this by itself, with lock, build, tests, review and upload, and waits when both are used up. Its writer works directly in this folder; nobody else begins a unit meanwhile.
+- The test with bots: Relay starts it after every fifth saved unit and at the end of units.txt, if no client, launcher or server is open; by hand: scripts\Bot.ps1 (its own check: -SelfTest). Result: .worker-state\bot-result.txt.
+- Each new failure becomes one line "BOT FAIL <step>: <what came>" at the top of .worker-state\units.txt, never twice until the step has passed again. Put a mistake of the bot right first, never by expecting less.
 ## Finding things
 - Never scan or list D:\CQ GPT: it has 811,000 files. Use Work.ps1 find -Text "<part of a name or path>", then read only the files you need. Work.ps1 index refreshes the list in seconds.
 - Before calling anything missing or unproven, look in docs/SOURCE_MAP.md and use find.

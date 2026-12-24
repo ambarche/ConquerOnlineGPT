@@ -5,11 +5,13 @@ chooses the writer by Quota.ps1, builds, tests, lets the other agent check, and 
                                   (a saved unit leaves the list, an unsolved one goes to its end; more can be added while it runs), then the QUEUE
   Relay.ps1 -Units 1 -Unit "..."  one unit with this text
   Relay.ps1 -First codex          who writes the first one
+  After every fifth saved unit and at the end of units.txt the test with bots runs (Bot.ps1); a new failure becomes the first line of units.txt.
   A line of units.txt that begins with "@claude " or "@codex " is written by that agent while it has room.
 It can be closed at any time. Then: Work.ps1 status, and begin -TakeOver to go on with what is there, or undo.
 #>
 param([int]$Units = 5, [string]$Unit, [ValidateSet('codex', 'claude')][string]$First, [int]$Rounds = 8, [switch]$NoWait)
 . (Join-Path $PSScriptRoot 'Quota.ps1')
+. (Join-Path $PSScriptRoot 'Bot.ps1')
 $repo = Split-Path -Parent $PSScriptRoot; $root = Split-Path -Parent $repo; $state = Join-Path $repo '.worker-state'
 $tools = Join-Path $env:USERPROFILE '.local\share\frenemy\2.0.0\tools'; $ps32 = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
 $usedUp = 'usage limit|session limit|weekly limit|hit your limit|limit reached'
@@ -76,6 +78,8 @@ function Test-Unit {
         $out = & $ps32 -NoProfile -ExecutionPolicy Bypass -File "scripts\$test" 2>&1 | Out-String -Width 300
         if ($LASTEXITCODE -or $out -notmatch $tests[$test]) { return "$test failed:`n" + (($out -split "`r?`n" | Where-Object { $_ -match 'FAIL|Exception|throw' } | Select-Object -First 25) -join "`n") }
     }
+    $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Bot.ps1 -SelfTest 2>&1 | Out-String -Width 300 # starts no server
+    if ($LASTEXITCODE -or $out -notmatch 'BOT_SCRIPT=PASS') { return "Bot.ps1 -SelfTest failed:`n" + (($out -split "`r?`n" | Where-Object { $_ -notmatch '^PASS' } | Select-Object -First 25) -join "`n") }
 }
 # The change as text, new files included, for an agent that may not run git. Without the generated list of hashes.
 function Save-Diff {
@@ -172,6 +176,8 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         } finally { $file.Dispose() }
         if ($saved -and $left) { Say "LEFT: $left" }
     }
+    # The test with bots: after every fifth saved unit and when the list has just become empty. Only then are the programs in build those that were saved.
+    if ($saved) { Invoke-BotTurn $state ([bool]($planned -and $at -ge 0 -and @($rest).Count -eq 0)) }
     if ($Unit) { break }
 }
 Say 'END'
