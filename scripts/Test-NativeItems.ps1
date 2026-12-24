@@ -1634,5 +1634,8 @@ function Score-E1([int]$index, [string]$text) {
 }
 Check 'E1 title resets, scores append and exit clears' ((Score-E1 0 '~~Team Deathmatch~~') -eq '2108/~~Team Deathmatch~~' -and
     (Score-E1 1 'Red Score: 1') -eq '2109/Red Score: 1' -and (Score-E1 0 '') -eq '2108/')
+Check 'P6 Archer knives in either hand' ((Fits 613013 'WeaponR' 'Archer') -and (Fits 613019 'WeaponL' 'Archer') -and -not (Fits 613013 'WeaponL' 'Trojan'))
+$knifeRange = $game.GetType('Albetros.Game.AttackProcessor', $true).GetMethod('KnifeRange', $all)
+Check 'P6 Canyon knife reach' ($knifeRange.Invoke($null,[object[]]@(8,0)) -eq 10 -and $knifeRange.Invoke($null,[object[]]@(8,11)) -eq 11 -and $knifeRange.Invoke($null,[object[]]@(0,0)) -eq 3)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

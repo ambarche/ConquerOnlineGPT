@@ -491,6 +491,7 @@ namespace Albetros.Game
                 if (expected == ItemLocation.Inventory) return false;
                 if (baseSlot == ItemLocation.WeaponL)
                 {
+                    if (Calculations.Items.TypeOfItem(id) == 613) return profession == ProfessionSort.Archer;
                     if (Calculations.Items.IsTwoHand(id)) return false;
                     if (Calculations.Items.IsOneHand(id))
                         return (profession == ProfessionSort.Trojan || profession == ProfessionSort.Monk ||

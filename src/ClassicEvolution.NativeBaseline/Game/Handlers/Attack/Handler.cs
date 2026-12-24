@@ -296,7 +296,12 @@ namespace Albetros.Game
                         break;
                     case InteractAction.Shoot:
                         CombatDiagnostic.Mark("DECODE", "legacy_archer_branch_out_of_scope");
-                        ProcessArcherAttack(packet, user);
+                        if (UsesNativeKnife(user as Player))
+                        {
+                            packet.Action = InteractAction.Attack;
+                            ProcessMeleeAttack(packet, user);
+                        }
+                        else ProcessArcherAttack(packet, user);
                         break;
                 }
             }
@@ -1769,6 +1774,19 @@ namespace Albetros.Game
             catch { }
         }
         #endregion 
+        private static bool UsesNativeKnife(Player player)
+        {
+            return player != null && player.UsesNative5987Game && player.Equipment.WeaponR != null &&
+                player.Equipment.WeaponR.StaticID / 1000 == 613;
+        }
+
+        // Canyon CharacterBattle.GetAttackRange with Role.SizeAddition = 1 for both roles.
+        internal static int KnifeRange(int right, int left)
+        {
+            int range = right > 0 && left > 0 ? (right + left) / 2 : Math.Max(1, Math.Max(right, left));
+            return range + 2;
+        }
+
         #region Process Melee
         public static void ProcessMeleeAttack(Packet.InteractPacket packet, Entity user)
         {
@@ -1814,6 +1832,13 @@ namespace Albetros.Game
                     if (attacker.Equipment.WeaponR != null)
                         if (Calculations.Items.IsTwoHand(attacker.Equipment.WeaponR.StaticID))
                             dist = 3;
+                    if (UsesNativeKnife(attacker))
+                    {
+                        var right = attacker.Equipment.WeaponR;
+                        var left = attacker.Equipment.WeaponL;
+                        dist = KnifeRange(right.ItemtypeData.Value.AttackRange,
+                            left != null && left.StaticID / 1000 == 613 ? left.ItemtypeData.Value.AttackRange : 0);
+                    }
                     if (attacker.ContainsFlag1(Effect1.FatalStrike) && targ is Monster)
                     {
                         packet.Action = InteractAction.FatalStrike;
