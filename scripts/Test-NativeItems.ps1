@@ -2088,5 +2088,21 @@ foreach ($fanT2 in @($true,$false)) {
         Check "T2 $baseT2 tier $tierT2" ($gemT2.Invoke($null,[object[]]@([byte]($baseT2+$tierT2),$fanT2)) -eq @(0,100,300,500)[$tierT2] -and $gemT2.Invoke($null,[object[]]@([byte]($baseT2+$tierT2),(-not $fanT2))) -eq 0)
     }
 }
+$pointB2 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('PersonalVipPoint',$all)
+$frameB2 = [byte[]]::new(25)
+$frameB2[0] = 17
+[BitConverter]::GetBytes([uint16]1128).CopyTo($frameB2,2)
+foreach ($tierB2 in 1,2,3) {
+    $idsB2 = foreach ($idB2 in 0..32) {
+        $frameB2[8] = $idB2
+        $resultB2 = $pointB2.Invoke($null,[object[]]@($frameB2,[byte]$tierB2))
+        if ($resultB2) { $resultB2 }
+    }
+    $expectedB2 = @('',(1..5 -join ','),(1..31 -join ','))
+    Check "B2 personal destinations VIP $tierB2" (($idsB2 -join ',') -eq $expectedB2[$tierB2-1])
+}
+$frameB2[8] = 1
+$frameB2[4] = 1
+Check 'B2 team request cannot travel solo' ($pointB2.Invoke($null,[object[]]@($frameB2,[byte]6)) -eq 0)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

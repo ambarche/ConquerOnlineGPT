@@ -295,6 +295,41 @@ namespace Albetros.Game
             return NativeRemoteAccess() && NativeRemoteWarehouse(npc);
         }
 
+        // 5987 VipTrans.ini IDs, Canyon cq_viptranspoint map/x/y. IDs 1-5 are cities.
+        private static readonly ushort[,] VipPoints = {
+            {0,0,0}, {1002,300,278}, {1011,184,275}, {1020,567,567}, {1000,502,655}, {1015,725,574},
+            {1002,300,278}, {1002,513,747}, {1002,568,570}, {1002,74,274}, {1002,379,485},
+            {1011,184,275}, {1011,380,31}, {1011,785,472}, {1011,369,568}, {1011,924,560},
+            {1011,648,567}, {1011,452,820}, {1020,567,567}, {1020,699,640}, {1020,624,337},
+            {1020,200,224}, {1020,322,621}, {1015,725,574}, {1015,400,303}, {1015,520,730},
+            {1015,572,370}, {1015,329,375}, {1000,502,655}, {1000,758,750}, {1000,291,450}, {1000,87,321}
+        };
+        private readonly DateTime[] vipReady = new DateTime[2];
+
+        // Canyon MsgVipUserHandle, personal mode only. Handle already checked length and trailer.
+        internal static int PersonalVipPoint(byte[] frame, byte level)
+        {
+            if (frame.Length < 25 || frame.Length != 25 + frame[16] ||
+                BitConverter.ToInt32(frame, 4) != 0) return 0;
+            int id = BitConverter.ToInt32(frame, 8);
+            return id > 0 && id < VipPoints.GetLength(0) && level >= (id <= 5 ? 2 : 3) ? id : 0;
+        }
+
+        private void PersonalVipTravel(byte[] frame)
+        {
+            lock (vipReady)
+            {
+                int id = PersonalVipPoint(frame, user.VipLevel);
+                if (id == 0 || !NativeRemoteAccess() ||
+                    Kernel.CQMAP[user.MapID].ContainsFlag(MapTypeFlags.TeleportDisable)) return;
+                int timer = id <= 5 ? 0 : 1;
+                if (DateTime.UtcNow < vipReady[timer] ||
+                    !user.ChangeMap(VipPoints[id,1], VipPoints[id,2], VipPoints[id,0])) return;
+                vipReady[timer] = DateTime.UtcNow.AddSeconds(180);
+                user.Send(frame);
+            }
+        }
+
         private bool NativeRemoteAccess()
         {
 
@@ -1167,6 +1202,9 @@ namespace Albetros.Game
                     { CombatDiagnostic.Mark("RX", "character_creation_gate_rejected"); return; }
                     switch (type)
                     {
+                        case 1128:
+                            PersonalVipTravel(packet);
+                            return;
                         #region 1001 Character creation
                         case 1001:
                             {

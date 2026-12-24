@@ -4,7 +4,7 @@
 - BOT3 [OPEN] Offline basic list and replay. Verify owner step IDs and /map list, connect BOT1 actions and observations to BOT2 results.
 - BOT1 [OPEN] Offline proof and Game DH/CAST check UNVERIFIED. Next loopback Login ticket, Game 1052, character, state and actions.
 1. P7/V3 A1 [OPEN] Lessons, knife check and Blistering Wave UNVERIFIED. Verify 5987 ranks/timing, implement Blade Flurry and Mortal Wound, then A2/A3 and progression.
-2. W2 [OPEN] VIP: 1129, GM /vip remote warehouse and B1 VIP 2+ worn repair UNVERIFIED. Open: teleports, perks, help.
+2. W2 [OPEN] 1129, /vip, warehouse, B1 repair, B2 solo 1128 UNVERIFIED. Check 5987 travel, timers and arrivals. Next B3 team, perks, help.
 3. W3 [OPEN] Qualifier: result, signup, fight pages, daily/honor ranks UNVERIFIED. Open: yesterday, honor awards, watching, purchases, reset, logout recovery.
 4. W5 [OPEN] Team Qualifier: first points (2245) UNVERIFIED. Open: signup, fights, storage, lists.
 5. W6/W7 [OPEN] Elite PK 2219, Team and Skill Team PK 2232/2252: idle status UNVERIFIED. Open: signup, matches, rankings, rewards, bulletin.
