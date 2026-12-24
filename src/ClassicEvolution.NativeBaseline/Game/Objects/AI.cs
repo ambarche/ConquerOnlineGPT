@@ -144,6 +144,15 @@ namespace Albetros.Game
             get;
             set;
         }
+        internal void StandUp()
+        {
+            EntityActions.RemoveAction(DelayedActionType.ToGhost);
+            Health = MaxHealth;
+            RemoveFlag1(Effect1.Ghost);
+            RemoveFlag1(Effect1.Dead);
+            Transformation = 0;
+        }
+
         private void StartBot()
         {
             BotActions.RemoveAction(BotDelayedActions.FightStart);
@@ -175,10 +184,7 @@ namespace Albetros.Game
                             attackSkill = 1045;
                         else attackSkill = 1046;
                         SendToScreen(new TalkPacket("Reviving!"), true);
-                        Health = MaxHealth;
-                        RemoveFlag1(Effect1.Ghost);
-                        RemoveFlag1(Effect1.Dead);
-                        Transformation = 0;
+                        StandUp();
                         Packet.UseSpell tosend = new Packet.UseSpell
                         {
                             SpellID = 1050,

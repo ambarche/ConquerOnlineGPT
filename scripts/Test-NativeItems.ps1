@@ -2361,5 +2361,46 @@ Check 'FX12 dead, trading, selling and far away each have their own line' ($null
 $npcFX12 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Npc.cs')
 Check 'FX12 the pages say the reason' ([regex]::Matches($npcFX12, 'user\.NpcRefusal').Count -eq 5 -and $loginFX1 -match 'mapId = Handlers\.WayBack\.Find\(player\.PreviousMap')
 Check 'FX12 every journey keeps the place before by the one rule' ([regex]::Matches($playerFX1, 'WayBack\.Next\(').Count -eq 6 -and $playerFX1 -notmatch 'previous = MapID')
+# FX14. Load the original cq_map columns as Database.LoadMapInfo does, including Twin City arrivals.
+$mapsFX12.Clear()
+$activeFX12.SetValue($null, $true)
+$handlerFX14 = $game.GetType('Albetros.Game.PacketHandler', $true)
+$resolveFX14 = $handlerFX14.GetMethod('TryResolveNativeDeathSpawn', $all)
+$arriveFX14 = $city.GetMethod('Arrive', $all)
+foreach ($lineFX14 in [IO.File]::ReadLines((Join-Path $PSScriptRoot '..\..\Albetros-Validation\Import-Albetros.sql'))) {
+    if (!$lineFX14.StartsWith('INSERT INTO cq_map VALUES')) { continue }
+    $r = $lineFX14 -split "'"
+    $a = [object[]]@([uint32]$r[1], [uint16]$r[23], [uint16]$r[25])
+    $arriveFX14.Invoke($null, $a)
+    $s = [Activator]::CreateInstance($rowFX12)
+    foreach ($v in @('MapID', $a[0]), @('Type', [uint32]$r[9]), @('StartX', $a[1]), @('StartY', $a[2]), @('RebornMap', [uint32]$r[27])) {
+        $rowFX12.GetField($v[0], $all).SetValue($s, $v[1])
+    }
+    $mapsFX12.Add($a[0], $s.PSObject.BaseObject)
+}
+$deadFX14 = New-Raw $playerType
+$cipherFX14 = Find-Field $playerType 'nativeCryptographer'
+$cipherFX14.SetValue($deadFX14, (New-Raw $cipherFX14.FieldType))
+$deadFX14.MapID = 700
+$loginArgsFX14 = [object[]]@($deadFX14.PSObject.BaseObject)
+Check 'FX14 dead in practice can log back in at Twin City' ($handlerFX14.GetMethod('RecoverNativeDeathOnLogin', $all).Invoke($null, $loginArgsFX14) -and
+    $handlerFX14.GetMethod('ValidateWorldSpawn', $all).Invoke($null, $loginArgsFX14) -and $deadFX14.Health -eq 1 -and
+    $deadFX14.MapID -eq 1002 -and $deadFX14.X -eq 300 -and $deadFX14.Y -eq 278)
+Check 'FX14 all original maps loaded' ($mapsFX12.Count -eq 216)
+foreach ($row in $mapsFX12.Values) {
+    $a = [object[]]@($row.MapID, [uint32]0, [uint16]0, [uint16]0)
+    Check "FX14 map $($row.MapID) resolves to free ground without sending anyone to jail" ($resolveFX14.Invoke($null, $a) -and
+        (Free-On $a[1] $a[2] $a[3]) -and ($a[1] -eq $row.MapID -or $a[1] -notin 6000,6001) -and
+        ($a[1] -eq 1002 -or $a[1] -eq $row.RebornMap))
+}
+$mapsFX12.Clear(); foreach ($s in $keptFX12) { $mapsFX12.Add($s.MapID, $s) }; $activeFX12.SetValue($null, $wasFX12)
+$deathFX14 = [datetime]::Now
+foreach ($pair in @(0,20), @(19001,1), @(20000,0)) {
+    $a = [object[]]@($deathFX14, $deathFX14.AddMilliseconds($pair[0]))
+    Check "FX14 countdown after $($pair[0]) ms" ($playerType.GetMethod('ReviveSecondsLeft', $all).Invoke($null, $a) -eq $pair[1])
+}
+Check 'FX14 revive keeps the private room and restores both fighters' ($playerFX1 -match 'room.DynamicID != UID' -and
+    $playerFX1 -match 'GotoDynamicMap\(50, 51, 700, room\)\) return false;\s+Duelist.StandUp\(\)' -and
+    $playerFX1 -match 'MoveForRevive\(\)[\s\S]{0,450}Stamina = MaxStamina;\s+Health = NativeCityReviveHealth\(MaxHealth\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

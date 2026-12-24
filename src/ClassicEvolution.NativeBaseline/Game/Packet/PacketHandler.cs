@@ -221,10 +221,7 @@ namespace Albetros.Game
                         packet.Length >= 16 ? BitConverter.ToUInt32(packet, 12) : UInt32.MaxValue);
                 return;
             }
-            uint mapId; ushort x, y;
-            if (!TryResolveNativeDeathSpawn(user.MapID, Kernel.CQMAP, IsNativeRecoveryTile,
-                out mapId, out x, out y)) return;
-            if (!user.TryNativeCityRevive(mapId, x, y))
+            if (!user.TryNativeCityRevive())
             {
                 if (System.Threading.Interlocked.Increment(ref nativeReviveTraceCount) <= 12)
                     Console.WriteLine("NATIVE_REVIVE_REJECT state hp={0} dead={1} ghost={2} transform={3} elapsed={4:F1}",
@@ -1074,18 +1071,22 @@ namespace Albetros.Game
         }
         // Resolve a dead character's city from server-side map metadata, never
         // from the login packet or the saved death tile.
-        internal static bool TryResolveNativeDeathSpawn(uint sourceMap,
-            IDictionary<uint, Structures.MapStatus> maps, Func<uint, ushort, ushort, bool> walkable,
-            out uint mapId, out ushort x, out ushort y)
+        internal static bool TryResolveNativeDeathSpawn(uint sourceMap, out uint mapId, out ushort x, out ushort y)
         {
-            mapId = 0; x = 0; y = 0;
             Structures.MapStatus source, target;
-            if (maps == null || walkable == null || !maps.TryGetValue(sourceMap, out source) ||
-                source.RebornMap == 0 || !maps.TryGetValue(source.RebornMap, out target) ||
-                target.MapID != source.RebornMap || target.ContainsFlag(MapTypeFlags.RecordDisable) ||
-                !walkable(target.MapID, target.StartX, target.StartY)) return false;
-            mapId = target.MapID; x = target.StartX; y = target.StartY;
-            return true;
+            var maps = Kernel.CQMAP;
+            if (maps.TryGetValue(sourceMap, out source) && source.RebornMap != 0 &&
+                maps.TryGetValue(source.RebornMap, out target) && target.MapID == source.RebornMap &&
+                !target.ContainsFlag(MapTypeFlags.RecordDisable) &&
+                (target.MapID == sourceMap || (target.MapID != 6000 && target.MapID != 6001 &&
+                    !target.ContainsFlag(MapTypeFlags.PrisonMap))) &&
+                target.StartX != 0 && target.StartY != 0 && IsNativeRecoveryTile(target.MapID, target.StartX, target.StartY))
+            {
+                mapId = target.MapID; x = target.StartX; y = target.StartY;
+                return true;
+            }
+            mapId = Handlers.WayBack.Find(0, out x, out y);
+            return maps.ContainsKey(mapId) && IsNativeRecoveryTile(mapId, x, y);
         }
 
         private static bool IsNativeRecoveryTile(uint mapId, ushort x, ushort y)
@@ -1101,8 +1102,7 @@ namespace Albetros.Game
             if (!player.UsesNative5987Game || player.Health != 0) return true;
             if (player.FinishedLogin) return false;
             uint mapId; ushort x, y;
-            if (!TryResolveNativeDeathSpawn(player.MapID, Kernel.CQMAP, IsNativeRecoveryTile,
-                out mapId, out x, out y)) return false;
+            if (!TryResolveNativeDeathSpawn(player.MapID, out mapId, out x, out y)) return false;
             player.MapID = mapId; player.X = x; player.Y = y;
             player.Health = 1;
             Console.WriteLine("NATIVE_DEATH_RELOG uid={0} map={1} x={2} y={3} hp={4}",

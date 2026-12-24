@@ -4810,7 +4810,7 @@ namespace Albetros.Game
             DateTime killed, DateTime now)
         {
             return hp == 0 && NativeMovementStateAllowed(hp, dead, ghost, transform) &&
-                killed != DateTime.MinValue && now >= killed && (now - killed).TotalSeconds >= 20;
+                killed != DateTime.MinValue && now >= killed && ReviveSecondsLeft(killed, now) == 0;
         }
 
         internal static uint NativeCityReviveHealth(uint maxHealth)
@@ -4818,17 +4818,62 @@ namespace Albetros.Game
             return maxHealth;
         }
 
-        internal bool TryNativeCityRevive(uint map, ushort x, ushort y)
+        internal static int ReviveSecondsLeft(DateTime killed, DateTime now)
+        {
+            if (killed == DateTime.MinValue || now < killed) return 0;
+            return (int)Math.Ceiling(Math.Max(0, 20 - (now - killed).TotalSeconds));
+        }
+
+        private bool MoveForRevive()
+        {
+            if (Map.DynamicID != Map.ID)
+            {
+                // Only NPC 31's private room. Other instances belong to their match controller.
+                Map room = Map as Map;
+                if (room == null || room.ID != 700 || room.DynamicID != UID || Duelist == null ||
+                    !ReferenceEquals(Duelist.Dueler, this) || !ReferenceEquals(Duelist.Map, room) ||
+                    !GotoDynamicMap(50, 51, 700, room)) return false;
+                Duelist.StandUp();
+                return true;
+            }
+            if (Map.ID == 1038)
+            {
+                if (!ChangeMap(438, 379, 1002)) return false;
+                CanEnterGW = DateTime.Now.AddMinutes(5);
+                return true;
+            }
+            var ctf = Kernel.CaptureTheFlag;
+            if (Map.ID == 2060 && ctf != null)
+            {
+                var spawns = ctf.Red != null && ctf.Red.Members.Contains(this) ? ctf.RedSpawns :
+                    ctf.Blue != null && ctf.Blue.Members.Contains(this) ? ctf.BlueSpawns :
+                    ctf.White != null && ctf.White.Members.Contains(this) ? ctf.WhiteSpawns :
+                    ctf.Black != null && ctf.Black.Members.Contains(this) ? ctf.BlackSpawns : null;
+                if (spawns != null)
+                {
+                    Point point = spawns[Kernel.RandomNext(0, 1)];
+                    return ChangeMap((ushort)point.X, (ushort)point.Y, 2060);
+                }
+            }
+            uint map; ushort x, y;
+            return PacketHandler.TryResolveNativeDeathSpawn(MapID, out map, out x, out y) && ChangeMap(x, y, map);
+        }
+
+        internal bool TryNativeCityRevive()
         {
             lock (persistenceGate)
             {
                 if (!UsesNative5987Game || !FinishedLogin || !OwnsSession() || Map == null ||
-                    System.Threading.Volatile.Read(ref disconnectStarted) != 0 ||
-                    !NativeCityReviveAllowed(Health, ContainsFlag1(Effect1.Dead), ContainsFlag1(Effect1.Ghost),
-                        Transformation, KilledAt, DateTime.Now)) return false;
-                // Event-specific revival is not qualified for the native protocol.
-                if (Map.DynamicID != Map.ID || Map.ID == 1038 || Map.ID == 2060) return false;
-                if (MaxHealth == 0 || MaxLife <= 0 || !ChangeMap(x, y, map)) return false;
+                    System.Threading.Volatile.Read(ref disconnectStarted) != 0) return false;
+                DateTime now = DateTime.Now;
+                if (!NativeCityReviveAllowed(Health, ContainsFlag1(Effect1.Dead), ContainsFlag1(Effect1.Ghost),
+                        Transformation, KilledAt, now))
+                {
+                    int left = ReviveSecondsLeft(KilledAt, now);
+                    if (Health == 0 && left > 0) SendSystemMsg("Revive in " + left + (left == 1 ? " second." : " seconds."));
+                    return false;
+                }
+                if (MaxHealth == 0 || MaxLife <= 0 || !MoveForRevive()) return false;
                 DelayedActions.RemoveAction(DelayedActionType.ToGhost);
                 AttackPacket = null;
                 RemoveFlag1(Effect1.Ghost);
