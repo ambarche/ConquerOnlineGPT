@@ -974,6 +974,7 @@ namespace Albetros.Game
                 case 10054: return "D08B2FB007EF569E7E73FB08C2A07D9F57FAFF1B3AA06FCA0F4F36E87BE28FEB";
                 case 600075: return "F5EF68320E8DF0DC60190F8B6E8E690EACF25ECBE13589BCAC346C472E33BDE9";
                 case 31: return "565EF05F92EA15862B04A40C0D3B1FB8942D33F21D436FA69FD12A918FB81E0D";
+                case 2005: return "19984D5A153A4F0FBCC5A2857E67BCAAC8A529298197C5E3F70C1754FBE76362";
                 case 390: return "B98ADC3DDDB0EA1553F71EF0660B27669CCEE8E99A70C0CB6B26729B8CF3CDEB";
                 case 5: return "2C52D1D129B4F552A4496D11DB854E2CD246B4CA189972D81FF5BE11009184FD";
                 case 10003: return "E282C2947251F245B0838E00F6A10FDE2ADDC7603F5D142B59219AA0183307AF";
@@ -1062,11 +1063,12 @@ namespace Albetros.Game
         }
         internal static bool NativeQuestMenu(uint npc,uint option)
         {
-            return (npc==31 && option<=1) || (npc==390 && option<=2);
+            // Bird Island has only the opening dialogue in the Albetros script.
+            return (npc==2005 && option==0) || (npc==31 && option<=1) || (npc==390 && option<=2);
         }
         internal static bool NativeQuestHelperDenied(uint npc,uint option)
         {
-            return npc==2005 || ((npc==31 || npc==390) && !NativeQuestMenu(npc,option));
+            return (npc==2005 || npc==31 || npc==390) && !NativeQuestMenu(npc,option);
         }
 
         internal const uint EventInvitation = 8589; // no NPC on a map, only the script behind the question
@@ -1132,7 +1134,7 @@ namespace Albetros.Game
                         denied.AddTextLine("This exchange is not currently available.");
                         denied.AddOption("Thanks", 255); denied.SendFinal(); return;
                     }
-                    if(npcID==31 || npcID==390)
+                    if(npcID==31 || npcID==390 || npcID==2005)
                     {
                         if(!NativeQuestMenu(npcID,linkBack))return;
                         using(var questReader=new StreamReader(new MemoryStream(script)))code=questReader.ReadToEnd();

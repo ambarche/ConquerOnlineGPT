@@ -11,7 +11,7 @@
 6. W8 [OPEN] Champion: requests 2600-2604 (35/16/32/32/6 bytes), weekdays 20:55-20:59, L70+, seven grades, streaks. Open: reply fields, actions, scoring, play.
 7. W4/F69 [OPEN] Capture the Flag: tab status, invitation 8589, exit UNVERIFIED. Open: list, flags, scoring, prize, rewards 1063 of the own CTF.
 8. F68 [OPEN] Guild War: pole score and six leaders UNVERIFIED. Open: ownership and NPC parity. Also left: Freeze War, Infection.
-9. F06/F72 [OPEN] 2005 silent, 1134 empty. E1 [UNVERIFIED] Test 31 duel and NPC 10 exit. E2 [UNVERIFIED] LoveStone ends at 2, wedding saves both spouses together. Test two clients.
+9. F06/F72 [OPEN] 1134 empty. E1-E3 [UNVERIFIED] Test 31 duel and 10 exit, LoveStone to 2 and two-client wedding save, 2005 opening only (original has no quest actions).
 10. F73 [OPEN] New skills: 28 Trojan ranks UNVERIFIED. Open: lessons, combat, the other classes (docs/F73.md).
 11. F08/F71 [OPEN] Guild and clan UNVERIFIED. Open: BP sharing (upgrades warn), clan war. Paid ranks and arsenal are not in the original.
 12. F16 [OPEN] Compare the messages 1019 friends, 1023 and 1026 team, 1109.

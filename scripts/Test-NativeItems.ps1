@@ -1634,6 +1634,15 @@ Check 'NPC 31 offers duel or cancel and acceptance starts DuelistSession' (
     (([regex]::Matches($menuE1,'Link\("[^"]+", (\d+)\)') | ForEach-Object { $_.Groups[1].Value }) -join ',') -eq '1,255' -and
     $menuE1 -match 'if\(Option == 1\):\s+Client\.DuelistSession\(\)\s+return 0')
 Check 'NPC 10 clears the duel and returns to Twin City' ($exitE1 -match 'if\(Option == 0\):\s+Client\.Duelist = None\s+Teleport\(438,382,1002\)')
+$birdE3 = [IO.File]::ReadAllBytes((Join-Path $npcDirE1 '2005.npc'))
+$denyE3 = $rules.GetMethod('NativeQuestHelperDenied',$all)
+Check 'Bird Island opens the verified Albetros dialogue only' (
+    $rules.GetMethod('NativeRecipeScriptMatches',$all).Invoke($null,[object[]]@([uint32]2005,$birdE3)) -and
+    -not $denyE3.Invoke($null,[object[]]@([uint32]2005,[uint32]0)) -and
+    $quest.Invoke($null,[object[]]@([uint32]2005,[uint32]0)) -and
+    $denyE3.Invoke($null,[object[]]@([uint32]2005,[uint32]1)) -and
+    $denyE3.Invoke($null,[object[]]@([uint32]2005,[uint32]2)) -and
+    [Text.Encoding]::ASCII.GetString($birdE3) -match '(?s)Option == 0.*Bird Island.*Face\(57\)\s+Finish\(\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
