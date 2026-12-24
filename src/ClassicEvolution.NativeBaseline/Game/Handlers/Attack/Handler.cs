@@ -604,7 +604,16 @@ namespace Albetros.Game
             }
         }
 
-        public static void ProcessMagicAttack(Packet.InteractPacket packet, Entity user)
+        // The chain replaces the plain attack, so it is queued again as that attack: it goes on like every
+        // other hit, and when the 30 seconds are over it is an ordinary hit and never a second cast.
+        internal static Packet.InteractPacket BoltRepeat(Packet.InteractPacket packet)
+        {
+            packet.Action = InteractAction.Attack;
+            packet.Effect = 0;
+            return packet;
+        }
+
+        public static void ProcessMagicAttack(Packet.InteractPacket packet, Entity user, bool plainAttack = false)
         {
             try
             {
@@ -1949,7 +1958,9 @@ namespace Albetros.Game
                         nextSpellDelay = 800;
                     r.NextAttack = DateTime.Now.AddMilliseconds(nextSpellDelay);
 
-                    if (user.Map.ID == 1039)
+                    if (spellID == 10309 && (plainAttack || user.Map.ID == 1039))
+                        r.AttackPacket = BoltRepeat(packet);
+                    else if (user.Map.ID == 1039)
                         (user as Player).AttackPacket = packet;
                     else if (!SpellTable.WeaponSpells.ContainsValue(spellID) && !KeepsWhirl(spellID, user.ContainsFlag1(Effect1.Vortex)))
                         r.AttackPacket = null;
@@ -2126,13 +2137,6 @@ namespace Albetros.Game
         {
             try
             {
-                if (user is Player && user.ContainsFlag2(Effect2.ChainBoltActive) && user.Skills.ContainsKey(10309))
-                {
-                    packet.Action = InteractAction.MagicAttack;
-                    packet.MagicType = 10309;
-                    ProcessMagicAttack(packet, user);
-                    return;
-                }
                 ushort wep1Type = 0;
                 ushort wep2Type = 0;
 
@@ -2152,6 +2156,15 @@ namespace Albetros.Game
                     CombatDiagnostic.Mark("VALIDATE", "target_dead");
                     if (user is Player)
                         (user as Player).AttackPacket = null;
+                    return;
+                }
+                // Only now: a target that is gone ends the attack without a word. In another shape he hits as that shape.
+                if (user is Player && user.ContainsFlag2(Effect2.ChainBoltActive) && user.Skills.ContainsKey(10309) &&
+                    !((Player)user).Shaped)
+                {
+                    packet.Action = InteractAction.MagicAttack;
+                    packet.MagicType = 10309;
+                    ProcessMagicAttack(packet, user, true);
                     return;
                 }
                 if (targ.ContainsFlag1(Effect1.Fly))

@@ -2272,5 +2272,18 @@ foreach ($hopSK11 in 0..3) {
     Check "SK11B damage hop $hopSK11" ($damageSK11.Invoke($null,[object[]]@(1625,$hopSK11)) -eq @(1625,1300,975,650)[$hopSK11])
 }
 Check 'SK11B XP activation ends before trace' ($codeV1 -match '(?s)RemoveFlag1\(Effect1.StartXp\);\s*caller5987.XP = 0;.*?AddEffect2\(Effect2.ChainBoltActive, 30000\);\s*caller5987.NextAttack = [^;]+;\s*return;')
+$repeatSK11 = $attackV1.GetMethod('BoltRepeat',$all)
+$typeSK11 = $repeatSK11.GetParameters()[0].ParameterType
+$castSK11 = [Activator]::CreateInstance($typeSK11)
+$typeSK11.GetField('SenderId').SetValue($castSK11,[uint32]1000001)
+$typeSK11.GetField('TargetId').SetValue($castSK11,[uint32]400001)
+$typeSK11.GetField('Effect').SetValue($castSK11,[uint32]10309)
+$typeSK11.GetField('Action').SetValue($castSK11,[Enum]::Parse($typeSK11.GetField('Action').FieldType,'MagicAttack'))
+$againSK11 = $repeatSK11.Invoke($null,[object[]]@(,$castSK11.PSObject.BaseObject))
+Check 'SK11E chain goes on as a plain attack on the same target' (
+    "$($typeSK11.GetField('Action').GetValue($againSK11))" -eq 'Attack' -and $typeSK11.GetField('Effect').GetValue($againSK11) -eq 0 -and
+    $typeSK11.GetField('SenderId').GetValue($againSK11) -eq 1000001 -and $typeSK11.GetField('TargetId').GetValue($againSK11) -eq 400001)
+Check 'SK11E only a chain that was sent is repeated' ($codeV1 -match '(?s)user.SendToScreen\(ToSend, true\);.{0,1200}?if \(spellID == 10309 && \(plainAttack \|\| user.Map.ID == 1039\)\)\s*r.AttackPacket = BoltRepeat\(packet\);')
+Check 'SK11E a dead target or another shape throws no chain' ($codeV1 -match '(?s)"target_dead"\);.{0,400}?ContainsFlag2\(Effect2.ChainBoltActive\) && user.Skills.ContainsKey\(10309\) &&\s*!\(\(Player\)user\).Shaped\).{0,200}?ProcessMagicAttack\(packet, user, true\);')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
