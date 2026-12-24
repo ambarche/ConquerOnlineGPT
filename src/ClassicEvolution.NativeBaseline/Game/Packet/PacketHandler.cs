@@ -2165,13 +2165,21 @@ namespace Albetros.Game
 
                                             // Nobody is married without having asked for it.
                                             if (user.UsesNative5987Game && role.CourtedUid != user.UID) return;
-                                            role.CourtedUid = 0;
-                                            Kernel.SendToServer(new Packet.TalkPacket("SYSTEM", "", user.Name + " and " + role.Name + " have been united in marriage!", "", System.Drawing.Color.Azure, ChatType.Center));
+                                            try
+                                            {
+                                                using (var db = Database.OpenGroundConnection())
+                                                    if (!Database.SaveMarriage(db, user.UID, user.Name, role.UID, role.Name)) return;
+                                            }
+                                            catch (Exception error)
+                                            {
+                                                Console.WriteLine("MARRIAGE_SAVE_FAIL " + Kernel.WriteFailure(error));
+                                                return;
+                                            }
+                                            role.CourtedUid = user.CourtedUid = 0;
                                             user.Spouse = role.Name;
-                                            Database.ModifyCharacter(user.Spouse, "Spouse", user.UID);
-                                            user.Send(Packet.StringPacket.Create(StringAction.Mate, user.Spouse, user.UID));
                                             role.Spouse = user.Name;
-                                            Database.ModifyCharacter(role.Spouse, "Spouse", role.UID);
+                                            Kernel.SendToServer(new Packet.TalkPacket("SYSTEM", "", user.Name + " and " + role.Name + " have been united in marriage!", "", System.Drawing.Color.Azure, ChatType.Center));
+                                            user.Send(Packet.StringPacket.Create(StringAction.Mate, user.Spouse, user.UID));
                                             role.Send(Packet.StringPacket.Create(StringAction.Mate, role.Spouse, role.UID));
                                             user.SendToScreen(Packet.StringPacket.Create(StringAction.Fireworks, "", user.UID), true);
 

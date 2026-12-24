@@ -320,6 +320,7 @@ Check 'no second login at another moment or with another message' (-not (@(0, 1,
 Add-Type -ReferencedAssemblies 'System.Data', 'System.Xml' -TypeDefinition @"
 using System; using System.Collections; using System.Collections.Generic; using System.Data;
 public class FakeDb : IDbConnection, IDbTransaction {
+    public int MarriageRows;
     public List<string> Log = new List<string>(); public int Columns; public int Map = 1010; public int Packs; public int ItemRow; public int Used; public int Taken; public bool Done; public bool RolledBack; public bool RejectTimer; public string RejectRead; public int StackAmount; public bool RejectVirtue;
     public object Scalar(string q) {
         if (RejectRead != null && q.Contains(RejectRead)) return 0L; if (RejectTimer && q.Contains("AND ExpTimeExpires=@until")) return 0L;
@@ -349,7 +350,7 @@ public class FakeCommand : IDbCommand {
     FakeDb db; FakeParameters list = new FakeParameters(); public FakeCommand(FakeDb d) { db = d; }
     public string CommandText { get; set; } public int CommandTimeout { get; set; } public CommandType CommandType { get; set; } public IDbConnection Connection { get; set; } public IDbTransaction Transaction { get; set; } public UpdateRowSource UpdatedRowSource { get; set; }
     public IDataParameterCollection Parameters { get { return list; } } public void Cancel() {} public IDbDataParameter CreateParameter() { return new FakeParameter(); } public void Prepare() {} public void Dispose() {}
-    public int ExecuteNonQuery() { db.Log.Add(CommandText); return db.RejectVirtue && CommandText.StartsWith("UPDATE Characters SET VirtuePoints") ? 0 : 1; } public object ExecuteScalar() { db.Log.Add(CommandText); return db.Scalar(CommandText); }
+    public int ExecuteNonQuery() { db.Log.Add(CommandText); if (CommandText.StartsWith("UPDATE Characters SET Spouse=CASE")) return db.MarriageRows; return db.RejectVirtue && CommandText.StartsWith("UPDATE Characters SET VirtuePoints") ? 0 : 1; } public object ExecuteScalar() { db.Log.Add(CommandText); return db.Scalar(CommandText); }
     public IDataReader ExecuteReader(CommandBehavior b) { return ExecuteReader(); }
     public IDataReader ExecuteReader() { db.Log.Add(CommandText); var t = new DataTable(); t.Columns.Add("UID", typeof(int)); t.Columns.Add("Amount", typeof(int)); if (CommandText.StartsWith("SELECT Money,CP")) t.Rows.Add(500, 1000); if (CommandText.Contains("FROM Accounts")) t.Rows.Add(10000043, 0); if (CommandText.StartsWith("SELECT UID,Amount FROM Items") && db.ItemRow != 0) t.Rows.Add(db.ItemRow, db.StackAmount); return t.CreateDataReader(); }
 }
@@ -1617,6 +1618,12 @@ Check 'W5 rejects mismatched length' ($null -eq $teamW5.Invoke($null,[object[]]@
 $buyC1 = $game.GetType('Albetros.Game.Player',$true).GetMethod('ArenaPurchaseBalance',$all)
 Check 'C1 original arena price and inclusive cap' ($buyC1.Invoke($null,[object[]]@(1500,[uint32]9000000)) -eq 3000 -and $buyC1.Invoke($null,[object[]]@(0,[uint32]9000000)) -eq 1500)
 Check 'C1 reject insufficient silver or excess points' ($buyC1.Invoke($null,[object[]]@(0,[uint32]8999999)) -eq -1 -and $buyC1.Invoke($null,[object[]]@(1501,[uint32]9000000)) -eq -1)
+foreach ($marriageRowCount in 0,1,2) {
+    $wedding = New-Object FakeDb
+    $wedding.MarriageRows = $marriageRowCount
+    $saved = $dbType.GetMethod('SaveMarriage', $all).Invoke($null, [object[]]@($wedding.PSObject.BaseObject,[uint32]101,'Alice',[uint32]102,'Bob'))
+    Check "LoveStone commits only two single spouses ($marriageRowCount matched)" ($saved -eq ($marriageRowCount -eq 2) -and $wedding.Done -eq $saved -and $wedding.RolledBack -ne $saved -and ($wedding.Log -join ' ') -match "WHERE Spouse='None'")
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)

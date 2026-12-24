@@ -2746,6 +2746,32 @@ namespace Albetros.Game
             return name != null && name.Length <= 15 && Kernel.ValidChars.IsMatch(name) && !ReservedName(name);
         }
         // "None" stands in the database for no spouse, the other two are senders of the server.
+        internal static bool SaveMarriage(System.Data.IDbConnection db, uint first, string a, uint second, string b)
+        {
+            if (first == 0 || second == 0 || first == second || String.IsNullOrWhiteSpace(a) ||
+                String.IsNullOrWhiteSpace(b) || ReservedName(a) || ReservedName(b) || a == b) return false;
+            db.Open();
+            using (var c = db.CreateCommand())
+            {
+                c.CommandTimeout = 5;
+                c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='characters' AND ENGINE='InnoDB'";
+                if (Convert.ToInt64(c.ExecuteScalar()) != 1) return false;
+                using (var tx = db.BeginTransaction(System.Data.IsolationLevel.Serializable))
+                {
+                    c.Transaction = tx;
+                    BindItemParameter(c, "@first", first);
+                    BindItemParameter(c, "@second", second);
+                    BindItemParameter(c, "@a", a);
+                    BindItemParameter(c, "@b", b);
+                    c.CommandText = "UPDATE Characters SET Spouse=CASE WHEN UID=@first THEN @b ELSE @a END " +
+                        "WHERE Spouse='None' AND ((UID=@first AND BINARY Name=@a) OR (UID=@second AND BINARY Name=@b))";
+                    if (c.ExecuteNonQuery() != 2) { tx.Rollback(); return false; }
+                    tx.Commit();
+                    return true;
+                }
+            }
+        }
+
         internal static bool ReservedName(string name)
         { return name != null && new[] { "none", "system", "allusers" }.Contains(name.Trim().ToLowerInvariant()); }
 
