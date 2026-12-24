@@ -637,7 +637,14 @@ namespace Albetros.Game
                 return true;
             }
         }
-        private void SaveSnapshot() { Database.SaveNativeSnapshot(this, withNextSave); withNextSave = null; }
+        private bool snapshotSaveFailed;
+        private void SaveSnapshot()
+        {
+            snapshotSaveFailed = true;
+            Database.SaveNativeSnapshot(this, withNextSave);
+            withNextSave = null;
+            snapshotSaveFailed = false;
+        }
 
         internal bool TryNativePayment(long silver, Action<System.Data.IDbCommand> work, long cps = 0)
         {
@@ -1888,7 +1895,7 @@ namespace Albetros.Game
             }
             catch (Exception error)
             {
-                Console.WriteLine("NATIVE_ITEM_REWARD_FAIL item={0} type={1}", source.StaticID, error.GetType().Name);
+                Console.WriteLine("NATIVE_ITEM_REWARD_FAIL item={0} type={1}", source.StaticID, Albetros.Game.Kernel.Failure(error));
                 Disconnect(false);
             }
         }
@@ -3696,7 +3703,7 @@ namespace Albetros.Game
                     if (Structures.NobilityRecord.CreateNew(this, out created)) NobilityRecord = created;
                 }
             }
-            catch (Exception error) { Console.WriteLine("NATIVE_NOBILITY_RECORD_FAIL " + error.GetType().Name); }
+            catch (Exception error) { Console.WriteLine("NATIVE_NOBILITY_RECORD_FAIL " + Albetros.Game.Kernel.Failure(error)); }
         }
 
         public bool LoadNobility()
@@ -4201,7 +4208,7 @@ namespace Albetros.Game
                 catch (Exception error)
                 {
                     // Even a disposal failure after commit must not permit retry.
-                    Console.WriteLine("ITEM_POSITION_CONNECTION_FAIL " + error.GetType().Name);
+                    Console.WriteLine("ITEM_POSITION_CONNECTION_FAIL " + Albetros.Game.Kernel.Failure(error));
                     result = Database.ItemMoveResult.Indeterminate;
                 }
                 if (result == Database.ItemMoveResult.Committed)
@@ -4213,7 +4220,7 @@ namespace Albetros.Game
                     }
                     catch (Exception error)
                     {
-                        Console.WriteLine("ITEM_POSITION_PUBLISH_FAIL " + error.GetType().Name);
+                        Console.WriteLine("ITEM_POSITION_PUBLISH_FAIL " + Albetros.Game.Kernel.Failure(error));
                         result = Database.ItemMoveResult.Indeterminate;
                     }
                 }
@@ -4381,13 +4388,13 @@ namespace Albetros.Game
             return consumed;
         }
 
-        private bool SaveOwnedNativeWeaponDurability()
+        private bool SaveOwnedNativeWeaponDurability(bool retry = false)
         {
             lock (persistenceGate)
             {
                 var item = Equipment.WeaponL;
                 if (item == null) return true;
-                Func<bool> owns = () => OwnsSession() &&
+                Func<bool> owns = () => (OwnsSession() || (retry && Kernel.ShutdownRequested && !Kernel.Clients.ContainsKey(UID))) &&
                     System.Threading.Volatile.Read(ref itemPositionUncertain) == 0 &&
                     item.Location == (ushort)ItemLocation.WeaponL &&
                     object.ReferenceEquals(Equipment.WeaponL, item);
@@ -4526,18 +4533,24 @@ namespace Albetros.Game
             else Database.Logout(this);
             if (GuildId != 0) GuildAttribute.SaveInfo();
         }
+        // Failed cleanup fences this UID against replacement until shutdown.
+        internal static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, Player> PendingShutdownSaves =
+            new System.Collections.Concurrent.ConcurrentDictionary<uint, Player>();
+
         internal void SaveForShutdown()
         {
             lock (persistenceGate)
             {
-                if (!OwnsSession()) return;
-                if (System.Threading.Volatile.Read(ref disconnectStarted) != 0)
+                Player pending;
+                bool retry = PendingShutdownSaves.TryGetValue(UID, out pending) && object.ReferenceEquals(this, pending)
+                    && !Kernel.Clients.ContainsKey(UID);
+                if (!retry && (!OwnsSession() || System.Threading.Volatile.Read(ref disconnectStarted) != 0))
                     throw new InvalidOperationException("Session disconnect still pending");
                 if (System.Threading.Volatile.Read(ref itemPositionUncertain) != 0)
                     throw new InvalidOperationException("Uncertain item state; reconciliation required");
                 if (!JustCreated && FinishedLogin)
                 {
-                    if (UsesNative5987Game && !SaveOwnedNativeWeaponDurability())
+                    if (UsesNative5987Game && !SaveOwnedNativeWeaponDurability(retry))
                         throw new InvalidOperationException("Durability not committed");
                     SaveSnapshot();
                     if (GuildId != 0) GuildAttribute.SaveInfo();
@@ -4564,7 +4577,8 @@ namespace Albetros.Game
             try { action(); return true; }
             catch (Exception e)
             {
-                Console.WriteLine("SESSION_CLEANUP_FAIL " + stage + " " + e.GetType().Name);
+                bool write = stage == "final_save" || stage == "save" || stage == "save_together" || stage == "offline" || stage.EndsWith("_save");
+                Console.WriteLine("SESSION_CLEANUP_FAIL " + stage + " " + (write ? Kernel.WriteFailure(e) : Kernel.Failure(e)));
                 return false;
             }
         }
@@ -4603,9 +4617,15 @@ namespace Albetros.Game
                                         throw new InvalidOperationException("Durability not committed");
                                 });
                             if (JustCreated || !FinishedLogin) complete = false;
-                            else complete &= TryCleanupStep("final_save", SaveCore);
+                            else
+                            {
+                                complete &= TryCleanupStep("final_save", SaveCore);
+                            }
                         }
                         complete &= TryCleanupStep("offline", () => Database.ModifyCharacter(0, "online", UID));
+                        if (snapshotSaveFailed) complete = false;
+                        if ((save || snapshotSaveFailed) && fenced && !complete && FinishedLogin && !JustCreated)
+                            PendingShutdownSaves[cleanupUid] = this;
                     }
                 }
                 CleanupStep("team", () => TeamClass.Gone(this));
@@ -4649,7 +4669,7 @@ namespace Albetros.Game
                     }
                 }
             }
-            catch (Exception error) { complete = false; Console.WriteLine("SESSION_CLEANUP_FAIL gameplay " + error.GetType().Name); }
+            catch (Exception error) { complete = false; Console.WriteLine("SESSION_CLEANUP_FAIL gameplay " + Albetros.Game.Kernel.Failure(error)); }
             finally
             {
                 complete &= TryCleanupStep("friends", () => {

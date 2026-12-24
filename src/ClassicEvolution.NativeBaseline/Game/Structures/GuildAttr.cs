@@ -271,7 +271,7 @@ namespace Albetros.Game
                 }
                 uint guildId = 0; bool joined = false;
                 try { guildId = GuildManager.CreateGuild(info); joined = guildId != 0 && JoinGuild(guildId, GuildRank.GuildLeader); }
-                catch (Exception error) { Console.WriteLine("NATIVE_GUILD_CREATE_FAIL " + error.GetType().Name); }
+                catch (Exception error) { Console.WriteLine("NATIVE_GUILD_CREATE_FAIL " + Albetros.Game.Kernel.WriteFailure(error)); }
                 if (joined)
                 {
                     UserManager.BroadcastMsg(string.Format("Congratulations! {0} has set up {1} successfully.", _client.Name, info.Name));
@@ -288,7 +288,7 @@ namespace Albetros.Game
             {
                 _data.Rank = rank;
                 try { SaveInfo(); } // saved again with the character, and put right at login
-                catch (Exception error) { Console.WriteLine("NATIVE_GUILD_RANK_SAVE_FAIL " + error.GetType().Name); }
+                catch (Exception error) { Console.WriteLine("NATIVE_GUILD_RANK_SAVE_FAIL " + Albetros.Game.Kernel.WriteFailure(error)); }
                 var guild = GuildManager.GetGuild(GuildId);
                 if (guild != null) guild.EditMemberList(_client.Name, rank);
             }
@@ -339,7 +339,7 @@ namespace Albetros.Game
                 var guild = GuildManager.GetGuild(GuildId);
                 if (guild != null) guild.EditMemberList(_client.Name, TotalDonation);
                 try { SaveInfo(); Database.CloseGuildGift(gift); }
-                catch (Exception error) { Console.WriteLine("NATIVE_GUILD_DONATION_SAVE_FAIL " + error.GetType().Name); }
+                catch (Exception error) { Console.WriteLine("NATIVE_GUILD_DONATION_SAVE_FAIL " + Albetros.Game.Kernel.WriteFailure(error)); }
             }
 
             // The original knows no way to hand over the guild, it only tells the leader to do so before he leaves.

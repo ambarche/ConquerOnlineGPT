@@ -362,7 +362,7 @@ namespace Albetros.Game
             }
             catch (Exception error)
             {
-                Console.WriteLine("GROUND_EXPIRY_FAIL " + error.GetType().Name);
+                Console.WriteLine("GROUND_EXPIRY_FAIL " + Albetros.Game.Kernel.Failure(error));
                 if (tx == null) return ItemMoveResult.Rejected;
                 try { tx.Rollback(); } catch { return ItemMoveResult.Indeterminate; }
                 return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
@@ -477,7 +477,7 @@ namespace Albetros.Game
                 if (item.ArtifactTop != null) item.ArtifactTop.StopTimer();
                 return item;
             }
-            catch (Exception error) { Console.WriteLine("NATIVE_ITEM_DETAILS_FAIL " + error.GetType().Name); return null; }
+            catch (Exception error) { Console.WriteLine("NATIVE_ITEM_DETAILS_FAIL " + Albetros.Game.Kernel.Failure(error)); return null; }
             finally { detailSlots.Release(); }
         }
         // The same columns as in LoadGears.
@@ -539,14 +539,14 @@ namespace Albetros.Game
                             catch (Exception error)
                             {
                                 // Preserve the receipt for expiry/reconciliation, never duplicate or relocate it.
-                                Console.WriteLine("GROUND_RECOVERY_RETAINED item={0} reason={1}", row.Receipt.Uid, error.GetType().Name);
+                                Console.WriteLine("GROUND_RECOVERY_RETAINED item={0} reason={1}", row.Receipt.Uid, Albetros.Game.Kernel.Failure(error));
                             }
                         }
                     }
                     groundRecoveryReady = true;
                 }
             }
-            catch (Exception error) { Console.WriteLine("GROUND_RECOVERY_FAIL " + error.GetType().Name); }
+            catch (Exception error) { Console.WriteLine("GROUND_RECOVERY_FAIL " + Albetros.Game.Kernel.Failure(error)); }
         }
 
         // Floor owner uses the existing world write boundary. One receipt per pass limits lock duration.
@@ -567,7 +567,7 @@ namespace Albetros.Game
                     return e.Uid;
                 }
             }
-            catch (Exception error) { Console.WriteLine("GROUND_EXPIRY_SCAN_FAIL " + error.GetType().Name); return after; }
+            catch (Exception error) { Console.WriteLine("GROUND_EXPIRY_SCAN_FAIL " + Albetros.Game.Kernel.Failure(error)); return after; }
         }
 
         internal struct ItemPositionMove
@@ -761,12 +761,12 @@ namespace Albetros.Game
             }
             catch (Exception error)
             {
-                Console.WriteLine("ITEM_POSITION_TRANSACTION_FAIL " + error.GetType().Name);
+                Console.WriteLine("ITEM_POSITION_TRANSACTION_FAIL " + Albetros.Game.Kernel.WriteFailure(error));
                 if (transaction == null) return ItemMoveResult.Rejected;
                 try { transaction.Rollback(); }
                 catch (Exception rollback)
                 {
-                    Console.WriteLine("ITEM_POSITION_ROLLBACK_FAIL " + rollback.GetType().Name);
+                    Console.WriteLine("ITEM_POSITION_ROLLBACK_FAIL " + Albetros.Game.Kernel.Failure(rollback));
                     return ItemMoveResult.Indeterminate;
                 }
                 return commitAttempted ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
@@ -775,7 +775,7 @@ namespace Albetros.Game
             {
                 if (transaction != null)
                     try { transaction.Dispose(); }
-                    catch (Exception error) { Console.WriteLine("ITEM_POSITION_DISPOSE_FAIL " + error.GetType().Name); }
+                    catch (Exception error) { Console.WriteLine("ITEM_POSITION_DISPOSE_FAIL " + Albetros.Game.Kernel.Failure(error)); }
             }
         }
 
@@ -1324,7 +1324,7 @@ namespace Albetros.Game
                     return Convert.ToInt32(c.ExecuteScalar());
                 }
             }
-            catch (Exception error) { Console.WriteLine("NATIVE_JOURNAL_COUNT_FAIL " + error.GetType().Name); return -1; }
+            catch (Exception error) { Console.WriteLine("NATIVE_JOURNAL_COUNT_FAIL " + Albetros.Game.Kernel.Failure(error)); return -1; }
         }
 
         // Everything that the first rebirth changes on the character; made by Rebirth.Plan, written with the items in one transaction.
@@ -1380,7 +1380,7 @@ namespace Albetros.Game
                     return Convert.ToString(c.ExecuteScalar());
                 }
             }
-            catch (Exception error) { Console.WriteLine("NATIVE_REBIRTH_ENTRY_FAIL " + error.GetType().Name); return null; }
+            catch (Exception error) { Console.WriteLine("NATIVE_REBIRTH_ENTRY_FAIL " + Albetros.Game.Kernel.Failure(error)); return null; }
         }
 
         // Class NPCs reuse the character lock and serializable currency owner without changing currency.
@@ -1814,7 +1814,7 @@ namespace Albetros.Game
             }
             catch (Exception error)
             {
-                Console.WriteLine("NATIVE_CURRENCY_FAIL " + error.GetType().Name);
+                Console.WriteLine("NATIVE_CURRENCY_FAIL " + Albetros.Game.Kernel.WriteFailure(error));
                 if (tx == null) return ItemMoveResult.Rejected;
                 try { tx.Rollback(); }
                 catch (Exception) { return ItemMoveResult.Indeterminate; }
@@ -1823,7 +1823,7 @@ namespace Albetros.Game
             finally
             {
                 if (tx != null) try { tx.Dispose(); }
-                catch (Exception error) { Console.WriteLine("NATIVE_CURRENCY_DISPOSE_FAIL " + error.GetType().Name); }
+                catch (Exception error) { Console.WriteLine("NATIVE_CURRENCY_DISPOSE_FAIL " + Albetros.Game.Kernel.Failure(error)); }
             }
         }
 
@@ -1971,7 +1971,7 @@ namespace Albetros.Game
             }
             catch (Exception error)
             {
-                Console.WriteLine("TRADE_SETTLEMENT_FAIL " + error.GetType().Name);
+                Console.WriteLine("TRADE_SETTLEMENT_FAIL " + Albetros.Game.Kernel.WriteFailure(error));
                 if (tx == null) return ItemMoveResult.Rejected;
                 try { tx.Rollback(); }
                 catch (Exception) { return ItemMoveResult.Indeterminate; }
@@ -1980,7 +1980,7 @@ namespace Albetros.Game
             finally
             {
                 if (tx != null) try { tx.Dispose(); }
-                catch (Exception error) { Console.WriteLine("TRADE_SETTLEMENT_DISPOSE_FAIL " + error.GetType().Name); }
+                catch (Exception error) { Console.WriteLine("TRADE_SETTLEMENT_DISPOSE_FAIL " + Albetros.Game.Kernel.Failure(error)); }
             }
         }
 
@@ -2333,7 +2333,7 @@ namespace Albetros.Game
             }
             catch (Exception error)
             {
-                Console.WriteLine("INVENTORY_TRANSACTION_FAIL " + error.GetType().Name);
+                Console.WriteLine("INVENTORY_TRANSACTION_FAIL " + Albetros.Game.Kernel.WriteFailure(error));
                 if (tx == null) return ItemMoveResult.Rejected;
                 try { tx.Rollback(); }
                 catch (Exception) { return ItemMoveResult.Indeterminate; }
@@ -2342,7 +2342,7 @@ namespace Albetros.Game
             finally
             {
                 if (tx != null) try { tx.Dispose(); }
-                catch (Exception error) { Console.WriteLine("INVENTORY_TRANSACTION_DISPOSE_FAIL " + error.GetType().Name); }
+                catch (Exception error) { Console.WriteLine("INVENTORY_TRANSACTION_DISPOSE_FAIL " + Albetros.Game.Kernel.Failure(error)); }
             }
         }
 
@@ -2395,7 +2395,7 @@ namespace Albetros.Game
             }
             catch (Exception error)
             {
-                Console.WriteLine("ITEM_DURA_WRITE_FAIL " + error.GetType().Name);
+                Console.WriteLine("ITEM_DURA_WRITE_FAIL " + Albetros.Game.Kernel.WriteFailure(error));
                 if (tx == null) return ItemMoveResult.Rejected;
                 try { tx.Rollback(); }
                 catch (Exception) { return ItemMoveResult.Indeterminate; }
@@ -2404,7 +2404,7 @@ namespace Albetros.Game
             finally
             {
                 if (tx != null) try { tx.Dispose(); }
-                catch (Exception error) { Console.WriteLine("ITEM_DURA_DISPOSE_FAIL " + error.GetType().Name); }
+                catch (Exception error) { Console.WriteLine("ITEM_DURA_DISPOSE_FAIL " + Albetros.Game.Kernel.Failure(error)); }
             }
         }
 
@@ -2649,7 +2649,7 @@ namespace Albetros.Game
             }
             catch (Exception error)
             {
-                Console.WriteLine("NATIVE_RENAME_FAIL " + error.GetType().Name);
+                Console.WriteLine("NATIVE_RENAME_FAIL " + Albetros.Game.Kernel.WriteFailure(error));
                 if (tx == null) return RenameResult.Refused;
                 try { tx.Rollback(); } catch (Exception) { return RenameResult.Indeterminate; }
                 return committing ? RenameResult.Indeterminate : RenameResult.Refused;
@@ -2694,7 +2694,7 @@ namespace Albetros.Game
             }
             catch (Exception error)
             {
-                Console.WriteLine("NATIVE_PAYMENT_FAIL " + error.GetType().Name);
+                Console.WriteLine("NATIVE_PAYMENT_FAIL " + Albetros.Game.Kernel.WriteFailure(error));
                 if (tx == null) return ItemMoveResult.Rejected;
                 try { tx.Rollback(); } catch (Exception) { return ItemMoveResult.Indeterminate; }
                 return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
@@ -2750,7 +2750,7 @@ namespace Albetros.Game
         internal static void CloseGuildGift(GuildGift gift)
         {
             try { using (var connection = OpenGroundConnection()) using (var c = connection.CreateCommand()) { connection.Open(); c.CommandTimeout = 5; DeleteGuildGift(c, gift); } }
-            catch (Exception error) { Console.WriteLine("NATIVE_GUILD_GIFT_CLOSE_FAIL " + error.GetType().Name); }
+            catch (Exception error) { Console.WriteLine("NATIVE_GUILD_GIFT_CLOSE_FAIL " + Albetros.Game.Kernel.WriteFailure(error)); }
         }
         internal static List<GuildGift> OpenGuildGifts()
         {
@@ -2779,7 +2779,7 @@ namespace Albetros.Game
                 }
                 return "";
             }
-            catch (Exception error) { Console.WriteLine("NATIVE_LINE_READ_FAIL " + error.GetType().Name); return null; }
+            catch (Exception error) { Console.WriteLine("NATIVE_LINE_READ_FAIL " + Albetros.Game.Kernel.Failure(error)); return null; }
         }
         // When the character came in, in seconds since 1970; accounts.Timestamp is already the present login by then and belongs to the account. 0 for never.
         internal static long FlowerCount(uint owner, string kind)
@@ -2802,7 +2802,7 @@ namespace Albetros.Game
                     id = Convert.ToInt64(Ask(c, "SELECT LAST_INSERT_ID()")); return true;
                 }
             }
-            catch (Exception error) { Console.WriteLine("NATIVE_LINE_WRITE_FAIL " + error.GetType().Name); return false; }
+            catch (Exception error) { Console.WriteLine("NATIVE_LINE_WRITE_FAIL " + Albetros.Game.Kernel.WriteFailure(error)); return false; }
         }
         internal static void PutLine(System.Data.IDbCommand c, uint owner, string player, string text, long id)
         {
@@ -2823,7 +2823,7 @@ namespace Albetros.Game
                     return answer == null || answer is DBNull ? 0 : Convert.ToInt64(answer);
                 }
             }
-            catch (Exception error) { Console.WriteLine("NATIVE_ASK_FAIL " + error.GetType().Name); return -1; }
+            catch (Exception error) { Console.WriteLine("NATIVE_ASK_FAIL " + Albetros.Game.Kernel.Failure(error)); return -1; }
         }
 
         // -1 when the database does not answer.
@@ -2839,7 +2839,7 @@ namespace Albetros.Game
                     return Convert.ToInt32(c.ExecuteScalar());
                 }
             }
-            catch (Exception error) { Console.WriteLine("NATIVE_RENAME_COUNT_FAIL " + error.GetType().Name); return -1; }
+            catch (Exception error) { Console.WriteLine("NATIVE_RENAME_COUNT_FAIL " + Albetros.Game.Kernel.Failure(error)); return -1; }
         }
 
         // These tables only show a copy of the name and know no transactions; the character itself is done by now.
@@ -2857,7 +2857,7 @@ namespace Albetros.Game
                     { c.CommandText = "UPDATE " + copy; c.ExecuteNonQuery(); }
                 }
             }
-            catch (Exception error) { Console.WriteLine("NATIVE_RENAME_COPIES_FAIL " + error.GetType().Name); }
+            catch (Exception error) { Console.WriteLine("NATIVE_RENAME_COPIES_FAIL " + Albetros.Game.Kernel.Failure(error)); }
         }
 
         public static bool NameExists(string name)
@@ -3080,7 +3080,7 @@ namespace Albetros.Game
                     catch
                     {
                         try { transaction.Rollback(); }
-                        catch (Exception error) { Console.WriteLine("NATIVE_SNAPSHOT_ROLLBACK_FAIL " + error.GetType().Name); }
+                        catch (Exception error) { Console.WriteLine("NATIVE_SNAPSHOT_ROLLBACK_FAIL " + Albetros.Game.Kernel.Failure(error)); }
                         throw;
                     }
                 }
@@ -3101,6 +3101,7 @@ namespace Albetros.Game
             {
                 connection.Open();
                 foreach (uint uid in uids)
+                try
                 {
                     using (var command = connection.CreateCommand())
                     {
@@ -3110,10 +3111,11 @@ namespace Albetros.Game
                         command.ExecuteNonQuery();
                         command.CommandText = "SELECT Online FROM Characters WHERE UID=@uid";
                         object value = command.ExecuteScalar();
-                        if (value != null && value != DBNull.Value && Convert.ToInt32(value) != 0)
+                        if (value == null || value == DBNull.Value || Convert.ToInt32(value) != 0)
                             throw new InvalidOperationException("Shutdown offline readback mismatch");
                     }
                 }
+                catch (Exception error) { error.Data["uid"] = uid; throw; }
             }
         }
 
@@ -3208,12 +3210,12 @@ namespace Albetros.Game
             }
             catch(Exception e)
             {
-                Console.WriteLine("CHARACTER_CREATION_FAIL "+e.GetType().Name);
+                Console.WriteLine("CHARACTER_CREATION_FAIL "+Albetros.Game.Kernel.WriteFailure(e));
                 if(tx==null)return ItemMoveResult.Rejected;
                 try{tx.Rollback();}catch(Exception){return ItemMoveResult.Indeterminate;}
                 return committing?ItemMoveResult.Indeterminate:ItemMoveResult.Rejected;
             }
-            finally{if(tx!=null)try{tx.Dispose();}catch(Exception e){Console.WriteLine("CHARACTER_CREATION_DISPOSE_FAIL "+e.GetType().Name);}}
+            finally{if(tx!=null)try{tx.Dispose();}catch(Exception e){Console.WriteLine("CHARACTER_CREATION_DISPOSE_FAIL "+Albetros.Game.Kernel.Failure(e));}}
         }
 
         public static bool CreatePlayer(Player player)
@@ -3233,7 +3235,7 @@ namespace Albetros.Game
             }
             catch(Exception e)
             {
-                Console.WriteLine("CHARACTER_CREATION_FAIL "+e.GetType().Name);
+                Console.WriteLine("CHARACTER_CREATION_FAIL "+Albetros.Game.Kernel.WriteFailure(e));
                 return false;
             }
         }

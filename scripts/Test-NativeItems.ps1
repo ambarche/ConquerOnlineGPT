@@ -1561,5 +1561,25 @@ foreach ($tier71 in 0..3) {
 $npc71 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..\src\ClassicEvolution.NativeBaseline\Game\Handlers\Npc.cs')
 Check 'F71 warns before spending clan funds' ($npc71 -match 'string offer = "Battle Power sharing is not active yet\.[^;]+;\s*if [^;]+;\s*else Page\(user, face, offer \+ "Spend "[^;]+"Upgrade\.", 8 \+ tier')
 Check 'F71 BP Bonus capped' ($cost71.Invoke($null, [object[]]@(5,4,4)) -eq 0)
+# K1: exercise the same save barrier as /shutdown, without opening a database.
+$k1 = $game.GetType('Albetros.Game.Kernel', $true)
+$barrierK1 = $k1.GetMethod('SaveThenDisconnect', $all)
+$countK1 = $k1.GetField('failedWrites', $all)
+$beforeK1 = $countK1.GetValue($null)
+$errorK1 = [InvalidOperationException]::new('private text',[Exception]::new('private detail'))
+$diagK1 = $k1.GetMethod('WriteFailure', $all).Invoke($null,[object[]]@($errorK1,'SyntheticWrite'))
+Check 'K1 safe nested diagnostic' ($diagK1 -match 'method=SyntheticWrite.*inner=Exception' -and $diagK1 -notmatch 'private')
+$eventsK1 = New-Object 'System.Collections.Generic.List[string]'
+$argsK1 = New-Object 'object[]' 2
+$argsK1[0] = [Action[]]@({ $eventsK1.Add('saved') })
+$argsK1[1] = [Action[]]@({ $eventsK1.Add('closed') })
+Check 'K1 earlier refused write does not prevent stop' ($barrierK1.Invoke($null,$argsK1) -and ($eventsK1 -join ',') -eq 'saved,closed' -and $countK1.GetValue($null) -eq ($beforeK1+1))
+$eventsK1.Clear()
+$argsK1[0] = [Action[]]@({ throw 'unsaved' },{ $eventsK1.Add('second') })
+$argsK1[1] = [Action[]]@({ $eventsK1.Add('closed') },{ $eventsK1.Add('closed') })
+$refusedK1 = $false
+try { [void]$barrierK1.Invoke($null,$argsK1) } catch { $refusedK1 = $_.Exception.ToString().Contains('unsaved') }
+Check 'K1 unsaved player refuses stop before disconnect and other saves run' ($refusedK1 -and ($eventsK1 -join ',') -eq 'second')
+Check 'K1 shutdown uses current saves without historical veto' (-not (Select-String -LiteralPath (Join-Path $PSScriptRoot '..\src\ClassicEvolution.NativeBaseline\Game\Kernel.cs') -SimpleMatch 'RequireWritesSucceeded'))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

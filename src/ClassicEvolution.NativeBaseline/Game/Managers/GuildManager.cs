@@ -78,7 +78,7 @@ namespace Albetros.Game.Managers
                     if (guild != null && guild.Pending == null) guild.Pending = gift;
                 }
             }
-            catch (Exception error) { Console.WriteLine("NATIVE_GUILD_GIFTS_FAIL " + error.GetType().Name); }
+            catch (Exception error) { Console.WriteLine("NATIVE_GUILD_GIFTS_FAIL " + Albetros.Game.Kernel.Failure(error)); }
         }
 
         // Names stand between spaces in the strings for the client ("name leader level members"), so a name has none.
@@ -91,7 +91,7 @@ namespace Albetros.Game.Managers
             Structures.Guild guild;
             if (!_guilds.TryRemove(id, out guild)) return;
             try { guild.Delete(); }
-            catch (Exception error) { Console.WriteLine("NATIVE_GUILD_CANCEL_FAIL id=" + id + " " + error.GetType().Name); }
+            catch (Exception error) { Console.WriteLine("NATIVE_GUILD_CANCEL_FAIL id=" + id + " " + Albetros.Game.Kernel.WriteFailure(error)); }
         }
 
         public static Structures.Guild GetGuildByName(string name)

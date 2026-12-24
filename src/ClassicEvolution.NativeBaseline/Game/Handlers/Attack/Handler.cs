@@ -218,7 +218,7 @@ namespace Albetros.Game
         }
         internal static void Fault(string stage, Exception error)
         {
-            try { if (current != null) Mark(stage, "exception:" + error.GetType().Name); }
+            try { if (current != null) Mark(stage, "exception:" + Albetros.Game.Kernel.Failure(error)); }
             catch { }
         }
         internal static void Health(Entity actor, Entity target, string reason, uint damage)

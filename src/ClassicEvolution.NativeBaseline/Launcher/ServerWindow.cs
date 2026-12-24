@@ -73,6 +73,27 @@ internal static class ServerWindow
                 Program.HasIntegratedChildren?"A new version is ready. Press Stop Server, then close this window and open it again.":
                 "A new version is ready. Close this window and open it again.";
         };
+        Func<Task<bool>> stopPair=async ()=>
+        {
+            status.Text="Saving the players and stopping the servers...";
+            string reason;
+            try
+            {
+                if(await Task.Run(()=>Program.StopServerPair())) { status.Text="The servers are stopped. All players are saved."; return true; }
+                reason=Program.StopFailure ?? "Game did not confirm the save.";
+            }
+            catch(Exception error) { reason=Program.StopDiagnostic(error); }
+            status.Text=reason;
+            if(MessageBox.Show(form,reason+"\r\nUnsaved progress may be lost. Stop anyway?",
+                "Save not confirmed",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return false;
+            try
+            {
+                bool stopped=await Task.Run(()=>Program.StopServerPair(true));
+                status.Text=stopped?"Stopped without confirming saves.":"Stop failed. Retry Stop Server.";
+                return stopped;
+            }
+            catch(Exception error) { status.Text=Program.StopDiagnostic(error); return false; }
+        };
         Func<bool,Task> run=async again=>
         {
             if(busy || renewed() || again!=Program.HasIntegratedChildren) return;
@@ -86,16 +107,7 @@ internal static class ServerWindow
             {
                 // Before the stop: if Windows says no, the running servers go on.
                 if(give) await Task.Run(()=>Program.GiveClientAddress(client));
-                if(again)
-                {
-                    status.Text="Saving the players and stopping the servers...";
-                    bool saved=await Task.Run(()=>Program.StopServerPair());
-                    if(!saved)
-                    {
-                        status.Text="Not started again, because the save was not confirmed. Look at the log first.";
-                        return;
-                    }
-                }
+                if(again && !await stopPair()) return;
                 status.Text="Checking the files and the database, then starting the servers...";
                 await Task.Run(()=>Program.StartServerPair(password,realm,challenge));
                 passwordRefused=false;
@@ -116,17 +128,7 @@ internal static class ServerWindow
             if(busy || !Program.HasIntegratedChildren) return;
             busy=true; refresh();
             game.Text="Game server: please wait"; login.Text="Login server: please wait";
-            status.Text="Saving the players and stopping the servers...";
-            try
-            {
-                bool saved=await Task.Run(()=>Program.StopServerPair());
-                status.Text=saved?"The servers are stopped. All players are saved.":"Save or stop not confirmed. Look at the log.";
-            }
-            catch(Exception error)
-            {
-                status.Text="Stop failed ("+error.GetType().Name+"). Look at the log, then press Stop Server again.";
-                try { Program.Log("SERVER_STOP_FAIL "+error.GetType().Name); } catch(IOException) { }
-            }
+            try { await stopPair(); }
             finally { busy=false; refresh(); }
         };
         open.Click+=delegate
@@ -138,11 +140,16 @@ internal static class ServerWindow
             }
             catch(Exception error) { status.Text="The log did not open: "+error.Message; }
         };
-        form.FormClosing+=delegate(object sender,FormClosingEventArgs e)
+        form.FormClosing+=async delegate(object sender,FormClosingEventArgs e)
         {
             if(!busy && !Program.HasIntegratedChildren) return;
             e.Cancel=true;
-            status.Text=busy?"Please wait until this is finished.":"Press Stop Server before you close this window.";
+            if(busy) return;
+            busy=true; refresh();
+            bool stopped;
+            try { stopped=await stopPair(); }
+            finally { busy=false; refresh(); }
+            if(stopped) form.BeginInvoke(new Action(form.Close));
         };
         var timer=new Timer { Interval=1000 };
         timer.Tick+=delegate { refresh(); };
@@ -173,7 +180,7 @@ internal static class ServerWindow
         Action<string,Exception> failed=(what,error)=>
         {
             text.Text=what+": "+error.Message;
-            try { Program.Log("UPDATES_FAIL "+error.GetType().Name); } catch(IOException) { }
+            try { Program.Log("UPDATES_FAIL "+Program.StopDiagnostic(error)); } catch(IOException) { }
         };
         Action stop=delegate { if(running==null) return; running.Dispose(); running=null; Program.Log("UPDATES_OFF"); };
         Func<Task> begin=async delegate

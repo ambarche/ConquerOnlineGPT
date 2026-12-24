@@ -150,7 +150,7 @@ namespace Albetros.Game
                     catch (Exception error)
                     {
                         _data.Money -= silver; _data.EMoney -= (int)cp;
-                        Console.WriteLine("NATIVE_GUILD_FUND_FAIL " + error.GetType().Name);
+                        Console.WriteLine("NATIVE_GUILD_FUND_FAIL " + Albetros.Game.Kernel.WriteFailure(error));
                         return false;
                     }
                 }
@@ -163,7 +163,7 @@ namespace Albetros.Game
                 catch (Exception error)
                 {
                     _data.LeaderId = oldId; _data.LeaderName = oldName;
-                    Console.WriteLine("NATIVE_GUILD_LEADER_FAIL " + error.GetType().Name);
+                    Console.WriteLine("NATIVE_GUILD_LEADER_FAIL " + Albetros.Game.Kernel.WriteFailure(error));
                     return false;
                 }
             }

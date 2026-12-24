@@ -113,7 +113,7 @@ namespace Albetros.Game
                 }
                 else role.Send(received);
                 try { Database.LogChat(received); }
-                catch (Exception ex) { Kernel.WriteLine("Whisper chat log failure: {0}", ex.GetType().Name); }
+                catch (Exception ex) { Kernel.WriteLine("Whisper chat log failure: {0}", Albetros.Game.Kernel.Failure(ex)); }
                 SendNativeWhisperReply(NativeWhisperReply(true, away, true));
                 return;
             }

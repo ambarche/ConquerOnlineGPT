@@ -72,7 +72,7 @@ namespace Albetros.Game
                 user.TraceHandshake("dh_generated", keyPacket.Length);
                 user.Send(keyPacket);
             }
-            catch (Exception E) { Console.WriteLine("GAME_HANDSHAKE phase=connect_error type=" + E.GetType().Name); Kernel.WriteLine(E); }
+            catch (Exception E) { Console.WriteLine("GAME_HANDSHAKE phase=connect_error type=" + Albetros.Game.Kernel.Failure(E)); }
             return true;
         }
         public override void OnPacketReceive(IClientWrapper client, byte[] buffer)
@@ -95,7 +95,7 @@ namespace Albetros.Game
             }
             catch (Exception P)
             {
-                var failed = client as Player; if (failed != null) failed.TraceHandshake("receive_error"); Console.WriteLine("GAME_HANDSHAKE phase=receive_exception type=" + P.GetType().Name); Console.WriteLine(P.ToString());// throw new Exception(P.ToString()); 
+                var failed = client as Player; if (failed != null) failed.TraceHandshake("receive_error"); Console.WriteLine("GAME_HANDSHAKE phase=receive_exception type=" + Albetros.Game.Kernel.Failure(P));
             }
         }
         public override void OnError(IClientWrapper client, Exception e)

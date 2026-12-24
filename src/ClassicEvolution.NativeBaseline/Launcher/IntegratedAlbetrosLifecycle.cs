@@ -98,13 +98,19 @@ partial class Program
         Log("CLIENT_ADDRESS_ON");
     }
 
-    internal static bool StopServerPair()
+    internal static bool StopServerPair(bool force=false)
     {
         integratedPair=null;
-        bool saved=GameChild==null || GracefulStop(GameChild);
+        if(force && GameChild!=null && !GameChild.HasExited)
+        {
+            Log("OWNER_CONFIRMED_FORCE_STOP");
+            GameChild.Kill();
+            if(!GameChild.WaitForExit(5000)) return false;
+        }
+        bool saved=force || GameChild==null || GracefulStop(GameChild);
         if(GameChild!=null && !GameChild.HasExited) return false;
         // Preserve the existing owner's cleanup ordering. Only the owned
-        // Login process can be terminated; Game is never force-killed.
+        // Login process remains after Game exits.
         foreach(var child in Children.ToArray().Reverse())
         {
             if(!child.HasExited)
@@ -137,7 +143,7 @@ partial class Program
         }
         catch(Exception error)
         {
-            try { Log("STORED_CREDENTIAL_UNAVAILABLE "+error.GetType().Name); } catch { }
+            try { Log("STORED_CREDENTIAL_UNAVAILABLE "+Program.StopDiagnostic(error)); } catch { }
             return ReadIntegratedSettings(owner,out password,out realm,out challenge);
         }
     }

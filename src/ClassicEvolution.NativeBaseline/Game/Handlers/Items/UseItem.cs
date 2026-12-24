@@ -39,7 +39,7 @@ namespace Albetros.Game
             {
                 // A committed operation may only have failed to send its packets.
                 // Never infer another debit from a change in the live inventory.
-                Console.WriteLine("NATIVE_ITEM_EFFECT_FAIL item={0} type={1}", item.StaticID, error.GetType().Name);
+                Console.WriteLine("NATIVE_ITEM_EFFECT_FAIL item={0} type={1}", item.StaticID, Albetros.Game.Kernel.Failure(error));
                 if (!user.CanAcceptSessionInput()) user.Disconnect(false);
                 return false;
             }

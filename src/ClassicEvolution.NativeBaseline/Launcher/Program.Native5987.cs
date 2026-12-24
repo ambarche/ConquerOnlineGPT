@@ -93,11 +93,26 @@ partial class Program {
  }
  static Process GameChild;
  static int GameStopConfirmed, WorldReady; static string GameFailure;
+ internal static string StopDiagnostic(Exception error,[System.Runtime.CompilerServices.CallerMemberName] string method=""){
+  string reason="method="+method;
+  for(var e=error;e!=null;e=e.InnerException){
+   reason+=(e==error?" type=":" inner=")+e.GetType().Name;
+   var sql=e as MySql.Data.MySqlClient.MySqlException;
+   if(sql!=null)reason+=" mysql="+sql.Number;
+  }
+  return reason;
+ }
+ internal static volatile string StopFailure;
  static bool GracefulStop(Process game){
+  StopFailure=null;
   if(game==null)return true;
   if(!game.HasExited){
    game.StandardInput.WriteLine("/shutdown");game.StandardInput.Flush();
-   if(!game.WaitForExit(120000)){Log("GRACEFUL_STOP_TIMEOUT; game not force-killed. Retry stop.");return false;}
+   var wait=Stopwatch.StartNew();
+   while(!game.WaitForExit(100)){
+    if(StopFailure!=null)return false;
+    if(wait.ElapsedMilliseconds>=120000){StopFailure="Game did not respond within two minutes.";Log("GRACEFUL_STOP_TIMEOUT");return false;}
+   }
   }
   game.WaitForExit();
   if(game.ExitCode!=0||Volatile.Read(ref GameStopConfirmed)!=1){Log("GRACEFUL_STOP_UNCONFIRMED");return false;}
@@ -116,7 +131,7 @@ partial class Program {
   if(role=="Game"&&Realm!=null)info.EnvironmentVariables["ALBETROS_GAME_NATIVE5987"]="1";
   if(role=="Login"&&Realm!=null){info.EnvironmentVariables["ALBETROS_NATIVE5987_ENABLED"]="1";info.EnvironmentVariables["ALBETROS_NATIVE5987_REALM"]=Realm;info.EnvironmentVariables["ALBETROS_NATIVE5987_CHALLENGE_SIZE"]=ChallengeSize;}
   var p=new Process{StartInfo=info};
-  DataReceivedEventHandler h=(sender,e)=>{if(e.Data!=null){if(role=="Game"&&e.Data=="GRACEFUL_STOP_PASS")Interlocked.Exchange(ref GameStopConfirmed,1);if(role=="Game"&&e.Data=="CP03_GAME_STAGE WORLD_READY")Interlocked.Exchange(ref WorldReady,1);if(role=="Game"&&e.Data.StartsWith("CP03_GAME_EXCEPTION_",StringComparison.Ordinal))Interlocked.CompareExchange(ref GameFailure,e.Data,null);try{Log(role+": "+e.Data.Replace(conn,"[redacted]").Replace(password,"[redacted]"));}catch(IOException){}}};
+  DataReceivedEventHandler h=(sender,e)=>{if(e.Data!=null){if(role=="Game"&&e.Data.StartsWith("GRACEFUL_STOP_FAILED ",StringComparison.Ordinal))StopFailure=e.Data;if(role=="Game"&&e.Data=="GRACEFUL_STOP_PASS")Interlocked.Exchange(ref GameStopConfirmed,1);if(role=="Game"&&e.Data=="CP03_GAME_STAGE WORLD_READY")Interlocked.Exchange(ref WorldReady,1);if(role=="Game"&&e.Data.StartsWith("CP03_GAME_EXCEPTION_",StringComparison.Ordinal))Interlocked.CompareExchange(ref GameFailure,e.Data,null);try{Log(role+": "+e.Data.Replace(conn,"[redacted]").Replace(password,"[redacted]"));}catch(IOException){}}};
   p.OutputDataReceived+=h;p.ErrorDataReceived+=h;
   if(!p.Start())throw new InvalidOperationException("Failed to start "+role);
   Children.Add(p);if(role=="Game")GameChild=p;p.BeginOutputReadLine();p.BeginErrorReadLine();Log(role+" PID "+p.Id);return p;
@@ -186,12 +201,12 @@ partial class Program {
      if(!stop.WaitOne(500))continue;
      Log("LOCAL_STOP_RECEIVED");
      try{if(GracefulStop(game))return 0;if(game.HasExited)return 1;}
-     catch(Exception error){Log("GRACEFUL_STOP_REQUEST_FAIL "+error.GetType().Name);if(game.HasExited)return 1;}
+     catch(Exception error){Log("GRACEFUL_STOP_REQUEST_FAIL "+Program.StopDiagnostic(error));if(game.HasExited)return 1;}
      Console.WriteLine("Save not confirmed. Retry Stop-Native5987.cmd.");
     }
    }
   }catch(MySqlException e){Console.Error.WriteLine("MYSQL_FAIL number="+e.Number+" sqlstate="+(e.SqlState??"UNKNOWN"));return 1;}
-  catch(Exception e){Console.Error.WriteLine("STARTUP_FAIL "+e.GetType().Name+": "+(e is InvalidOperationException?e.Message:"See local diagnostic logs"));return 1;}
+  catch(Exception e){Console.Error.WriteLine("STARTUP_FAIL "+StopDiagnostic(e));return 1;}
   finally{foreach(var p in Children.AsEnumerable().Reverse()){try{if(!p.HasExited){if(Object.ReferenceEquals(p,GameChild)){Log("GAME_LEFT_RUNNING; no forced termination");}else{p.Kill();p.WaitForExit(5000);}}}catch(Exception){Console.Error.WriteLine("Child stop failed; inspect PID "+p.Id);}finally{p.Dispose();}}}
  }
 }

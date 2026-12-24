@@ -40,7 +40,7 @@ namespace Albetros.Login
             catch (Exception error)
             {
                 // Let AsyncServer close the accepted socket; never receive after failed seed setup.
-                Console.WriteLine("LOGIN_CONNECT_ERROR " + error.GetType().Name);
+                Console.WriteLine("LOGIN_CONNECT_ERROR " + Albetros.Game.Kernel.Failure(error));
                 return false;
             }
         }
@@ -59,7 +59,7 @@ namespace Albetros.Login
             }
             catch (Exception error)
             {
-                Console.WriteLine("LOGIN_RECEIVE_ERROR " + error.GetType().Name);
+                Console.WriteLine("LOGIN_RECEIVE_ERROR " + Albetros.Game.Kernel.Failure(error));
                 user.Disconnect();
             }
         }

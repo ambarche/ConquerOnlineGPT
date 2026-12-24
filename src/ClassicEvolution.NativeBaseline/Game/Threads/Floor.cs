@@ -92,7 +92,7 @@ namespace Albetros.Game.Threads
                                     map.Remove(ground, true);
                         });
                     }
-                    catch (Exception error) { Console.WriteLine("GROUND_FLOOR_FAIL " + error.GetType().Name); }
+                    catch (Exception error) { Console.WriteLine("GROUND_FLOOR_FAIL " + Albetros.Game.Kernel.Failure(error)); }
                     finally { Kernel.ExitCombatActivity(); }
                 }
                 Thread.Sleep(800);

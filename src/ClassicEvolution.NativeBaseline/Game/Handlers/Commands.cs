@@ -262,7 +262,7 @@ namespace Albetros.Game
             catch (Exception ex)
             {
                 committed=false;
-                Console.WriteLine("NATIVE_GM_MUTATION_FAIL {0}",ex.GetType().Name);
+                Console.WriteLine("NATIVE_GM_MUTATION_FAIL {0}",Albetros.Game.Kernel.WriteFailure(ex));
                 user.SendSystemMsg("GM mutation not confirmed.");
             }
             return committed;

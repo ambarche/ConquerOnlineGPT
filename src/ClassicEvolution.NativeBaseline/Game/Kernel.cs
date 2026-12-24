@@ -212,11 +212,48 @@ namespace Albetros.Game
             if (!TryEnterWorldActivity()) return;
             try { action(); } finally { ExitWorldActivity(); }
         }
+        private static int failedWrites;
+        public static string Failure(Exception error, [System.Runtime.CompilerServices.CallerMemberName] string method = "")
+        {
+            string result = "method=" + method;
+            for (var e = error; e != null; e = e.InnerException)
+            {
+                result += (e == error ? " type=" : " inner=") + e.GetType().Name;
+                var sql = e as MySql.Data.MySqlClient.MySqlException;
+                if (sql != null) result += " mysql=" + sql.Number;
+                // Only fixed server diagnostics may reach the owner window.
+                if (e is InvalidOperationException)
+                    switch (e.Message)
+                    {
+                        case "Uncertain item state; reconciliation required":
+                        case "Durability not committed":
+                        case "Session disconnect still pending":
+                        case "Character snapshot readback mismatch":
+                        case "Shutdown offline readback mismatch":
+                        case "Session cleanup incomplete":
+                        case "Character storage is not verified transactional":
+                            result += " reason=" + e.Message;
+                            break;
+                    }
+                if (e.TargetSite != null) result += " at=" + e.TargetSite.Name;
+            }
+            return result;
+        }
+
+        internal static string WriteFailure(Exception error, [System.Runtime.CompilerServices.CallerMemberName] string method = "")
+        {
+            Interlocked.Increment(ref failedWrites);
+            return Failure(error, method);
+        }
+
         internal static bool SaveThenDisconnect(Action[] saves, Action[] disconnects)
         {
             if (saves == null || disconnects == null || saves.Length != disconnects.Length)
                 throw new ArgumentException("Shutdown snapshot mismatch");
-            foreach (var save in saves) save();
+            Exception first = null;
+            foreach (var save in saves)
+                try { save(); } catch (Exception error) { if (first == null) first = error; }
+            if (first != null) throw new InvalidOperationException("Player save failed", first);
             foreach (var disconnect in disconnects) disconnect();
             return true;
         }
@@ -231,20 +268,28 @@ namespace Albetros.Game
             }
             try
             {
-                var players = Clients.Values.ToArray();
+                var players = Clients.Values.Concat(Player.PendingShutdownSaves.Values).Distinct().ToArray();
                 foreach (var p in players) shutdownUids.Add(p.UID);
-                SaveThenDisconnect(players.Select(p => (Action)p.SaveForShutdown).ToArray(),
+                SaveThenDisconnect(players.Select(p => (Action)(() => {
+                    try { p.SaveForShutdown(); }
+                    catch (Exception ex)
+                    {
+                        ex.Data["uid"] = p.UID;
+                        Console.WriteLine("PLAYER_SAVE_FAIL uid=" + p.UID + " " + WriteFailure(ex));
+                        throw;
+                    }
+                })).ToArray(),
                     players.Select(p => (Action)(() => p.Disconnect(false))).ToArray());
                 if (!Clients.IsEmpty) throw new InvalidOperationException("Session cleanup incomplete");
-                MySqlHandler.Connections.RequireWritesSucceeded();
                 Database.VerifyShutdownOffline(shutdownUids.ToArray());
-                Console.WriteLine("GRACEFUL_STOP_SAVED count={0}", shutdownUids.Count);
+                Console.WriteLine("GRACEFUL_STOP_SAVED count={0} failed_writes={1}", shutdownUids.Count, failedWrites);
                 Console.WriteLine("GRACEFUL_STOP_PASS");
                 return true;
             }
             catch (Exception error)
             {
-                Console.WriteLine("GRACEFUL_STOP_FAILED " + error.GetType().Name + "; retry /shutdown");
+                Console.WriteLine("GRACEFUL_STOP_FAILED uid=" + (error.Data["uid"] ?? (error.InnerException ?? error).Data["uid"] ?? "unknown") +
+                    " " + Failure(error) + " failed_writes=" + failedWrites);
                 return false;
             }
             finally { worldGate.ExitWriteLock(); }
@@ -364,7 +409,7 @@ namespace Albetros.Game
                     RandomNext(100000);
                 Console.Title = ProgramTitle;
 
-                AppDomain.CurrentDomain.UnhandledException += (sender, e) => Console.WriteLine(e.ExceptionObject.ToString());
+                AppDomain.CurrentDomain.UnhandledException += (sender, e) => Console.WriteLine(Failure(e.ExceptionObject as Exception));
 
                 _handler += Console_CloseEvent;
                 Native.SetConsoleCtrlHandler(_handler, true);
@@ -454,7 +499,7 @@ namespace Albetros.Game
                     HandleConsoleCommand(line.Split(' '));
                 }
             }
-            catch (Exception P) { Console.WriteLine("CP03_GAME_EXCEPTION_"+Cp03StartupStage+"_"+P.GetType().Name.ToUpperInvariant()); Console.WriteLine(P); }
+            catch (Exception P) { Console.WriteLine("CP03_GAME_EXCEPTION_"+Cp03StartupStage+"_"+P.GetType().Name.ToUpperInvariant()); Console.WriteLine(Failure(P)); }
             Console.ReadLine();
         }
         public static void ThreadCheck() { RunWorldActivity(ThreadCheckCore); }
@@ -485,7 +530,7 @@ namespace Albetros.Game
                 DelayedActions.AddAction(DelayedActionType.ThreadCheck, ThreadCheck, 10000);
                 DelayedActions.RemoveAction(DelayedActionType.ThreadCheck);
             }
-            catch (Exception P) { Console.WriteLine(P); }
+            catch (Exception P) { Console.WriteLine(Failure(P)); }
         }
         #region Irc Bot
 

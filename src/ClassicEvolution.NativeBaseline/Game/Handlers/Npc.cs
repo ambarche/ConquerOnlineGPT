@@ -65,7 +65,7 @@ namespace Albetros.Game
                 foreach (var other in team.Members.ToArray().Concat(new[] { team.Leader }).Distinct())
                     if (other != null && other != killer && other.Alive && object.ReferenceEquals(other.Map, monster.Map) && Calculations.Movement.Distance(other, monster) <= 36) Count(other, monster);
             }
-            catch (Exception error) { Console.WriteLine("NATIVE_DEMON_COUNT_FAIL " + error.GetType().Name); }
+            catch (Exception error) { Console.WriteLine("NATIVE_DEMON_COUNT_FAIL " + Albetros.Game.Kernel.Failure(error)); }
         }
         private static void Count(Player user, Monster monster)
         {

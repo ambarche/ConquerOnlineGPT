@@ -190,7 +190,7 @@ namespace Albetros.Game.Capture_The_Flag
                 }
                 catch (Exception error)
                 {
-                    Console.WriteLine("CTF_RETURN_FAIL " + error.GetType().Name);
+                    Console.WriteLine("CTF_RETURN_FAIL " + Albetros.Game.Kernel.Failure(error));
                 }
                 finally { ReleaseMember(team, role); }
             }

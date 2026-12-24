@@ -149,7 +149,7 @@ namespace Albetros.Game
                 clans = all; byPlayer = players; Ready = true;
                 Console.WriteLine("CLANS=" + all.Count + " MEMBERS=" + players.Count);
             }
-            catch (Exception error) { Console.WriteLine("CLANS_LOAD_FAIL " + error.GetType().Name); }
+            catch (Exception error) { Console.WriteLine("CLANS_LOAD_FAIL " + Albetros.Game.Kernel.Failure(error)); }
         }
 
         // Rows of the clans without a payment.
@@ -173,7 +173,7 @@ namespace Albetros.Game
             }
             catch (Exception error)
             {
-                Console.WriteLine("CLANS_WRITE_FAIL " + error.GetType().Name);
+                Console.WriteLine("CLANS_WRITE_FAIL " + Albetros.Game.Kernel.WriteFailure(error));
                 if (committing) Load(); // nobody knows whether it went through, so the tables are read again
                 return false;
             }
