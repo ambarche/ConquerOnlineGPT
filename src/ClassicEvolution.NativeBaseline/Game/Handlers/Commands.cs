@@ -118,14 +118,14 @@ namespace Albetros.Game
         // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
         internal static readonly string[][] NativeGmCommands = {
             new[]{"/vip", "0-6"},
-            new[]{"/help", "[command]"}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
+            new[]{"/duel", ""}, new[]{"/help", "[command]"}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
             new[]{"/set", "Money 0-999999999 or /set CP 0-2147483647 or /set Virtue 0-999999"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 135, 145"},
             new[]{"/str", "0-275"}, new[]{"/agi", "0-275"}, new[]{"/vit", "0-275"}, new[]{"/spi", "0-275"}, new[]{"/stat", "0-275"},
             new[]{"/skill", "SkillID level"}, new[]{"/prof", "WeaponType 0-20 or /prof all 20"}, new[]{"/heal", ""}, new[]{"/revive", ""}, new[]{"/xp", ""},
             new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""}, new[]{"/items", "ItemID 1-40"} };
 
         internal static readonly string[] NativeHelp = {
-            "Places:  /map X Y MapID  and  /locate.   Life:  /heal  and  /revive.   ",
+            "Balance: /duel.   Places:  /map X Y MapID  and  /locate.   Life:  /heal  and  /revive.   ",
             "Character:  /vip 0-6,  /level 1-140,  /job number,  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
             "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /items ItemID count,  /set Money amount,  /set CP amount,  ",
             "/set Virtue points,  /clearinventory (deletes everything in the bag).   /permission shows your rank.   ",
@@ -133,6 +133,7 @@ namespace Albetros.Game
 
         // What /help <command> shows: what it does and one that can be typed as it stands.
         internal static readonly Dictionary<string, string> NativeHelpFor = new Dictionary<string, string> {
+            {"duel", "/duel starts measuring your fight with the first player you hit or who hits you. Use /duel again for both scores."},
             {"help", "/help shows all commands.  /help and a command shows more about it, with an example."},
             {"map", "/map X Y MapID takes you to a place.  Example: /map 300 278 1002 is Twin City.  /locate shows where you are now."},
             {"locate", "/locate shows the place where you stand, written as /map would need it."},
@@ -233,6 +234,9 @@ namespace Albetros.Game
         {
             switch (command)
             {
+                case "/duel":
+                    foreach (string line in PlayJournal.Toggle(user.UID)) user.SendSystemMsg(line);
+                    return true;
                 case "/map": return Command_ChangeMap(user, data);
                 case "/help":
                     // In a window that stays open: twenty lines in the corner of the screen are gone before anybody reads them.
@@ -415,6 +419,106 @@ namespace Albetros.Game
         internal static class PlayJournal
         {
             private const int MaxLines = 6000;
+            private static int pvpLines;
+            private static readonly Dictionary<uint, Duel> duels = new Dictionary<uint, Duel>();
+
+            internal sealed class Score
+            {
+                int landed, misses;
+                ulong total;
+                uint high;
+
+                internal void Add(uint damage, bool miss)
+                {
+                    if (miss) { misses++; return; }
+                    landed++;
+                    total += damage;
+                    high = Math.Max(high, damage);
+                }
+
+                internal string Summary(uint uid, double seconds)
+                {
+                    return String.Format(CultureInfo.InvariantCulture,
+                        "UID {0} hits={1} misses={2} avg={3:F1} high={4} DPS={5:F1}",
+                        uid, landed, misses, landed == 0 ? 0 : (double)total / landed, high,
+                        seconds > 0 ? total / seconds : 0);
+                }
+            }
+
+            private sealed class Duel
+            {
+                internal readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
+                internal readonly Score Mine = new Score(), Theirs = new Score();
+                internal uint? Opponent;
+            }
+
+            internal static string[] Toggle(uint uid)
+            {
+                lock (duels)
+                {
+                    Duel duel;
+                    if (!duels.TryGetValue(uid, out duel))
+                    {
+                        duels.Add(uid, new Duel());
+                        Marker("start uid=" + uid);
+                        return new[] { "Duel started. Use /duel again to finish." };
+                    }
+                    duels.Remove(uid);
+                    double seconds = duel.Clock.Elapsed.TotalSeconds;
+                    string[] result = duel.Opponent.HasValue
+                        ? new[] { duel.Mine.Summary(uid, seconds), duel.Theirs.Summary(duel.Opponent.Value, seconds) }
+                        : new[] { "Duel ended without player attacks." };
+                    Marker("end uid=" + uid + " " + String.Join(" ", result));
+                    return result;
+                }
+            }
+
+            private static void Marker(string text)
+            {
+                try { Console.WriteLine("PLAY duel " + text); }
+                catch (System.IO.IOException) { }
+            }
+
+            private static void Count(uint uid, uint other, bool outgoing, uint damage, bool miss)
+            {
+                Duel duel;
+                if (!duels.TryGetValue(uid, out duel)) return;
+                if (!duel.Opponent.HasValue) duel.Opponent = other;
+                if (duel.Opponent == other) (outgoing ? duel.Mine : duel.Theirs).Add(damage, miss);
+            }
+
+            private static string Side(Entity entity)
+            {
+                Player player = entity as Player;
+                return entity.UID + " level=" + entity.Level + (player != null
+                    ? " class=" + player.Profession + " bp=" + player.BattlePower
+                    : " class=monster-" + ((Monster)entity).BaseMonster.Id + " bp=" + ((Monster)entity).BaseMonster.BattleLev);
+            }
+
+            internal static void Hit(Entity source, Entity target, uint damage, uint before,
+                string attack, bool critical, bool counter, bool miss)
+            {
+                Player player = source as Player ?? target as Player;
+                if (player == null || source == target || !(source is Player || source is Monster) ||
+                    !(target is Player || target is Monster)) return;
+                uint after = target.Health;
+                bool pvp = source is Player && target is Player;
+                if (pvp)
+                {
+                    lock (duels)
+                    {
+                        Count(source.UID, target.UID, true, damage, miss);
+                        Count(target.UID, source.UID, false, damage, miss);
+                    }
+                    if (System.Threading.Interlocked.Increment(ref pvpLines) > 20000) return;
+                }
+                string text = "from=" + Side(source) + " to=" + Side(target) + " attack=" + attack +
+                    " damage=" + damage + " before=" + before + " after=" + after + " miss=" + miss +
+                    " critical=" + critical + " counter=" + counter + " block=False reflected=False";
+                if (!pvp) Write(player, "hit", text);
+                else try { Console.WriteLine("PLAY hit " + text); }
+                catch (System.IO.IOException) { }
+            }
             private static int lines, hits; // a long fight must not use up the room for everything else
             private static readonly HashSet<int> unknown = new HashSet<int>();
 

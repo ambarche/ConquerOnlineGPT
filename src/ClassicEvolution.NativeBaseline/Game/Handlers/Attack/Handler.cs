@@ -1598,7 +1598,7 @@ namespace Albetros.Game
                                     if (ValidTarget(t.Who, user))
                                     {
                                         int retrib = Calculations.Damage.MeleeDamage(t.Who, user) / 2;
-                                        DealDamage(packet, t.Who, user, (uint)retrib);
+                                        ApplyHit(packet, t.Who, user, (uint)retrib, "6003/" + newSpell.Level, false, true);
                                         t.Who.SendToScreen(new Packet.InteractPacket
                                         {
                                             Action = InteractAction.CounterKill,
@@ -1628,7 +1628,9 @@ namespace Albetros.Game
                         }
                         ToSend.AddTarget(t.Who.UID, (uint)t.Dmg, true, t.ActivationType, t.ActivationValue);
                         if(t.Hit)
-                            DealDamage(packet, user, t.Who, (uint)t.Dmg);
+                            ApplyHit(packet, user, t.Who, (uint)t.Dmg, spell.ID + "/" + spell.Level, t.ActivationType == 4, false);
+                        else
+                            global::Albetros.Game.Handler.PlayJournal.Hit(user, t.Who, 0, t.Who.Health, spell.ID + "/" + spell.Level, false, false, true);
                     }
                 user.SendToScreen(ToSend, true);
                 if (user is Player)
@@ -1720,12 +1722,14 @@ namespace Albetros.Game
 
                 uint dmg = (uint)Calculations.Damage.ArcherDamage(null, user, targ);
 
-                if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                bool rolledCritical = Calculations.Damage.PercentSuccess(user.CriticalChance);
+                if (rolledCritical)
                 {
                     dmg = (uint)(dmg * 1.5);
                     packet.ActivationType = 4;
                 } 
-                if (!AccuracyCheck(user, targ))//miss!                
+                bool missed = !AccuracyCheck(user, targ);
+                if (missed)
                 {
                     packet.Action = InteractAction.Shoot;
                     dmg = 0;
@@ -1774,7 +1778,7 @@ namespace Albetros.Game
                             if (ValidTarget(targ, user))
                             {
                                 int retrib = Calculations.Damage.MeleeDamage(targ, user) / 2;
-                                DealDamage(packet, targ, user, (uint)retrib);
+                                ApplyHit(packet, targ, user, (uint)retrib, "6003/" + spell.Level, false, true);
                                 targ.SendToScreen(new Packet.InteractPacket
                                 {
                                     Action = InteractAction.CounterKill,
@@ -1794,7 +1798,8 @@ namespace Albetros.Game
                 }
                 catch { }
                 if(dmg > 0)
-                    DealDamage(packet, user, targ, dmg);
+                    ApplyHit(packet, user, targ, dmg, "shoot", rolledCritical, false);
+                else global::Albetros.Game.Handler.PlayJournal.Hit(user, targ, 0, targ.Health, "shoot", false, false, missed);
                 //check arrows, reduce them?
 
             }
@@ -1937,14 +1942,16 @@ namespace Albetros.Game
                 CombatDiagnostic.Mark("VALIDATE", targ is Monster ? "monster_melee_reached_formula" : "nonmonster_out_of_scope");
                 dmg = (uint)Calculations.Damage.MeleeDamage(user, targ);
                 CombatDiagnostic.Mark("CALC", "formula_damage", dmg);
-                if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                bool rolledCritical = Calculations.Damage.PercentSuccess(user.CriticalChance);
+                if (rolledCritical)
                 {
                     dmg = Common.MulDiv(dmg, 150, 100);
                     packet.ActivationType = 4;
                 }
                 CombatDiagnostic.Mark("CALC", "after_critical", dmg);
 
-                if (!AccuracyCheck(user, targ))              
+                bool missed = !AccuracyCheck(user, targ);
+                if (missed)
                 {
                     CombatDiagnostic.Mark("VALIDATE", "accuracy_miss");
                     packet.Action = InteractAction.Attack;
@@ -2005,7 +2012,7 @@ namespace Albetros.Game
                             if (ValidTarget(targ, user))
                             {
                                 int retrib = Calculations.Damage.MeleeDamage(targ, user)/2 ;
-                                DealDamage(packet, targ, user, (uint)retrib);
+                                ApplyHit(packet, targ, user, (uint)retrib, "6003/" + spell.Level, false, true);
                                 targ.SendToScreen(new Packet.InteractPacket
                                 {
                                     Action = InteractAction.CounterKill,
@@ -2028,8 +2035,12 @@ namespace Albetros.Game
                 #endregion
 
                 if (dmg > 0)
-                    DealDamage(packet, user, targ, dmg);
-                else CombatDiagnostic.Mark("APPLY", "zero_damage_no_apply");
+                    ApplyHit(packet, user, targ, dmg, "melee", rolledCritical, false);
+                else
+                {
+                    global::Albetros.Game.Handler.PlayJournal.Hit(user, targ, 0, targ.Health, "melee", false, false, missed);
+                    CombatDiagnostic.Mark("APPLY", "zero_damage_no_apply");
+                }
                 return;
             }
             catch (Exception P) { CombatDiagnostic.Fault("APPLY", P); Console.WriteLine(P); }
@@ -2038,17 +2049,23 @@ namespace Albetros.Game
         #region Execute Damage
         public static void DealDamage(Packet.InteractPacket packet, Entity attacker, Entity attacked, uint damage)
         {
+            ApplyHit(packet, attacker, attacked, damage, "normal", false, false);
+        }
+
+        private static void ApplyHit(Packet.InteractPacket packet, Entity attacker, Entity attacked, uint damage,
+            string attack, bool critical, bool counter)
+        {
             try
             {
                 CombatDiagnostic.Health(attacker, attacked, "entry_hp", damage);
                 if (!attacked.Alive)
                     { CombatDiagnostic.Mark("APPLY", "target_no_longer_alive"); return; }
+                uint before = attacked.Health;
                 if (attacked.Health > damage)
                 {
                     attacked.Health -= damage; // the original cut it to 16 bits, so a hit above 65535 did almost nothing
                     CombatDiagnostic.Health(attacker, attacked, "nonlethal_hp_after", damage);
-                    global::Albetros.Game.Handler.PlayJournal.Write(attacker as Player ?? attacked as Player, "hit",
-                        (attacker is Player ? "given" : "taken") + " damage=" + damage + " left=" + attacked.Health);
+                    global::Albetros.Game.Handler.PlayJournal.Hit(attacker, attacked, damage, before, attack, critical, counter, false);
                     if (attacker is Player)
                     {
                         Player role = attacker as Player;
@@ -2099,6 +2116,7 @@ namespace Albetros.Game
                                               (qualifier.Player2 == attacker && qualifier.Player1 == attacked)))
                     {
                         qualifier.Destroy((Player)attacker);
+                        global::Albetros.Game.Handler.PlayJournal.Hit(attacker, attacked, damage, before, attack, critical, counter, false);
                         return;
                     }
                     if (attacked is Monster && IsGuard(attacked as Monster))
@@ -2347,6 +2365,7 @@ namespace Albetros.Game
                         }
                     }
                     attacked.Health = 0;
+                    global::Albetros.Game.Handler.PlayJournal.Hit(attacker, attacked, damage, before, attack, critical, counter, false);
                     CombatDiagnostic.Health(attacker, attacked, "lethal_hp_after", damage);
                     var hunter = attacker as Player;
                     ulong expBefore = hunter == null ? 0 : hunter.Experience; int levelBefore = hunter == null ? 0 : hunter.Level;
