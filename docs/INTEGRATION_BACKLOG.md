@@ -1,4 +1,5 @@
 # Classic Evolution integration backlog (Albetros / Native5987)
+K4 [UNVERIFIED] Check 9876 kneeling, Lucky Time, movement cancel and relogin. NewGeneration [98760] specifies luck, separate from training.
 K3 [UNVERIFIED] Verify Ninja 6000, Fire and Warrior ranks at both rebirths and Ninja-Warrior-Trojan relogin. Class membership UNVERIFIED for 1085, 11970/80/90 and 12070/90/12110.
 K2 [UNVERIFIED] Guild leader row and paid retry checks added. Confirm NPC 10003 and relogin on test schema.
 K1 [UNVERIFIED] Stop, restart and close share save verification and owner confirmation. Relay pending.

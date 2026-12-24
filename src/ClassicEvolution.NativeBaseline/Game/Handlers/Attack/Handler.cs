@@ -284,6 +284,14 @@ namespace Albetros.Game
                         if (packet.MagicType == 1045 || packet.MagicType == 1046 || packet.MagicType == 11005 || packet.MagicType == 11000)
                             { CombatDiagnostic.Mark("VALIDATE", "skill_tournament_restriction"); return; }
                 }
+                if (user is Player && user.ContainsFlag1(Effect1.LuckyTime) &&
+                    (packet.Action != InteractAction.MagicAttack || packet.MagicType != (ushort)LeftToAdd.Bless))
+                {
+                    var channeler = (Player)user;
+                    channeler.RemoveFlag1(Effect1.LuckyTime);
+                    channeler.Action = ConquerAction.None;
+                    channeler.SendToScreen(new Packet.DataPacket { Id = user.UID, Action = DataAction.ChangeAction, Data1Low = (ushort)channeler.Action }, true);
+                }
                 switch (packet.Action)
                 {
                     case InteractAction.Attack:
@@ -404,6 +412,15 @@ namespace Albetros.Game
                 //Makes it far easier to handle things such as exp right at the end. Saves us some legwork of re-writing code.
                 ThreadSafeList<Targ> SpellTargets = new ThreadSafeList<Targ>();
 
+                // NewGeneration MagicEffect [98760] targets the caster even in Market.
+                if (packet.MagicType == (ushort)LeftToAdd.Bless)
+                {
+                    var caster = user as Player;
+                    if (caster == null || !caster.Alive || caster.Reborn < 2 || !caster.Skills.ContainsKey(packet.MagicType)) return;
+                    packet.TargetId = 0;
+                    packet.PositionX = user.X;
+                    packet.PositionY = user.Y;
+                }
                 Entity Target = user;
                 if (packet.TargetId != 0)
                     //Target = user.Map.Search(packet.TargetId) as Entity;
@@ -464,6 +481,16 @@ namespace Albetros.Game
                 }
                 switch (spellID)
                 {
+                    case (ushort)LeftToAdd.Bless:
+                        var praying = (Player)user;
+                        praying.AttackPacket = null;
+                        if (praying.ContainsFlag1(Effect1.LuckyTime) ||
+                            !Calculations.Damage.CanUseSkill(spell, user) || !Calculations.Damage.TakeCost(spell, user)) return;
+                        ToSend.AddTarget(user.UID, 1);
+                        user.SendToScreen(ToSend, true);
+                        praying.NextAttack = DateTime.Now.AddMilliseconds(nextSpellDelay);
+                        praying.BeginBless();
+                        return;
                     #region Single Magic
                     case 10310:
                     case 1000:

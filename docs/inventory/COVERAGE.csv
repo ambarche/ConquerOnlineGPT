@@ -14566,3 +14566,4 @@ Server source file inventory (logic ownership candidates),Events,Albetros/Albetr
 combat,P6 Archer knives,Albetros ProcessMeleeAttack + Canyon CharacterBattle.GetAttackRange + client column 32,5,Relay pending,UNVERIFIED
 combat,P7 knife lessons,NPC 400 Albetros AddSkill + Canyon cq_action 97025010-97025134 + 5987 magictype weapon 613,5,Learning only pending Relay,UNVERIFIED
 events,E2 TDM prize,Build-Original TDM/Handler.cs L193 GainExpBall(300 true) + SaveNativeSnapshot,14,pending,UNVERIFIED
+skills,K4 Bless 9876,Build-Original SpellDatabase + Effects + NewGeneration MagicEffect [98760] + Canyon StatusSet 25 and Character.ChangeLuckyTimerAsync,4,pending,UNVERIFIED

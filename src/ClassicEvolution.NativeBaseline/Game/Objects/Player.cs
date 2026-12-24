@@ -4878,6 +4878,7 @@ namespace Albetros.Game
             RemoveFlag1(Effect1.Superman);
             RemoveFlag1(Effect1.FatalStrike);
             RemoveFlag1(Effect1.BlueName);
+            RemoveFlag1(Effect1.LuckyTime);
             RemoveFlag1(Effect1.Vortex);
             RemoveFlag2(Effect2.AzureShield);
             RemoveFlag2(Effect2.CaryingFlag);
@@ -5788,6 +5789,48 @@ namespace Albetros.Game
             get { return _direction; }
             set { _direction = value; }
         }
+        private DateTime blessTick;
+        private ushort blessX, blessY;
+        private uint blessMap;
+
+        internal void BeginBless()
+        {
+            blessX = X;
+            blessY = Y;
+            blessMap = MapID;
+            blessTick = DateTime.Now;
+            Action = ConquerAction.Kneel;
+            AddFlag1(Effect1.LuckyTime);
+            SendToScreen(new DataPacket { Id = UID, Action = DataAction.ChangeAction, Data1Low = (ushort)Action }, true);
+        }
+
+        // Canyon StatusSet 25 -> LUCKY_DIFFUSE. The countdown pauses during prayer.
+        internal static DateTime BlessExpiry(DateTime now, DateTime until, int seconds)
+        {
+            var cap = now.AddHours(2);
+            if (until >= cap) return until;
+            var next = (until > now ? until : now).AddSeconds(3.0 * seconds);
+            return next > cap ? cap : next;
+        }
+
+        internal void TickBless()
+        {
+            if (!ContainsFlag1(Effect1.LuckyTime)) return;
+            if (!Alive || Action != ConquerAction.Kneel || X != blessX || Y != blessY || MapID != blessMap)
+            {
+                RemoveFlag1(Effect1.LuckyTime);
+                if (Action == ConquerAction.Kneel) Action = ConquerAction.None;
+                return;
+            }
+            var now = DateTime.Now;
+            int seconds = (int)(now - blessTick).TotalSeconds;
+            if (seconds < 1) return;
+            var remaining = LuckyTimeEnds > blessTick ? LuckyTimeEnds - blessTick : TimeSpan.Zero;
+            blessTick = blessTick.AddSeconds(seconds);
+            LuckyTimeEnds = BlessExpiry(blessTick, blessTick + remaining, seconds);
+            Send(UpdatePacket.Create(UID, UpdateType.LuckyTimeTimer, Database.MsFromNow(LuckyTimeEnds)));
+        }
+
         public ConquerAction Action
         {
             get { return _action; }

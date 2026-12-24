@@ -1520,6 +1520,10 @@ foreach ($k3Again in @($false,$true)) {
     Check "Fire keeps Lightning, Volcano and SpeedLightning ranks (second=$k3Again)" ($null -ne $k3Fire -and !(Ids $k3Fire Removed) -and !(Ids $k3Fire Reset))
     Check "Warrior keeps Roar and ShieldBlock ranks (second=$k3Again)" ($null -ne $k3Warrior -and !(Ids $k3Warrior Removed) -and !(Ids $k3Warrior Reset))
 }
+$expiryK4 = $game.GetType('Albetros.Game.Player', $true).GetMethod('BlessExpiry', $all)
+$nowK4 = [datetime]'2026-12-24T12:00:00'
+Check 'K4 Bless grants three seconds per second from expired time' ($expiryK4.Invoke($null,[object[]]@($nowK4,$nowK4.AddSeconds(-10),[int]2)) -eq $nowK4.AddSeconds(6))
+Check 'K4 Bless adds to remaining Lucky Time up to two hours' ($expiryK4.Invoke($null,[object[]]@($nowK4,$nowK4.AddSeconds(7199),[int]1)) -eq $nowK4.AddHours(2))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
@@ -1651,5 +1655,9 @@ $paidE2 = [System.Collections.Generic.HashSet[uint32]]::new()
 foreach ($caseE2 in @(@(7,300),@(7,0),@(8,300))) {
     Check "E2 winner $($caseE2[0]) gets $($caseE2[1])" ($awardE2.Invoke($null,[object[]]@($paidE2,[uint32]$caseE2[0])) -eq $caseE2[1])
 }
+$expiryK4 = $game.GetType('Albetros.Game.Player', $true).GetMethod('BlessExpiry', $all)
+$nowK4 = [datetime]'2026-12-24T12:00:00'
+Check 'K4 Bless grants three seconds per second from expired time' ($expiryK4.Invoke($null,[object[]]@($nowK4,$nowK4.AddSeconds(-10),[int]2)) -eq $nowK4.AddSeconds(6))
+Check 'K4 Bless adds to remaining Lucky Time up to two hours' ($expiryK4.Invoke($null,[object[]]@($nowK4,$nowK4.AddSeconds(7199),[int]1)) -eq $nowK4.AddHours(2))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

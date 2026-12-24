@@ -3074,7 +3074,9 @@ namespace Albetros.Game
                         {
                             command.Transaction = transaction;
                             command.CommandTimeout = 5;
-                            command.CommandText = "UPDATE Characters SET X=@x,Y=@y,Map=@map,Profession1=@profession,Level=@level,Health=@health,Mana=@mana,Strength=@strength,StatPoints=@points,Agility=@agility,Spirit=@spirit,Vitality=@vitality,Mesh=@mesh,Avatar=@avatar,Hair=@hair,Name=@name,Money=@money,Experience=@exp,Cp=@cp,Title=@title WHERE UID=@uid" + (player.UsesNative5987Game ? " AND Money=@money AND Cp=@cp" : "");
+                            command.CommandText = "UPDATE Characters SET X=@x,Y=@y,Map=@map,Profession1=@profession,Level=@level,Health=@health,Mana=@mana,Strength=@strength,StatPoints=@points,Agility=@agility,Spirit=@spirit,Vitality=@vitality,Mesh=@mesh,Avatar=@avatar,Hair=@hair,Name=@name,Money=@money,Experience=@exp,Cp=@cp,Title=@title,LuckyTimeExpires=COALESCE(@lucky,LuckyTimeExpires) WHERE UID=@uid" + (player.UsesNative5987Game ? " AND Money=@money AND Cp=@cp" : "");
+                            var lucky = player.LuckyTimeEnds;
+                            command.Parameters.AddWithValue("@lucky", lucky > DateTime.Now ? (object)lucky.ToString() : DBNull.Value);
                             command.Parameters.AddWithValue("@x", x);
                             command.Parameters.AddWithValue("@y", y);
                             command.Parameters.AddWithValue("@map", map);
@@ -3100,6 +3102,7 @@ namespace Albetros.Game
                             // Reuse exactly the parameters bound before UPDATE. A no-op
                             // update is valid; a missing row or any mismatched field is not.
                             command.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@uid AND X=@x AND Y=@y AND Map=@map AND Profession1=@profession AND Level=@level AND Health=@health AND Mana=@mana AND Strength=@strength AND StatPoints=@points AND Agility=@agility AND Spirit=@spirit AND Vitality=@vitality AND Mesh=@mesh AND Avatar=@avatar AND Hair=@hair AND BINARY CONVERT(Name USING utf8mb4)=BINARY CONVERT(@name USING utf8mb4) AND Money=@money AND Experience=@exp AND Cp=@cp AND Title=@title";
+                            command.CommandText += " AND (@lucky IS NULL OR LuckyTimeExpires=@lucky)";
                             if (!SnapshotReadbackMatches(command.ExecuteScalar()))
                                 throw new InvalidOperationException("Character snapshot readback mismatch");
                         }
