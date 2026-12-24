@@ -353,6 +353,8 @@ partial class Program
         Func<bool,string,string,bool> note,Action<string,bool> write)
     {
         string saved=null,items=null;
+        uint purchase=0;
+        int boughtAt=-1;
         BotTalk bot=null;
         int session=0;
         try
@@ -395,8 +397,27 @@ partial class Program
                     step.Action=="withdraw purchased item" || step.Action=="drop purchased item" ||
                     step.Action=="pick up dropped item"))
                 {
-                    answer=bot.Ask(step.Action,clock,stop);
-                    if(answer=="item-added-and-price-paid" || answer=="item-moved-to-warehouse" ||
+                    if(step.Action=="buy one shop item" && purchase!=0 && boughtAt==index)
+                    {
+                        // Only a retry of this already verified step can reuse its purchase.
+                        answer=bot.Ask("resume purchase "+purchase,clock,stop);
+                        if(answer=="purchase-resumed")
+                        {
+                            if(!note(timer.ElapsedMilliseconds<=step.Timeout,label+" resume "+purchase,answer)) return;
+                            continue;
+                        }
+                    }
+                    else if(step.Action=="buy one shop item" && purchase!=0)
+                        answer="REFUSED previous purchase still pending "+purchase;
+                    else answer=bot.Ask(step.Action,clock,stop);
+                    var bought=Regex.Match(answer,@"^item-added-and-price-paid ([1-9][0-9]*)$");
+                    if(step.Action=="buy one shop item" && bought.Success &&
+                        uint.TryParse(bought.Groups[1].Value,out purchase))
+                    {
+                        boughtAt=index;
+                        observed="item-added-and-price-paid";
+                    }
+                    else if(answer=="item-moved-to-warehouse" ||
                         answer=="item-moved-to-ground" || answer=="item-returned-to-bag") observed=answer;
                 }
                 else if(bot!=null && step.Action=="/map 1036")
@@ -407,7 +428,18 @@ partial class Program
                 }
                 else if(bot!=null && (step.Action=="snapshot and logout" || step.Action=="logout"))
                 {
-                    string state=bot.Ask("state",clock,stop);
+                    // Preserve the purchase across the snapshot and the full reconnect comparison.
+                    if(step.Action=="logout" && purchase!=0)
+                    {
+                        answer=bot.Ask("sell purchase "+purchase,clock,stop);
+                        if(answer!="RETREAT")
+                        {
+                            if(!note(answer=="purchase-sold",label+" sell "+purchase,answer) ||
+                                answer!="purchase-sold") return;
+                            purchase=0;
+                        }
+                    }
+                    string state=answer=="RETREAT"?answer:bot.Ask("state",clock,stop);
                     answer=state=="RETREAT"?state:bot.Ask("logout",clock,stop);
                     bot.Dispose(); bot=null;
                     if(answer=="LOGOUT" && BotGood(state))

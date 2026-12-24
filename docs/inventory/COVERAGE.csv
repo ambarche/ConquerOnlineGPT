@@ -3,6 +3,7 @@ test,BOT10 shared replay and visitor retreat,Build-Original SpawnPlayer.cs entit
 test,BOT10 shared Market arrival,Build-Original Commands.cs Command_ChangeMap + Database.cs NPC 6298 option 1 + Player.ChangeMapCore,BOT10,BOT10_MARKET_PASS pending Relay,UNVERIFIED
 test,BOT10 two-bot local chat,Build-Original PacketHandler.cs ChatType.Talk SendToScreen false + BotWorld 1004,BOT10,BOT10_CHAT_PASS pending Relay,UNVERIFIED
 test,BOT10 shared Meteor round trip,Build-Original Shops.cs + Warehouse.cs + PacketHandler.cs / Import-Albetros NPC 44 + Meteor / native 1009 1102 1101,BOT10,BOT10_ITEMS_PASS pending Relay,UNVERIFIED
+test,BOT10 repeat Meteor cleanup,Build-Original Shops.SellToShop + ItemAction.Sell / Import-Albetros NPC 141 / Player.TryNativeShopSell,BOT10,Gate2 closed GameHost fixture + BOT10_SALE_PASS pending Relay,UNVERIFIED
 test,BOT7 Relay starts the test with bots and lists new failures,bot-task BOT7 + BotStart.RunBots result format + scripts/Bot.ps1 -SelfTest,BOT7,pending,UNVERIFIED
 test,BOT8 real game window login and typing and clicking and pictures,bot-task BOT8 + Launcher.StartClient and CloseClient + BotWindow --check + BotTestLogin and one address + saved place in characters,BOT8,pending,UNVERIFIED
 test,BOT3 basic step replay,bot-task BOT3 + play-task P1 Market + BotPlan.Check,BOT3,pending,UNVERIFIED

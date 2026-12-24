@@ -132,7 +132,19 @@ try {
    function Tracked([string[]]$lines) { if($lines){[IO.File]::WriteAllLines($record,$lines)}; $found=@($tracked.Invoke($null,[object[]]@(,[string]$game))); if($found.Count){$found[0].Key}else{0} }
    Case 'closed_client_is_noticed' ((Tracked) -eq 0 -and (Tracked @("$($me.Id)","$began")) -eq $me.Id -and (Tracked @("$($me.Id)","$($began-1)")) -eq 0 -and (Tracked @('4',"$began")) -eq 0 -and (Tracked @('2147483644',"$began")) -eq 0)
    # Every game, the first and the later ones, gets its start only from OriginalStartInfo, which asks the servers. Nothing is started here.
-   $refused=''; try { [void]$kind.GetMethod('OriginalStartInfo',$flags).Invoke($null,[object[]]@(,[string]$conquerFile)) } catch { $refused=$_.Exception.GetBaseException().Message }
+   # The owner's server may be live. Reserve a loopback endpoint without listening on it.
+   $gameHostField=$kind.GetField('GameHost',$flags)
+   $savedHost=$gameHostField.GetValue($null)
+   $closedGame=New-Object Net.Sockets.TcpClient
+   try {
+      $closedGame.Client.ExclusiveAddressUse=$true
+      $closedGame.Client.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Parse('127.0.0.3'),(Pin 'GamePort')))
+      $gameHostField.SetValue($null,$closedGame.Client.LocalEndPoint.Address.ToString())
+      $refused=''; try { [void]$kind.GetMethod('OriginalStartInfo',$flags).Invoke($null,[object[]]@(,[string]$conquerFile)) } catch { $refused=$_.Exception.GetBaseException().Message }
+   } finally {
+      $closedGame.Close()
+      $gameHostField.SetValue($null,$savedHost)
+   }
    Case 'every_game_only_beside_running_servers' ($refused -like '*server does not answer*' -and -not $kind.GetMethod('StartSecondClient',$flags) -and -not (Test-Path (Join-Path $players 'ClassicEvolution.Launcher.Test.exe')))
 } finally { [IO.Directory]::Delete($game,$true) }
 if($results.Count -ne 33 -or @($results|Where-Object {-not $_.pass}).Count){

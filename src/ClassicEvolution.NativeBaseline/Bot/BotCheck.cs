@@ -588,8 +588,40 @@ internal static class BotCheck
         lock (w.Sync)
         {
             w.Purchased = NewMeteor(w, before, cp, money);
-            return w.Purchased != 0 ? "item-added-and-price-paid" : "REFUSED Meteor or CP change";
+            return w.Purchased != 0 ? "item-added-and-price-paid " + w.Purchased : "REFUSED Meteor or CP change";
         }
+    }
+
+    // Import-Albetros NPC 141, the Market drugstore. Sell only the recorded single purchase.
+    const uint Drugstore = 141;
+    static bool CanSellMeteor(BotWorld w, uint uid)
+    {
+        BotRole npc;
+        BotItem item;
+        return w.Shared && !w.Retreat && !w.Closed && w.Map == 1036 && uid != 0 &&
+            w.Roles.TryGetValue(Drugstore, out npc) && npc.Kind == "npc" &&
+            Math.Abs(w.X - npc.X) <= 18 && Math.Abs(w.Y - npc.Y) <= 18 &&
+            w.Items.TryGetValue(uid, out item) && item.Type == Meteor && item.Place == 0 &&
+            item.Amount == 1 && item.Plus == 0;
+    }
+
+    static string SellMeteor(BotPlayer player, uint uid)
+    {
+        var w = player.World;
+        HashSet<uint> remaining;
+        ulong cp;
+        lock (w.Sync)
+        {
+            if (!CanSellMeteor(w, uid)) return "REFUSED Meteor sale";
+            remaining = new HashSet<uint>(w.Items.Keys);
+            remaining.Remove(uid);
+            cp = w.Value(BotWorld.Cp);
+            player.Item(2, Drugstore, uid, 0);
+        }
+        if (!player.Settle()) return "REFUSED sale ping";
+        lock (w.Sync)
+            return !w.Closed && !w.Retreat && remaining.SetEquals(w.Items.Keys) && cp == w.Value(BotWorld.Cp)
+                ? "purchase-sold" : "REFUSED sale inventory";
     }
 
     static bool InBag(BotWorld w)
@@ -714,6 +746,17 @@ internal static class BotCheck
         Must(NewMeteor(w, before, Price + 1, 0) == 0, "wrong charge");
         w.Purchased = NewMeteor(w, before, Price, 0);
         Must(w.Purchased == uid, "new Meteor only");
+        w.Map = 1036;
+        w.Roles[Drugstore] = new BotRole { Kind = "npc", X = w.X, Y = w.Y };
+        w.Items[uid].Amount = 1;
+        Must(CanSellMeteor(w, uid) && !CanSellMeteor(w, uid + 1), "sale requires exact bag UID");
+        w.Items[uid].Amount = 2;
+        Must(!CanSellMeteor(w, uid), "never sell a stack");
+        w.Items[uid].Amount = 1;
+        var sale = new object[] { BotPlayer.Thing(2, Drugstore, uid, 0), null };
+        Must((bool)Call("Packet.ItemPacket", "TryDecodeNativeRequest", sale) &&
+            ((ItemPacket)sale[1]).Id == Drugstore && ((ItemPacket)sale[1]).Data1 == uid &&
+            ((ItemPacket)sale[1]).Action == Albetros.Core.Enum.ItemAction.Sell, "native sale request");
         foreach (bool deposit in new[] { true, false })
         {
             var args = new object[] { BotPlayer.WarehouseMove(Keeper, uid, deposit), null, null, null };
@@ -734,6 +777,9 @@ internal static class BotCheck
         Must(NearbyMeteor(w) != first, "reused ground UID");
         w.CheckVisitor(Uid, false);
         Must(NearbyMeteor(w) == null, "visitor stops pickup");
+        w.Items[uid] = new BotItem { Uid = uid, Type = Meteor, Amount = 1 };
+        Must(!CanSellMeteor(w, uid), "visitor stops sale");
+        Console.WriteLine("BOT10_SALE_PASS");
     }
 
     static string SharedStep(BotPlayer player, string line, ref int x, ref int y)
@@ -777,9 +823,28 @@ internal static class BotCheck
             }
         }
         else if (player.TestAccount && w.Shared && (w.Name == "TestBot1" || w.Name == "TestBot2") &&
-            (line == "buy one shop item" || line == "deposit purchased item" || line == "withdraw purchased item" ||
+            (line.StartsWith("sell purchase ", StringComparison.Ordinal) ||
+             line.StartsWith("resume purchase ", StringComparison.Ordinal) ||
+             line == "buy one shop item" || line == "deposit purchased item" || line == "withdraw purchased item" ||
              line == "drop purchased item" || line == "pick up dropped item"))
         {
+            if (line.StartsWith("resume purchase ", StringComparison.Ordinal))
+            {
+                uint uid;
+                lock (w.Sync)
+                {
+                    if (!uint.TryParse(line.Substring("resume purchase ".Length), out uid) ||
+                        w.Purchased != 0 || !CanSellMeteor(w, uid)) return "REFUSED pending Meteor";
+                    w.Purchased = uid;
+                    return "purchase-resumed";
+                }
+            }
+            if (line.StartsWith("sell purchase ", StringComparison.Ordinal))
+            {
+                uint uid;
+                return uint.TryParse(line.Substring("sell purchase ".Length), out uid)
+                    ? SellMeteor(player, uid) : "REFUSED sale UID";
+            }
             if (line == "buy one shop item") return BuyMeteor(player);
             if (line == "drop purchased item" || line == "pick up dropped item")
                 return GroundMeteor(player, line == "drop purchased item");

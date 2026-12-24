@@ -2215,5 +2215,6 @@ Check 'BOT10 shared visitor retreat and private inventory' ($LASTEXITCODE -eq 0 
 Check 'BOT10 Market requires fresh arrival and rejects stale coordinates' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_MARKET_PASS')
 Check 'BOT10 only fresh local chat from the other bot counts' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_CHAT_PASS')
 Check 'BOT10 Meteor charge, keeper replies and ground identity' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_ITEMS_PASS')
+Check 'BOT10 Market sale requires a single bag Meteor and no visitor' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_SALE_PASS')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
