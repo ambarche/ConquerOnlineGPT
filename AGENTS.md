@@ -22,7 +22,7 @@ Run as: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Work.ps1
 - A change already saved with finish has no undo. Fix it forward as a new unit, or ask the owner; never use git yourself. README.md and other notes are history: AGENTS.md wins.
 ## Who writes when (the owner's rule of 2026-12-23)
 - Not everything on one agent. Before each unit run powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Quota.ps1. It costs nothing, shows how much of their 5 hours and their week Codex and Claude have used, and names the NEXT WRITER. The other one reviews.
-- One agent writes until 85% of its 5 hours, then the other one. When both are there, the one whose 5 hours end first uses up its rest, then the other. An agent with a used up week is left out; one whose week ends within a day writes first, because its rest is lost then.
+- One agent writes until 85% of its 5 hours, then the other one. When both are there, the one whose 5 hours end first uses up its rest, then the other. An agent with a used up week is left out; one whose week ends within a day writes first, because its rest is lost then. A wish of the owner (.worker-state\prefer.txt: codex or claude) goes before that, also only until 85%.
 - You are not the NEXT WRITER: let that one write through Frenemy and review it yourself, or finish, write the resume point in STATUS, and tell the owner to say "continue" in the other window.
 - Without any window: Relay.cmd (scripts\Relay.ps1) does all this by itself, with lock, build, tests, review and upload, and waits when both are used up. Its writer works directly in this folder; nobody else begins a unit meanwhile.
 ## Finding things
