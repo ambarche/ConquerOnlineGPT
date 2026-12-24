@@ -1880,5 +1880,11 @@ $deadV1 = New-ManV1 1500; [void](Begin-V1 $deadV1); $deadV1.Health = [uint32]0; 
 Check 'V1 who dies as Golem stays dead' ($deadV1.Health -eq 0 -and -not $deadV1.Alive)
 $codeV1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Attack/Handler.cs')
 Check 'V1 Roar names its caster before it looks for a team' ($codeV1 -match 'case 1040:[\s\S]{0,700}ToSend\.AddTarget\(user\.UID, 0\);\s+var callersTeam')
+$castV3 = $attackV1.GetMethod('KnifeCastAllowed', $all)
+function Test-KnifeCastV3([bool]$learned,[uint32]$right,[uint32]$left) {
+    $castV3.Invoke($null,[object[]]@($learned,$right,$left))
+}
+Check 'V3 learned skill accepts either knife' ((Test-KnifeCastV3 $true 613013 0) -and (Test-KnifeCastV3 $true 0 613019))
+Check 'V3 rejects bow, empty hands and unlearned skill' (-not (Test-KnifeCastV3 $true 500229 1050000) -and -not (Test-KnifeCastV3 $true 0 0) -and -not (Test-KnifeCastV3 $false 613013 613019))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

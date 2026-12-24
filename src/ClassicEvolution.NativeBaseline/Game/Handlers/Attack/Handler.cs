@@ -433,6 +433,12 @@ namespace Albetros.Game
             return item != null && item.ItemtypeData != null && item.StaticID / 100000 >= 4 && item.StaticID / 100000 <= 6
                 ? item.ItemtypeData.Value.AttackRange : 0;
         }
+        // NewGeneration weapon 613, Canyon CheckWeaponSubType accepts either hand.
+        internal static bool KnifeCastAllowed(bool learned, uint right, uint left)
+        {
+            return learned && (right / 1000 == 613 || left / 1000 == 613);
+        }
+
         private static int WeaponRange(Player player)
         {
             return player == null ? KnifeRange(0, 0) : KnifeRange(WeaponReach(player.Equipment.WeaponR), WeaponReach(player.Equipment.WeaponL));
@@ -546,6 +552,17 @@ namespace Albetros.Game
                     caller5987.AttackPacket = null;
                     caller5987.SendSystemMsg("You cannot use skills in this shape.");
                     return;
+                }
+                if (caller5987 != null && System.Array.IndexOf(global::Albetros.Game.Database.ClassNpcChange.KnifeLessons, (ushort)packet.MagicType) >= 0)
+                {
+                    var rightKnife = caller5987.Equipment.WeaponR;
+                    var leftKnife = caller5987.Equipment.WeaponL;
+                    if (!KnifeCastAllowed(caller5987.Skills.ContainsKey(packet.MagicType),
+                        rightKnife == null ? 0u : rightKnife.StaticID, leftKnife == null ? 0u : leftKnife.StaticID))
+                    {
+                        caller5987.AttackPacket = null;
+                        return;
+                    }
                 }
                 if (packet.MagicType == 1051) { ProcessDash(packet, caller5987); return; }
                 uint nextSpellDelay = 750;
