@@ -453,6 +453,22 @@ internal static partial class Launcher {
 #endif
                 status.Size=new Size(550,62);progress.Width=550;
                 play.Location=new Point(436,235);
+#if ORIGINAL_NEW_GENERATION && !ORIGINAL_CLIENT_REPAIR
+                var repair=new Button{Text="Repair",Size=new Size(120,38),Location=new Point(310,235)};
+                form.Controls.Add(repair);
+                repair.Click+=async delegate{
+                    if(checking||starting)return;
+                    using(var picker=new OpenFileDialog{Filter="Original 5987 client (*.rar)|*.rar",RestoreDirectory=true}){
+                        if(picker.ShowDialog(form)!=DialogResult.OK||checking||starting)return;
+                        string archive=picker.FileName;
+                        checking=true;form.Enabled=false;play.Enabled=false;
+                        try{await System.Threading.Tasks.Task.Run(()=>RepairArchive(archive));}
+                        catch(Exception error){if(!form.IsDisposed)status.Text=error.Message;return;}
+                        finally{checking=false;if(!form.IsDisposed)form.Enabled=true;}
+                        if(!form.IsDisposed)check();
+                    }
+                };
+#endif
                 bool recovered;
                 var prefs=ReadOriginalPreferences(out recovered);
                 var keep=new CheckBox{Text="Keep launcher open after Play",AutoSize=true,Location=new Point(24,211),Checked=prefs.KeepOpen};

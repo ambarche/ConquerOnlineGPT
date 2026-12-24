@@ -96,3 +96,68 @@ internal static partial class Launcher
     }
 }
 #endif
+
+#if ORIGINAL_NEW_GENERATION && !ORIGINAL_CLIENT_REPAIR
+internal static partial class Launcher
+{
+    static void RepairArchive(string archive)
+    {
+        string client=OriginalClientDirectory();
+        Ordinary(client);
+        Ordinary(archive);
+        Require(System.IO.Path.GetExtension(archive).Equals(".rar",System.StringComparison.OrdinalIgnoreCase),"Choose the original RAR.");
+        using(LockGame(client))
+        using(HoldGame(client)){
+            string state=UpdateState(client);
+            Require(!System.IO.File.Exists(System.IO.Path.Combine(state,"journal.txt")) &&
+                !System.IO.Directory.Exists(System.IO.Path.Combine(client,UpdateList.Before)),"Press Verify files to recover the previous update first.");
+            var manifest=ReadOriginalManifest();
+            byte[] bytes;
+            var installed=InstalledUpdate(state,UpdatePin.PublicKey,out bytes);
+            if(installed!=null)foreach(var file in installed.Files.Values)manifest[file.Path]=file.Hash;
+            int count=0;
+            foreach(var entry in manifest){
+                if(++count%250==0)Progress("Checking for damaged files...",count*100/manifest.Count);
+                if(UpdateList.Refusal(entry.Key)!=null)continue;
+                string target=UpdateTarget(client,entry.Key);
+                if(Matches(target,entry.Value))continue;
+                Progress("Repairing "+entry.Key,count*100/manifest.Count);
+                RestoreMember(archive,client,entry.Key,entry.Value);
+            }
+        }
+    }
+
+    static void RestoreMember(string archive,string client,string relative,string hash)
+    {
+        string target=UpdateTarget(client,relative);
+        Require(!System.IO.Path.GetExtension(target).Equals(".rar",System.StringComparison.OrdinalIgnoreCase),"Cannot replace an archive.");
+        string store=System.IO.Path.Combine(UpdateState(client),"files");
+        System.IO.Directory.CreateDirectory(store);
+        Ordinary(store);
+        string temp=System.IO.Path.Combine(store,hash.ToUpperInvariant()+"."+System.Guid.NewGuid().ToString("N")+".tmp");
+        var info=new System.Diagnostics.ProcessStartInfo(System.IO.Path.Combine(System.Environment.SystemDirectory,"tar.exe"),
+            "-xOqf \""+archive+"\" -- \"-NewGeneration-/"+relative.Replace('\\','/')+"\"");
+        info.UseShellExecute=false;
+        info.CreateNoWindow=true;
+        info.RedirectStandardOutput=true;
+        // Stream only the selected member. The archive never chooses a destination.
+        try{
+            using(var output=new System.IO.FileStream(temp,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write,System.IO.FileShare.None)){
+                using(var reader=System.Diagnostics.Process.Start(info)){
+                    reader.StandardOutput.BaseStream.CopyTo(output);
+                    reader.WaitForExit();
+                    Require(reader.ExitCode==0,"Cannot read "+relative+" from this archive.");
+                }
+                output.Flush(true);
+            }
+            Require(Matches(temp,hash),"The archive does not contain the required version of "+relative);
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target));
+            UpdateTarget(client,relative);
+            if(System.IO.File.Exists(target)){
+                Ordinary(target);
+                System.IO.File.Replace(temp,target,null);
+            }else System.IO.File.Move(temp,target);
+        }finally{System.IO.File.Delete(temp);}
+    }
+}
+#endif

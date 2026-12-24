@@ -1191,7 +1191,7 @@ function Read-Launcher([string]$name) {
     [pscustomobject]@{ Dll = $dll; Buttons = ($names | Sort-Object) -join ','; PlayOn = $play }
 }
 $player2 = Read-Launcher 'ClassicEvolution.Launcher.exe'
-$buttons2 = 'Check server status,Close client,Open client folder,Open launcher log,Play,Reset preferences,Verify files'
+$buttons2 = 'Check server status,Close client,Open client folder,Open launcher log,Play,Repair,Reset preferences,Verify files'
 Check 'S2 the launcher has Play and no button for the server' ($player2.Buttons -eq $buttons2)
 Check 'S2 Play is off until the files are checked and the server answers' ($player2.PlayOn -eq 0)
 Check 'S2 the launcher holds no type of the server program and no database library' (@('Program', 'ServerWindow', 'PrivateEndpoint' | Where-Object { $player2.Dll.GetType($_) }).Count -eq 0 -and
@@ -1575,6 +1575,25 @@ foreach ($pageV4 in 0,1,65535) {
     $listV4 = $arenaV4.GetMethod('BuildPacket',$all).Invoke($null,[object[]]@([uint16]$pageV4))
     Check "V4 empty fight page $pageV4 never underflows" ($listV4.Length -eq 36 -and [BitConverter]::ToUInt16($listV4,2) -eq 2206 -and [BitConverter]::ToUInt32($listV4,24) -eq 0)
 }
+# First asset of the owner's RAR, SHA256 from the approved V10 manifest.
+$root12 = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'ce-repair-' + [Guid]::NewGuid().ToString('N'))
+$restore12 = $launcher3.GetMethod('RestoreMember',$all)
+$file12 = "$root12\ani\brave.ani"
+$hash12 = '81DBFCB0630B29BC63130DA951CD430C3520F2B7075883D2269CD0960839840F'
+$args12 = [object[]]@('D:\CQ GPT\conqer clients\-NewGeneration-.rar',$root12,'ani\brave.ani',$hash12)
+try {
+    [void][IO.Directory]::CreateDirectory("$root12\update-state")
+    $restore12.Invoke($null,$args12)
+    Check 'L12 restores a missing asset' ((Get-FileHash -LiteralPath $file12).Hash -eq $hash12)
+    [IO.File]::WriteAllText($file12,'damaged')
+    $args12[3] = '0' * 64
+    $refused12 = $false
+    try { $restore12.Invoke($null,$args12) } catch { $refused12 = $_.Exception.GetBaseException().Message -like '*required version*' }
+    Check 'L12 wrong manifest hash preserves the previous file' ($refused12 -and [IO.File]::ReadAllText($file12) -eq 'damaged')
+    $args12[3] = $hash12
+    $restore12.Invoke($null,$args12)
+    Check 'L12 replaces damaged bytes' ((Get-FileHash -LiteralPath $file12).Hash -eq $hash12)
+} finally { [IO.Directory]::Delete($root12,$true) }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
