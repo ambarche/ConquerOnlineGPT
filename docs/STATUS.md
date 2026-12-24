@@ -1,4 +1,5 @@
 # QUEUE (take the first OPEN unit; one unit is one small change)
+- T1 UNVERIFIED. Bot to check GM event invites, duplicate starts, combat and map restrictions, broadcast, named items and titles after login.
 - BOT3 [OPEN] Offline basic list and replay. Verify owner step IDs and /map list, connect BOT1 actions and observations to BOT2 results.
 - BOT1 [OPEN] Offline proof and Game DH/CAST check UNVERIFIED. Next loopback Login ticket, Game 1052, character, state and actions.
 1. P7/V3 A1 [OPEN] Lessons, knife check and Blistering Wave UNVERIFIED. Verify 5987 ranks/timing, implement Blade Flurry and Mortal Wound, then A2/A3 and progression.

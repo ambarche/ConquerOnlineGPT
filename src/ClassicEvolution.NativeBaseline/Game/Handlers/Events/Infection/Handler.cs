@@ -179,7 +179,7 @@ namespace Albetros.Game.Handlers.Events.Infection
             }
             Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Infection match will start in one minute! Enter the waiting map to join!"));
             WaitingPeriod = true;
-            DelayedActions.AddAction(DelayedActionType.CTFStart, StartEvent , 60000);
+            DelayedActions.AddAction(DelayedActionType.CTFStart, new Action(() => Albetros.Game.Handler.OpenMatch(StartEvent)), 60000);
             }
             catch (Exception P) { Console.WriteLine(P); }
         }

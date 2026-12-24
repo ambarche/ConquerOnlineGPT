@@ -3580,6 +3580,8 @@ namespace Albetros.Game
             }
         }
 
+        internal bool HasTitle(PlayerTitle title) { return _titles.Contains(title); }
+
         public bool AddTitle(PlayerTitle title, bool synchro)
         {
             if (_titles.Contains(title)) return true;
@@ -4736,6 +4738,20 @@ namespace Albetros.Game
                 if (!ChangeMapCore(x, y, map, false)) return false; // exactly where the command says
                 UpdateBroadcastSet(true);
                 CleanupStep("native_command_teleport_save", SaveCore);
+                return true;
+            }
+        }
+
+        // /goto and /call. Handler.MeetNativePlayer has checked both players inside the exclusive mutation.
+        internal bool TryNativeMeet(Player other)
+        {
+            lock (persistenceGate)
+            {
+                if (!UsesNative5987Game || !FinishedLogin || !OwnsSession() || !Alive || Map == null ||
+                    System.Threading.Volatile.Read(ref disconnectStarted) != 0) return false;
+                if (!ChangeMapCore(other.X, other.Y, other.MapID, false)) return false;
+                UpdateBroadcastSet(true);
+                CleanupStep("native_meet_save", SaveCore);
                 return true;
             }
         }

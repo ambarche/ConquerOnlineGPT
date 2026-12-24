@@ -122,13 +122,17 @@ namespace Albetros.Game
             new[]{"/set", "0-999999999 or /set Money 0-999999999 or /set CP 0-2147483647 or /set Virtue 0-999999"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 135, 145"},
             new[]{"/str", "0-275"}, new[]{"/agi", "0-275"}, new[]{"/vit", "0-275"}, new[]{"/spi", "0-275"}, new[]{"/stat", "0-275"},
             new[]{"/skill", "SkillID level"}, new[]{"/prof", "WeaponType 0-20 or /prof all 20"}, new[]{"/heal", ""}, new[]{"/revive", ""}, new[]{"/xp", ""},
-            new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""}, new[]{"/items", "ItemID 1-40"} };
+            new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""}, new[]{"/items", "ItemID 1-40"},
+            new[]{"/item", "name normal|refined|unique|elite|super [plus] [bless] [HP] [gem1] [gem2]"},
+            new[]{"/tdm", ""}, new[]{"/freeze", ""}, new[]{"/infect", ""}, new[]{"/ctf", ""},
+            new[]{"/goto", "name"}, new[]{"/call", "name"}, new[]{"/broadcast", "text"}, new[]{"/addtitle", "11-22"} };
 
         internal static readonly string[] NativeHelp = {
             "Balance: /duel.   Places:  /map X Y MapID  and  /locate.   Life:  /heal  and  /revive.   ",
             "Character:  /vip 0-6,  /level 1-140,  /job number,  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
             "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /items ItemID count,  /set Money amount,  /set CP amount,  ",
             "/monsters [10-200], /set Virtue points,  /clearinventory (deletes everything in the bag).   /permission shows your rank.   ",
+            "/item name super plus bless HP gem1 gem2.   Players:  /goto name,  /call name,  /broadcast text,  /addtitle 11-22.   Events at once:  /tdm,  /freeze,  /infect,  /ctf.   ",
             "More about one of them, with an example:  /help map,  /help itemid,  /help job,  /help skill." };
 
         // What /help <command> shows: what it does and one that can be typed as it stands.
@@ -151,6 +155,15 @@ namespace Albetros.Game
             {"finditem", "/finditem and a part of the name shows the numbers of items.  Example: /finditem DragonBall"},
             {"itemid", "/itemid ItemID gives one item.  After it: plus, bless, HP, gem 1, gem 2.  Example: /itemid 601239 9 7 255 13 13 is a CrownKatana +9 with two Super Dragon Gems."},
             {"items", "/items ItemID count gives many of the same.  Example: /items 1088000 12 gives 12 DragonBalls, /items 700012 15 gives 15 Refined Dragon Gems."},
+            {"item", "/item name quality gives one item by its name. Quality: normal, refined, unique, elite, super. After it: plus, bless, HP, gem 1, gem 2.  Example: /item CrownKatana super 9 7 255 13 13"},
+            {"tdm", "/tdm asks all players at once to join the Team Deathmatch. It starts after one minute with at least 2 players.  Example: /tdm"},
+            {"freeze", "/freeze asks all players at once to join the Freeze War. It starts after one minute with at least 2 players.  Example: /freeze"},
+            {"infect", "/infect asks all players at once to join the Infection. It starts after one minute with at least 2 players.  Example: /infect"},
+            {"ctf", "/ctf asks all players at once to join Capture the Flag. It starts after one minute with at least 4 players.  Example: /ctf"},
+            {"goto", "/goto name takes you to a player, but never into or out of an event, a fight or the jail.  Example: /goto Alex"},
+            {"call", "/call name brings a player to you, but never into or out of an event, a fight or the jail.  Example: /call Alex"},
+            {"broadcast", "/broadcast text shows your text to all players in the middle of the screen.  Example: /broadcast The server stops in 5 minutes"},
+            {"addtitle", "/addtitle number gives you a title. 11 GoldenRacer, 12-15 and 16-19 Elite PK low and high, 20 ProjectMaster, 21 GameMaster, 22 VIP.  Example: /addtitle 21"},
             {"clearinventory", "/clearinventory deletes everything in your bag. It cannot be taken back."},
             {"permission", "/permission shows your rank. The other commands need GM."} };
         internal static string NativeHelpText(string word)
@@ -204,6 +217,13 @@ namespace Albetros.Game
                 case "/finditem": good = data.Length == 2 && data[1].Length >= 3; break;
                 case "/help": good = data.Length <= 2; break;
                 case "/items": good = data.Length == 3 && NativeNumber(data[1], 1, uint.MaxValue, out value) && NativeNumber(data[2], 1, 40, out second); break;
+                case "/goto": case "/call": case "/broadcast": good = data.Length >= 2; break;
+                case "/addtitle": good = data.Length == 2 && NativeNumber(data[1], 11, 22, out value); break; // PlayerTitle of the original
+                case "/item":
+                    good = data.Length >= 3 && data.Length <= 8 && NativeQualities.ContainsKey(data[2]);
+                    for (int i = 3; good && i < data.Length; i++)
+                        good = NativeNumber(data[i], 0, i == 3 ? 12u : i == 4 ? 7u : byte.MaxValue, out value) && (i != 4 || value == 0 || value % 2 == 1);
+                    break;
                 case "/itemid":
                     good = data.Length >= 2 && data.Length <= 7 && NativeNumber(data[1], 1, uint.MaxValue, out value);
                     for (int i = 2; good && i < data.Length; i++)
@@ -212,6 +232,144 @@ namespace Albetros.Game
                 default: good = data.Length == 1; break; // /help /locate /heal /revive /xp /clearinventory
             }
             return good ? NativeGmAction.Allowed : NativeGmAction.Usage;
+        }
+
+        // The words and last digits of Calculations.Items.ItemIDFromName.
+        internal static readonly Dictionary<string, uint> NativeQualities = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase) {
+            {"normal", 5}, {"refined", 6}, {"unique", 7}, {"elite", 8}, {"super", 9} };
+
+        // As the original, but only an item that exists and has this name; things without a quality (DragonBall) are "normal".
+        internal static uint NativeItemByName(string name, string quality)
+        {
+            var rows = Kernel.Itemtypes.Values.Where(i => String.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)).OrderBy(i => i.Id).ToArray();
+            foreach (var row in rows)
+            {
+                Structures.Itemtype wanted;
+                if (Kernel.Itemtypes.TryGetValue(row.Id / 10 * 10 + NativeQualities[quality], out wanted) &&
+                    String.Equals(wanted.Name, name, StringComparison.OrdinalIgnoreCase)) return wanted.Id;
+            }
+            return rows.Length > 0 && NativeQualities[quality] == 5 ? rows[0].Id : 0;
+        }
+
+        // One waiting room for all events: the hour and a GM never open it twice.
+        private static readonly object eventStart = new object();
+        internal static bool BeginEvent(Action start)
+        {
+            lock (eventStart)
+            {
+                if (Kernel.EventInProgress) return false;
+                start();
+                return true;
+            }
+        }
+
+        // From the end of the waiting minute until the teams stand no player carries the event yet; it counts as running.
+        private static int matchesOpening;
+        internal static void OpenMatch(Action start)
+        {
+            System.Threading.Interlocked.Increment(ref matchesOpening);
+            try { start(); }
+            finally { System.Threading.Interlocked.Decrement(ref matchesOpening); }
+        }
+
+        private static Handlers.Events.IEvent gmEvent; // the last one a GM has started
+
+        // A GM waits for every running event. The hour waits for the same kind and for the one of a GM; other kinds overlap as in the original.
+        internal static string RunningEvent(string command, bool scheduled)
+        {
+            if (System.Threading.Thread.VolatileRead(ref matchesOpening) > 0) return "An event";
+            var flags = Kernel.CaptureTheFlag;
+            if (flags != null && flags.Red != null && (!scheduled || command == "/ctf")) return "Capture the Flag";
+            foreach (Player p in Kernel.Clients.Values)
+            {
+                var running = p.Event;
+                string kind = running is Handlers.Events.TDM.Handler ? "/tdm" : running is Handlers.Events.Freeze_War.Handler ? "/freeze" :
+                    running is Handlers.Events.Infection.Handler ? "/infect" : null;
+                if (kind == null || scheduled && kind != command && running != gmEvent) continue;
+                return kind == "/tdm" ? "Team Deathmatch" : kind == "/freeze" ? "Freeze War" : "Infection";
+            }
+            return null;
+        }
+
+        // The hour ends the match of two hours ago as in the original, but not one that a GM has just started.
+        internal static bool FlagsTimedOut(DateTime opened, DateTime now) { return now - opened >= TimeSpan.FromHours(1); }
+
+        internal static string StartNativeEvent(string command) { return OpenEvent(command, false); }
+        internal static string StartScheduledEvent(string command) { return OpenEvent(command, true); }
+
+        // The question of the event at once. Null when it was asked, otherwise why not.
+        private static string OpenEvent(string command, bool scheduled)
+        {
+            string refusal = null;
+            if (!BeginEvent(() =>
+            {
+                string running = RunningEvent(command, scheduled);
+                if (running != null) { refusal = running + " is still running. Wait until it has ended."; return; }
+                if (command != "/ctf" && Kernel.EventMaps.Count == 0) { refusal = "The server has no maps for this event."; return; }
+                Handlers.Events.IEvent opened = null;
+                switch (command)
+                {
+                    case "/tdm": var tdm = new Handlers.Events.TDM.Handler(); opened = tdm; tdm.TriggerWaitingPeriod(); break;
+                    case "/freeze": var freeze = new Handlers.Events.Freeze_War.Handler(); opened = freeze; freeze.TriggerWaitingPeriod(); break;
+                    case "/infect": var infect = new Handlers.Events.Infection.Handler(); opened = infect; infect.TriggerWaitingPeriod(); break;
+                    case "/ctf":
+                        Kernel.CaptureTheFlag = new Capture_The_Flag.Handler();
+                        Kernel.CaptureTheFlag.TriggerWaitingPeriod();
+                        break;
+                }
+                if (!scheduled && opened != null) gmEvent = opened;
+            })) return "The players are already being asked to join an event. Wait one minute.";
+            return refusal;
+        }
+
+        // Waiting room, arena, Guild War, Capture the Flag, jail and every map of an event stay closed for /goto and /call.
+        internal static bool NativeMeetMapClosed(uint map)
+        {
+            Structures.MapStatus info;
+            return map == 1616 || map == 700 || map == 1038 || map == 2060 || map == 6000 || Kernel.EventMaps.Any(e => e.MapID == map) ||
+                !Kernel.CQMAP.TryGetValue(map, out info) || info.ContainsFlag(MapTypeFlags.PrisonMap) ||
+                info.ContainsFlag(MapTypeFlags.GuildMap) || info.ContainsFlag(MapTypeFlags.PkGame);
+        }
+
+        internal static string NativeMeetRefusal(bool here, bool alive, bool trading, bool fighting, bool closedMap)
+        {
+            return !here ? "is not in the game now" : !alive ? "is dead" : trading ? "is trading" :
+                fighting ? "is in an event or a fight" : closedMap ? "is on a map that is closed for this command" : null;
+        }
+
+        // Hits or casts now, has the blue name of an attacker, or is the target of a player or a monster.
+        internal static bool NativeInCombat(Player p)
+        {
+            if (p.AttackPacket.HasValue || p.NextAttack > DateTime.Now || p.ContainsFlag1(Effect1.BlueName)) return true;
+            foreach (Player other in Kernel.Clients.Values)
+            {
+                var attack = other.AttackPacket;
+                if (other != p && other.Map == p.Map && attack.HasValue && attack.Value.TargetId == p.UID) return true;
+            }
+            foreach (Monster m in Kernel.ActiveMonsters)
+                if (m != null && m.Alive && m.Map == p.Map && m.ActiveTarget == p.UID) return true;
+            return false;
+        }
+
+        private static string NativeMeetRefusal(Player p)
+        {
+            bool here = p.UsesNative5987Game && p.FinishedLogin && p.CanAcceptSessionInput() && p.Map != null;
+            return NativeMeetRefusal(here, p.Alive, p.Trade != null || p.Shop != null && p.Shop.Vending,
+                p.QualifierMatch != null || p.Event != null || p.EventTeam != null || p.CtfTeam != null || p.Tournament != TournamentType.None || p.Duelist != null || NativeInCombat(p),
+                here && (p.Map.DynamicID != p.Map.ID || p.Map.ID != p.MapID || NativeMeetMapClosed(p.MapID)));
+        }
+
+        private static bool MeetNativePlayer(Player user, string command, string name)
+        {
+            Player other = null;
+            foreach (Player p in Kernel.Clients.Values)
+                if (String.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)) { other = p; break; }
+            if (other == null) { user.SendSystemMsg("No player with the name {0} is in the game.", name); return false; }
+            if (other == user) { user.SendSystemMsg("This is your own name."); return false; }
+            string refusal = NativeMeetRefusal(other);
+            if (refusal != null) { user.SendSystemMsg("{0} {1}.", other.Name, refusal); return false; }
+            if (NativeMeetRefusal(user) != null) { user.SendSystemMsg("You cannot use {0} from here, in an event or in a fight.", command); return false; }
+            return command == "/goto" ? user.TryNativeMeet(other) : other.TryNativeMeet(user);
         }
 
         internal static void HandleNativeGmCommand(Player user, string[] data, bool talk)
@@ -248,6 +406,14 @@ namespace Albetros.Game
                 case "/duel":
                     foreach (string line in PlayJournal.Toggle(user.UID)) user.SendSystemMsg(line);
                     return true;
+                case "/tdm": case "/freeze": case "/infect": case "/ctf":
+                    string whyNot = StartNativeEvent(command);
+                    user.SendSystemMsg("{0}: {1}", command, whyNot ?? "all players are asked to join. It starts in one minute.");
+                    return whyNot == null;
+                case "/broadcast":
+                    // One string of the chat message holds 255 characters.
+                    if (user.Name.Length + 2 + String.Join(" ", data, 1, data.Length - 1).Length > 255) { user.SendSystemMsg("This text is too long."); return false; }
+                    return Command_Broadcast(user, data);
                 case "/map": return Command_ChangeMap(user, data);
                 case "/help":
                     // In a window that stays open: twenty lines in the corner of the screen are gone before anybody reads them.
@@ -292,6 +458,17 @@ namespace Albetros.Game
             switch (command)
             {
                 case "/itemid": return Command_ItemID(user, data);
+                case "/item":
+                    uint named = NativeItemByName(data[1], data[2]);
+                    if (named != 0) return Command_ItemID(user, new[] { "/itemid", named.ToString(CultureInfo.InvariantCulture) }.Concat(data.Skip(3)).ToArray());
+                    user.SendSystemMsg("There is no item {0} in the quality {1}. Try /finditem and a part of its name.", data[1], data[2]);
+                    return false;
+                case "/goto": case "/call": return MeetNativePlayer(user, command, String.Join(" ", data, 1, data.Length - 1));
+                case "/addtitle":
+                    byte title = byte.Parse(data[1]);
+                    if (user.HasTitle((PlayerTitle)title)) { user.SendSystemMsg("You already have this title."); return false; }
+                    if (!Database.CreateTitle(user.UID, title)) return false; // the original's own default time
+                    return user.AddTitle((PlayerTitle)title, true);
                 case "/items":
                     int itemsAsked = int.Parse(data[2]), itemsGiven = 0;
                     while (itemsGiven < itemsAsked && user.Inventory.Count < 40 && Command_ItemID(user, new[] { "/itemid", data[1] })) itemsGiven++;

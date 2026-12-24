@@ -12,6 +12,7 @@ namespace Albetros.Game.Capture_The_Flag
     public class Handler
     {
         public volatile bool WaitingPeriod = false;
+        internal readonly DateTime Opened = DateTime.Now;
         public Map Map;
         public Team Red;
         public IList<Point> RedSpawns = new List<Point> { new Point(35, 79), new Point(78, 35) };
@@ -33,7 +34,7 @@ namespace Albetros.Game.Capture_The_Flag
             }
             Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Capture the flag will start in one minute! Enter the waiting map to join!"));
             WaitingPeriod = true;
-            DelayedActions.AddAction(DelayedActionType.CTFStart, Start, 60000);
+            DelayedActions.AddAction(DelayedActionType.CTFStart, new Action(() => Albetros.Game.Handler.OpenMatch(Start)), 60000);
         }
         public void Destroy()
         {

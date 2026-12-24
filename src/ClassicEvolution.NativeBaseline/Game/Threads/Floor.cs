@@ -21,11 +21,12 @@ namespace Albetros.Game.Threads
                 {
                     if (Kernel.Clients.Count > 0)
                     {
-                        if ((DateTime.Now.Minute == 0) && DateTime.Now.Second == 0)
+                        // An event a GM has just opened keeps the waiting room; the one of the hour is left out then.
+                        if ((DateTime.Now.Minute == 0) && DateTime.Now.Second == 0 && !Kernel.EventInProgress)
                         {
                             if (DateTime.Now.Hour % 2 == 0)//even hour
                             {
-                                if (Kernel.CaptureTheFlag != null)
+                                if (Kernel.CaptureTheFlag != null && Handler.FlagsTimedOut(Kernel.CaptureTheFlag.Opened, DateTime.Now))
                                 {
 
                                     Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Capture the flag is ending due to timeout"));
@@ -34,27 +35,26 @@ namespace Albetros.Game.Threads
                                     Thread.Sleep(1100);
                                     continue;
                                 }
-                                Kernel.CaptureTheFlag = new Capture_The_Flag.Handler();
-                                Kernel.CaptureTheFlag.TriggerWaitingPeriod();
+                                Handler.StartScheduledEvent("/ctf");
                                 Thread.Sleep(1100);
                                 continue;
                             }
                             else//Start TDM
                             {
-                                new Handlers.Events.TDM.Handler().TriggerWaitingPeriod();
+                                Handler.StartScheduledEvent("/tdm");
                                 Thread.Sleep(1100);
                                 continue;
                             }
                         }
                         if ((DateTime.Now.Minute == 20) && DateTime.Now.Second == 0)
                         {
-                            new Handlers.Events.Freeze_War.Handler().TriggerWaitingPeriod();
+                            Handler.StartScheduledEvent("/freeze");
                             Thread.Sleep(1100);
                             continue;
                         }
                         if ((DateTime.Now.Minute == 40) && DateTime.Now.Second == 0)
                         {
-                            new Handlers.Events.Infection.Handler().TriggerWaitingPeriod();
+                            Handler.StartScheduledEvent("/infect");
                             Thread.Sleep(1100);
                             continue;
                         }

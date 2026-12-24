@@ -14596,3 +14596,4 @@ items,P2 Forging level and quality 2036,Client 7418DB 741934 48335B 53D3D5 and C
 combat,A1 Blistering Wave,Canyon cq_magictype 11650-11654 and ProcessFanAsync + Albetros Handler Arc,5,Test-NativeItems ranks and fan,UNVERIFIED
 docs,R0 STATUS and INTEGRATION_BACKLOG shortened,Full text in docs/archive/STATUS-20261224.md and INTEGRATION_BACKLOG-20261224.md,17,docs only,DONE when reviewed
 player,B1 VIP remote repair,Albetros ItemAction 15 and PacketHandler 481-516 + Canyon MsgItem 616 active gear VIP2 + W2 access,13,pending,UNVERIFIED
+admin,T1 GM commands and event signup,Build-Original Commands.cs Items.cs Threads/Floor.cs and event handlers via b002612,15,pending,UNVERIFIED tests/bot

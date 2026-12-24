@@ -167,7 +167,7 @@ namespace Albetros.Game.Handlers.Events.Freeze_War
             }
             Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Freeze war will start in one minute! Enter the waiting map to join!"));
             WaitingPeriod = true;
-            DelayedActions.AddAction(DelayedActionType.CTFStart, StartEvent , 60000);
+            DelayedActions.AddAction(DelayedActionType.CTFStart, new Action(() => Albetros.Game.Handler.OpenMatch(StartEvent)), 60000);
 
             }
             catch (Exception P) { Console.WriteLine(P); }
