@@ -23,7 +23,12 @@ namespace Albetros.Game.Handlers.Events.TDM
         public int ScoreLimit;
         public bool WinConditions(ITeam team)
         {
-            sendScores();
+            lock (settlement)
+                return !ended && CheckScores();
+        }
+        private bool CheckScores()
+        {
+            Player.CleanupStep("tdm_scores", sendScores);
             if (Red != null && Red.Score >= ScoreLimit)
             {
                 Red.Win();
@@ -147,7 +152,11 @@ namespace Albetros.Game.Handlers.Events.TDM
         }
         public void Timeout()
         {
-            if (Red == null)
+            lock (settlement) FinishOnTimeout();
+        }
+        private void FinishOnTimeout()
+        {
+            if (ended || Red == null)
                 return;
             ITeam top = Red;
             if (Blue != null && Blue.Score > Red.Score)
@@ -175,28 +184,54 @@ namespace Albetros.Game.Handlers.Events.TDM
             catch (Exception P) { Console.WriteLine(P); }
         }
         public bool WaitingPeriod = false;
+        private readonly object settlement = new object();
+        private bool ended;
+        internal static int AwardOnce(HashSet<uint> paid, uint uid)
+        {
+            return paid.Add(uid) ? 300 : 0;
+        }
+
+        // Resolve a winning score before dropping the departing member, before final_save.
+        internal void Leave(Player player)
+        {
+            lock (settlement)
+            {
+                var team = player.EventTeam;
+                if (ended || player.Event != this || team == null) return;
+                try { WinConditions(team); }
+                finally
+                {
+                    if (!ended) team.Members.RemoveAll(p => p == player);
+                }
+            }
+        }
+
         public void EndEvent(ITeam winner)
+        {
+            lock (settlement)
+            {
+                if (ended) return;
+                ended = true;
+                Finish(winner);
+            }
+        }
+
+        private void Finish(ITeam winner)
         {
             try
             {
-                board.Clear();
+                var winners = winner == null ? new Player[0] : winner.Members.ToArray();
+                Player.CleanupStep("tdm_board", board.Clear);
                 foreach (Player p in AllUsers)
-                {
                     if (!p.Alive)
-                        p.ReviveNOCHECKS();
-                }
-                if (Kernel.AutomaticEventSettlementQualified)
+                        Player.CleanupStep("tdm_revive", () => p.ReviveNOCHECKS());
+
+                var paid = new HashSet<uint>();
+                foreach (Player p in winners)
                 {
-                    //award
-                    if (winner != null)
-                        foreach (Player p in winner.Members)
-                        {
-                            p.GainExpBall(300, true);//half exp ball
-                        }
-                }
-                else
-                {
-                    Console.WriteLine("TDM_REWARD_WITHHELD_UNQUALIFIED");
+                    int amount = AwardOnce(paid, p.UID);
+                    if (amount != 0)
+                        Player.CleanupStep("tdm_reward_save", () => p.AwardDeathmatch(amount));
                 }
                 //Grats
                 if (winner != null)

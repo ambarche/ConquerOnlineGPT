@@ -678,6 +678,19 @@ namespace Albetros.Game
                 return true;
             }
         }
+        // Leave and EndEvent serialize before final_save, even after disconnectStarted.
+        // Retry only the absolute snapshot on write failure, never the XP increment.
+        internal void AwardDeathmatch(int amount)
+        {
+            lock (persistenceGate)
+            {
+                if (!OwnsSession() || !FinishedLogin || JustCreated ||
+                    System.Threading.Volatile.Read(ref itemPositionUncertain) != 0)
+                    throw new InvalidOperationException("Invalid TDM session");
+                if (GainExpBall(amount, true)) SaveCore();
+            }
+        }
+
         private bool snapshotSaveFailed;
         private void SaveSnapshot()
         {
@@ -4643,6 +4656,8 @@ namespace Albetros.Game
         {
             if (!TryBeginDisconnect(ref disconnectStarted)) return false;
             if (!OwnsSession()) { CleanupStep("socket", () => Client.Close()); return false; }
+            var deathmatch = Event as Handlers.Events.TDM.Handler;
+            if (deathmatch != null) CleanupStep("tdm_leave", () => deathmatch.Leave(this));
             uint cleanupUid = UID;
             bool fenced = Kernel.SessionLifecycle.TryBeginCleanup(cleanupUid, this);
             bool complete = fenced && System.Threading.Volatile.Read(ref itemPositionUncertain) == 0;
@@ -4677,7 +4692,7 @@ namespace Albetros.Game
                 if (UsesNative5987Game) CleanupStep("enemies", () => TellEnemies(false));
                 if (Shop != null && Shop.Vending)
                     Shop.StopVending();
-                if (EventTeam != null)
+                if (deathmatch == null && EventTeam != null)
                 {
                     EventTeam.Members.Remove(this);
                     Event.WinConditions(EventTeam);

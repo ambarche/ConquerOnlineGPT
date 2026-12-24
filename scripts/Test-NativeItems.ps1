@@ -1646,5 +1646,10 @@ foreach ($row7 in @(@(30,42,40,11620),@(31,42,40,11610),@(32,42,40,11660),@(33,4
     Check "P7 Archer lesson $id7" ((Lesson-P7 @row7) -and -not (Lesson-P7 $op7 ($job7-1) $lv7 $id7) -and
         -not (Lesson-P7 $op7 $job7 ($lv7-1) $id7) -and -not (Lesson-P7 $op7 50 120 $id7) -and -not (Lesson-P7 $op7 $job7 $lv7 8000))
 }
+$awardE2 = $game.GetType('Albetros.Game.Handlers.Events.TDM.Handler',$true).GetMethod('AwardOnce',$all)
+$paidE2 = [System.Collections.Generic.HashSet[uint32]]::new()
+foreach ($caseE2 in @(@(7,300),@(7,0),@(8,300))) {
+    Check "E2 winner $($caseE2[0]) gets $($caseE2[1])" ($awardE2.Invoke($null,[object[]]@($paidE2,[uint32]$caseE2[0])) -eq $caseE2[1])
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
