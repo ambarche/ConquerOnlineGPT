@@ -1637,5 +1637,14 @@ Check 'E1 title resets, scores append and exit clears' ((Score-E1 0 '~~Team Deat
 Check 'P6 Archer knives in either hand' ((Fits 613013 'WeaponR' 'Archer') -and (Fits 613019 'WeaponL' 'Archer') -and -not (Fits 613013 'WeaponL' 'Trojan'))
 $knifeRange = $game.GetType('Albetros.Game.AttackProcessor', $true).GetMethod('KnifeRange', $all)
 Check 'P6 Canyon knife reach' ($knifeRange.Invoke($null,[object[]]@(8,0)) -eq 10 -and $knifeRange.Invoke($null,[object[]]@(8,11)) -eq 11 -and $knifeRange.Invoke($null,[object[]]@(0,0)) -eq 3)
+$lesson7 = $game.GetType('Albetros.Game.Database+ClassNpcChange',$true).GetMethod('KnifeLesson',$all)
+function Lesson-P7([uint32]$option,[byte]$job,[byte]$level,[uint16]$id) {
+    $lesson7.Invoke($null,[object[]]@([uint32]400,$option,$job,$level,$id))
+}
+foreach ($row7 in @(@(30,42,40,11620),@(31,42,40,11610),@(32,42,40,11660),@(33,42,50,11590),@(34,43,70,11650),@(35,43,90,11670),@(36,44,100,11600))) {
+    $op7,$job7,$lv7,$id7=$row7
+    Check "P7 Archer lesson $id7" ((Lesson-P7 @row7) -and -not (Lesson-P7 $op7 ($job7-1) $lv7 $id7) -and
+        -not (Lesson-P7 $op7 $job7 ($lv7-1) $id7) -and -not (Lesson-P7 $op7 50 120 $id7) -and -not (Lesson-P7 $op7 $job7 $lv7 8000))
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

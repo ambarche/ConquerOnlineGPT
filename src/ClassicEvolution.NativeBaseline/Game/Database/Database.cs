@@ -1498,6 +1498,16 @@ namespace Albetros.Game
                 return npc==10000 ? job==100 || job==101 || (job>=132 && job<=135) || (job>=142 && job<=145) :
                     root!=0 && job>=root && job<=root+5;
             }
+            // Canyon cq_action 97025010..97025134, NewGeneration magictype rank zero, weapon 613.
+            internal static readonly ushort[] KnifeLessons = {11620,11610,11660,11590,11650,11670,11600};
+            internal static readonly byte[] KnifeLevels = {40,40,40,50,70,90,100};
+            private static readonly byte[] KnifeJobs = {42,42,42,42,43,43,44};
+            internal static bool KnifeLesson(uint npc,uint option,byte job,byte level,ushort id)
+            {
+                if(npc!=400 || option<30 || option>=30+KnifeLessons.Length) return false;
+                int i=(int)option-30;
+                return job>=KnifeJobs[i] && job<=45 && level>=KnifeLevels[i] && id==KnifeLessons[i];
+            }
             internal static bool ReadOnlyOption(uint npc, uint option, byte job, byte level)
             {
                 if (!IsClassNpc(npc)) return false;
@@ -1589,6 +1599,14 @@ namespace Albetros.Game
                         case 8: ids=new ushort[]{9000};min=71;break;
                         case 9: ids=new ushort[]{8003};min=100;rank=1;break;
                         case 11: ids=new ushort[]{8002};min=3;break;
+                        default:
+                            if(option>=30 && option<30+KnifeLessons.Length)
+                            {
+                                ushort lesson=KnifeLessons[option-30];
+                                if(!KnifeLesson(npc,option,job,level,lesson)) return null;
+                                ids=new ushort[]{lesson};
+                            }
+                            break;
                     }
                 }
                 else if(npc==4972 && option>=4 && option<=9)

@@ -431,9 +431,10 @@ namespace Albetros.Game
                     byte choselevel = 0;
                     if (spellID == packet.MagicType)
                         choselevel = (byte)user.Skills[spellID].Level;
-                    if (SpellTable.SpellInformations[spellID] != null && !SpellTable.SpellInformations[spellID].ContainsKey(choselevel))
+                    var ranks = SpellTable.SpellInformations[spellID];
+                    if (ranks != null && !ranks.ContainsKey(choselevel))
                         choselevel = (byte)(SpellTable.SpellInformations[spellID].Count - 1);
-                    spell = SpellTable.SpellInformations[spellID][choselevel];
+                    spell = ranks == null ? null : ranks[choselevel];
                 }
                 if (spell == null)
                 {

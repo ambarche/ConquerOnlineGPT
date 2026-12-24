@@ -2389,8 +2389,9 @@ namespace Albetros.Game
                     var change=Database.ClassNpcChange.For(npc,option,Profession,Level,Skills);
                     if(change==null) return false;
                     foreach(ushort id in change.Skills)
-                        if(!SpellTable.SpellInformations.ContainsKey(id) ||
-                            !SpellTable.SpellInformations[id].ContainsKey((byte)change.SkillLevel)) return false;
+                        if(!(change.SkillLevel==0 && Database.ClassNpcChange.KnifeLesson(npc,option,Profession,Level,id)) &&
+                            (!SpellTable.SpellInformations.ContainsKey(id) ||
+                            !SpellTable.SpellInformations[id].ContainsKey((byte)change.SkillLevel))) return false;
                     return CommitNativeCurrency(_money,_cp,null,change)==Database.ItemMoveResult.Committed;
                 }
             });

@@ -1196,6 +1196,29 @@ namespace Albetros.Game
                     if (Database.ClassNpcChange.IsClassNpc(npcID))
                     {
                         if (linkBack==255) return;
+                        if(npcID==400 && user.Profession>=40 && user.Profession<=45)
+                        {
+                            if(linkBack==0 || linkBack==21 || linkBack==22)
+                            {
+                                var menu=new NpcTalk(user,10);
+                                if(linkBack==0)
+                                {
+                                    menu.AddTextLine("Which training do you want?");
+                                    menu.AddOption("Archer training and promotion",20);
+                                    menu.AddOption("Assassin skills",21);
+                                }
+                                else
+                                {
+                                    menu.AddTextLine("Choose a throwing knife skill.");
+                                    string[] names={"Path of Shadow","Blade Flurry","Mortal Wound","Kinetic Spark","Blistering Wave","Spirit Focus","Dagger Storm"};
+                                    for(int i=linkBack==21?0:4;i<(linkBack==21?4:names.Length);i++)
+                                        menu.AddOption(names[i]+" (Lv. "+Database.ClassNpcChange.KnifeLevels[i]+")",(byte)(30+i));
+                                    menu.AddOption(linkBack==21?"More skills":"Previous skills",(byte)(linkBack==21?22:21));
+                                }
+                                menu.AddOption("Thanks",255); menu.SendFinal(); return;
+                            }
+                            if(linkBack==20) linkBack=0; // Original Archer script entry.
+                        }
                         if(npcID==10000 && linkBack==1 && user.Profession==101 && user.Level>=40)
                         {
                             var choice=new NpcTalk(user,6);
