@@ -51,7 +51,7 @@ internal sealed class BotPlayer : IDisposable
     }
 
     // Login, ticket, Game and the character. A new one gets this name and class when the account has none.
-    internal static BotPlayer Enter(string account, string realm, byte[] password, string name, int place, string address)
+    internal static BotPlayer Enter(string account, string realm, byte[] password, string name, int place, string address, uint peerUid = 0)
     {
         BotTicket ticket;
         using (var login = Dial(LoginPort, address))
@@ -64,6 +64,8 @@ internal sealed class BotPlayer : IDisposable
         var game = Dial(GamePort, address);
         var player = new BotPlayer(game.GetStream(), ticket, game);
         player.World.Shared = address != null;
+        player.World.PeerUid = peerUid;
+        player.World.PeerName = name == "TestBot1" ? "TestBot2" : "TestBot1";
         try { player.Start(name, place); return player; }
         catch
         {

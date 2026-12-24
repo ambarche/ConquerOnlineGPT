@@ -56,11 +56,29 @@ internal sealed class BotWorld
     internal int X, Y, Profession, Corrections, Vigour, Pings;
     internal bool Closed;
     internal bool Shared;
+    internal uint PeerUid;
+    internal string PeerName;
+    internal int ChatStart = -1;
+    internal bool PeerVisible()
+    {
+        BotRole role;
+        return PeerUid != 0 && Roles.TryGetValue(PeerUid, out role) &&
+            role.Kind == "player" && role.Name == PeerName;
+    }
+    internal bool HeardPeer()
+    {
+        if (ChatStart < 0 || Retreat || Closed) return false;
+        for (int i = ChatStart; i < Texts.Count; i++)
+        {
+            var t = Texts[i];
+            if (t.Channel == 2000 && t.From == PeerName && t.To == "ALLUSERS" && t.Words == "bot-check") return true;
+        }
+        return false;
+    }
     internal volatile bool Retreat;
     internal void CheckVisitor(uint who, bool monster)
     {
-        // Shared tests run one bot at a time. Latch even a brief sighting.
-        if (Shared && !monster && who != Uid) Retreat = true;
+        if (Shared && !monster && who != Uid && (who != PeerUid || !PeerVisible())) Retreat = true;
     }
     internal string Failure;
     internal readonly Dictionary<int, ulong> Values = new Dictionary<int, ulong>(); // the numbers above, original UpdateType
@@ -183,9 +201,9 @@ internal sealed class BotWorld
                 uint who = U32(p, 12);
                 // SpawnPlayerPacket.IsNativeMonsterUid; the two kinds have their level at different places.
                 bool monster = who >= 400000 && who <= 500500;
-                CheckVisitor(who, monster);
                 Roles[who] = new BotRole { Uid = who, Look = U32(p, 8), Kind = monster ? "monster" : "player", Name = names.Count == 0 ? "" : names[0],
                     X = U16(p, 102), Y = U16(p, 104), Level = monster ? U16(p, 100) : U16(p, 117), Life = monster ? U16(p, 94) : -1 };
+                CheckVisitor(who, monster);
                 break;
             case 2030:
                 var npc = Strings(p, 26);

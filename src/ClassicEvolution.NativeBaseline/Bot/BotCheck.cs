@@ -105,9 +105,9 @@ internal static class BotCheck
         return p;
     }
 
-    static byte[] Text(int channel, string words)
+    static byte[] Text(int channel, string words, string sender = "SYSTEM")
     {
-        var p = Old(24, 1004, Texts("SYSTEM", "ALLUSERS", "", words), 3);
+        var p = Old(24, 1004, Texts(sender, "ALLUSERS", "", words), 3);
         BotBytes.Put32(p, 8, (uint)channel);
         return Encoded("Packet.TalkPacket", "EncodeNativeText", p, 1u, 1200u);
     }
@@ -466,6 +466,18 @@ internal static class BotCheck
                 player.Do("say bot check");
                 player.Do("/map 1036");
                 Must(game.Done.Contains("bot check") && game.Done.Contains("/map 1036"), "talk");
+                lock (w.Sync)
+                {
+                    w.PeerUid = Uid + 2;
+                    w.PeerName = "TestBot2";
+                    w.Roles[w.PeerUid] = new BotRole { Kind = "player", Name = w.PeerName };
+                }
+                Must(SharedStep(player, "say /broadcast hello", ref homeX, ref homeY) == "REFUSED shared test", "fixed text only");
+                Must(SharedStep(player, "listen", ref homeX, ref homeY) == "LISTENING", "arm listener");
+                Must(SharedStep(player, "say bot-check", ref homeX, ref homeY) == "SENT" &&
+                    player.Settle() && game.Done.Contains("bot-check"), "shared talk decoded");
+                w.Apply(Text(2000, "bot-check", "TestBot2"));
+                Must(SharedStep(player, "heard", ref homeX, ref homeY) == "chat bot-check" && !w.HeardPeer(), "consume once");
                 Must(player.Npc(Shop) && w.Page.Text == "What do you need?" && w.Page.Options[1] == "A potion", "page");
                 Must(player.Answer(1, "12") && w.Page.Text == "Input:12" && w.Page.Options.Count == 0 && player.Answer(1, ""), "answer");
                 player.Item(4, Potion, 0, 0);
@@ -503,7 +515,22 @@ internal static class BotCheck
         screen.CheckVisitor(Uid, false);
         screen.CheckVisitor(Monster, true);
         Must(!screen.Retreat, "self and monsters");
+        screen.PeerUid = Uid + 2;
+        screen.PeerName = "TestBot2";
+        screen.Roles[screen.PeerUid] = new BotRole { Kind = "player", Name = screen.PeerName };
+        screen.CheckVisitor(screen.PeerUid, false);
+        Must(!screen.Retreat && screen.PeerVisible(), "marked peer");
+        screen.Apply(Text(2000, "bot-check", "TestBot2"));
+        screen.ChatStart = screen.Texts.Count;
+        screen.Apply(Text(2001, "bot-check", "TestBot2"));
+        screen.Apply(Text(2000, "bot-check"));
+        screen.Apply(Text(2000, "other", "TestBot2"));
+        Must(!screen.HeardPeer(), "ignore stale, private, unrelated and wrong sender");
+        screen.Apply(Text(2000, "bot-check", "TestBot2"));
+        Must(screen.HeardPeer(), "fresh local chat");
         screen.CheckVisitor(Uid + 1, false);
+        Must(!screen.HeardPeer(), "visitor overrides chat");
+        Console.WriteLine("BOT10_CHAT_PASS");
         screen.CheckVisitor(Uid, false);
         Must(screen.Retreat, "visitor forces retreat even after leaving");
         Must(!BotPlayer.LocalServer("192.0.2.1") && !BotPlayer.LocalServer("localhost") &&
@@ -544,6 +571,27 @@ internal static class BotCheck
             lock (w.Sync) if (x < 0 || (w.X == x && w.Y == y)) return "REFUSED jump";
             if (!player.Jump(x, y)) return "REFUSED jump";
             x = -1;
+        }
+        else if (line == "listen" || line == "say bot-check")
+        {
+            if (!w.Wait(() => w.Retreat || w.PeerVisible(), 3000)) return "REFUSED peer absent";
+            lock (w.Sync)
+            {
+                if (w.Retreat) return "RETREAT";
+                if (w.Closed || !w.PeerVisible()) return "REFUSED peer absent";
+                if (line == "listen") w.ChatStart = w.Texts.Count;
+                else player.Talk("bot-check");
+            }
+            return line == "listen" ? "LISTENING" : "SENT";
+        }
+        else if (line == "heard")
+        {
+            bool heard = w.Wait(() => w.Retreat || w.HeardPeer(), 5000);
+            lock (w.Sync)
+            {
+                w.ChatStart = -1;
+                return w.Retreat ? "RETREAT" : heard ? "chat bot-check" : "REFUSED no chat";
+            }
         }
         else if (line == "/map 1036")
         {
@@ -586,7 +634,8 @@ internal static class BotCheck
         first = null;
         BotPlayer player;
         bool observe = args[0] == "--observe";
-        try { player = BotPlayer.Enter(args[1], observe ? Console.ReadLine() : args[2], password, args[3], Int32.Parse(args[4]), observe ? args[2] : null); }
+        try { player = BotPlayer.Enter(args[1], observe ? Console.ReadLine() : args[2], password, args[3], Int32.Parse(args[4]), observe ? args[2] : null,
+            observe && args.Length == 6 ? UInt32.Parse(args[5]) : 0u); }
         catch (BotVisitorException) { Console.WriteLine("RETREAT"); return 0; }
         finally { Array.Clear(password, 0, password.Length); }
         using (player)
@@ -619,6 +668,7 @@ internal static class BotCheck
     static int Main(string[] args)
     {
         bool play = args.Length == 5 && (args[0] == "--play" || args[0] == "--observe");
+        if (args.Length == 6 && args[0] == "--observe") play = true;
         if (!play && (args.Length != 1 || args[0] != "--check")) return 2;
         string stage = play ? "BOT1_PLAY" : "BOT1_OFFLINE";
         try

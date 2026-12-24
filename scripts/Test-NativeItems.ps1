@@ -2212,5 +2212,6 @@ Check 'RUN2 staged promotion and rollback' ((& "$PSScriptRoot\Test-RelayRelease.
 $bot10Checks = & "$PSScriptRoot\..\$relayOutput\ClassicEvolution.Native\ClassicEvolution.Bot.exe" --check
 Check 'BOT10 shared visitor retreat and private inventory' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_VISITOR_PASS')
 Check 'BOT10 Market requires fresh arrival and rejects stale coordinates' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_MARKET_PASS')
+Check 'BOT10 only fresh local chat from the other bot counts' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_CHAT_PASS')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

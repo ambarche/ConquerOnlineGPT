@@ -30,8 +30,8 @@ partial class Program
 
         readonly int limit; // milliseconds for one answer
 
-        internal BotTalk(int who,string password,bool shared)
-            : this(Path.Combine(Runtime,"ClassicEvolution.Bot.exe"),BotTestPin.Bot,(shared?"--observe ":"--play ")+BotAccounts[who]+" "+(shared?BindAddress:BotRealm)+" "+BotNames[who]+" "+BotPlaces[who],120000)
+        internal BotTalk(int who,string password,bool shared,uint peerUid=0)
+            : this(Path.Combine(Runtime,"ClassicEvolution.Bot.exe"),BotTestPin.Bot,(shared?"--observe ":"--play ")+BotAccounts[who]+" "+(shared?BindAddress:BotRealm)+" "+BotNames[who]+" "+BotPlaces[who]+(shared?" "+peerUid:""),120000)
         {
             try { Write(password); if(shared) Write(Realm); }
             catch { Dispose(); throw; }
@@ -117,7 +117,7 @@ partial class Program
     }
 
     // Only the two accounts of the bot. A test makes them when they are missing and gives them GM; without GM they get a password that nobody knows.
-    static void SetBotAccounts(string databasePassword,string[] passwords,bool gm)
+    static void SetBotAccounts(string databasePassword,string[] passwords,bool gm,uint[] ids=null)
     {
         using(var c=new MySqlConnection(Conn(User,databasePassword)))
         {
@@ -145,6 +145,8 @@ partial class Program
                     // The key of the table is UID and name together, so one UID could stand there twice (AccountRepository.LockUniqueAccount).
                     if(BotCount(c,tx,"SELECT COUNT(*) FROM accounts a JOIN accounts b ON a.UID=b.UID WHERE a.username=@name AND a.UID>0",i)!=1)
                         throw new InvalidOperationException("The account "+BotAccounts[i]+" shares its number.");
+                    if(ids!=null)
+                        ids[i]=checked((uint)BotCount(c,tx,"SELECT UID FROM accounts WHERE username=@name AND BINARY email=BINARY @mark",i));
                 }
                 tx.Commit();
             }
@@ -312,8 +314,42 @@ partial class Program
         note(steps>0,"the clicks made testbot1 walk","saved "+place);
     }
 
+    // Albetros sends Talk to the screen excluding the speaker. Only the other marked
+    // account can confirm it. Keep listener login and rendezvous outside the chat timeout.
+    static string SharedChat(BotTalk speaker,int who,string[] passwords,uint[] ids,Stopwatch clock,
+        CancellationToken stop,Stopwatch timer,Func<bool,string,string,bool> note)
+    {
+        int peer=1-who;
+        using(var listener=new BotTalk(peer,passwords[peer],true,ids[who]))
+        {
+            string reply=listener.Answer(clock,stop);
+            if(!BotGood(reply) || !reply.StartsWith("ENTERED state "+BotNames[peer]+" ",StringComparison.Ordinal)) return reply;
+            foreach(var bot in new[]{listener,speaker})
+            {
+                if(!IntegratedReady()) throw new InvalidOperationException("Private servers unavailable.");
+                var other=bot==speaker?listener:speaker;
+                reply=other.Ask("state",clock,stop);
+                if(!BotGood(reply)) return reply;
+                reply=bot.Ask("/map 1036",clock,stop);
+                if(!BotGood(reply)) return reply;
+            }
+            reply=listener.Ask("listen",clock,stop);
+            if(reply!="LISTENING") return reply=="RETREAT" || speaker.Ask("state",clock,stop)=="RETREAT"?"RETREAT":reply;
+            note(true,BotNames[peer]+" listening in Market",null);
+            timer.Restart();
+            reply=speaker.Ask("say bot-check",clock,stop);
+            if(reply!="SENT") return reply=="RETREAT" || listener.Ask("state",clock,stop)=="RETREAT"?"RETREAT":reply;
+            reply=listener.Ask("heard",clock,stop);
+            timer.Stop();
+            string exit=listener.Ask("logout",clock,stop);
+            if(exit!="LOGOUT") return exit;
+            string state=speaker.Ask("state",clock,stop);
+            return BotGood(state)?reply:state;
+        }
+    }
+
     // Shared tests never forward arbitrary plan text to the game.
-    static void SharedReplay(int who,string password,List<BotPlan> plan,Stopwatch clock,CancellationToken stop,
+    static void SharedReplay(int who,string[] passwords,uint[] ids,List<BotPlan> plan,Stopwatch clock,CancellationToken stop,
         Func<bool,string,string,bool> note,Action<string,bool> write)
     {
         string saved=null,items=null;
@@ -332,7 +368,7 @@ partial class Program
                 if(step.Action=="login" && bot==null)
                 {
                     session=index;
-                    bot=new BotTalk(who,password,true);
+                    bot=new BotTalk(who,passwords[who],true,ids[1-who]);
                     answer=bot.Answer(clock,stop);
                     if(BotGood(answer) && answer.StartsWith("ENTERED state "+BotNames[who]+" ",StringComparison.Ordinal))
                     {
@@ -349,6 +385,11 @@ partial class Program
                 {
                     answer=bot.Ask(step.Action,clock,stop);
                     if(BotGood(answer)) observed=step.Action+"-position-confirmed";
+                }
+                else if(bot!=null && step.Action=="say bot-check")
+                {
+                    answer=SharedChat(bot,who,passwords,ids,clock,stop,timer,note);
+                    if(answer=="chat bot-check") observed=answer;
                 }
                 else if(bot!=null && step.Action=="/map 1036")
                 {
@@ -459,7 +500,8 @@ partial class Program
             stop.ThrowIfCancellationRequested();
             var passwords=BotPasswords();
             accounts=true; // from here on they are locked again at the end
-            SetBotAccounts(databasePassword,passwords,true);
+            var ids=shared?new uint[BotAccounts.Length]:null;
+            SetBotAccounts(databasePassword,passwords,true,ids);
             if(mine)
             {
                 Log("BOT_TEST_ON 127.0.0.1");
@@ -509,7 +551,7 @@ partial class Program
             {
                 var plan=BotPlan.Load(Path.Combine(Runtime,"basic.txt"));
                 for(int i=0;i<players.Length;i++)
-                    SharedReplay(i,passwords[i],plan,clock,stop,note,write);
+                    SharedReplay(i,passwords,ids,plan,clock,stop,note,write);
                 note(IntegratedReady(),"Login and Game still running",null);
             }
             else if(window)
