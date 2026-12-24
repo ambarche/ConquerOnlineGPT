@@ -391,6 +391,14 @@ partial class Program
                     answer=SharedChat(bot,who,passwords,ids,clock,stop,timer,note);
                     if(answer=="chat bot-check") observed=answer;
                 }
+                else if(bot!=null && (step.Action=="buy one shop item" || step.Action=="deposit purchased item" ||
+                    step.Action=="withdraw purchased item" || step.Action=="drop purchased item" ||
+                    step.Action=="pick up dropped item"))
+                {
+                    answer=bot.Ask(step.Action,clock,stop);
+                    if(answer=="item-added-and-price-paid" || answer=="item-moved-to-warehouse" ||
+                        answer=="item-moved-to-ground" || answer=="item-returned-to-bag") observed=answer;
+                }
                 else if(bot!=null && step.Action=="/map 1036")
                 {
                     answer=bot.Ask("/map 1036",clock,stop);

@@ -21,6 +21,7 @@ internal sealed class BotPlayer : IDisposable
     Thread reader;
     uint lastJump;
     internal readonly BotWorld World = new BotWorld();
+    internal bool TestAccount;
     internal int BadFooters { get { return wire.BadFooters; } }
 
     internal BotPlayer(Stream stream, BotTicket ticket, TcpClient socket)
@@ -64,6 +65,8 @@ internal sealed class BotPlayer : IDisposable
         var game = Dial(GamePort, address);
         var player = new BotPlayer(game.GetStream(), ticket, game);
         player.World.Shared = address != null;
+        player.TestAccount = (account == "testbot1" && name == "TestBot1") ||
+            (account == "testbot2" && name == "TestBot2");
         player.World.PeerUid = peerUid;
         player.World.PeerName = name == "TestBot1" ? "TestBot2" : "TestBot1";
         try { player.Start(name, place); return player; }
@@ -320,14 +323,26 @@ internal sealed class BotPlayer : IDisposable
     }
 
     internal bool Npc(uint uid) { return Paged(Click(uid)); }
+    internal void OpenKeeper(uint uid) { wire.Send(Click(uid)); }
+    internal static byte[] WarehouseMove(uint npc, uint uid, bool deposit)
+    {
+        var p = BotBytes.Frame(80, 1102);
+        BotBytes.Put32(p, 4, npc);
+        p[8] = (byte)(deposit ? 1 : 2);
+        p[9] = 10;
+        BotBytes.Put32(p, 16, uid);
+        return p;
+    }
+    internal void Store(uint npc, uint uid, bool deposit) { wire.Send(WarehouseMove(npc, uid, deposit)); }
     internal bool Answer(int option, string input) { return Paged(Choose(option, input)); }
     internal void Item(int action, uint id, uint data1, uint data2) { wire.Send(Thing(action, id, data1, data2)); }
 
+    internal void TakeAt(uint uid, int x, int y) { wire.Send(Take(uid, x, y)); }
     internal bool PickUp(uint uid)
     {
         int[] at;
         lock (World.Sync) if (!World.GroundPlace.TryGetValue(uid, out at)) return false;
-        wire.Send(Take(uid, at[0], at[1]));
+        TakeAt(uid, at[0], at[1]);
         return World.Wait(() => !World.Ground.ContainsKey(uid), 5000);
     }
 

@@ -553,6 +553,189 @@ internal static class BotCheck
 
     static bool ObservationOnly(string line) { return line == "state"; }
 
+    // Shop 2888, NewGeneration itemtype and Albetros itemtype agree on the Meteor price.
+    const uint Meteor = 1088001, Price = 13, Keeper = 44;
+
+    static uint NewMeteor(BotWorld w, HashSet<uint> before, ulong cp, ulong money)
+    {
+        if (w.Retreat || w.Closed || cp < Price || w.Value(BotWorld.Cp) != cp - Price ||
+            w.Value(BotWorld.Money) != money || w.Items.Count != before.Count + 1 ||
+            !before.All(w.Items.ContainsKey)) return 0;
+        var item = w.Items.Values.Single(i => !before.Contains(i.Uid));
+        return item.Type == Meteor && item.Place == 0 ? item.Uid : 0;
+    }
+
+    static string BuyMeteor(BotPlayer player)
+    {
+        var w = player.World;
+        lock (w.Sync)
+        {
+            if (w.Retreat || w.Closed || w.Purchased != 0) return "REFUSED purchase";
+            if (w.Value(BotWorld.Cp) < Price) player.Talk("/set CP " + Price);
+        }
+        if (!w.Wait(() => w.Retreat || w.Value(BotWorld.Cp) >= Price, 2000)) return "REFUSED CP setup";
+        HashSet<uint> before;
+        ulong cp, money;
+        lock (w.Sync)
+        {
+            if (w.Retreat || w.Closed) return "RETREAT";
+            before = new HashSet<uint>(w.Items.Keys);
+            cp = w.Value(BotWorld.Cp);
+            money = w.Value(BotWorld.Money);
+            player.Item(1, 2888, Meteor, 1);
+        }
+        if (!player.Settle()) return "REFUSED purchase ping";
+        lock (w.Sync)
+        {
+            w.Purchased = NewMeteor(w, before, cp, money);
+            return w.Purchased != 0 ? "item-added-and-price-paid" : "REFUSED Meteor or CP change";
+        }
+    }
+
+    static bool InBag(BotWorld w)
+    {
+        BotItem item;
+        return w.Items.TryGetValue(w.Purchased, out item) && item.Place == 0 && item.Type == Meteor;
+    }
+
+    // Warehouse.EncodeNativeMutationAck followed by the corresponding inventory reply.
+    static bool Moved(BotWorld w, bool deposit)
+    {
+        byte[] p;
+        if (w.Retreat || w.Closed || w.Purchased == 0 || !w.Last.TryGetValue(1102, out p) ||
+            p.Length != 88 || BitConverter.ToUInt32(p, 4) != Keeper || p[8] != (deposit ? 1 : 2) ||
+            p[9] != 10 || BitConverter.ToUInt32(p, 16) != w.Purchased) return false;
+        return deposit ? BitConverter.ToUInt16(p, 20) == 1 && BitConverter.ToUInt32(p, 24) == w.Purchased &&
+            BitConverter.ToUInt32(p, 28) == Meteor && !w.Items.ContainsKey(w.Purchased) :
+            BitConverter.ToUInt16(p, 20) == 0 && InBag(w);
+    }
+
+    static string MoveMeteor(BotPlayer player, bool deposit)
+    {
+        var w = player.World;
+        lock (w.Sync)
+        {
+            if (w.Retreat || w.Closed || w.Purchased == 0 || w.Stored == deposit ||
+                (deposit ? !InBag(w) : w.Items.ContainsKey(w.Purchased))) return "REFUSED item state";
+            // Import-Albetros.sql, npcs row 44 in Market.
+            if (deposit) player.Talk("/map 182 180 1036");
+        }
+        if (deposit)
+        {
+            if (!player.Settle()) return "REFUSED keeper travel";
+            lock (w.Sync)
+            {
+                BotRole npc;
+                if (w.Retreat || w.Closed || w.Map != 1036 || w.X != 182 || w.Y != 180 ||
+                    !w.Roles.TryGetValue(Keeper, out npc) || npc.Kind != "npc") return "REFUSED keeper absent";
+                player.OpenKeeper(Keeper);
+            }
+            if (!player.Settle()) return "REFUSED keeper ping";
+        }
+        lock (w.Sync)
+        {
+            if (w.Retreat || w.Closed) return "RETREAT";
+            w.Last.Remove(1102);
+            player.Store(Keeper, w.Purchased, deposit);
+        }
+        if (!w.Wait(() => w.Retreat || Moved(w, deposit), 3000)) return "REFUSED warehouse reply";
+        lock (w.Sync)
+        {
+            if (!Moved(w, deposit)) return "REFUSED warehouse state";
+            w.Stored = deposit;
+            return deposit ? "item-moved-to-warehouse" : "item-returned-to-bag";
+        }
+    }
+
+    // GroundItem allocates a map UID independently of the durable inventory UID.
+    static BotItem NearbyMeteor(BotWorld w)
+    {
+        if (w.Retreat || w.Closed || w.Items.ContainsKey(w.Purchased)) return null;
+        BotItem found = null;
+        foreach (var item in w.Ground.Values)
+        {
+            if (item.Type != Meteor) continue;
+            int[] at = w.GroundPlace[item.Uid];
+            if (found != null || Math.Abs(w.X - at[0]) > 1 || Math.Abs(w.Y - at[1]) > 1) return null;
+            found = item;
+        }
+        return found;
+    }
+
+    static string GroundMeteor(BotPlayer player, bool drop)
+    {
+        var w = player.World;
+        lock (w.Sync)
+        {
+            if (w.Retreat || w.Closed || w.Map != 1036 || w.Purchased == 0 || w.Stored)
+                return "REFUSED ground state";
+            if (drop)
+            {
+                if (!InBag(w) || w.DroppedPurchase != null || w.Ground.Values.Any(i => i.Type == Meteor))
+                    return "REFUSED ambiguous drop";
+                player.Item(37, w.Purchased, 0, 0);
+            }
+            else
+            {
+                var item = w.DroppedPurchase;
+                if (item == null || NearbyMeteor(w) != item) return "REFUSED changed ground item";
+                int[] at = w.GroundPlace[item.Uid];
+                player.TakeAt(item.Uid, at[0], at[1]);
+            }
+        }
+        if (!player.Settle()) return "REFUSED ground ping";
+        lock (w.Sync)
+        {
+            if (w.Retreat || w.Closed) return "RETREAT";
+            if (drop)
+            {
+                w.DroppedPurchase = NearbyMeteor(w);
+                return w.DroppedPurchase != null ? "item-moved-to-ground" : "REFUSED missing drop";
+            }
+            if (!InBag(w) || w.Ground.ContainsKey(w.DroppedPurchase.Uid)) return "REFUSED pickup";
+            w.DroppedPurchase = null;
+            return "item-returned-to-bag";
+        }
+    }
+
+    static void CheckSharedItems()
+    {
+        var w = new BotWorld { Shared = true, X = 302, Y = 277 };
+        var before = new HashSet<uint> { Potion };
+        w.Items[Potion] = new BotItem { Uid = Potion, Type = Meteor };
+        var item = Old(68, 1008, null, 0);
+        uint uid = Potion + 1;
+        BotBytes.Put32(item, 4, uid);
+        BotBytes.Put32(item, 8, Meteor);
+        BotBytes.Put16(item, 16, 1);
+        var bag = Encoded("Packet.ItemInfoPacket", "EncodeNativeItem", item);
+        Must(NewMeteor(w, before, Price, 0) == 0, "old Meteor");
+        w.Apply(bag);
+        Must(NewMeteor(w, before, Price + 1, 0) == 0, "wrong charge");
+        w.Purchased = NewMeteor(w, before, Price, 0);
+        Must(w.Purchased == uid, "new Meteor only");
+        foreach (bool deposit in new[] { true, false })
+        {
+            var args = new object[] { BotPlayer.WarehouseMove(Keeper, uid, deposit), null, null, null };
+            Must((bool)Call("Packet.Items.Warehouse", "TryDecodeNativeMove", args) &&
+                (uint)args[1] == Keeper && (uint)args[2] == uid && (bool)args[3] == deposit, "keeper request");
+            w.Apply(Encoded("Packet.Items.Warehouse", "EncodeNativeMutationAck", Keeper, uid, deposit, deposit ? item : null));
+            Must(!Moved(w, deposit), "ack alone");
+            if (deposit) w.Items.Remove(uid); else w.Apply(bag);
+            Must(Moved(w, deposit), "keeper and bag agree");
+        }
+        w.Apply(Ground(1));
+        Must(NearbyMeteor(w) == null, "still in bag");
+        w.Items.Remove(uid);
+        var first = NearbyMeteor(w);
+        Must(first != null && first.Uid == Dropped, "ground UID");
+        w.Apply(Ground(2));
+        w.Apply(Ground(1));
+        Must(NearbyMeteor(w) != first, "reused ground UID");
+        w.CheckVisitor(Uid, false);
+        Must(NearbyMeteor(w) == null, "visitor stops pickup");
+    }
+
     static string SharedStep(BotPlayer player, string line, ref int x, ref int y)
     {
         var w = player.World;
@@ -592,6 +775,15 @@ internal static class BotCheck
                 w.ChatStart = -1;
                 return w.Retreat ? "RETREAT" : heard ? "chat bot-check" : "REFUSED no chat";
             }
+        }
+        else if (player.TestAccount && w.Shared && (w.Name == "TestBot1" || w.Name == "TestBot2") &&
+            (line == "buy one shop item" || line == "deposit purchased item" || line == "withdraw purchased item" ||
+             line == "drop purchased item" || line == "pick up dropped item"))
+        {
+            if (line == "buy one shop item") return BuyMeteor(player);
+            if (line == "drop purchased item" || line == "pick up dropped item")
+                return GroundMeteor(player, line == "drop purchased item");
+            return MoveMeteor(player, line == "deposit purchased item");
         }
         else if (line == "/map 1036")
         {
@@ -684,6 +876,9 @@ internal static class BotCheck
             stage = "BOT2_ACCOUNTS";
             Accounts();
             Console.WriteLine("BOT10_VISITOR_PASS");
+            stage = "BOT10_ITEMS";
+            CheckSharedItems();
+            Console.WriteLine("BOT10_ITEMS_PASS");
             Console.WriteLine("BOT2_ACCOUNTS_PASS");
             stage = "BOT3_OFFLINE";
             BotPlan.Check(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "basic.txt"));

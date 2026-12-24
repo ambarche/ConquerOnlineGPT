@@ -76,6 +76,9 @@ internal sealed class BotWorld
         return false;
     }
     internal volatile bool Retreat;
+    internal uint Purchased;
+    internal bool Stored;
+    internal BotItem DroppedPurchase;
     internal void CheckVisitor(uint who, bool monster)
     {
         if (Shared && !monster && who != Uid && (who != PeerUid || !PeerVisible())) Retreat = true;

@@ -447,6 +447,7 @@ $types = $kernel.GetField('Itemtypes', $all).GetValue($null); $types.Clear()
 function Add-Type5987([uint32]$id, [uint32]$price, [uint32]$cp) { $t = [Activator]::CreateInstance($typeType); foreach ($v in @('Id', $id), @('Name', "item$id"), @('Price', $price), @('EMoneyPrice', $cp)) { $typeType.GetField($v[0], $all).SetValue($t, $v[1]) }; $types.Add($id, $t) }
 Add-Type5987 1002050 1000 0; Add-Type5987 1088000 10000 215; Add-Type5987 1050002 3400 0
 $unreadable = $shopType.GetMethod('AddClientTypes', $all).Invoke($null, [object[]]@($types, $rows)); $potion = $types[[uint32]1000040]
+Check 'BOT10 mall Meteor costs 13 CP' ((Sells 2888 1088001) -and $types[[uint32]1088001].EMoneyPrice -eq 13)
 Check "every item type of the client is read ($unreadable of $($rows.Count))" ($unreadable -eq 0 -and $types.Count -ge $rows.Count -and $types[[uint32]511004].Requirements.Profession -eq 50 -and $types[[uint32]1088000].Name -eq 'item1088000')
 Check 'LifePotion gives 5000 HP for 3000 silver' ($potion.Id -eq 1000040 -and $potion.Price -eq 3000 -and $potion.Life -eq 5000 -and $types[[uint32]1002050].Price -eq 1000)
 $shopType.GetField('Shops', $all).SetValue($null, $shops); $buy = $rules.GetMethod('BuyNative', $all); $health = Find-Field $playerType '_health'
@@ -2213,5 +2214,6 @@ $bot10Checks = & "$PSScriptRoot\..\$relayOutput\ClassicEvolution.Native\ClassicE
 Check 'BOT10 shared visitor retreat and private inventory' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_VISITOR_PASS')
 Check 'BOT10 Market requires fresh arrival and rejects stale coordinates' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_MARKET_PASS')
 Check 'BOT10 only fresh local chat from the other bot counts' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_CHAT_PASS')
+Check 'BOT10 Meteor charge, keeper replies and ground identity' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_ITEMS_PASS')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
