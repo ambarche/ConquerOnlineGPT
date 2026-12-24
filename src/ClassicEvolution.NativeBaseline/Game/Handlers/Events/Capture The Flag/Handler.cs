@@ -11,7 +11,7 @@ namespace Albetros.Game.Capture_The_Flag
 {
     public class Handler
     {
-        public bool WaitingPeriod = false;
+        public volatile bool WaitingPeriod = false;
         public Map Map;
         public Team Red;
         public IList<Point> RedSpawns = new List<Point> { new Point(35, 79), new Point(78, 35) };
@@ -62,6 +62,7 @@ namespace Albetros.Game.Capture_The_Flag
         }
         public void Start()
         {
+            WaitingPeriod = false; // also close registration when fewer than four joined
             Kernel.EventInProgress = false;
             bool fourPerson = false;
             ScoreLimit = 5;
@@ -162,7 +163,6 @@ namespace Albetros.Game.Capture_The_Flag
                     role.ChangeMap(89, 181, 2060);
                 }
             }
-            WaitingPeriod = false;
             Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Capture the flag has started! Those who did not join must wait till next time!"));
         }
         internal static void ReleaseMember(Team team, Player role)

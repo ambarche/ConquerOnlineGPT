@@ -732,6 +732,18 @@ namespace Albetros.Game
             }
         }
 
+        // 5987 0x7310D8 sends action 11 via 0x7B8B41. Branch 0x7B8F82 reads one byte.
+        internal static byte[] NativeFlagStatus(byte[] request, bool active)
+        {
+            if (request == null || request.Length != 64 || BitConverter.ToUInt16(request, 0) != 56 ||
+                BitConverter.ToUInt16(request, 2) != 2224 || BitConverter.ToUInt16(request, 4) != 11)
+                return null;
+            var reply = new byte[64];
+            Buffer.BlockCopy(request, 0, reply, 0, 6);
+            if (active) reply[8] = 1;
+            return reply;
+        }
+
         private void HandleNativeNpcAnswer(byte[] frame)
         {
             lock (nativeNpcGate)
@@ -3072,6 +3084,23 @@ namespace Albetros.Game
                                 break;
                             }
                         #endregion
+                        case 2224:
+                            if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered())
+                            {
+                                var match = Kernel.CaptureTheFlag;
+                                bool joining = match != null && match.WaitingPeriod && Kernel.EventInProgress;
+                                var status = NativeFlagStatus(packet, joining || (match != null && match.Red != null));
+                                if (status == null) break;
+                                user.Send(status);
+                                if (joining && user.Alive && user.MapID != 1616 && user.MapID != 2060 &&
+                                    user.CtfTeam == null && (user.LastNPC == 0 || user.LastNPC == Handler.EventInvitation) &&
+                                    match == Kernel.CaptureTheFlag && match.WaitingPeriod)
+                                {
+                                    user.LastNPC = Handler.EventInvitation;
+                                    user.Send(NpcReply.Create(1, DialogAction.Popup, "Capture the flag is starting. Do you wish to join?"));
+                                }
+                            }
+                            break;
                         case 2430:
                             if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered() &&
                                 packet.Length >= 10 && BitConverter.ToUInt16(packet, 0) == 10)

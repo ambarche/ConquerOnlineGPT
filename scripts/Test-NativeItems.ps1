@@ -1935,5 +1935,13 @@ foreach ($seller72 in @($rival11,$rival11,$shop11)) { $close72.Invoke($null, [ob
 Check 'F72 closing a booth refreshes once after carpet removal' ($carpet72 -ne 0 -and $script:views72 -eq 1)
 $ground13 = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Add-GroundItems.ps1') -Raw
 Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
+$flagW4 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('NativeFlagStatus',$all)
+$queryW4 = [byte[]]::new(64)
+$queryW4[0]=56; $queryW4[2]=176; $queryW4[3]=8; $queryW4[4]=11; $queryW4[8]=99; $queryW4[12]=77
+$replyW4 = $flagW4.Invoke($null,[object[]]@($queryW4,$true))
+Check 'W4 active tab clears client data' ($replyW4.Length -eq 64 -and [BitConverter]::ToUInt16($replyW4,2) -eq 2224 -and $replyW4[4] -eq 11 -and $replyW4[8] -eq 1 -and $replyW4[12] -eq 0)
+Check 'W4 closed tab' (($flagW4.Invoke($null,[object[]]@($queryW4,$false)))[8] -eq 0)
+$queryW4[4]=7
+Check 'W4 delivery is not a tab query' ($null -eq $flagW4.Invoke($null,[object[]]@($queryW4,$true)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
