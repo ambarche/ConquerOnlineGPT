@@ -267,6 +267,20 @@ namespace Albetros.Game
         }
 
         // 5987 7BBB1F writes only the choice. 7BBB71 reads the server's UID and choice.
+        internal byte VipLevel = 4;
+
+        // Canyon Character.VipFlags by level. 5987 file offsets 3CEBED (1129), 3CEC0F (DWORD at +4).
+        private static readonly uint[] VipMasks = { 0, 0x680, 0xC6A0, 0xC6E1, 0xEEE3, 0xEEEB, 0xFFFF };
+        internal static byte[] VipFrame(byte level)
+        {
+            if (level >= VipMasks.Length) return null;
+            var frame = new byte[16];
+            BitConverter.GetBytes((ushort)8).CopyTo(frame, 0);
+            BitConverter.GetBytes((ushort)1129).CopyTo(frame, 2);
+            BitConverter.GetBytes(VipMasks[level]).CopyTo(frame, 4);
+            return frame;
+        }
+
         internal static byte[] CountryFrame(uint owner, ushort value)
         {
             if (value < 1 || value > 52) return null; // Nationality.ini
@@ -5450,6 +5464,8 @@ namespace Albetros.Game
         {
             if (packet.Length < 12 || packet.Length > 1024) return false;
             var len = BitConverter.ToUInt16(packet, 0);
+            if (native5987 && len == 8 && packet.Length == 16 && BitConverter.ToUInt16(packet, 2) == 1129)
+                return true;
             if (native5987 && len == 10 && packet.Length == 18 && BitConverter.ToUInt16(packet, 2) == 2430)
                 return true;
             return len >= 12 && len <= 1024;

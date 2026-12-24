@@ -117,6 +117,7 @@ namespace Albetros.Game
 
         // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
         internal static readonly string[][] NativeGmCommands = {
+            new[]{"/vip", "0-6"},
             new[]{"/help", "[command]"}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
             new[]{"/set", "Money 0-999999999 or /set CP 0-2147483647 or /set Virtue 0-999999"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 135, 145"},
             new[]{"/str", "0-275"}, new[]{"/agi", "0-275"}, new[]{"/vit", "0-275"}, new[]{"/spi", "0-275"}, new[]{"/stat", "0-275"},
@@ -125,7 +126,7 @@ namespace Albetros.Game
 
         internal static readonly string[] NativeHelp = {
             "Places:  /map X Y MapID  and  /locate.   Life:  /heal  and  /revive.   ",
-            "Character:  /level 1-140,  /job number,  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
+            "Character:  /vip 0-6,  /level 1-140,  /job number,  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
             "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /items ItemID count,  /set Money amount,  /set CP amount,  ",
             "/set Virtue points,  /clearinventory (deletes everything in the bag).   /permission shows your rank.   ",
             "More about one of them, with an example:  /help map,  /help itemid,  /help job,  /help skill." };
@@ -136,6 +137,7 @@ namespace Albetros.Game
             {"map", "/map X Y MapID takes you to a place.  Example: /map 300 278 1002 is Twin City.  /locate shows where you are now."},
             {"locate", "/locate shows the place where you stand, written as /map would need it."},
             {"set", "/set Money 5000000 sets your silver.  /set CP 100000 sets your CPs.  /set Virtue 5000 sets your virtue points."},
+            {"vip", "/vip 0-6 changes your VIP level until logout."},
             {"level", "/level 1-140 changes your level.  Example: /level 120"},
             {"job", "/job number changes your class.  15 Trojan, 25 Warrior, 45 Archer, 55 Ninja, 135 Water Taoist, 145 Fire Taoist.  Example: /job 15"},
             {"str", "/str, /agi, /vit, /spi and /stat with 0-275 set strength, agility, vitality, spirit and the free points.  Example: /vit 200"},
@@ -188,6 +190,7 @@ namespace Albetros.Game
                          String.Equals(data[1], "CP", StringComparison.OrdinalIgnoreCase) && Database.ValidNativeCurrency(0, value) ||
                          String.Equals(data[1], "Virtue", StringComparison.OrdinalIgnoreCase) && value <= 999999);
                     break;
+                case "/vip": good = data.Length == 2 && NativeNumber(data[1], 0, 6, out value); break;
                 case "/level": good = data.Length == 2 && NativeNumber(data[1], 1, 140, out value); break;
                 case "/job": good = data.Length == 2 && NativeNumber(data[1], 10, 145, out value) && NativeJobExists(value); break;
                 case "/str": case "/agi": case "/vit": case "/spi": case "/stat":
@@ -282,6 +285,11 @@ namespace Albetros.Game
                 case "/set":
                     if (String.Equals(data[1], "Virtue", StringComparison.OrdinalIgnoreCase)) { user.VirtuePoints = uint.Parse(data[2]); return true; }
                     return Command_Set(user, data); // the Money and CP properties commit before publication
+                case "/vip":
+                    user.VipLevel = byte.Parse(data[1]);
+                    user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.VIPLevel, (long)user.VipLevel));
+                    if (user.UsesNative5987Game) user.Send(Player.VipFrame(user.VipLevel));
+                    return true;
                 case "/level": return SetNativeLevel(user, byte.Parse(data[1]));
                 case "/job":
                     // The original changes only the class; the stats of the old one stay, so a Taoist had no mana.

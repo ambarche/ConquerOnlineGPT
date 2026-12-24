@@ -58,4 +58,4 @@
 - L16: a build no longer collides with an open launcher or running servers: the old programs are renamed to build\replaced first and come back if the build fails; an open launcher of the version before says that a new one is ready. Codex reviewed.
 - Game, Login and Launcher build PASS from one tree, 10/10 checks, 4 old Game warnings. Real server, SQL and client session UNVERIFIED since 2026-12-07, when the client last ran.
 - T44-T68 fixes are in the tree with fixture evidence only.
-W1 [UNVERIFIED] SendWire accepts native 2430 after OK, login and spawn. Verify both players see the saved flag on 5987.
+W1 [UNVERIFIED] Verify saved flag on both clients. W2 [UNVERIFIED] 1129 and GM /vip 0-6 pending Relay. OPEN remote warehouse and repair, teleports, perks and help.

@@ -3761,11 +3761,12 @@ namespace Albetros.Game
                                             }
                                             if (user.ExpBoostEnds > DateTime.Now)
                                                 update.AddUpdate(UpdateType.DoubleExpTimer, Database.SecondsFromNow(user.ExpBoostEnds));
-                                            update.AddUpdate(UpdateType.VIPLevel, 4);
+                                            update.AddUpdate(UpdateType.VIPLevel, user.VipLevel);
                                             update.AddUpdate(UpdateType.Merchant, 255);
                                             update.AddUpdate(UpdateType.QuizPoints, 10000);
                                             update.AddUpdate(UpdateType.PkPt, user.PkPoints);
                                             user.Send(update);
+                                            if (user.UsesNative5987Game) user.Send(Player.VipFrame(user.VipLevel));
                                             user.Send(receive);
 
                                             break;

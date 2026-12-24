@@ -457,6 +457,8 @@ $classify = $rules.GetMethod('ClassifyNativeGmCommand', $all); $rank = $classify
 function Ask-Gm([string]$line, [string]$as = 'GM', [bool]$talk = $true) { "$($classify.Invoke($null, [object[]]@([Enum]::Parse($rank, $as), [string[]]$line.Split(' '), $talk)))" }
 $good = '/help', '/map 300 278 1002', '/locate', '/set money 1000000', '/set CP 1000', '/level 1', '/LEVEL 140', '/job 15', '/job 145', '/str 275', '/stat 0', '/skill 1000 4', '/prof 410 20', '/prof all 20', '/prof ALL 5', '/heal', '/revive', '/xp', '/finditem dragon', '/itemid 410009', '/itemid 410009 12 7 255 13 13', '/clearinventory'
 $wrong = '/map 300 278', '/set gold 5', '/set money -1', '/level 0', '/level 141', '/level', '/job 16', '/job 35', '/job 102', '/job 146', '/str 276', '/skill 1000', '/prof 410 21', '/prof all', '/prof all 21', '/prof every 20', '/heal 5', '/finditem ab', '/itemid', '/itemid 410009 13', '/itemid 410009 1 2', '/itemid 410009 1 9', '/itemid x'
+$good += '/vip 0','/VIP 4','/vip 6'
+$wrong += '/vip','/vip -1','/vip 7','/vip 3 4'
 Check 'commands of a GM' (-not @($good | Where-Object { (Ask-Gm $_) -ne 'Allowed' }) -and -not @($wrong | Where-Object { (Ask-Gm $_) -ne 'Usage' }))
 Check 'commands of everybody else' (-not @($good | Where-Object { (Ask-Gm $_ 'PM') -ne 'Denied' }) -and (Ask-Gm '/permission' 'Player') -eq 'Permission' -and (Ask-Gm '/runpoker') -eq 'Unavailable' -and (Ask-Gm '/heal' 'GM' $false) -eq 'Unavailable')
 
@@ -1672,6 +1674,14 @@ foreach ($idW1 in 0,1,52,53,65535) {
         Check "W1 rejects other short opcode $idW1" (-not $wireW1.Invoke($null,[object[]]@($otherW1,$true)))
         Check "W1 location $idW1" ($frameW1.Length -eq 18 -and [BitConverter]::ToString($frameW1,0,8) -eq '0A-00-7E-09-78-56-34-12' -and [BitConverter]::ToUInt16($frameW1,8) -eq $idW1)
     } else { Check "W1 invalid location $idW1" ($null -eq $frameW1) }
+}
+if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
+$vipW2 = $game.GetType('Albetros.Game.Player',$true).GetMethod('VipFrame',$all)
+$flagsW2 = 0,0x680,0xC6A0,0xC6E1,0xEEE3,0xEEEB,0xFFFF
+foreach ($levelW2 in 0..6) {
+    $frameW2 = $vipW2.Invoke($null,[object[]]@([byte]$levelW2))
+    Check "W2 VIP $levelW2" ($frameW2.Length -eq 16 -and [BitConverter]::ToString($frameW2,0,4) -eq '08-00-69-04' -and [BitConverter]::ToUInt32($frameW2,4) -eq $flagsW2[$levelW2])
+    Check "W2 native only $levelW2" ($wireW1.Invoke($null,[object[]]@($frameW2,$true)) -and -not $wireW1.Invoke($null,[object[]]@($frameW2,$false)))
 }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

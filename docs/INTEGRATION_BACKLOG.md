@@ -1,4 +1,5 @@
 # Classic Evolution integration backlog (Albetros / Native5987)
+W2 [OPEN] Verify VIP flags at login and /vip until logout. Next remote warehouse and worn gear repair, then W2b-c and help.
 W1 [UNVERIFIED] Test Location Setting 2430 with two players after OK, screen reentry and relogin. 1006 strings at 122 preclude Canyon offset 124.
 K4 [UNVERIFIED] Check 9876 kneeling, Lucky Time, movement cancel and relogin. NewGeneration [98760] specifies luck, separate from training.
 K3 [UNVERIFIED] Verify Ninja 6000, Fire and Warrior ranks at both rebirths and Ninja-Warrior-Trojan relogin. Class membership UNVERIFIED for 1085, 11970/80/90 and 12070/90/12110.
