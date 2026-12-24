@@ -31,7 +31,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - W4 [OPEN] Capture the Flag: list, flags, scoring, prize. W5 [OPEN] Team Qualifier: signup, fights, storage, lists.
 - W6, W7 [OPEN] Elite, Team and Skill Team PK: signup, matches, rankings, rewards, bulletin. W8 [OPEN] Champion: replies, signup, matches, rewards.
 - W10 [OPEN] 2220 PK record and 1067.
-- F72 [OPEN] NPC 31 stops after 1, 2005 silent, 1134 echoes data. E2 [UNVERIFIED] Test wedding and relog. Original divorce link loops to 0.
+- F72 [OPEN] 2005 silent, 1134 echoes data. E1 [UNVERIFIED] 31 ends at duel, exit via 10. E2 [UNVERIFIED] Test wedding and relog. Original divorce link loops to 0.
 - P2 [OPEN] Scrolls as material, DragonBall in 2036 mode 6, answer 1009 19/20. P9 [OPEN] Wall and height parity.
 ## To verify in the game
 - P1/P4 silent Market and shield flight refusals before costs, also XP. P2 level and quality (2036 modes 6, 7). P3 orders through mall 2888 with full CP and space checks.

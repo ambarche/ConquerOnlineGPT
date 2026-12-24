@@ -1624,6 +1624,16 @@ foreach ($marriageRowCount in 0,1,2) {
     $saved = $dbType.GetMethod('SaveMarriage', $all).Invoke($null, [object[]]@($wedding.PSObject.BaseObject,[uint32]101,'Alice',[uint32]102,'Bob'))
     Check "LoveStone commits only two single spouses ($marriageRowCount matched)" ($saved -eq ($marriageRowCount -eq 2) -and $wedding.Done -eq $saved -and $wedding.RolledBack -ne $saved -and ($wedding.Log -join ' ') -match "WHERE Spouse='None'")
 }
+# E1: acceptance starts the duel. The next interaction is with the arena exit.
+$npcDirE1 = Join-Path (Split-Path $game.Location) 'NPCs'
+$duelE1 = [IO.File]::ReadAllBytes((Join-Path $npcDirE1 '31.npc'))
+$menuE1 = [Text.Encoding]::ASCII.GetString($duelE1)
+$exitE1 = [IO.File]::ReadAllText((Join-Path $npcDirE1 '10.npc'))
+Check 'NPC 31 offers duel or cancel and acceptance starts DuelistSession' (
+    $rules.GetMethod('NativeRecipeScriptMatches',$all).Invoke($null,[object[]]@([uint32]31,$duelE1)) -and
+    (([regex]::Matches($menuE1,'Link\("[^"]+", (\d+)\)') | ForEach-Object { $_.Groups[1].Value }) -join ',') -eq '1,255' -and
+    $menuE1 -match 'if\(Option == 1\):\s+Client\.DuelistSession\(\)\s+return 0')
+Check 'NPC 10 clears the duel and returns to Twin City' ($exitE1 -match 'if\(Option == 0\):\s+Client\.Duelist = None\s+Teleport\(438,382,1002\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
@@ -1775,6 +1785,16 @@ foreach ($idW1 in 0,1,52,53,65535) {
 }
 $ground13 = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Add-GroundItems.ps1') -Raw
 Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
+# E1: acceptance starts the duel. The next interaction is with the arena exit.
+$npcDirE1 = Join-Path (Split-Path $game.Location) 'NPCs'
+$duelE1 = [IO.File]::ReadAllBytes((Join-Path $npcDirE1 '31.npc'))
+$menuE1 = [Text.Encoding]::ASCII.GetString($duelE1)
+$exitE1 = [IO.File]::ReadAllText((Join-Path $npcDirE1 '10.npc'))
+Check 'NPC 31 offers duel or cancel and acceptance starts DuelistSession' (
+    $rules.GetMethod('NativeRecipeScriptMatches',$all).Invoke($null,[object[]]@([uint32]31,$duelE1)) -and
+    (([regex]::Matches($menuE1,'Link\("[^"]+", (\d+)\)') | ForEach-Object { $_.Groups[1].Value }) -join ',') -eq '1,255' -and
+    $menuE1 -match 'if\(Option == 1\):\s+Client\.DuelistSession\(\)\s+return 0')
+Check 'NPC 10 clears the duel and returns to Twin City' ($exitE1 -match 'if\(Option == 0\):\s+Client\.Duelist = None\s+Teleport\(438,382,1002\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $vipW2 = $game.GetType('Albetros.Game.Player',$true).GetMethod('VipFrame',$all)
 $flagsW2 = 0,0x680,0xC6A0,0xC6E1,0xEEE3,0xEEEB,0xFFFF
@@ -1785,6 +1805,16 @@ foreach ($levelW2 in 0..6) {
 }
 $ground13 = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Add-GroundItems.ps1') -Raw
 Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
+# E1: acceptance starts the duel. The next interaction is with the arena exit.
+$npcDirE1 = Join-Path (Split-Path $game.Location) 'NPCs'
+$duelE1 = [IO.File]::ReadAllBytes((Join-Path $npcDirE1 '31.npc'))
+$menuE1 = [Text.Encoding]::ASCII.GetString($duelE1)
+$exitE1 = [IO.File]::ReadAllText((Join-Path $npcDirE1 '10.npc'))
+Check 'NPC 31 offers duel or cancel and acceptance starts DuelistSession' (
+    $rules.GetMethod('NativeRecipeScriptMatches',$all).Invoke($null,[object[]]@([uint32]31,$duelE1)) -and
+    (([regex]::Matches($menuE1,'Link\("[^"]+", (\d+)\)') | ForEach-Object { $_.Groups[1].Value }) -join ',') -eq '1,255' -and
+    $menuE1 -match 'if\(Option == 1\):\s+Client\.DuelistSession\(\)\s+return 0')
+Check 'NPC 10 clears the duel and returns to Twin City' ($exitE1 -match 'if\(Option == 0\):\s+Client\.Duelist = None\s+Teleport\(438,382,1002\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $journalM2 = $game.GetType('Albetros.Game.Handler+PlayJournal', $true)
 $toggleM2 = $journalM2.GetMethod('Toggle', $all)
@@ -1962,6 +1992,16 @@ Check 'W4 active tab clears client data' ($replyW4.Length -eq 64 -and [BitConver
 Check 'W4 closed tab' (($flagW4.Invoke($null,[object[]]@($queryW4,$false)))[8] -eq 0)
 $queryW4[4]=7
 Check 'W4 delivery is not a tab query' ($null -eq $flagW4.Invoke($null,[object[]]@($queryW4,$true)))
+# E1: acceptance starts the duel. The next interaction is with the arena exit.
+$npcDirE1 = Join-Path (Split-Path $game.Location) 'NPCs'
+$duelE1 = [IO.File]::ReadAllBytes((Join-Path $npcDirE1 '31.npc'))
+$menuE1 = [Text.Encoding]::ASCII.GetString($duelE1)
+$exitE1 = [IO.File]::ReadAllText((Join-Path $npcDirE1 '10.npc'))
+Check 'NPC 31 offers duel or cancel and acceptance starts DuelistSession' (
+    $rules.GetMethod('NativeRecipeScriptMatches',$all).Invoke($null,[object[]]@([uint32]31,$duelE1)) -and
+    (([regex]::Matches($menuE1,'Link\("[^"]+", (\d+)\)') | ForEach-Object { $_.Groups[1].Value }) -join ',') -eq '1,255' -and
+    $menuE1 -match 'if\(Option == 1\):\s+Client\.DuelistSession\(\)\s+return 0')
+Check 'NPC 10 clears the duel and returns to Twin City' ($exitE1 -match 'if\(Option == 0\):\s+Client\.Duelist = None\s+Teleport\(438,382,1002\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $eliteW6 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('IdleElitePkStatus',$all)
 $queryW6 = [byte[]]::new(132)
@@ -2123,5 +2163,15 @@ foreach ($pointB3 in 1,31) {
         [BitConverter]::ToInt32($promptB3,12) -eq 30 -and $promptB3[16] -eq 4 -and
         [Text.Encoding]::ASCII.GetString($promptB3,17,4) -eq 'Alex')
 }
+# E1: acceptance starts the duel. The next interaction is with the arena exit.
+$npcDirE1 = Join-Path (Split-Path $game.Location) 'NPCs'
+$duelE1 = [IO.File]::ReadAllBytes((Join-Path $npcDirE1 '31.npc'))
+$menuE1 = [Text.Encoding]::ASCII.GetString($duelE1)
+$exitE1 = [IO.File]::ReadAllText((Join-Path $npcDirE1 '10.npc'))
+Check 'NPC 31 offers duel or cancel and acceptance starts DuelistSession' (
+    $rules.GetMethod('NativeRecipeScriptMatches',$all).Invoke($null,[object[]]@([uint32]31,$duelE1)) -and
+    (([regex]::Matches($menuE1,'Link\("[^"]+", (\d+)\)') | ForEach-Object { $_.Groups[1].Value }) -join ',') -eq '1,255' -and
+    $menuE1 -match 'if\(Option == 1\):\s+Client\.DuelistSession\(\)\s+return 0')
+Check 'NPC 10 clears the duel and returns to Twin City' ($exitE1 -match 'if\(Option == 0\):\s+Client\.Duelist = None\s+Teleport\(438,382,1002\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
