@@ -1331,6 +1331,7 @@ namespace Albetros.Game
         internal sealed class RebirthChange
         {
             internal byte Count, OldJob, OldLevel, NewJob; internal ushort OldBody, NewBody, Strength, Vitality, Agility, Spirit, Points;
+            internal readonly List<Structures.ProficiencySpellStructure> Proficiencies = new List<Structures.ProficiencySpellStructure>();
             internal string Name, Entry; // the entry in `bugs` keeps the old class and the old levels of the skills: characters and skills have no column for them
             internal readonly List<Structures.ProficiencySpellStructure> Removed = new List<Structures.ProficiencySpellStructure>(), Reset = new List<Structures.ProficiencySpellStructure>();
             internal readonly List<ushort> Learned = new List<ushort>();
@@ -1348,6 +1349,13 @@ namespace Albetros.Game
                 " WHERE UID=@owner AND Profession1=@oldJob AND Level=@oldLevel AND Reborns=@before AND Mesh=@oldBody");
             c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Profession1=@job AND Level=@level AND Reborns=@after AND StatPoints=@points AND Mesh=@body";
             if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Rebirth readback");
+            foreach (var prof in r.Proficiencies)
+            {
+                c.Parameters.Clear();
+                BindItemParameter(c, "@owner", owner); BindItemParameter(c, "@id", prof.ID);
+                BindItemParameter(c, "@rank", prof.Level); BindItemParameter(c, "@exp", prof.Exp);
+                once("UPDATE proficiency SET Level=0,Exp=0 WHERE Owner=@owner AND ID=@id AND Level=@rank AND Exp=@exp");
+            }
             foreach (var skill in r.Removed.Concat(r.Reset))
             {
                 c.Parameters.Clear();
@@ -2168,8 +2176,8 @@ namespace Albetros.Game
                     if (Convert.ToInt64(c.ExecuteScalar()) != (ground == null ? 2 : 4)) return ItemMoveResult.Rejected;
                     if (character != null && (character.Rebirth != null || character.Journal != null))
                     {
-                        c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('skills','bugs') AND ENGINE='InnoDB'";
-                        if (Convert.ToInt64(c.ExecuteScalar()) != 2) return ItemMoveResult.Rejected;
+                        c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (" + (character.Rebirth == null ? "'skills','bugs'" : "'skills','bugs','proficiency'") + ") AND ENGINE='InnoDB'";
+                        if (Convert.ToInt64(c.ExecuteScalar()) != (character.Rebirth == null ? 2 : 3)) return ItemMoveResult.Rejected;
                     }
                     if (writes.Any(w => w != null && w.Refine != null))
                     {

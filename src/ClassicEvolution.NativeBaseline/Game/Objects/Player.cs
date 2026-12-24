@@ -400,11 +400,22 @@ namespace Albetros.Game
         internal byte PreviousProfession;
         internal byte FirstProfession; // the class before the first rebirth
         // Levels of the skills before the rebirth: at half of it a skill comes back step by step without more practice.
+        private Dictionary<ushort, ushort> rebornProfs = new Dictionary<ushort, ushort>();
         private Dictionary<ushort, ushort> rebornSkills = new Dictionary<ushort, ushort>();
         internal void LoadRebirth(string entry)
         {
             byte job; Dictionary<ushort, ushort> levels;
             if (!Rebirth.TryReadEntry(entry, out job, out levels)) return;
+            var sections = entry.Split(';');
+            rebornProfs = new Dictionary<ushort, ushort>();
+            if (sections.Length == 5)
+                foreach (string value in sections[4].Split(','))
+                {
+                    var pair = value.Split(':');
+                    ushort id, rank;
+                    if (pair.Length == 2 && ushort.TryParse(pair[0], out id) && ushort.TryParse(pair[1], out rank) && rank <= 20)
+                        rebornProfs[id] = rank;
+                }
             if (entry.StartsWith(Rebirth.EntryStart + "1;", StringComparison.Ordinal))
             {
                 FirstProfession = job; rebornSkills = levels;
@@ -434,6 +445,11 @@ namespace Albetros.Game
             {
                 Skills[id] = new Structures.ProficiencySpellStructure(id, 0, 0);
                 Send(Packet.SendSpell.Create(Skills[id]));
+            }
+            foreach (var prof in r.Proficiencies)
+            {
+                Profs[prof.ID] = new Structures.ProficiencySpellStructure(prof.ID, 0, 0);
+                Send(Packet.SendProf.Create(Profs[prof.ID]));
             }
             LoadRebirth(r.Entry);
             Reborn = r.Count; _exp = 0; _level = Rebirth.NewLevel; _statpt = r.Points; _body = r.NewBody;
@@ -481,7 +497,12 @@ namespace Albetros.Game
                         type: first.Id, dura: first.Amount, maxDura: first.AmountLimit)));
                 }
                 var plan = Rebirth.BuildPlan(Name, Profession, Level, _body, target, big, Skills.Values, second);
-                change = plan == null ? null : Database.ClassNpcChange.ForRebirth(plan);
+                if (plan == null) return null;
+                plan.Proficiencies.AddRange(Profs.Values.Where(p => p.Level != 0 || p.Exp != 0).OrderBy(p => p.ID));
+                if (plan.Proficiencies.Count != 0)
+                    plan.Entry += ";" + String.Join(",", plan.Proficiencies.Select(p => p.ID + ":" + p.Level));
+                if (plan.Entry.Length > 1000) return null;
+                change = Database.ClassNpcChange.ForRebirth(plan);
                 return change == null ? null : writes.ToArray();
             }, characterPlan: () => change));
             if (!done) return "The rebirth could not be completed. Nothing was taken.";
@@ -3831,7 +3852,11 @@ namespace Albetros.Game
                 bool up=false;
                 if(Profs.TryGetValue(profType,out prior))
                 {
-                    if(prior.ID!=profType || prior.Level>=20 || !canUpProf((byte)prior.Level) ||
+                    if(prior.ID!=profType || prior.Level>=20 || !canUpProf((byte)prior.Level)) return;
+                    ushort before;
+                    if (rebornProfs.TryGetValue(profType, out before) && Rebirth.ComesBack(prior.Level, before))
+                        next = new Structures.ProficiencySpellStructure(profType, (ushort)(prior.Level + 1), 0);
+                    else if (
                         !TryAdvanceNativeProgress(prior,scaled,Calculations.Experience.ProficiencyLevelExperience((byte)prior.Level),
                             true,out next)) return;
                     up=next.Level!=prior.Level;

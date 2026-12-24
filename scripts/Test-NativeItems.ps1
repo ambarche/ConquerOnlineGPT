@@ -325,6 +325,7 @@ public class FakeDb : IDbConnection, IDbTransaction {
         if (RejectRead != null && q.Contains(RejectRead)) return 0L; if (RejectTimer && q.Contains("AND ExpTimeExpires=@until")) return 0L;
         if (q.Contains("IN ('characters','skills')") || q.Contains("IN ('characters','proficiency')")) return 2L;
         if (q.EndsWith("WHERE Owner=@owner AND ID=@id") && Log.Contains(q.Replace("SELECT COUNT(*)", "DELETE") + " AND Level=@oldRank AND Exp=@oldExp")) return 0L;
+        if (q.Contains("IN ('skills','bugs','proficiency') AND ENGINE='InnoDB'")) return 3L;
         if (q.Contains("information_schema.COLUMNS")) return (long)Columns;
         if (q.Contains("IN ('characters','bugs')") || q.Contains("IN ('skills','bugs')")) return 2L; if (q == "SELECT COUNT(*) FROM skills WHERE Owner=@owner AND ID=@skill") return 0L; if (q.Contains("FROM bugs")) return (long)Used; if (q.EndsWith("WHERE Name=@newName")) return (long)Taken;
         if (q.Contains("IN ('items','characters')")) return 2L;
@@ -642,8 +643,9 @@ function Progress-Plan([int]$id, [bool]$prof) { $next = [Activator]::CreateInsta
     $plan.GetMethod('ForProgress', $all).Invoke($null, [object[]]@([byte]15, [byte]120, $prof, $was.PSObject.BaseObject, $next.PSObject.BaseObject)) }
 Check 'boxing is proficiency 0; there is no skill 0' ((Progress-Plan 0 $true) -and (Progress-Plan 410 $true) -and -not (Progress-Plan 0 $false))
 Check 'the size changes only to the other one of the same sex' ((@(1003, 1004, 2001, 2002, 1005, 0 | ForEach-Object { $plan.GetMethod('OtherSize', $all).Invoke($null, [object[]]@([uint16]"$_")) }) -join ',') -eq '1004,1003,2002,2001,0,0')
-function Pay-Ball($character, $to, [bool]$bound, [uint32]$kind = 723700) {
-    $db = New-Object FakeDb; $ball = Item 5000002 $kind 0 $bound $false $false; $db.ItemRow = 5000002
+function Pay-Ball($character, $to, [bool]$bound, [uint32]$kind = 723700, [switch]$MissingProficiency) {
+    $db = New-Object FakeDb; if ($MissingProficiency) { $db.RejectRead = "'skills','bugs','proficiency'" }
+    $ball = Item 5000002 $kind 0 $bound $false $false; $db.ItemRow = 5000002
     $write = $writeType.GetConstructors($all)[0].Invoke([object[]]@($ball.PSObject.BaseObject, [uint16]$ball.Amount, $null, $false, $null, [uint16]0, (-not $bound)))
     $writes = [Array]::CreateInstance($writeType, 1); $writes.SetValue($write, 0); $rows = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'; $rows.Add([uint32]5000002, [uint16]$ball.Amount)
     $a = New-Object object[] 9; $a[0] = $db.PSObject.BaseObject; $a[1] = [uint32]10000043; $a[2] = $rows.PSObject.BaseObject; $a[3] = $writes; $a[4] = [Func[bool]] { $true }
@@ -1510,6 +1512,14 @@ Check 'K2 one complete leader row with quoted rank on insert and update' ($dbK2.
 $cmdK2 = $dbK2.CreateCommand()
 [void]$dbType.GetMethod('WriteGuildPayment',$all).Invoke($null,[object[]]@($cmdK2,[uint32]77,'Founder','GuildK2',[long]31))
 Check 'K2 retry reuses the founder payment line' ($cmdK2.CommandText.StartsWith('UPDATE bugs SET bug=@w0 WHERE id=@w1 AND user_id=@w2') -and $cmdK2.Parameters[0].Value -eq 'guild paid: GuildK2' -and $cmdK2.Parameters[1].Value -eq 31 -and $cmdK2.Parameters[2].Value -eq 77)
+foreach ($k3Again in @($false,$true)) {
+    $k3Ninja = Plan-Rebirth 55 3 '6000:4' -Second:$k3Again
+    Check "Ninja keeps rank 4 TwofoldBlades (second=$k3Again)" ($null -ne $k3Ninja -and !(Ids $k3Ninja Removed) -and !(Ids $k3Ninja Reset))
+    $k3Fire = Plan-Rebirth 145 5 '1010:1 1125:1 5001:1' -Second:$k3Again
+    $k3Warrior = Plan-Rebirth 25 1 '1040:1 10470:1' -Second:$k3Again
+    Check "Fire keeps Lightning, Volcano and SpeedLightning ranks (second=$k3Again)" ($null -ne $k3Fire -and !(Ids $k3Fire Removed) -and !(Ids $k3Fire Reset))
+    Check "Warrior keeps Roar and ShieldBlock ranks (second=$k3Again)" ($null -ne $k3Warrior -and !(Ids $k3Warrior Removed) -and !(Ids $k3Warrior Reset))
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
@@ -1595,5 +1605,16 @@ $refusedK1 = $false
 try { [void]$barrierK1.Invoke($null,$argsK1) } catch { $refusedK1 = $_.Exception.ToString().Contains('unsaved') }
 Check 'K1 unsaved player refuses stop before disconnect and other saves run' ($refusedK1 -and ($eventsK1 -join ',') -eq 'second')
 Check 'K1 shutdown uses current saves without historical veto' (-not (Select-String -LiteralPath (Join-Path $PSScriptRoot '..\src\ClassicEvolution.NativeBaseline\Game\Kernel.cs') -SimpleMatch 'RequireWritesSucceeded'))
+$k3Ids = @(6001,6002,6003,6004,6010,6011,7001,1380,1045,1110,1115,1190,1270,8000,8001,8002,8003,8030,9000,1000,1001,1002,1005,1010,1050,1055,1075,1085,1090,1095,1100,1125,1170,1175,1195,1280,1350,5001,4000,4010,4020,4050,4060)
+$k3First = Plan-Rebirth 55 1 (($k3Ids | ForEach-Object { "$($_):1" }) -join ' ')
+$k3Keep = @($k3Ids | Where-Object { (Alex-Field $k3First Removed).ID -notcontains $_ })
+Check '43 mixed skills from Ninja to Warrior' (($k3Keep -join ',') -eq '6001,7001,1380,1045' -and (Ids $k3First Reset) -eq '1045:1 6001:1')
+$k3Second = Plan-Rebirth 25 0 '6001:0 7001:1 1380:1 1045:3 4060:2 6011:0 8000:1' 130 -Second
+Check 'Warrior to Trojan filters foreign XP and records even rank zero' ((Ids $k3Second Removed) -eq '6001:0 6011:0 8000:1' -and (Ids $k3Second Reset) -eq '1045:3 4060:2' -and (Ids $k3Second Learned) -eq '9876')
+Check 'rebirth keeps the stone when the proficiency table fails the engine check' ((Pay-Ball $whole $null $false 721259 -MissingProficiency) -eq 'Rejected/False/')
+$k3Player = New-Raw $playerType
+$alexLoad.Invoke($k3Player,[object[]]@((Alex-Field $k3First Entry)))
+$alexLoad.Invoke($k3Player,[object[]]@((Alex-Field $k3Second Entry) + ';410:12'))
+Check 'login reads both journals and separate weapon ranks' (((Alex-Field $k3Player rebornProfs)[[uint16]410] -eq 12) -and ((Alex-Field $k3Player rebornSkills)[[uint16]6001] -eq 1) -and ((Alex-Field $k3Player rebornSkills)[[uint16]4060] -eq 2))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

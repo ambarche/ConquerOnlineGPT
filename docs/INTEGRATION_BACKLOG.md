@@ -1,4 +1,5 @@
 # Classic Evolution integration backlog (Albetros / Native5987)
+K3 [UNVERIFIED] Verify Ninja 6000, Fire and Warrior ranks at both rebirths and Ninja-Warrior-Trojan relogin. Class membership UNVERIFIED for 1085, 11970/80/90 and 12070/90/12110.
 K2 [UNVERIFIED] Guild leader row and paid retry checks added. Confirm NPC 10003 and relogin on test schema.
 K1 [UNVERIFIED] Stop, restart and close share save verification and owner confirmation. Relay pending.
 Albetros handlers are the base; compare original behavior; record source provenance in docs/inventory/COVERAGE.csv (grep only). Prior 5517/G evidence is parked, not a current PASS.

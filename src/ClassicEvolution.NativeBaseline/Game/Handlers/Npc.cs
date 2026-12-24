@@ -254,7 +254,7 @@ namespace Albetros.Game
         private const string Weapon = "1045 1046 1250 1260 1290 1300 1360 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 ", NinjaSkills = "6001 6002 6003 6004 6010 6011 ",
             Water = "1000 1001 1005 1010 1050 1055 1075 1085 1090 1095 1100 1125 1170 1175 1195 1280 1350 5001 ", Fire = "1000 1001 1002 1005 1120 1150 1160 1165 1180 1195 ", TaoistWeapon = "1045 1046 1360 5030 11000 11005 ";
         // What is forgotten and what starts again at level 0, from the first two digits of the old class to those of the new one.
-        // Everything else stays as it is, for example Cyclone of a Trojan. What stands in both is forgotten.
+        // Explicit forget takes precedence. BuildPlan checks implicit keeps separately.
         internal static void Skills(int from, int to, out ushort[] forgotten, out ushort[] again, out ushort learned)
         {
             string gone = "", reset = ""; learned = 0;
@@ -342,6 +342,33 @@ namespace Albetros.Game
             { 1414, ";1000 1001 1002 1005 1045 1046 1055 1075 1120 1150 1160 1165 1175 1180 1190 1195 1250 1260 1270 1280 1290 1300 1350 1360 3050 3080 3090 4000 4010 5010 5020 5030 5040 5050 7000 7010 7020 7030 7040 11000 11005 11190;3080 9876" },
         };
 
+        private static bool KeepSkill(ushort id, int from, int to, bool second)
+        {
+            // Albetros UseItem dances and riding, Canyon MagicSort.Dance.
+            if (id == 7001 || (id >= 1375 && id <= 1410 && id % 5 == 0)) return true;
+            if (SpellTable.SpellInformations.ContainsKey(id) && SpellTable.SpellInformations[id].ContainsKey(0))
+            {
+                byte sort = SpellTable.SpellInformations[id][0].Sort;
+                if (sort == 22 || sort == SpellSort.Ride || sort == SpellSort.Spook || sort == SpellSort.WarCry) return true;
+            }
+            // Class skills omitted from the operation lists keep their rank only on a matching path.
+            switch (id)
+            {
+                case 1110: return from == 1 || to == 1;
+                case 1015: return from == 1 || from == 2 || to == 1 || to == 2;
+                case 1020: case 1025: case 1051: return from == 2 || to == 2;
+                case 1040: case 10470: return to == 2;
+                case 1010: case 1125: case 5001: return to == 14;
+                case 8002: return to == 4;
+                case 6000: return to == 5;
+                case 10309: return to == 13 || to == 14;
+                case 5100: return second && from == 2;
+            }
+            ushort[] gone, own; ushort gift;
+            Skills(to, to, out gone, out own, out gift);
+            return own.Contains(id);
+        }
+
         internal static Database.RebirthChange Plan(string name, byte job, byte level, ushort body, int target, bool big, IEnumerable<Structures.ProficiencySpellStructure> known)
         {
             return BuildPlan(name, job, level, body, target, big, known, false);
@@ -372,9 +399,11 @@ namespace Albetros.Game
                 Strength = stats[0], Vitality = stats[1], Agility = stats[2], Spirit = stats[3], Count = (byte)(second ? 2 : 1), Points = (ushort)(Points(job, level) + (second ? 52 : 0))
             };
             foreach (var skill in known.OrderBy(s => s.ID))
-                if (forgotten.Contains(skill.ID)) change.Removed.Add(skill); else if (again.Contains(skill.ID)) change.Reset.Add(skill);
+                if (forgotten.Contains(skill.ID)) change.Removed.Add(skill);
+                else if (again.Contains(skill.ID) || additions.Contains(skill.ID)) change.Reset.Add(skill);
+                else if (!KeepSkill(skill.ID, job / 10, Jobs[target] / 10, second)) change.Removed.Add(skill);
             foreach (ushort id in additions) if (!known.Any(s => s.ID == id)) change.Learned.Add(id);
-            change.Entry = EntryStart + change.Count + ";" + job + ";" + level + ";" + String.Join(",", change.Removed.Concat(change.Reset).Where(s => s.Level > 0).Select(s => s.ID + ":" + s.Level));
+            change.Entry = EntryStart + change.Count + ";" + job + ";" + level + ";" + String.Join(",", change.Removed.Concat(change.Reset.Where(s => s.Level > 0)).Select(s => s.ID + ":" + s.Level));
             return change.Entry.Length > 1000 ? null : change;
         }
 
@@ -383,7 +412,7 @@ namespace Albetros.Game
             job = 0; levels = new Dictionary<ushort, ushort>();
             if (entry == null || !entry.StartsWith(EntryStart, StringComparison.Ordinal)) return false;
             var parts = entry.Substring(EntryStart.Length).Split(';');
-            if (parts.Length != 4 || !byte.TryParse(parts[1], out job)) return false;
+            if ((parts.Length != 4 && parts.Length != 5) || !byte.TryParse(parts[1], out job)) return false;
             foreach (string one in parts[3].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 ushort id, level; var pair = one.Split(':');
