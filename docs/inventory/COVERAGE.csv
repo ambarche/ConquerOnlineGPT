@@ -802,7 +802,7 @@ Server source file inventory (logic ownership candidates),Attack,Albetros/Albetr
 Server source file inventory (logic ownership candidates),Bow,Albetros/Albetros.Game/Handlers/Old Attack/Bow.cs,5,"F,G",OPEN
 Server source file inventory (logic ownership candidates),Magic,Albetros/Albetros.Game/Handlers/Old Attack/Magic.cs,4,"F,I",OPEN
 Server source file inventory (logic ownership candidates),Melee,Albetros/Albetros.Game/Handlers/Old Attack/Melee.cs,5,"F,G",OPEN
-Server source file inventory (logic ownership candidates),Handler,Albetros/Albetros.Game/Handlers/Events/Capture The Flag/Handler.cs,14,J,OPEN
+Server source file inventory (logic ownership candidates),Handler,Albetros/Albetros.Game/Handlers/Events/Capture The Flag/Handler.cs,14,F69 Build-Original End + Player.DuelistSession exit cleanup Test-NativeItems,UNVERIFIED
 Server source file inventory (logic ownership candidates),Team,Albetros/Albetros.Game/Handlers/Events/Capture The Flag/Team.cs,14,J,OPEN
 Server source file inventory (logic ownership candidates),Handler,Albetros/Albetros.Game/Handlers/Events/Freeze War/Handler.cs,14,J,OPEN
 Server source file inventory (logic ownership candidates),Team,Albetros/Albetros.Game/Handlers/Events/Freeze War/Team.cs,14,J,OPEN

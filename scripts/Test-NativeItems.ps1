@@ -1486,5 +1486,17 @@ try {
     $rows68 = $table68.Invoke($null,$null)
     Check 'F68 final hit adds full damage on next refresh' ($rows68[0].Key -eq $guild68 -and $rows68[0].Value -eq 18)
 } finally { $scores68.Clear() }
+# F69: a finished match must no longer block DuelistSession.
+$teamType69 = $game.GetType('Albetros.Game.Capture_The_Flag.Team', $true)
+$release69 = $game.GetType('Albetros.Game.Capture_The_Flag.Handler', $true).GetMethod('ReleaseMember',$all)
+$old69 = New-Raw $teamType69
+$current69 = New-Raw $teamType69
+$role69 = New-Raw $playerType
+$role69.CtfTeam = $current69
+$role69.CaptureFlagOwner = 'Blue'
+$release69.Invoke($null,[object[]]@($old69.PSObject.BaseObject,$role69.PSObject.BaseObject))
+Check 'F69 stale exit preserves current match' ($role69.CtfTeam -eq $current69 -and $role69.CaptureFlagOwner.ToString() -eq 'Blue')
+$release69.Invoke($null,[object[]]@($current69.PSObject.BaseObject,$role69.PSObject.BaseObject))
+Check 'F69 exit clears team and flag owner' ($null -eq $role69.CtfTeam -and $role69.CaptureFlagOwner.ToString() -eq 'NONE')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -165,63 +165,43 @@ namespace Albetros.Game.Capture_The_Flag
             WaitingPeriod = false;
             Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Capture the flag has started! Those who did not join must wait till next time!"));
         }
+        internal static void ReleaseMember(Team team, Player role)
+        {
+            if (team == null || role.CtfTeam != team) return;
+            role.CaptureFlagOwner = TeamType.NONE;
+            role.CtfTeam = null;
+        }
+
+        private void ReturnTeam(Team team)
+        {
+            if (team == null) return;
+            foreach (var role in team.Members)
+            {
+                if (role.CtfTeam != team) continue;
+                try
+                {
+                    role.RemoveFlag1(Effect1.BlueName);
+                    role.RemoveFlag2(Effect2.CaryingFlag);
+                    // Albetros heals Blue before the transfer and the other teams afterwards.
+                    if (team == Blue && role.Alive) role.Health = role.MaxHealth;
+                    role.SetDisguiseGarment(0);
+                    role.ChangeMap(role.PreviousX, role.PreviousY, role.PreviousMapUSEINTOURNIES);
+                    if (team != Blue && role.Alive) role.Health = role.MaxHealth;
+                }
+                catch (Exception error)
+                {
+                    Console.WriteLine("CTF_RETURN_FAIL " + error.GetType().Name);
+                }
+                finally { ReleaseMember(team, role); }
+            }
+        }
+
         public void End()
         {
-            try
-            {
-                if (Red != null)
-                {
-                    foreach (var role in Red.Members)
-                    {
-                        role.RemoveFlag1(Effect1.BlueName);
-                        role.RemoveFlag2(Effect2.CaryingFlag);
-                        role.SetDisguiseGarment(0);
-                        role.ChangeMap(role.PreviousX, role.PreviousY, role.PreviousMapUSEINTOURNIES);
-                        if(role.Alive)
-                        role.Health = role.MaxHealth;
-                    }
-                }
-
-                if (Blue != null)
-                {
-                    foreach (var role in Blue.Members)
-                    {
-                        role.RemoveFlag1(Effect1.BlueName);
-                        role.RemoveFlag2(Effect2.CaryingFlag);
-                        if (role.Alive)
-                            role.Health = role.MaxHealth;
-                        role.SetDisguiseGarment(0);
-                        role.ChangeMap(role.PreviousX, role.PreviousY, role.PreviousMapUSEINTOURNIES);
-                    }
-                }
-
-                if (White != null)
-                {
-                    foreach (var role in White.Members)
-                    {
-                        role.RemoveFlag1(Effect1.BlueName);
-                        role.RemoveFlag2(Effect2.CaryingFlag);
-                        role.SetDisguiseGarment(0);
-                        role.ChangeMap(role.PreviousX, role.PreviousY, role.PreviousMapUSEINTOURNIES);
-                        if (role.Alive)
-                        role.Health = role.MaxHealth;
-                    }
-                }
-
-                if (Black != null)
-                {
-                    foreach (var role in Black.Members)
-                    {
-                        role.RemoveFlag1(Effect1.BlueName);
-                        role.RemoveFlag2(Effect2.CaryingFlag);
-                        role.SetDisguiseGarment(0);
-                        role.ChangeMap(role.PreviousX, role.PreviousY, role.PreviousMapUSEINTOURNIES);
-                        if (role.Alive)
-                        role.Health = role.MaxHealth;
-                    }
-                }
-            }
-            catch { } 
+            ReturnTeam(Red);
+            ReturnTeam(Blue);
+            ReturnTeam(White);
+            ReturnTeam(Black);
             Red = null;
                 Blue = null;
                 White = null;
