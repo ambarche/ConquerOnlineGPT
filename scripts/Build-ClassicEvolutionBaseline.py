@@ -137,10 +137,10 @@ def rewrite_rsp(text,refs,dest_exe):
     return updated
 game_exe=out/'Albetros.Game.exe'
 login_exe=out/'Albetros.Login.exe'
-# The launcher has its own folder without any server file. The test build beside it can also start a second game, only for the owner.
+# The launcher has its own folder without any server file. It is the only one: it starts up to ten games itself, so no test build is left.
 launcher_out=repo/'build'/'ClassicEvolution.Launcher';launcher_out.mkdir(parents=True,exist_ok=True)
 launcher_exe=launcher_out/'ClassicEvolution.Launcher.exe'
-test_launcher_exe=launcher_out/'ClassicEvolution.Launcher.Test.exe'
+old_test_launcher_exe=launcher_out/'ClassicEvolution.Launcher.Test.exe' # the test build with Play second game, before 2026-12-24
 old_launcher_exe=out/'ClassicEvolution.IntegratedLauncher.exe' # the combined program before part S2
 server_exe=out/'ClassicEvolution.Server.exe'
 # Windows lets a running program be renamed. So a build works while the owner's launcher or servers are open, and
@@ -155,7 +155,7 @@ def put_back(kind,error,trace):
         program.unlink(missing_ok=True);kept.rename(program)
     sys.__excepthook__(kind,error,trace)
 sys.excepthook=put_back
-for program in (launcher_exe,test_launcher_exe,old_launcher_exe,server_exe,game_exe,login_exe,out/'Client-Address.ps1'): # all that changes and is checked by a program
+for program in (launcher_exe,old_test_launcher_exe,old_launcher_exe,server_exe,game_exe,login_exe,out/'Client-Address.ps1'): # all that changes and is checked by a program
     if program.exists():
         kept=replaced/(datetime.datetime.now().strftime('%H%M%S%f-')+program.name)
         program.rename(kept);moved[program]=kept
@@ -226,9 +226,8 @@ for name in configs:
     if not dest.exists():shutil.copy2(f,dest)
 # The server program opens the database itself and needs the same library versions as the servers. The launcher only needs Windows' .NET.
 shutil.copy2(out/'Albetros.Game.exe.config',out/(server_exe.name+'.config'))
-for program in (launcher_exe,test_launcher_exe):
-    (launcher_out/(program.name+'.config')).write_text('<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <startup>\n'
-        '    <supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8" />\n  </startup>\n</configuration>\n',encoding='utf-8')
+(launcher_out/(launcher_exe.name+'.config')).write_text('<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <startup>\n'
+    '    <supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8" />\n  </startup>\n</configuration>\n',encoding='utf-8')
 # Pin the existing owner-verified V10 manifest; never generate a manifest
 # from arbitrary client files because that would approve untrusted content.
 v10_manifest=cp/'Build-v10-BatchVerify-20261218'/'original-client-manifest.txt'
@@ -432,7 +431,6 @@ player_pins.write_text('internal static class RuntimePins {\n internal const str
     file_hashes['ApprovedClientManifest']+'";\n}\ninternal static class UpdatePin {\n internal const string PublicKey="'+update_key+'";\n}\n',encoding='utf-8')
 player_extra=['"'+str(x)+'"' for x in (player_pins,update_list,update_client,passage,launcher_road)]
 warn_launcher=compile_program('Launcher',launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$','')],player_extra)
-warn_test=compile_program('TestLauncher',test_launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$',',OWNER_TEST_BUILD')],player_extra)
 # Last, when nothing else can fail: the client copy gets the two files that the new launcher expects.
 for name,want in patch_gui.items():
     target=staged_client/'ini'/name
@@ -452,15 +450,16 @@ for name,(data,want) in page_files.items():
     if sha(target)!=want:raise RuntimeError('Copy failed: '+name)
 print('CLIENT_WINDOWS=PASS GUI.ini of patch 5986, no page of a stranger')
 # What the combined program needed beside the servers; the launcher has its own set in its folder.
-for name in (old_launcher_exe.name+'.config','original-client-manifest.txt','new-generation-local.txt'):(out/name).unlink(missing_ok=True)
+for name in (old_launcher_exe.name+'.config','original-client-manifest.txt','new-generation-local.txt','TestLauncher.rsp','TestLauncher.build.log'):(out/name).unlink(missing_ok=True)
+(launcher_out/(old_test_launcher_exe.name+'.config')).unlink(missing_ok=True)
 result={
     'unit':'ONE_NATIVE_BASELINE','sourceRoot':str(tree),'buildRoot':str(out),
     'gameSources':len(game_sources),'loginSources':len(login_sources),
-    'launcherSources':len(player_sources)+4,'Game':'PASS','Login':'PASS','Launcher':'PASS','TestLauncher':'PASS','Server':'PASS',
-    'warnings':{'Game':warn_game,'Login':warn_login,'Launcher':warn_launcher,'TestLauncher':warn_test,'Server':warn_server},
+    'launcherSources':len(player_sources)+4,'Game':'PASS','Login':'PASS','Launcher':'PASS','Server':'PASS',
+    'warnings':{'Game':warn_game,'Login':warn_login,'Launcher':warn_launcher,'Server':warn_server},
     'serverSources':len(server_shared)+5,'serverSha256':sha(server_exe),
     'gameSha256':sha(game_exe),'loginSha256':sha(login_exe),
-    'launcherSha256':sha(launcher_exe),'testLauncherSha256':sha(test_launcher_exe),'pinMatch':True,
+    'launcherSha256':sha(launcher_exe),'pinMatch':True,
     'ConfigSha256':file_hashes['SharedConfig'],
     'NoActivePromotion':True,'NoClientRun':True,'NoDatabaseMutation':True,
     'LiveLogin':'UNVERIFIED','SourceProvenanceLicense':'UNVERIFIED'

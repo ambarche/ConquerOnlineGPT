@@ -16,7 +16,6 @@ for part,count in (('Game',146),('Login',11),('Launcher',18)):
 for part,filename,key in (('Game','Albetros.Game.exe','gameSha256'),
                            ('Login','Albetros.Login.exe','loginSha256'),
                            ('Launcher','../ClassicEvolution.Launcher/ClassicEvolution.Launcher.exe','launcherSha256'),
-                           ('Test launcher','../ClassicEvolution.Launcher/ClassicEvolution.Launcher.Test.exe','testLauncherSha256'),
                            ('Server','ClassicEvolution.Server.exe','serverSha256')):
     file=out/filename
     check(part+' built output sha',file.is_file() and digest(file)==result[key])
@@ -37,32 +36,35 @@ attr=(src/'Game'/'Structures'/'GuildAttr.cs').read_text(encoding='utf-8-sig')
 check('T68 cumulative guild persistence is in the sole Game tree',
       'LeaveGuild(true, false)' in guild and
       'GuildManager.GetGuild(guildId) == null' in attr)
+def holds(data,word):return word.encode() in data.lower() or word.encode('utf-16-le') in data.lower()
 # Names of methods stand as plain text in a .NET file. The launcher shows that the search finds them where they are.
-client_code=(b'StartClient',b'VerifyOriginal',b'OriginalStartInfo',b'ApplyPatch')
+client_code=(b'StartClient',b'StartRecorded',b'RunningClients',b'VerifyOriginal',b'OriginalStartInfo',b'ApplyPatch')
 launcher_out=repo/'build'/'ClassicEvolution.Launcher'
 server_file=(out/'ClassicEvolution.Server.exe').read_bytes()
 launcher_file=(launcher_out/'ClassicEvolution.Launcher.exe').read_bytes()
-test_file=(launcher_out/'ClassicEvolution.Launcher.Test.exe').read_bytes()
+# One launcher starts all games the same way. A second launcher or a second way to start a game would miss its checks and its list.
+check('One launcher for all games, no test build beside it and no other way to start a second game',
+      [x.name for x in launcher_out.glob('*.exe')]==['ClassicEvolution.Launcher.exe'] and
+      not (launcher_out/'ClassicEvolution.Launcher.Test.exe.config').exists() and 'testLauncherSha256' not in result and
+      b'StartSecondClient' not in launcher_file and not holds(launcher_file,'play second game'))
 check('Server program holds the server control and no code of the game client',
-      b'StartServerPair' in server_file and not any(x in server_file for x in client_code+(b'StartSecondClient',)) and
+      b'StartServerPair' in server_file and not any(x in server_file for x in client_code) and
       all(x in launcher_file for x in client_code))
 # The other way round: names (one byte a letter) and texts (two bytes a letter) of the server, in any case. The server file shows
 # that the search finds them. A path of this PC and its name must not be there either.
-def holds(data,word):return word.encode() in data.lower() or word.encode('utf-16-le') in data.lower()
 server_words=('albetros','mysql','ce_cp03','password','dpapi','serverpair','gracefulstop','client-address','powershell','serverdoor')
 own_words=('cq gpt','ambaroski','c:\\users')
-check('Launcher holds nothing of the server, no password, no path of this PC; only the test build has the second game',
+check('Launcher holds nothing of the server, no password, no path of this PC',
       all(holds(server_file,x) for x in server_words) and
-      not any(holds(f,x) for f in (launcher_file,test_file) for x in server_words+own_words) and
-      not re.search(rb'[A-Za-z]\0:\0\\\0',launcher_file+test_file) and
-      b'StartSecondClient' in test_file and b'StartSecondClient' not in launcher_file and
+      not any(holds(launcher_file,x) for x in server_words+own_words) and
+      not re.search(rb'[A-Za-z]\0:\0\\\0',launcher_file) and
       not (out/'ClassicEvolution.IntegratedLauncher.exe').exists() and
       not any(x.name.lower().startswith(('albetros','mysql','config_','cp03')) for x in launcher_out.iterdir()))
 # The key that signs the updates stays in the server program: the launcher can only check a signature, with the public half.
 update_key=(out/'update-key.txt').read_text(encoding='utf-8-sig').strip()
 check('Launcher holds only the public key of the updates and cannot sign',
-      all(update_key.encode('utf-16-le') in f and b'VerifyData' in f and
-          not any(x in f for x in (b'SignData',b'ExportCspBlob',b'UpdateServer',b'UpdateKey')) for f in (launcher_file,test_file)) and
+      update_key.encode('utf-16-le') in launcher_file and b'VerifyData' in launcher_file and
+      not any(x in launcher_file for x in (b'SignData',b'ExportCspBlob',b'UpdateServer',b'UpdateKey')) and
       all(x in server_file for x in (b'SignData',b'ProtectedData',b'UpdateServer',b'UpdateKey')))
 if len(checks)!=15:raise RuntimeError('Exactly fifteen assertions required')
 details={'Unit':'OWNER_GATE1_BASELINE','Assertions':f"{sum(c['pass'] for c in checks)}/15",

@@ -27,9 +27,8 @@ internal static partial class Launcher
 
     static void LookForUpdates()
     {
-#if OWNER_TEST_BUILD
-        if(SecondClientRunning()) return;
-#endif
+        // Not while any game runs. HoldGame refuses it once more for a game that somebody else started.
+        if(RunningClients(Root).Count!=0) { UpdateNotice="\nUpdates wait until all games are closed."; return; }
         // The private address of the game server, as in ServerRefusal: the public one may belong to a stranger.
         var road=FindRoad();
         if(road==null)

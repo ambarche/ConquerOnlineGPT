@@ -124,14 +124,14 @@ try {
    }
    $after=@([IO.File]::ReadAllLines($settings)|Where-Object {$_ -notmatch '^(ScrWidth|ScrHeight|FullScrType|ScreenModeRecord)='})
    Case 'four_screen_modes' (($modes -join ' ') -eq '800,600,1,0 800,600,0,1 1024,768,1,2 1024,768,0,3' -and ($before -join '|') -ceq ($after -join '|'))
-   # Play comes back when the recorded client is gone; another process with the same number is not the client.
-   $record=[string](Join-Path $game 'client-process.txt'); $tracked=$kind.GetMethod('TrackedClient',$flags); $me=[Diagnostics.Process]::GetCurrentProcess(); $began=$me.StartTime.ToUniversalTime().Ticks
-   function Tracked([string[]]$lines) { if($lines){[IO.File]::WriteAllLines($record,$lines)}; $found=$tracked.Invoke($null,[object[]]@(,$record)); if($found){$found.Id}else{0} }
+   # A closed game is not in the list any more; another process with the same number is not the game. The old record of one game,
+   # two numbers on two lines, is still read.
+   $record=[string](Join-Path $game 'client-process.txt'); $tracked=$kind.GetMethod('RunningClients',$flags); $me=[Diagnostics.Process]::GetCurrentProcess(); $began=$me.StartTime.ToUniversalTime().Ticks
+   function Tracked([string[]]$lines) { if($lines){[IO.File]::WriteAllLines($record,$lines)}; $found=@($tracked.Invoke($null,[object[]]@(,[string]$game))); if($found.Count){$found[0].Key}else{0} }
    Case 'closed_client_is_noticed' ((Tracked) -eq 0 -and (Tracked @("$($me.Id)","$began")) -eq $me.Id -and (Tracked @("$($me.Id)","$($began-1)")) -eq 0 -and (Tracked @('4',"$began")) -eq 0 -and (Tracked @('2147483644',"$began")) -eq 0)
-   # Only the owner's test build can start a second game. Without a server it is refused, and with one there is no first game here.
-   $again=[Reflection.Assembly]::LoadFrom((Join-Path $players 'ClassicEvolution.Launcher.Test.exe')).GetType('Launcher',$true).GetMethod('StartSecondClient',$flags)
-   $refused=''; try { [void]$again.Invoke($null,@()) } catch { $refused=$_.Exception.GetBaseException().Message }
-   Case 'second_game_only_beside_running_servers' ($refused -like '*server does not answer*' -and -not $kind.GetMethod('StartSecondClient',$flags))
+   # Every game, the first and the later ones, gets its start only from OriginalStartInfo, which asks the servers. Nothing is started here.
+   $refused=''; try { [void]$kind.GetMethod('OriginalStartInfo',$flags).Invoke($null,[object[]]@(,[string]$conquerFile)) } catch { $refused=$_.Exception.GetBaseException().Message }
+   Case 'every_game_only_beside_running_servers' ($refused -like '*server does not answer*' -and -not $kind.GetMethod('StartSecondClient',$flags) -and -not (Test-Path (Join-Path $players 'ClassicEvolution.Launcher.Test.exe')))
 } finally { [IO.Directory]::Delete($game,$true) }
 if($results.Count -ne 33 -or @($results|Where-Object {-not $_.pass}).Count){
    $results|Where-Object {-not $_.pass}|ForEach-Object {'FAIL '+$_.name}

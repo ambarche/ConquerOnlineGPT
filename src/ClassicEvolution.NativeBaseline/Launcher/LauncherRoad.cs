@@ -76,8 +76,10 @@ internal static partial class Launcher
     static void OpenRoad()
     {
         var road=FindRoad();
+        string target=road==null?null:road.Host+":"+road.Port;
+        // All games share the listeners and each has its own connections. Closing the listeners would cut the games that run.
+        Require(target==RoadTarget||!RoadInUse(),"The address of the server was changed. Close all games first, then press Play.");
         if(road==null) { CloseRoad(); return; }
-        string target=road.Host+":"+road.Port;
         var login=IPAddress.Parse(OriginalClientPin.EndpointAddress); var game=NewGenerationPrivateAddress();
         GiveAddresses(new[]{login.ToString(),game.ToString()}); // before the lock: the window must not wait for the answer of the player
         lock(RoadPassages)
@@ -126,17 +128,11 @@ internal static partial class Launcher
         Note("ROAD_ADDRESS PASS");
     }
 
-    // The game talks through this program, so the window stays until the game is closed.
+    // The games talk through this program, so the window stays until the last one is closed.
     static bool RoadInUse()
     {
         if(!RoadIsOpen) return false;
-        try
-        {
-#if OWNER_TEST_BUILD
-            if(SecondClientRunning()) return true;
-#endif
-            using(var client=TrackedClient(Path.Combine(Root,"client-process.txt"))) return client!=null;
-        }
+        try { return RunningClients(Root).Count!=0; }
         catch(Exception) { return false; /* no readable record of a game */ }
     }
 }

@@ -1173,12 +1173,12 @@ function Read-Launcher([string]$name) {
     try { $buttons = @($form.Controls | Where-Object { $_ -is [Windows.Forms.Button] }); $names = @($buttons | ForEach-Object { $_.Text }); $play = @($buttons | Where-Object { $_.Text -like 'Play*' -and $_.Enabled }).Count } finally { $form.Dispose() }
     [pscustomobject]@{ Dll = $dll; Buttons = ($names | Sort-Object) -join ','; PlayOn = $play }
 }
-$player2 = Read-Launcher 'ClassicEvolution.Launcher.exe'; $test2 = Read-Launcher 'ClassicEvolution.Launcher.Test.exe'
+$player2 = Read-Launcher 'ClassicEvolution.Launcher.exe'
 $buttons2 = 'Check server status,Close client,Open client folder,Open launcher log,Play,Reset preferences,Verify files'
-Check 'S2 the launcher has Play and no button for the server' ($player2.Buttons -eq $buttons2 -and $test2.Buttons -eq $buttons2.Replace('Play,', 'Play,Play second game,'))
-Check 'S2 Play is off until the files are checked and the server answers' ($player2.PlayOn -eq 0 -and $test2.PlayOn -eq 0)
-Check 'S2 the launcher holds no type of the server program and no database library' (@('Program', 'ServerWindow', 'PrivateEndpoint' | Where-Object { $player2.Dll.GetType($_) -or $test2.Dll.GetType($_) }).Count -eq 0 -and
-    @($player2.Dll.GetReferencedAssemblies() + $test2.Dll.GetReferencedAssemblies() | Where-Object { $_.Name -notin 'mscorlib', 'System', 'System.Core', 'System.Drawing', 'System.Windows.Forms' }).Count -eq 0)
+Check 'S2 the launcher has Play and no button for the server' ($player2.Buttons -eq $buttons2)
+Check 'S2 Play is off until the files are checked and the server answers' ($player2.PlayOn -eq 0)
+Check 'S2 the launcher holds no type of the server program and no database library' (@('Program', 'ServerWindow', 'PrivateEndpoint' | Where-Object { $player2.Dll.GetType($_) }).Count -eq 0 -and
+    @($player2.Dll.GetReferencedAssemblies() | Where-Object { $_.Name -notin 'mscorlib', 'System', 'System.Core', 'System.Drawing', 'System.Windows.Forms' }).Count -eq 0)
 Check 'S2 the launcher knows only the hash of the client list, not of the server files' ((@($player2.Dll.GetType('RuntimePins', $true).GetFields($all) | ForEach-Object { $_.Name }) -join ',') -eq 'ApprovedClientManifest')
 # S3: updates from the server program to the launcher, with a key made here, a small folder in place of the game and 127.0.0.1.
 $root3 = [string](Join-Path ([IO.Path]::GetTempPath()) ('ce-update-' + [Guid]::NewGuid().ToString('N'))); $folder3 = "$root3\server"; $game3 = "$root3\game"; $state3 = "$game3\update-state"
@@ -1250,7 +1250,7 @@ try {
     $held3 = $launcher3.GetMethod('LockGame', $all).Invoke($null, [object[]]@($game3)); $starting3 = Update3 $port3; $held3.Dispose()
     $source3 = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\ClassicEvolution.NativeBaseline\Launcher\Launcher.cs' | Resolve-Path).Path)
     Check 'S3 no update begins while another launcher starts the game' ($starting3 -like 'STOP Another launcher*' -and (Get3 'ini\info.ini') -eq 'broken' -and
-        $source3 -match 'using\(LockGame\(NewGenerationDirectory\(\)\)\)\s+#endif\s+\{\s+CheckNotRunning\(\);\s+string runtime;string version=Verify\(out runtime\);')
+        $source3 -match 'using\(LockGame\(NewGenerationDirectory\(\)\)\)\s+#endif\s+\{\s+CheckRoomForClient\(Root\);\s+string runtime;string version=Verify\(out runtime\);')
     Check 'S3 the closed game is repaired' ((Update3 $port3) -like '*was installed*' -and (Get3 'ini\info.ini') -eq 'two')
     [IO.File]::Delete("$game3\Conquer.exe")
     $on3.Dispose(); $newer3 =[IO.File]::ReadAllBytes("$folder3\given\updates.txt"); [IO.File]::WriteAllBytes("$folder3\given\updates.txt", $signed3); $on3 = Give3
@@ -1362,6 +1362,43 @@ try {
 finally {
     foreach ($open5 in $way5, $door5, $on3) { if ($open5) { $open5.Dispose() } }; foreach ($open5 in $client5, $taken5) { if ($open5) { $open5.Close() } }
     foreach ($open5 in $inside5, $hidden5) { if ($open5) { $open5.Stop() } }; if ([IO.Directory]::Exists($root3)) { [IO.Directory]::Delete($root3, $true) }
+}
+# M1: several games from one launcher. A small program that only waits stands in for Conquer.exe; it has no window, so it never closes when asked.
+$root3 = [string](Join-Path ([IO.Path]::GetTempPath()) ('ce-games-' + [Guid]::NewGuid().ToString('N'))); $folder3 = "$root3\server"; $game3 = "$root3\game"; $state3 = "$game3\update-state"; $list1 = [string]"$root3\launcher"
+$running1 = $launcher3.GetMethod('RunningClients', $all); $start1 = $launcher3.GetMethod('StartRecorded', $all); $close1 = $launcher3.GetMethod('CloseClient', $all); $games1 = @(); $on3 = $null
+function Games1 { @($running1.Invoke($null, [object[]]@(, $list1)) | ForEach-Object { $_ }) }
+function Start1 { try { $start1.Invoke($null, [object[]]@($list1, (New-Object Diagnostics.ProcessStartInfo "$game3\Conquer.exe" -Property @{ UseShellExecute = $false }).PSObject.BaseObject)) } catch { $_.Exception.GetBaseException().Message } }
+function Close1($one, [string]$program, [bool]$end) { try { $close1.Invoke($null, [object[]]@($one.PSObject.BaseObject, $program, $end)) } catch { $_.Exception.GetBaseException().Message } }
+try {
+    [void][IO.Directory]::CreateDirectory($list1); Put3 "$game3\ini\info.ini" 'old'; Put3 "$folder3\files\ini\info.ini" 'new'; [void](Make3); $on3 = Give3; $port1 = Port3 $on3
+    # 32 bit like the real client: only then this 32-bit program can read which file a process runs.
+    $make1 = New-Object CodeDom.Compiler.CompilerParameters; $make1.GenerateExecutable = $true; $make1.OutputAssembly = "$game3\Conquer.exe"; $make1.CompilerOptions = '/target:winexe /platform:x86'
+    [void](New-Object Microsoft.CSharp.CSharpCodeProvider).CompileAssemblyFromSource($make1, [string[]]@('static class Wait1 { static void Main() { System.Threading.Thread.Sleep(120000); } }'))
+    foreach ($number in 1..3) { $games1 += Start1 }
+    $three1 = @(Games1); $ids1 = @($games1 | ForEach-Object { $_.Id }); Start-Sleep -Milliseconds 700; $exe1 = [string]$games1[2].MainModule.FileName
+    Check 'M1 three games run at once and stand in one list, the oldest first' ($three1.Count -eq 3 -and (($three1 | ForEach-Object { $_.Key }) -join ',') -eq ($ids1 -join ',') -and
+        @([IO.File]::ReadAllLines("$list1\client-process.txt") | Where-Object { $_ -match '\A\d+ \d+\z' }).Count -eq 3 -and @([IO.Directory]::GetFiles($list1)).Count -eq 1)
+    $other1 = Close1 $three1[2] "$root3\other\Conquer.exe" $true; $asked1 = Close1 $three1[2] $exe1 $false; $still1 = @(Games1).Count
+    $ended1 = Close1 $three1[2] $exe1 $true; $two1 = @(Games1)
+    Check 'M1 the newest game is asked first and ended only after a Yes, the others stay' ($other1 -like '*not the approved client*' -and $asked1 -eq $false -and $still1 -eq 3 -and $ended1 -eq $true -and
+        (($two1 | ForEach-Object { $_.Key }) -join ',') -eq ($ids1[0..1] -join ',') -and (Close1 $three1[2] $exe1 $true) -eq $true -and @(Games1).Count -eq 2)
+    $wait1 = Update3 $port1; $kept1 = Get3 'ini\info.ini'
+    $games1[0].Kill(); $games1[0].WaitForExit(); $last1 = Update3 $port1; $keptLast1 = Get3 'ini\info.ini'; $left1 = @(Games1)
+    Check 'M1 no update while one of several games runs' ($wait1 -like '*still running*' -and $last1 -like '*still running*' -and $kept1 -eq 'old' -and $keptLast1 -eq 'old' -and $left1.Count -eq 1 -and $left1[0].Key -eq $ids1[1])
+    # The record of the version before: two numbers on two lines, and the second game of the test build in a file of its own.
+    $me1 = [Diagnostics.Process]::GetCurrentProcess(); $line1 = "$($me1.Id) $($me1.StartTime.ToUniversalTime().Ticks)"
+    [IO.File]::WriteAllLines("$list1\client-process.txt", [string[]]$line1.Split(' ')); [IO.File]::WriteAllLines("$list1\client-process-2.txt", [string[]]@("$($left1[0].Key)", "$($left1[0].Value)"))
+    $old1 = @(Games1); $games1 += Start1; $new1 = @(Games1)
+    Check 'M1 games in the old records are not lost' ((($old1 | ForEach-Object { $_.Key }) -join ',') -eq "$($me1.Id),$($ids1[1])" -and (($new1 | ForEach-Object { $_.Key }) -join ',') -eq "$($me1.Id),$($ids1[1]),$($games1[3].Id)" -and
+        -not [IO.File]::Exists("$list1\client-process-2.txt"))
+    [IO.File]::WriteAllLines("$list1\client-process.txt", [string[]]@(@($line1) * 10)); $full1 = Start1; if ($full1 -isnot [string]) { $games1 += $full1 }
+    Check 'M1 no more than ten games at a time' ($full1 -is [string] -and $full1 -like 'No more than 10 at one time*' -and @(Games1).Count -eq 10)
+    foreach ($one in $games1) { if (-not $one.HasExited) { $one.Kill(); $one.WaitForExit() } }
+    Check 'M1 the update comes in when all games are closed' ((Update3 $port1) -like '*was installed*' -and (Get3 'ini\info.ini') -eq 'new')
+}
+finally {
+    foreach ($one in $games1) { if ($one -is [Diagnostics.Process] -and -not $one.HasExited) { $one.Kill(); $one.WaitForExit() } }
+    if ($on3) { $on3.Dispose() }; if ([IO.Directory]::Exists($root3)) { [IO.Directory]::Delete($root3, $true) }
 }
 # S6: the package for a player, with a small folder in place of the game. The real launcher, the real server folder to compare with.
 $root6 = [string](Join-Path ([IO.Path]::GetTempPath()) ('ce-package-' + [Guid]::NewGuid().ToString('N')))

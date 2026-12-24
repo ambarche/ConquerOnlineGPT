@@ -234,23 +234,6 @@ internal static partial class Launcher
         DateTime built=File.GetLastWriteTimeUtc(program);
         bool asking=false;
         int seconds=0;
-#if OWNER_TEST_BUILD
-        // Only for the owner's tests with two players (docs/DECISION.md); the launcher for the players does not hold it.
-        form.ClientSize=new System.Drawing.Size(600,540);
-        var second=new Button{Text="Play second game",Location=new System.Drawing.Point(24,488),Size=new System.Drawing.Size(160,32),Enabled=false};
-        form.Controls.Add(second);
-        bool starting=false;
-        second.Click+=async delegate{
-            if(starting)return;
-            starting=true;second.Enabled=false;status.Text="Starting the second game...";
-            try{await Task.Run(()=>StartSecondClient());if(!form.IsDisposed)status.Text="The second game is starting. Log in there with another account.";}
-            catch(Exception error){
-                if(!form.IsDisposed)status.Text=error.Message;
-                try{Log("SECOND_CLIENT_FAIL "+error.GetType().Name);}catch{}
-            }
-            finally{starting=false;}
-        };
-#endif
         var timer=new Timer{Interval=1000};
         timer.Tick+=async delegate{
             if(File.GetLastWriteTimeUtc(program)!=built){
@@ -260,20 +243,15 @@ internal static partial class Launcher
                     "A new version is being made. Wait a minute, then close this window and open the launcher again.";
                 return;
             }
-            if(!form.Enabled)return;
-            bool running;
-            try{using(var client=TrackedClient(Path.Combine(Root,"client-process.txt")))running=client!=null;}
-            catch(Exception){return;/* the record is being written; look again in a second */}
-            if(running)ClientStarted=true;
-#if OWNER_TEST_BUILD
-            try{second.Enabled=running&&!starting&&!SecondClientRunning();}catch(Exception){second.Enabled=false;}
-#endif
-            if(running||!verify.Enabled)return;
-            if(ClientStarted){
-                // The game was closed: Play comes back by itself.
-                ClientStarted=false;
-                if(!play.Enabled)check();
-                return;
+            if(!form.Enabled||!verify.Enabled)return;
+            int running;
+            try{running=RunningClients(Root).Count;}
+            catch(Exception){return;/* the record cannot be read now; look again in a second */}
+            if(running!=SeenClients){
+                SeenClients=running;
+                // All games were closed: now an update can come in, and Play comes back when it was off.
+                if(running==0){check();return;}
+                if(play.Enabled)status.Text=ClientsText(running);
             }
             // Asked every ten seconds, and only while Play waits for the server.
             if(!WaitingForServer||asking||++seconds<10)return;
@@ -283,7 +261,7 @@ internal static partial class Launcher
                 // Not when a new check of the files began meanwhile.
                 if(form.IsDisposed||!WaitingForServer||!verify.Enabled)return;
                 if(refusal==null&&!UpdatesAsked){WaitingForServer=false;check();} // the server came later than the launcher: updates first
-                else if(refusal==null){WaitingForServer=false;status.Text="Files verified.\nReady to play."+UpdateNotice;play.Enabled=true;}
+                else if(refusal==null){WaitingForServer=false;status.Text="Files verified.\n"+ClientsText(SeenClients)+UpdateNotice;play.Enabled=true;}
                 else status.Text="Files verified.\n"+refusal+UpdateNotice;
             }
             catch(Exception error){try{Log("SERVER_STATUS "+error.GetType().Name);}catch{}}
@@ -291,7 +269,7 @@ internal static partial class Launcher
         };
         form.FormClosing+=delegate(object sender,FormClosingEventArgs e){
             if(e.CloseReason!=CloseReason.UserClosing||!RoadInUse())return;
-            e.Cancel=true;status.Text="The game reaches the server through this window. Close the game first.";
+            e.Cancel=true;status.Text="The game reaches the server through this window. Close all games first.";
         };
         form.Disposed+=delegate{timer.Dispose();CloseRoad();};
         timer.Start();

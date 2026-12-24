@@ -19,7 +19,7 @@ internal static partial class Launcher {
     static readonly string Installed=Path.Combine(Root,"client-manifest.txt");
     static Action<string,int> Progress=delegate{};
     static int Downloaded;
-    static volatile bool ClientStarted; // a client was started or seen running; its end has not been handled yet
+    static volatile int SeenClients; // so many games ran when the window looked last
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
     static string ReadDisplay(){
 #if LOCAL_ALBETROS_EVALUATION || ORIGINAL_CLIENT_BASELINE
@@ -32,7 +32,8 @@ internal static partial class Launcher {
 #endif
     }
     static readonly string[] Required={"ClassicEvolution.WindowsLogin.deps.json","ClassicEvolution.WindowsLogin.dll","ClassicEvolution.WindowsLogin.exe","ClassicEvolution.WindowsLogin.runtimeconfig.json"};
-    static string Hash(string path) { using(var sha=SHA256.Create())using(var f=File.OpenRead(path))return BitConverter.ToString(sha.ComputeHash(f)).Replace("-",""); }
+    // Also a file that a running game holds open is read: the files are checked before every further game too.
+    static string Hash(string path) { using(var sha=SHA256.Create())using(var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite))return BitConverter.ToString(sha.ComputeHash(f)).Replace("-",""); }
     static void Require(bool valid,string message){if(!valid)throw new InvalidDataException(message);}
     static bool IsHash(string value){if(value==null||value.Length!=64)return false;foreach(char c in value)if(!Uri.IsHexDigit(c))return false;return true;}
     static void Ordinary(string path){Require((File.GetAttributes(path)&FileAttributes.ReparsePoint)==0,"Unexpected link: "+Path.GetFileName(path));}
@@ -95,16 +96,79 @@ internal static partial class Launcher {
         runtime=Runtime();return version;
 #endif
     }
-    static void CheckNotRunning(){
-        string marker=Path.Combine(Root,"client-process.txt");
-        if(!File.Exists(marker))return;
-        Ordinary(marker);
-        var lines=File.ReadAllLines(marker);
-        int pid=0;long ticks=0;
-        Require(lines.Length==2&&int.TryParse(lines[0],out pid)&&long.TryParse(lines[1],out ticks),"Invalid client process record.");
-        // A reused PID is not the original process.
-        try{using(var p=Process.GetProcessById(pid)){if(!p.HasExited&&p.StartTime.ToUniversalTime().Ticks==ticks){ClientStarted=true;Require(false,"The game is still running. Close it first.");}}}catch(ArgumentException){}
+#if ORIGINAL_NEW_GENERATION
+    const int MostClients=10; // at one time (docs/DECISION.md)
+#else
+    const int MostClients=1;
+#endif
+    // The games that this launcher started, the oldest first: one line each, process id and start time. Before 2026-12-24 there was
+    // one game, with the two numbers on two lines, and the test build kept its second one in a file of its own. Both are still read.
+    const string ClientRecord="client-process.txt",OldSecondRecord="client-process-2.txt";
+    static readonly object ClientList=new object();
+    static List<KeyValuePair<int,long>> RunningClients(string folder){
+        var running=new List<KeyValuePair<int,long>>();
+        lock(ClientList)foreach(string name in new[]{ClientRecord,OldSecondRecord}){
+            string path=Path.Combine(folder,name);
+            if(!File.Exists(path))continue;
+            Ordinary(path);
+            string[] lines=File.ReadAllLines(path);
+            if(lines.Length==2&&lines[0].IndexOf(' ')<0)lines=new[]{lines[0]+" "+lines[1]};
+            foreach(string line in lines){
+                string[] fields=line.Split(' ');int pid=0;long ticks=0;
+                Require(fields.Length==2&&int.TryParse(fields[0],out pid)&&long.TryParse(fields[1],out ticks),"Invalid client process record.");
+                var client=new KeyValuePair<int,long>(pid,ticks);
+                using(var process=OpenClient(client))if(process!=null)running.Add(client);
+            }
+        }
+        return running;
+    }
+    // The process of that game, or null when it is not running any more. A reused number is not the game.
+    static Process OpenClient(KeyValuePair<int,long> client){
+        Process process;
+        try{process=Process.GetProcessById(client.Key);}catch(ArgumentException){return null;}
+        bool same=false;
+        try{same=!process.HasExited&&process.StartTime.ToUniversalTime().Ticks==client.Value;}
+        catch(InvalidOperationException){/* closed just now */}
         catch(System.ComponentModel.Win32Exception){/* the number now belongs to a process of Windows */}
+        finally{if(!same)process.Dispose();}
+        return same?process:null;
+    }
+    static void WriteClients(string folder,List<KeyValuePair<int,long>> clients){
+        // The new list takes the place of the old one in one step, so nobody reads half of it.
+        string path=Path.Combine(folder,ClientRecord),temp=Path.Combine(folder,".patch-"+Guid.NewGuid().ToString("N")+".tmp");
+        try{
+            File.WriteAllLines(temp,clients.ConvertAll(x=>x.Key+" "+x.Value).ToArray());
+            if(File.Exists(path)){Ordinary(path);File.Replace(temp,path,null);}else File.Move(temp,path);
+            File.Delete(Path.Combine(folder,OldSecondRecord));
+        }finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+    static void CheckRoomForClient(string folder){
+        Require(RunningClients(folder).Count<MostClients,"No more than "+MostClients+" at one time. Close a game first.");
+    }
+    // The only way a game starts, the first one and every further one.
+    static Process StartRecorded(string folder,ProcessStartInfo info){
+        lock(ClientList){
+            CheckRoomForClient(folder);
+            var running=RunningClients(folder);
+            var p=Process.Start(info);Require(p!=null,"Client could not be started.");
+            try{
+                running.Add(new KeyValuePair<int,long>(p.Id,p.StartTime.ToUniversalTime().Ticks));
+                WriteClients(folder,running);
+                return p;
+            }catch{
+                // A game that is not in the list would not be seen later, so it does not stay.
+                try{p.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+                p.Dispose();throw;
+            }
+        }
+    }
+    static string ClientsText(int running){
+        if(running==0)return "Ready to play.";
+        return (running==1?"1 game runs. ":running+" games run. ")+
+            (running<MostClients?"Play starts one more. Each game needs its own account.":"More are not possible at one time.");
+    }
+    static void CheckNotRunning(){
+        Require(RunningClients(Root).Count==0,"The game is still running. Close it first.");
     }
     static void AtomicCopy(string source,string destination,string expected,string backup=null){
         // Stage beside destination, verify, then replace. A failed or interrupted
@@ -160,9 +224,10 @@ internal static partial class Launcher {
 #if ORIGINAL_CLIENT_REPAIR
         return ApplyOriginalRepair();
 #elif LOCAL_ALBETROS_EVALUATION || ORIGINAL_CLIENT_BASELINE
-        CheckNotRunning();
 #if ORIGINAL_NEW_GENERATION
-        LookForUpdates();
+        LookForUpdates(); // not while a game runs; the check itself changes nothing
+#else
+        CheckNotRunning();
 #endif
         string host;string localVersion=Verify(out host);
         Progress("Local client files verified.",100);
@@ -206,7 +271,7 @@ internal static partial class Launcher {
         using(LockGame(NewGenerationDirectory()))
 #endif
         {
-        CheckNotRunning();
+        CheckRoomForClient(Root);
         string runtime;string version=Verify(out runtime);
  #if ORIGINAL_CLIENT_BASELINE
         Require(display=="windowed","Original baseline supports windowed mode only.");
@@ -219,10 +284,8 @@ internal static partial class Launcher {
         var info=new ProcessStartInfo(runtime,"\""+dll+"\" --port 18080 --display "+display){
             WorkingDirectory=Client,UseShellExecute=false,CreateNoWindow=true};
 #endif
-        var p=Process.Start(info);Require(p!=null,"Client could not be started.");
+        var p=StartRecorded(Root,info);
         try{
-            File.WriteAllLines(Path.Combine(Root,"client-process.txt"),new[]{p.Id.ToString(),p.StartTime.ToUniversalTime().Ticks.ToString()});
-            ClientStarted=true;
             var timer=Stopwatch.StartNew();
             // The original client has to load its data first; the old launcher had no limit at all.
             while(timer.ElapsedMilliseconds<90000){
@@ -314,7 +377,8 @@ internal static partial class Launcher {
                     string refusal=await System.Threading.Tasks.Task.Run(()=>ServerRefusal());
                     if(form.IsDisposed)return;
                     if(refusal!=null){status.Text="Files verified.\n"+refusal+UpdateNotice+lastStart;WaitingForServer=true;return;}
-                    status.Text="Version "+version+" | Files verified.\nReady to play."+UpdateNotice+lastStart;play.Enabled=true;
+                    SeenClients=RunningClients(Root).Count;
+                    status.Text="Version "+version+" | Files verified.\n"+ClientsText(SeenClients)+UpdateNotice+lastStart;play.Enabled=true;
 #else
                     status.Text="Version "+version+" | Files verified.\nReady to play."+lastStart;play.Enabled=true;
 #endif
@@ -323,8 +387,15 @@ internal static partial class Launcher {
 #endif
                 }catch(Exception ex){if(!form.IsDisposed){status.Text=ex.Message;play.Enabled=false;}try{Log("INTEGRITY FAIL "+ex.GetType().Name);}catch{}}finally{checking=false;if(!form.IsDisposed)verify.Enabled=true;}};
                 verify.Click+=delegate{check();};
+                // Every click starts one game. While it starts the window takes no other click, so a double click does not start two.
+                bool starting=false;
                 play.Click+=async delegate{
-                    play.Enabled=false;verify.Enabled=false;form.Enabled=false;lastStart="";status.Text="Starting client...";status.Refresh();
+                    if(starting)return;
+                    int before=0;
+                    try{before=RunningClients(Root).Count;}catch(Exception){/* StartClient says why */}
+                    if(before>=MostClients){status.Text=ClientsText(before);return;}
+                    starting=true;
+                    play.Enabled=false;verify.Enabled=false;form.Enabled=false;lastStart="";status.Text=before==0?"Starting the game...":"Starting one more game...";status.Refresh();
                     string mode=displayBox.SelectedIndex==1?"maximized":"windowed";
                     try{
                         using(var p=await System.Threading.Tasks.Task.Run(()=>StartClient(mode))){}
@@ -333,13 +404,13 @@ internal static partial class Launcher {
 #if ORIGINAL_NEW_GENERATION
                         needed=RoadIsOpen; // the game talks through this program
 #endif
-                        if(!keepOpen&&!needed)form.Close();else{status.Text="The game is running. Play comes back when you close it.";verify.Enabled=true;}
+                        if(!keepOpen&&!needed)form.Close();else{SeenClients=RunningClients(Root).Count;status.Text=ClientsText(SeenClients);verify.Enabled=true;play.Enabled=true;}
                     }catch(Exception ex){
                         try{Log("STARTUP FAIL "+ex.GetType().Name);}catch{}
                         // The reason stays visible beside the result of the new check.
                         if(!form.IsDisposed){lastStart="\nLast start: "+ex.Message;check();}
                     }
-                    finally{if(!form.IsDisposed)form.Enabled=true;}
+                    finally{starting=false;if(!form.IsDisposed)form.Enabled=true;}
                 };
 #if ORIGINAL_CLIENT_BASELINE
 #if ORIGINAL_NEW_GENERATION
@@ -373,7 +444,7 @@ internal static partial class Launcher {
                     try{
                         var screen=screens[screenBox.SelectedIndex];
                         SaveScreenChoice(ScreenModeFile(),screen);savedMode=screenBox.SelectedIndex;
-                        status.Text="Screen mode saved. It is used at the next Play."+
+                        status.Text="Screen mode saved. It is used at the next Play"+(RunningClients(Root).Count==0?".":"; games that run keep theirs.")+
                             (screen.Mode==OwnSizeMode&&!screen.Full?"\nThe login window stays small; the window grows when you enter the game.":"");
                     }
                     catch(Exception ex){screenBox.SelectedIndex=savedMode;status.Text=ex.Message;}
@@ -390,9 +461,14 @@ internal static partial class Launcher {
                 closeClient.Click+=async delegate{
                     closeClient.Enabled=false;status.Text="Closing the game...";
                     try{
-                        bool closed=await System.Threading.Tasks.Task.Run(()=>CloseTrackedOriginal(false));
-                        if(!closed&&!form.IsDisposed&&MessageBox.Show(form,"The game does not close by itself.\n\nEnd it now?",form.Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes)
-                            closed=await System.Threading.Tasks.Task.Run(()=>CloseTrackedOriginal(true));
+                        var running=RunningClients(Root);
+                        Require(running.Count!=0,"The game is not running.");
+                        // The newest one. The question below is about this same game, also when another one starts or ends meanwhile.
+                        var newest=running[running.Count-1];
+                        string program=Path.Combine(OriginalClientDirectory(),OriginalClientPin.EntryFile);
+                        bool closed=await System.Threading.Tasks.Task.Run(()=>CloseClient(newest,program,false));
+                        if(!closed&&!form.IsDisposed&&MessageBox.Show(form,(running.Count==1?"The game":"The game that was started last")+" does not close by itself.\n\nEnd it now?",form.Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes)
+                            closed=await System.Threading.Tasks.Task.Run(()=>CloseClient(newest,program,true));
                         if(form.IsDisposed)return;
                         status.Text=closed?"The game was closed.":"The game is still running.";
                         if(closed&&!play.Enabled)check();

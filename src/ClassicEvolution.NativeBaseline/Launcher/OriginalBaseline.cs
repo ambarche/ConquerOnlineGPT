@@ -363,28 +363,11 @@ static void VerifyOriginalExecutableTrust(string path,string relative)
     [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window,uint message,IntPtr a,IntPtr b);
 
-    // The client that this launcher started, or null when it is not running any more.
-    static Process TrackedClient(string marker)
+    // One game of the list. False when it is still running after 5 seconds. Ends it only with end=true, after the player said Yes.
+    static bool CloseClient(KeyValuePair<int,long> client,string expected,bool end)
     {
-        if(!File.Exists(marker))return null;
-        Ordinary(marker);var lines=File.ReadAllLines(marker);
-        int pid=0;long ticks=0;
-        Require(lines.Length==2&&Int32.TryParse(lines[0],out pid)&&Int64.TryParse(lines[1],out ticks),"Invalid client process record.");
-        Process client;
-        try{client=Process.GetProcessById(pid);}catch(ArgumentException){return null;}
-        bool same=false;
-        try{same=!client.HasExited&&client.StartTime.ToUniversalTime().Ticks==ticks;}
-        catch(InvalidOperationException){/* closed just now */}
-        catch(System.ComponentModel.Win32Exception){/* the number now belongs to a process of Windows */}
-        finally{if(!same)client.Dispose();}
-        return same?client:null;
-    }
-    // False when the client is still running after 5 seconds. Ends it only with end=true, after the owner said Yes.
-    static bool CloseTrackedOriginal(bool end)
-    {
-        using(var child=TrackedClient(Path.Combine(Root,"client-process.txt"))){
-            Require(child!=null,"The game is not running.");
-            string expected=Path.Combine(OriginalClientDirectory(),OriginalClientPin.EntryFile);
+        using(var child=OpenClient(client)){
+            if(child==null)return true; // closed meanwhile
             Require(String.Equals(child.MainModule.FileName,expected,StringComparison.OrdinalIgnoreCase),"Tracked process is not the approved client.");
             int pid=child.Id;
             if(end)child.Kill();
@@ -396,33 +379,10 @@ static void VerifyOriginalExecutableTrust(string path,string relative)
                 return true;
             },IntPtr.Zero);
             if(!child.WaitForExit(5000))return false;
-            Log("CLIENT_CLOSE PASS pid="+pid+(end?" ended":""));
+            Note("CLIENT_CLOSE PASS pid="+pid+(end?" ended":""));
             return true;
         }
     }
-#if ORIGINAL_NEW_GENERATION && OWNER_TEST_BUILD
-    // A second window of the same game on this PC, for what needs two players: guild, clan, team, trade, PK. The client allows it (it only
-    // counts itself, 0x608E6C). The files were checked at Play; the program itself is checked again here. Only in the owner's own test build.
-    const string SecondMarker="client-process-2.txt";
-    static bool SecondClientRunning(){using(var p=TrackedClient(Path.Combine(Root,SecondMarker)))return p!=null;}
-    static void StartSecondClient()
-    {
-        RequireNewGenerationRealmReady();
-        string executable=Path.Combine(OriginalClientDirectory(),OriginalClientPin.EntryFile);
-        using(LockGame(OriginalClientDirectory())) // no other launcher installs an update meanwhile
-        using(var first=TrackedClient(Path.Combine(Root,"client-process.txt")))
-            Require(first!=null&&String.Equals(first.MainModule.FileName,executable,StringComparison.OrdinalIgnoreCase),"Press Play first. The second game is started beside the first one.");
-        Require(!SecondClientRunning(),"The second game is still running.");
-        Require(Matches(executable,OriginalClientPin.EntryHash),"The game program is not the approved one.");
-        VerifyOriginalExecutableTrust(executable,OriginalClientPin.EntryFile);
-        using(var p=Process.Start(OriginalStartInfo(executable)))
-        {
-            Require(p!=null,"The second game could not be started.");
-            File.WriteAllLines(Path.Combine(Root,SecondMarker),new[]{p.Id.ToString(),p.StartTime.ToUniversalTime().Ticks.ToString()});
-            Log("SECOND_CLIENT pid="+p.Id);
-        }
-    }
-#endif
     static ProcessStartInfo OriginalStartInfo(string executable)
     {
         // Never inject a DLL, patch an executable, rewrite authentication, or
