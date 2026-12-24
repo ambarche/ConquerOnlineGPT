@@ -14573,3 +14573,4 @@ player,W1 Location Setting,5987 7BBB1F 7BBB71 + Nationality.ini 1-52 + Canyon Ms
 player,W2 VIP level and flags,Albetros PacketHandler:2549 + Canyon Character.VipFlags + MsgVipFunctionValidNotify + 5987 SHA79065DAB file 3CEBED DWORD at +4,13,pending,UNVERIFIED
 items,P3 forging purchases,Owner play log 1009 action 55 and Albetros Shops.BuyFromShop via TryNativeShopBuy,2,pending,UNVERIFIED
 arena,W3 Qualifier result,Albetros ArenaQualifier.Destroy and DoQuit with atomic points and daily and lifetime counters,13,pending,UNVERIFIED
+movement,P9 island anchors,5987 star01 and newbie DMap stand scenes vs 17 rejected targets,9,pending,UNVERIFIED

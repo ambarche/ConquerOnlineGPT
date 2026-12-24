@@ -41,10 +41,14 @@ def walkable(data, read_scene):
         kind = struct.unpack_from('<I', data, at)[0]; at += 4
         if kind == 1:
             path = data[at:at + 260].split(b'\0')[0].decode('latin1'); ox, oy = struct.unpack_from('<II', data, at + 260); at += 268
+            # The floating stands include their anchor as the last tile on both axes.
+            # All 17 distinct rejected landings in the Moon Platform trace match this footprint.
+            stem = path.replace('\\', '/').rsplit('/', 1)[-1].lower().split('.')[0]
+            inclusive = int(stem.startswith('stand') and stem[5:].isdigit())
             for pw, ph, sx, sy, mask in read_scene(path):
                 for j in range(ph):
                     for i in range(pw):
-                        x, y = ox + sx + i - pw, oy + sy + j - ph
+                        x, y = ox + sx + i - pw + inclusive, oy + sy + j - ph + inclusive
                         if 0 <= x < w and 0 <= y < h: free[y * w + x] = int(mask[j * pw + i] == 0)
         elif kind in (4, 10, 15): at += {4: 416, 10: 72, 15: 276}[kind]
         else: raise RuntimeError('Unknown layer in a map: %d' % kind)

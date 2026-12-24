@@ -1541,6 +1541,13 @@ Check 'K4 Bless grants three seconds per second from expired time' ($expiryK4.In
 Check 'K4 Bless adds to remaining Lucky Time up to two hours' ($expiryK4.Invoke($null,[object[]]@($nowK4,$nowK4.AddSeconds(7199),[int]1)) -eq $nowK4.AddHours(2))
 $transferW3 = $game.GetType('Albetros.Game.Database',$true).GetMethod('ArenaTransfer',$all)
 Check 'W3 Albetros three percent of loser points truncates' ($transferW3.Invoke($null,[object[]]@(1500)) -eq 45 -and $transferW3.Invoke($null,[object[]]@(1499)) -eq 44 -and $transferW3.Invoke($null,[object[]]@(33)) -eq 0)
+$moonFloor = $newMaps[1100]
+$starterFloor = $newMaps[1010]
+Check 'Moon Platform accepts logged jumps and step but rejects the gap' (
+    $moonFloor.Check(177,171) -and $moonFloor.Check(151,167) -and $moonFloor.Check(150,143) -and
+    $moonFloor.Check(116,120) -and -not $moonFloor.Check(149,165))
+Check 'starter stand includes its anchor and excludes the old outer corner' (
+    $starterFloor.Check(49,96) -and $starterFloor.Check(48,95) -and -not $starterFloor.Check(47,94))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
