@@ -7,7 +7,7 @@
 2. W2 [OPEN] 1129, /vip, warehouse, B1 repair, B2 solo and B3 team UNVERIFIED. Check 5987 prompts, timers and arrivals. Next perks and help.
 3. W3/C1 [OPEN] Result, signup, fight pages, ranks and atomic silver purchase UNVERIFIED. Open: yesterday, daily honor, watching, reset, logout recovery.
 4. W5 [OPEN] Team Qualifier: first points (2245) UNVERIFIED. Open: signup, fights, storage, lists.
-5. W6/W7 [OPEN] Elite PK 2219, Team and Skill Team PK 2232/2252: idle status UNVERIFIED. Open: signup, matches, rankings, rewards, bulletin.
+5. W6/W7 [OPEN] Elite PK 2219, Team and Skill Team PK 2232/2252: idle status UNVERIFIED. D1 NPC 8713 + bulletin UNVERIFIED, check room maps. D2-D4 matches, ranks, prizes, team signup OPEN.
 6. W8 [OPEN] Champion: requests 2600-2604 (35/16/32/32/6 bytes), weekdays 20:55-20:59, L70+, seven grades, streaks. Open: reply fields, actions, scoring, play.
 7. W4/F69 [OPEN] Capture the Flag: tab status, invitation 8589, exit UNVERIFIED. Open: list, flags, scoring, prize, rewards 1063 of the own CTF.
 8. F68 [OPEN] Guild War: pole score and six leaders UNVERIFIED. Open: ownership and NPC parity. Also left: Freeze War, Infection.

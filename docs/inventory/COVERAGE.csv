@@ -345,7 +345,7 @@ Server source file inventory (logic ownership candidates),Event Flag,zf5517/MsgS
 Server source file inventory (logic ownership candidates),Game Npc,zf5517/MsgServer/Structures/Entities/Game Npc.cs,7,"E,I",OPEN
 Server source file inventory (logic ownership candidates),Monster,zf5517/MsgServer/Structures/Entities/Monster.cs,6,E,OPEN
 Server source file inventory (logic ownership candidates),Capture the Flag,zf5517/MsgServer/Structures/Events/Capture the Flag.cs,14,J,OPEN
-Server source file inventory (logic ownership candidates),Elite PK Tournament,zf5517/MsgServer/Structures/Events/Elite PK Tournament.cs,14,J,OPEN
+Server source file inventory (logic ownership candidates),Elite PK Tournament,zf5517/MsgServer/Structures/Events/Elite PK Tournament.cs,14,J,D1 UNVERIFIED Canyon ElitePkTournament + ElitePkGroupTournament and 5987 Activity.ini 9-12 via Albetros Npc.cs ChangeMap. D2-D3 OPEN
 Server source file inventory (logic ownership candidates),Family War,zf5517/MsgServer/Structures/Events/Family War.cs,14,J,OPEN
 Server source file inventory (logic ownership candidates),Flower Ranking,zf5517/MsgServer/Structures/Events/Flower Ranking.cs,14,J,OPEN
 Server source file inventory (logic ownership candidates),Guild Contest,zf5517/MsgServer/Structures/Events/Guild Contest.cs,14,J,OPEN

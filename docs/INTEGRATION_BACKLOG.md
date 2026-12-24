@@ -20,7 +20,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 | 11 | Family / Guild | UNVERIFIED | F71 BP sharing and clan war OPEN; T47/T49 CanJoin profession mask is inverted; T67/T68 atomic guild removal in MySQL. |
 | 12 | Marriage / Tutor | UNVERIFIED | T51 both spouses in one transaction (a failed second write leaves half a marriage); Tutor/Mentor absent. |
 | 13 | Professions / rankings / extras | UNVERIFIED | T52 proficiency of the first hit (zf5517 gives it, Albetros zero); global ranking. |
-| 14 | Events / tournaments | UNVERIFIED | W4-W8, W10 OPEN below; E1, E2, F65, F68, F69, W9 in the game (look of NPC 8713 is borrowed from 380); T53 gate test, T39 Guild War rewards not mapped. |
+| 14 | Events / tournaments | UNVERIFIED | D1 Friday signup UNVERIFIED, D2-D4 OPEN. W4-W8, W10 OPEN below; E1, E2, F65, F68, F69, W9 in the game (look of NPC 8713 is borrowed from 380); T53 gate test, T39 Guild War rewards not mapped. |
 | 15 | Admin / Ops / persistence | UNVERIFIED | P5, P15, P16 in the game; T54 preflight; T40/T15 private account readback by the owner only. |
 | 16 | Client presentation | N/A | Original NewGeneration client, no other client development. |
 | 17 | Server program and Launcher | UNVERIFIED | L12, S1-S6, M1 in use; L13 OPEN; second PC, first full package run; S6 address WAITING OWNER. |

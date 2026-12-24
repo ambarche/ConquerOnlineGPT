@@ -6220,6 +6220,9 @@ namespace Albetros.Game
                 }
             return false;
         }
+        internal volatile uint EliteWaitingRoom;
+        internal ushort EliteReturnX, EliteReturnY;
+
         public bool ChangeMap (ushort x, ushort y, uint map)
         { global::Albetros.Game.Handlers.NewTwinCity.Arrive(map, ref x, ref y); return ChangeMapCore(x, y, map, false); }
 

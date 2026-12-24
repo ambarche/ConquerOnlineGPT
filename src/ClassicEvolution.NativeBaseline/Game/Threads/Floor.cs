@@ -21,6 +21,16 @@ namespace Albetros.Game.Threads
                 {
                     if (Kernel.Clients.Count > 0)
                     {
+                        // Return waiting players at closing until D2 handles matches.
+                        foreach (var entry in Kernel.Clients)
+                        {
+                            Player player = entry.Value;
+                            uint room = player.EliteWaitingRoom;
+                            if (room == 0) continue;
+                            if (player.MapID != room || (NpcServices.EliteRoom(player.Level, DateTime.Now) != room
+                                && player.ChangeMap(player.EliteReturnX, player.EliteReturnY, 1002)))
+                                player.EliteWaitingRoom = 0;
+                        }
                         // An event a GM has just opened keeps the waiting room; the one of the hour is left out then.
                         if ((DateTime.Now.Minute == 0) && DateTime.Now.Second == 0 && !Kernel.EventInProgress)
                         {

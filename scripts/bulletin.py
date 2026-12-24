@@ -24,6 +24,13 @@ def activity(b):
     keep = [re.sub(rb'^\[t\d+\]\s*', b'', p) for p in rest if not re.search(rb'(?m)^type=1\s*$', p)]
     new = [b'\r\n'.join([b'id=%d' % i, b'type=1', b'Date=' + days, b'Name=' + name, b'Level_min=%d' % low, b'Level_max=200'] + rounds +
                         [b'pic=' + pic, b'Explain=' + text, b'TipDesc=Go to ' + name]) + b'\r\n\r\n' for i, days, name, low, pic, text, rounds in EVENTS]
+    # Preserve the client's four Friday windows and upper limits.
+    elite = [re.sub(rb'^\[t\d+\]\s*', b'', p) for p in rest if b'Name=Elite PK\r\n' in p]
+    if len(elite) != 4: raise SystemExit('Expected four Elite PK brackets')
+    for p in elite:
+        p = p.replace(b'Level_min=1\r', b'Level_min=70\r')
+        p = re.sub(rb'(?m)^Explain=.*?\r', b'Explain=Waiting room only. Return at closing.\r', p)
+        new.append(p.replace(b'Sign up for Elite PK', b'Sign up at Twin City (228,241)'))
     out = [b'[t%d]\r\n' % n + p for n, p in enumerate(new + keep, 1)]
     print('events', len(new), 'kept', len(keep))
     return head + re.sub(rb'Num=\d+', b'Num=%d' % len(out), first) + b''.join(out)

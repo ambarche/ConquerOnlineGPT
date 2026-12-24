@@ -2182,5 +2182,16 @@ Check 'NPC 31 offers duel or cancel and acceptance starts DuelistSession' (
     (([regex]::Matches($menuE1,'Link\("[^"]+", (\d+)\)') | ForEach-Object { $_.Groups[1].Value }) -join ',') -eq '1,255' -and
     $menuE1 -match 'if\(Option == 1\):\s+Client\.DuelistSession\(\)\s+return 0')
 Check 'NPC 10 clears the duel and returns to Twin City' ($exitE1 -match 'if\(Option == 0\):\s+Client\.Duelist = None\s+Teleport\(438,382,1002\)')
+$roomD1 = $game.GetType('Albetros.Game.NpcServices',$true).GetMethod('EliteRoom',$all)
+$openD1 = [datetime]::new(2026,12,25,19,55,0)
+foreach ($caseD1 in @(@(70,2075,11),@(99,2075,11),@(100,2076,9),@(119,2076,9),@(120,2077,7),@(129,2077,7),@(130,2078,5))) {
+    $levelD1,$mapD1,$minutesD1 = $caseD1
+    $endD1 = $openD1.AddMinutes($minutesD1)
+    foreach ($timeD1 in @($openD1,$endD1.AddSeconds(-1),$openD1.AddSeconds(-1),$endD1,$openD1.AddDays(1))) {
+        $expectedD1 = if ($timeD1 -ge $openD1 -and $timeD1 -lt $endD1) { $mapD1 } else { 0 }
+        Check "D1 level $levelD1 at $timeD1" ($roomD1.Invoke($null,[object[]]@($levelD1,$timeD1)) -eq $expectedD1)
+    }
+}
+Check 'D1 below 70' ($roomD1.Invoke($null,[object[]]@(69,$openD1)) -eq 0)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

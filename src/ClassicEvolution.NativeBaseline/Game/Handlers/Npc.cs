@@ -446,6 +446,41 @@ namespace Albetros.Game
             return gives != 0;
         }
         // No page of 4452.npc leads to its option 3. The way there and its time are those of the handler in the original Npc.cs.
+        // Activity.ini 9-12 resolves Canyon's overlap at level 100.
+        // ElitePkTournament.WaitingMaps and ElitePkGroupTournament.StartupAsync.
+        internal static uint EliteRoom(int level, DateTime now)
+        {
+            if (level < 70 || now.DayOfWeek != DayOfWeek.Friday) return 0;
+            int group = level < 100 ? 0 : level < 120 ? 1 : level < 130 ? 2 : 3;
+            int minute = now.Hour * 60 + now.Minute;
+            return minute >= 1195 && minute < 1206 - group * 2 ? (uint)(2075 + group) : 0;
+        }
+
+        private static void EliteSignup(Player user)
+        {
+            uint room = EliteRoom(user.Level, DateTime.Now);
+            Structures.MapStatus map;
+            if (room == 0 || !user.Alive || user.MapID != 1002)
+            {
+                Page(user, 7, "Elite PK signup opens Friday at 19:55 for living players of level 70 and above. Check your bracket on the bulletin.", "OK", 255);
+                return;
+            }
+            if (Kernel.CQMAP.TryGetValue(room, out map)
+                && Kernel.DmapHandler.Maps.ContainsKey((int)room)
+                && Kernel.DmapHandler.Maps[(int)room].Check(map.StartX, map.StartY))
+            {
+                ushort x = user.X, y = user.Y;
+                if (user.ChangeMap(map.StartX, map.StartY, room))
+                {
+                    user.EliteReturnX = x;
+                    user.EliteReturnY = y;
+                    user.EliteWaitingRoom = room;
+                    return;
+                }
+            }
+            Page(user, 7, "The Elite PK waiting room is unavailable.", "OK", 255);
+        }
+
         internal static bool FlameTime(DateTime now) { return now.DayOfWeek == DayOfWeek.Sunday && now.Hour >= 22; }
 
         private static void TalkFlameLit(Player user, uint npc, uint option)
@@ -499,7 +534,10 @@ namespace Albetros.Game
             if (Handler.IsUnqualifiedFlameLitNpc(npc)) { TalkFlameLit(user, npc, option); return; } // 4452.npc to 4462.npc of the original
             switch (npc)
             {
-                case WorldFlag: if (option == 0) Page(user, 7, NoCrossServer, "I see.", 255); return;
+                case WorldFlag:
+                    if (option == 0) Page(user, 7, NoCrossServer + " Elite PK signup opens Friday at 19:55. Waiting rooms only. You return here at closing.", "Join Elite PK", 1, "I see.", 255);
+                    else if (option == 1) EliteSignup(user);
+                    return;
                 case Moon: TalkMoon(user, option); return; // 420001
                 case Size: TalkSize(user, option); return; // 5029001
                 case ExpBalls: TalkExpBalls(user, option); return; // 5050400
