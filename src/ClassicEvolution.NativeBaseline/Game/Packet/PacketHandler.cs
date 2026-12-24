@@ -4101,7 +4101,7 @@ namespace Albetros.Game
                                             break;
                                         }
                                         if (!user.UsesNative5987Game) user.Shop.StartVending();
-                                        else Handler.PlayJournal.Write(user, "booth", "open flag=" + user.Shop.ShopID);
+                                        else Handler.PlayJournal.Write(user, "booth", "open carpet=" + user.Shop.ShopID);
                                         receive.Data1 = user.Shop.ShopID;
                                         user.Send(receive);
                                         break;

@@ -23,6 +23,7 @@ namespace Albetros.Game
     {
         public Player Owner;
         public Npc Carpet;
+        internal Npc Flag; // the numbered flag beside the carpet, taken while the booth is open
         public bool Vending { get { var carpet = Carpet; return carpet != null && carpet.Vending; } }
         public DictionaryV2<uint, SaleItem> Items = new DictionaryV2<uint,SaleItem>();
         public uint ShopID { get { var carpet = Carpet; return carpet == null ? 0 : carpet.UID; } }
@@ -45,32 +46,37 @@ namespace Albetros.Game
         {
             lock (flags) // two players cannot take one flag
             {
+                if (Vending) return false;
                 int best = int.MaxValue;
+                Npc flag = null;
                 foreach (var o in Owner.Map.QueryScreen(Owner))
                 {
                     var role = o as Npc;
                     if (role == null || role.Mesh != 0x43E || role.Vending) continue;
                     int steps = FlagDistance(role.X, role.Y, Owner.X, Owner.Y, Owner.UsesNative5987Game);
                     if (steps < 0 || steps >= best) continue;
-                    best = steps; Carpet = role;
+                    best = steps; flag = role;
                 }
-                if (Carpet == null)
+                if (flag == null)
                     return false;
-                Carpet.StartVending(Owner.Name);
-                Carpet.Map.Remove(Carpet, false);
-                Carpet.Map.Insert(Carpet);
-                ShowCarpet(Carpet);
-                return Vending;
+                uint uid = FreeUid((Map)flag.Map);
+                if (uid == 0) return false;
+                var carpet = flag.StartVending(Owner.Name, uid);
+                if (!carpet.Map.Insert(carpet)) { flag.StopVending(); return false; }
+                Flag = flag;
+                Carpet = carpet;
+                return true;
             }
         }
-        // The insert reaches only players who did not see this NPC yet; the 5987 client replaces the one it has (0x7B4031).
-        private static void ShowCarpet(Npc carpet)
+        // The counter Albetros made for booths (Structures\Booth.cs), but never the number of another object of the map.
+        private static uint FreeUid(Map map)
         {
-            foreach (var o in carpet.Map.QueryScreen(carpet))
+            for (int n = 0; n <= 100001; n++)
             {
-                var near = o as Player;
-                if (near != null && near.UsesNative5987Game) near.RefreshNpc(carpet.UID);
+                uint candidate = map.SobCounter;
+                if (map.Search(candidate) == null) return candidate;
             }
+            return 0;
         }
         public void StopVending()
         {
@@ -78,11 +84,11 @@ namespace Albetros.Game
             lock (flags)
                 if (Carpet != null)
                 {
-                    Carpet.StopVending();
-                    Carpet.Map.Remove(Carpet, false);
-                    Carpet.Map.Insert(Carpet);
-                    ShowCarpet(Carpet);
+                    var carpet = Carpet;
                     Carpet = null;
+                    carpet.Map.Remove(carpet, true); // everybody near loses the carpet; the flag never left
+                    Flag.StopVending();
+                    Flag = null;
                 }
             lock (Items) Items.Clear();
         }              

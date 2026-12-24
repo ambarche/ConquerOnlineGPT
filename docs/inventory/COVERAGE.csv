@@ -14577,4 +14577,5 @@ movement,P9 island anchors,5987 star01 and newbie DMap stand scenes vs 17 reject
 travel,P8/P10 tinter and poker,Albetros PullMapTypes before PullNpcs and 6297-6299 plus GameMap.dat 1858/1860,8,pending,UNVERIFIED Market flags and revival inherited
 shops,P12 closed classes,ClosedClasses.Item and 5987 Shop.dat plus emoneyshopv2.ini,2,pending,UNVERIFIED client display
 admin,P15 /monsters,Owner play-task P15 and Build-Original Monster.cs plus Experience.cs,1,pending,UNVERIFIED Relay
+shops,P11 booth flag,zf5517 Player Booth.cs and Canyon BoothNpc.cs plus Build-Original Npc.cs,9,pending,UNVERIFIED client display
 combat,P5/P16,Build-Original Threads/Effects.cs and owner play log 02:05,1,pending,UNVERIFIED monster timers and GM silver shorthand plus attribute logging and Player.cs original:245 Accounts corrected per Database.cs:1800 Characters before memory

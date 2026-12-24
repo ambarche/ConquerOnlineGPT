@@ -11,21 +11,17 @@ namespace Albetros.Game
 {
     public class Npc : Core.Space.ILocatableObject, IUniqueObject
     {
-        public void StartVending(string OwnerName)
+        // The client draws the number for the flag's own UID and look, so the flag stays as it is and the carpet is an NPC of
+        // its own, as in zf5517 (Player Booth.cs) and Canyon (BoothNpc.cs). Look, type and place are those of Albetros.
+        public Npc StartVending(string OwnerName, uint carpet)
         {
-            Name = OwnerName;
             Vending = true;
-            Mesh = 0x196;
-            Flag = 0x0E;
-            _location.X += 3;
+            return new Npc { UID = carpet, ID = ID, Map = Map, Location = new Core.Space.Point(X + 3, Y),
+                Name = OwnerName, Vending = true, Mesh = 0x196, Flag = 0x0E };
         }
         public void StopVending()
         {
-            Name = null; // as loaded: an empty name would take the number of the flag away
             Vending = false;
-            Mesh = 0x43E;
-            Flag = 0x10;
-            _location.X -=3;
         }
         private uint _uid;
         /// <summary>

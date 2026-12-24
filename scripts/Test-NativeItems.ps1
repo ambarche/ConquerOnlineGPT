@@ -1766,5 +1766,36 @@ $numbers16 = $game.GetType('Albetros.Game.Handler+PlayJournal', $true).GetMethod
 foreach ($case16 in @{'/set virtue 20000'=' Virtue 20000'; '/set CP 1'=' CP 1'; '/set 100000'=' Money 100000'; '/set secret 2'=' 2'}.GetEnumerator()) {
     Check ('P16 journal ' + $case16.Key) ($numbers16.Invoke($null, [object[]]@(, [string[]]$case16.Key.Split(' '))) -ceq $case16.Value)
 }
+# P11: the numbered flag is sent unchanged before, during and after a booth; the carpet is another NPC.
+$npc11 = $game.GetType('Albetros.Game.Npc', $true)
+$spawn11 = $game.GetType('Albetros.Game.Packet.SpawnNpc', $true)
+$map11 = [Activator]::CreateInstance($floorMap, [object[]]@([uint32]1036, [uint32]1036)).PSObject.BaseObject
+function New-Npc11([uint16]$x, [uint32]$uid) { [Activator]::CreateInstance($npc11, [object[]]@($x, [uint16]209, $map11, $uid, $uid, [uint16]0x43E)) }
+function Wire-Npc11($npc) {
+    $made11 = $spawn11.GetMethod('Create', $all).Invoke($null, [object[]]@($npc.PSObject.BaseObject))
+    [BitConverter]::ToString($spawn11.GetMethod('op_Implicit', $all).Invoke($null, [object[]]@($made11.PSObject.BaseObject)))
+}
+function New-Shop11([string]$name) {
+    $seat11 = New-Raw $playerType
+    Set-Field $seat11 'Name' $name
+    Set-Field $seat11 '_map' $map11
+    Set-Field $seat11 '_location' (New-Npc11 232 1).Location.PSObject.BaseObject
+    [Activator]::CreateInstance($game.GetType('Albetros.Game.PlayerShop', $true), [object[]]@($seat11.PSObject.BaseObject))
+}
+$flag11 = New-Npc11 230 174
+$flag11.Flag = [byte]16
+[void]$map11.Insert($flag11)
+$before11 = Wire-Npc11 $flag11
+$shop11 = New-Shop11 'Seller'
+$rival11 = New-Shop11 'Rival'
+$opened11 = $shop11.StartVending()
+$carpet11 = $shop11.Carpet
+$carpetUid11 = $shop11.ShopID
+Check 'P11 open booth leaves the numbered flag as it was' ($opened11 -and (Wire-Npc11 $flag11) -ceq $before11 -and [object]::ReferenceEquals($map11.Search([uint32]174), $flag11))
+Check 'P11 carpet is its own NPC beside the flag' ($carpetUid11 -ne 174 -and [object]::ReferenceEquals($map11.Search([uint32]$carpetUid11), $carpet11) -and $carpet11.X -eq 233 -and $carpet11.Y -eq 209 -and $carpet11.Mesh -eq 0x196 -and $carpet11.Flag -eq 14 -and $carpet11.Name -ceq 'Seller')
+Check 'P11 taken flag is refused to another seller' (-not $rival11.StartVending() -and $rival11.ShopID -eq 0)
+$shop11.StopVending()
+Check 'P11 closing removes only the carpet' (-not $shop11.Vending -and $null -eq $map11.Search([uint32]$carpetUid11) -and (Wire-Npc11 $flag11) -ceq $before11 -and [object]::ReferenceEquals($map11.Search([uint32]174), $flag11))
+Check 'P11 the freed flag opens again' ($rival11.StartVending() -and (Wire-Npc11 $flag11) -ceq $before11)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
