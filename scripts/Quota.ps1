@@ -51,7 +51,8 @@ function Get-CodexUsage {
 function Get-Usage { @((Get-ClaudeUsage), (Get-CodexUsage)) }
 
 # The owner's wish: the first line of .worker-state\prefer.txt, codex or claude. No file: no wish.
-function Get-Wish { $file = Join-Path (Split-Path -Parent $PSScriptRoot) '.worker-state\prefer.txt'; if (Test-Path -LiteralPath $file) { "$(Get-Content -LiteralPath $file | Select-Object -First 1)".Trim() } }
+# A line of units.txt may name its writer (Relay sets $unitWish).
+function Get-Wish { if ($script:unitWish) { return $script:unitWish }; $file = Join-Path (Split-Path -Parent $PSScriptRoot) '.worker-state\prefer.txt'; if (Test-Path -LiteralPath $file) { "$(Get-Content -LiteralPath $file | Select-Object -First 1)".Trim() } }
 # The writer of the next unit, or nothing when both are used up. $last wrote the last one.
 function Select-Writer($usage, [string]$last) {
     $can = @($usage | Where-Object { $_.Known -and $_.Week -lt $empty })

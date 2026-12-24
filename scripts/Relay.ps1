@@ -5,6 +5,7 @@ chooses the writer by Quota.ps1, builds, tests, lets the other agent check, and 
                                   (a saved unit leaves the list, an unsolved one goes to its end; more can be added while it runs), then the QUEUE
   Relay.ps1 -Units 1 -Unit "..."  one unit with this text
   Relay.ps1 -First codex          who writes the first one
+  A line of units.txt that begins with "@claude " or "@codex " is written by that agent while it has room.
 It can be closed at any time. Then: Work.ps1 status, and begin -TakeOver to go on with what is there, or undo.
 #>
 param([int]$Units = 5, [string]$Unit, [ValidateSet('codex', 'claude')][string]$First, [int]$Rounds = 8, [switch]$NoWait)
@@ -89,21 +90,25 @@ $thrift
 In the same unit update the line in docs\STATUS.md (at most 61 lines in that file), docs\INTEGRATION_BACKLOG.md and docs\inventory\COVERAGE.csv, each in one short line; the other agent refuses a change without them.
 Guess no packets, offsets or formulas. Remove or switch off nothing to pass a check.
 Where possible add a check for the change to scripts\Test-NativeItems.ps1 (Windows PowerShell 5.1, before its last line).
-The last line of your answer is exactly one of these: DONE: <one English sentence, what a player gets> or NOTHING: <the unit, and why it cannot be done now>
+A big work is done in parts: finish one part that works by itself, as big as you can, and name the rest. Unfinished neighbours are no reason to stop; what the work needs and is missing you write first. Whoever comes next goes on from there.
+The last line of your answer is exactly one of these: DONE: <one English sentence, what a player gets> or NOTHING: <the unit, and why it cannot be done now>. NOTHING is only for a work where you changed no file, because NOTHING throws the changes away.
+If something of the work is left after DONE, the line before it is REST: <what is left, in one line, with the file where to go on>. Without that line the work counts as finished.
 "@
 $skipped = @(); $go = $true; $driver = $null
 for ($n = 1; $n -le $Units -and $go; $n++) {
+    $planned = if (-not $Unit -and (Test-Path -LiteralPath $list)) { Get-Content -LiteralPath $list -Encoding UTF8 | Where-Object { $_.Trim() } | Select-Object -First 1 }
+    $script:unitWish = if ($planned -match '^@(codex|claude) ') { $Matches[1] }
     $writer = Get-Writer $(if ($n -eq 1 -and $First) { $First } else { Get-LastWriter $repo })
     if (-not $writer) { Say 'Both are used up. Stopped.'; break }
     if (& git.exe -C $repo status --porcelain) { Say 'Somebody left unfinished changes. Finish or undo them first (Work.ps1 status).'; break }
-    $planned = if (-not $Unit -and (Test-Path -LiteralPath $list)) { Get-Content -LiteralPath $list | Where-Object { $_.Trim() } | Select-Object -First 1 }
-    $name = if ($Unit) { $Unit } elseif ($planned) { $planned } else { 'Relay: the next unit of the QUEUE' }
+    $planned = if (-not $Unit -and (Test-Path -LiteralPath $list)) { Get-Content -LiteralPath $list -Encoding UTF8 | Where-Object { $_.Trim() } | Select-Object -First 1 } # again: it may have waited for hours
+    $name = if ($Unit) { $Unit } elseif ($planned) { $planned -replace '^@(codex|claude) ', '' } else { 'Relay: the next unit of the QUEUE' }
     $what = if ($Unit -or $planned) { $name } else { 'Take the first unit of the QUEUE in docs\STATUS.md that is OPEN and needs neither the owner nor a play-test. Do one finished part of it that a player notices: something that does not work now and works after it. More checks for what already works are not a unit; then take the next one.' }
-    if ($skipped) { $what += ' Not these, they were tried just now: ' + ($skipped -join ' | ') }
+    if ($skipped -and -not $Unit -and -not $planned) { $what += ' Not these, they were tried just now: ' + ($skipped -join ' | ') }
     $answer = Invoke-Work begin -Agent $writer -Text $name
     if ($answer -notmatch '(?m)^STARTED') { Say $answer; break }
     $driver = $writer; $refused = $false
-    $ask = "$rules`n`nThe work: $what"; $done = 'one part of a unit'; $saved = $false; $end = 'no agreement after all rounds'; $changes = 0
+    $ask = "$rules`n`nThe work: $what"; $done = 'one part of a unit'; $saved = $false; $end = 'no agreement after all rounds'; $changes = 0; $again = 0; $left = $null
     for ($round = 1; $round -le $Rounds; $round++) {
         Say "round $round, $writer writes"; $answer = Ask $writer $ask -Write
         if ($answer.Out -and $changes++ -lt 6) {
@@ -114,10 +119,17 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         }
         if (-not $answer.Ok) { $end = "No answer from $writer`: $($answer.Why)"; $go = $false; break }
         $last = Get-LastLine $answer.Text
-        if ($last -match '^NOTHING:\s*(.+)') { $end = $last; break }
+        if ($last -match '^NOTHING:\s*(.+)') {
+            $end = $last
+            if ((& git.exe -C $repo status --porcelain) -and $again++ -lt 2) {
+                Say "$writer`: $last"; Say 'There are changes in the folder, so it goes on.'
+                $ask = "$rules`n`nThe work: $what`n`nYou ended with:`n$last`nBut your changes are in this folder (git diff) and would be thrown away. Go on now: write what is missing for one part that works by itself, remove only what does not belong to it, and end with REST and DONE."; continue
+            }
+            break
+        }
         Say "$writer`: $last"
         if ($last -notmatch '^DONE:\s*(.+)') { $end = 'The answer had no DONE line.'; $ask = "$rules`n`nThe work: $what`n`nYour last answer did not end with DONE or NOTHING. What is done so far is in this folder (git diff). Finish it and end as asked."; continue }
-        $done = $Matches[1]
+        $done = $Matches[1]; $left = if ($answer.Text -match '(?m)^[\s*`]*REST:\s*(\S.*?)\s*$') { $Matches[1] }
         $bad = Test-Unit
         if ($bad) { $end = ($bad -split "`n")[0]; Say $bad; $ask = "$rules`n`nThe work: $what`n`nThe change is in this folder (git diff). It did not pass:`n$bad`n`nFind the cause and put it right."; continue }
         $reviewer = Get-Other $writer; $review = 'pending'
@@ -143,10 +155,22 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
     }
     $driver = $null
     if ($planned -and $go) {
-        [string[]]$lines = @(Get-Content -LiteralPath $list | Where-Object { $_.Trim() }); $at = [Array]::IndexOf($lines, [string]$planned)
-        $rest = [string[]]@($lines | Select-Object -First ([Math]::Max(0, $at))) + [string[]]@($lines | Select-Object -Skip ($at + 1))
-        if (-not $saved) { $rest += [string]$planned } # not solved: it comes back after the others
-        if ($at -ge 0) { [IO.File]::WriteAllLines($list, [string[]]$rest) }
+        # Nobody else can write the list between reading and writing it, so no line that is added meanwhile gets lost.
+        $file = $null; for ($try = 1; -not $file; $try++) { try { $file = [IO.File]::Open($list, 'Open', 'ReadWrite', 'None') } catch { if ($try -ge 50) { throw }; Start-Sleep -Milliseconds 100 } }
+        try {
+            $reader = New-Object IO.StreamReader($file, (New-Object Text.UTF8Encoding $false), $true)
+            [string[]]$lines = @($reader.ReadToEnd() -split "`r?`n" | Where-Object { $_.Trim() }); $at = [Array]::IndexOf($lines, [string]$planned)
+            $before = [string[]]@($lines | Select-Object -First ([Math]::Max(0, $at))); $after = [string[]]@($lines | Select-Object -Skip ($at + 1)); $rest = $before + $after
+            if (-not $saved) { $rest += [string]$planned } # not solved: it comes back after the others
+            elseif ($left) {
+                $part = if ($planned -match ' \[part (\d+), left: ') { 1 + [int]$Matches[1] } else { 2 }
+                $next = "$($planned -replace ' \[part \d+, left: .*$', '') [part $part, left: $left]"
+                # At its place; from the tenth part on behind the others, so that nothing blocks the list.
+                $rest = if ($part -lt 10) { $before + [string[]]@($next) + $after } else { $before + $after + [string[]]@($next) }
+            }
+            if ($at -ge 0) { $bytes = (New-Object Text.UTF8Encoding $false).GetBytes((@($rest | ForEach-Object { $_ + "`r`n" }) -join '')); $file.SetLength(0); $file.Write($bytes, 0, $bytes.Length) }
+        } finally { $file.Dispose() }
+        if ($saved -and $left) { Say "LEFT: $left" }
     }
     if ($Unit) { break }
 }
