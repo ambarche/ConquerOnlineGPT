@@ -409,6 +409,7 @@ internal sealed class BotPlayer : IDisposable
         else switch (words[0])
         {
             case "state": break;
+            case "boltcheck": good = Settle(); break;
             case "walk": good = Walk((int)Number(words, 1, 0), false); break;
             case "run": good = Walk((int)Number(words, 1, 0), true); break;
             case "jump": good = Jump((int)Number(words, 1, 0), (int)Number(words, 2, 0)); break;
@@ -434,6 +435,13 @@ internal sealed class BotPlayer : IDisposable
             {
                 answer.Append("page " + World.Page.Text.Replace('\n', ' ') + "\n");
                 foreach (var o in World.Page.Options) answer.Append("option " + o.Key + " " + o.Value + "\n");
+            }
+            // Include frames received between commands, especially by the observer.
+            if (words[0] == "boltcheck")
+            {
+                var bolts = World.Hits.Where(h => h.Skill == 10309).ToArray();
+                answer.Append("bolt empty=" + bolts.Count(h => h.To == 0) + " first=" +
+                    (bolts.Length == 0 ? 0u : bolts[0].To) + " hits=" + bolts.Length + "\n");
             }
             if (words[0] == "state")
             {

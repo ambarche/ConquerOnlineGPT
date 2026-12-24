@@ -238,8 +238,9 @@ public static unsafe class Client1022 {
         for (int i = 0; i < rows; i++) p.AddInfo(new NobilityInfoStruct { Id = (uint)(1000001 + i), Name = "Player" + i, Donation = 9000000000, Rank = i });
         return p;
     }
-    public static byte[] Spell(int targets) {
-        var s = new UseSpell { AttackerID = 1000001, SpellID = 1000, SpellLevel = 4, TargetX = 300, TargetY = 278 };
+    public static byte[] Spell(int targets) { return RankedSpell(1000, 4, targets); }
+    public static byte[] RankedSpell(ushort id, ushort rank, int targets) {
+        var s = new UseSpell { AttackerID = 1000001, SpellID = id, SpellLevel = rank, TargetX = 300, TargetY = 278 };
         for (int i = 0; i < targets; i++) s.AddTarget((uint)(400001 + i), 55);
         return s;
     }
@@ -2224,5 +2225,24 @@ foreach ($idSK11 in 10309,1150,1160,1320,6001,6002,6004,7017,10313,10363,30010) 
 Check 'SK11 empty FastBlade still animates' (-not $traceSK11.Invoke($null,[object[]]@([uint16]1045,0)))
 Check 'SK11 unsupported cast returns before shape cost' ($codeV1 -match 'if \(spell.Sort != SpellSort.Specials\)\s*\{\s*RefuseEmptySpell\(caller5987\);\s*return;\s*\}\s*var changer')
 Check 'SK11 guard checks final 1105 before screen send' ($codeV1 -match 'if \(EmptyTrace\(ToSend.SpellID, ToSend.TargetCount\)\)\s*\{\s*RefuseEmptySpell\(caller5987\);\s*return;\s*\}\s*user.SendToScreen\(ToSend, true\)')
+$table73.GetMethod('AddChainBoltRank',$all).Invoke($null,@())
+$baseSK11 = $r73[[uint16]10309][[byte]0]
+Check 'SK11B missing starter rank restored' ($baseSK11.Power -eq 275 -and $baseSK11.Distance -eq 9 -and $baseSK11.NeedXP -eq 1 -and $baseSK11.Status -eq 88 -and $baseSK11.NeedExperience -eq 628464)
+$limitSK11 = $attackV1.GetMethod('BoltLimit',$all)
+$damageSK11 = $attackV1.GetMethod('BoltDamage',$all)
+$encodeSK11 = $game.GetType('Albetros.Game.Packet.UseSpell',$true).GetMethod('EncodeNative',$all)
+foreach ($rankSK11 in 0..4) {
+    $nSK11 = $limitSK11.Invoke($null,[object[]]@($rankSK11))
+    $legacySK11 = [Client1022]::RankedSpell(10309,$rankSK11,$nSK11)
+    $frameSK11 = $encodeSK11.Invoke($null,[object[]](,$legacySK11))
+    Check "SK11B rank $rankSK11 ordered 5987 trace" ($nSK11 -eq @(2,2,3,4,4)[$rankSK11] -and
+        $frameSK11[19] -eq $nSK11 -and [BitConverter]::ToUInt16($frameSK11,12) -eq 10309 -and
+        [BitConverter]::ToUInt16($frameSK11,14) -eq $rankSK11 -and [BitConverter]::ToUInt32($frameSK11,20) -eq 400001 -and
+        [BitConverter]::ToUInt32($frameSK11,20+32*($nSK11-1)) -eq (400000+$nSK11))
+}
+foreach ($hopSK11 in 0..3) {
+    Check "SK11B damage hop $hopSK11" ($damageSK11.Invoke($null,[object[]]@(1625,$hopSK11)) -eq @(1625,1300,975,650)[$hopSK11])
+}
+Check 'SK11B XP activation ends before trace' ($codeV1 -match '(?s)RemoveFlag1\(Effect1.StartXp\);\s*caller5987.XP = 0;.*?AddEffect2\(Effect2.ChainBoltActive, 30000\);\s*caller5987.NextAttack = [^;]+;\s*return;')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

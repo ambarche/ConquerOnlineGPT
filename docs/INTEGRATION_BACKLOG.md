@@ -1,5 +1,5 @@
 # Classic Evolution integration backlog (Albetros / Native5987)
-- SK11A UNVERIFIED. Default casts 10309, 9000, 1060, 3050, 3080, 4000/10/20/30/40/50/60/70/75/76, 5000/2, 5100, 6003, 7002/3, 7011, 8031-36, 10315/62/69/70, 11960/70/80/90. SK11B OPEN in Attack/Handler.cs.
+- SK11A/B UNVERIFIED. Chain Bolt 10309 needs two-bot and client checks. Default casts 9000, 1060, 3050, 3080, 4000/10/20/30/40/50/60/70/75/76, 5000/2, 5100, 6003, 7002/3, 7011, 8031-36, 10315/62/69/70, 11960/70/80/90.
 - RUN2 UNVERIFIED. Both windows show pending updates. Relay promotes tested programs and INIs together and requeues stalled reviews.
 - BOT10 OPEN. Gate2 uses closed loopback during play. Verify repeat Market sales with Relay and owner, then recover warehouse and ground moves in BotStart.cs.
 - T1 UNVERIFIED. GM /tdm /freeze /infect /ctf /goto /call /broadcast /item /addtitle and /help examples. Verify with tests/bot.

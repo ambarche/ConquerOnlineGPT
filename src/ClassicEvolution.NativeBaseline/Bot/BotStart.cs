@@ -619,6 +619,31 @@ partial class Program
                 {
                     act(1,"testbot2 goes to testbot1",@"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
                     act(0,"testbot1 sees testbot2","^player \\d+ TestBot2 ",new[]{"state"});
+                    act(0,"Chain Bolt lesson",null,new[]{"/skill 10309 4"});
+                    act(0,"Chain Bolt XP",null,new[]{"/xp"});
+                    act(0,"Chain Bolt in the square",null,new[]{"skill 10309"});
+                    for(int i=0;i<2;i++)
+                        act(i,"Chain Bolt quiet activation "+i,@"^bolt empty=0 first=0 hits=0\r?$",new[]{"boltcheck"});
+                    // First three pheasant groups in mobspawns, moved by NewTwinCity.PlaceSpawn.
+                    string mob=null;
+                    foreach(string spot in new[]{"302 404","328 414","352 408"})
+                    {
+                        string move="/map "+spot+" 1002";
+                        string here=players[0].Ask(move,clock,stop);
+                        if(!BotGood(here) || !here.Contains(" x="+spot.Replace(" "," y=")+" ")) continue;
+                        mob=BotAnswer.Near(look(0),"monster",9);
+                        if(mob==null) continue;
+                        act(1,"Chain Bolt observer beside caster","^state .* x="+spot.Replace(" "," y=")+" ",new[]{move});
+                        break;
+                    }
+                    if(note(mob!=null,"Chain Bolt nearby monster",look(0)) && mob!=null)
+                    {
+                        act(0,"Chain Bolt targeted cast",null,new[]{"skill 10309 "+mob});
+                        for(int i=0;i<2;i++)
+                            act(i,"Chain Bolt live trace "+i,"^bolt empty=0 first="+mob+@" hits=[1-4]\r?$",new[]{"boltcheck"});
+                    }
+                    for(int i=0;i<2;i++)
+                        act(i,"Chain Bolt return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
                     leave(1,"logout testbot2");
                 }
                 leave(0,"logout testbot1");

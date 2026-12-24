@@ -14613,3 +14613,4 @@ events,E1,Runtime-Local NPCs/31.npc and 10.npc + Build-Original Player.cs 125-13
 tooling,RUN1,together-task RUN1 + Relay Test-Unit,1,pending,UNVERIFIED build-next isolated INIs + Gate2 and P12 pins + medium writer effort
 tooling,RUN2,run2-task + RelayRelease.ps1 + Work undo/resume,1,pending,UNVERIFIED idle promotion and rollback fixture passed x86/x64 + window notices + 20 minute review cap
 combat,SK11A,Build-Original Attack/Handler.cs + spellinfo 10309 + NewGeneration MagicEffect.ini TraceEffect and representation 103,1,pending,UNVERIFIED refuse unsupported casts and empty traces before screen broadcast
+combat,SK11B,Albetros ChainBoltActive and spellinfo 1-4 + Canyon cq_magictype 10309 and ProcessChainXpAsync + NewGeneration MagicEffect 103090-4 and UseSpell.EncodeNative,1,pending,UNVERIFIED 30s XP and ordered ranked hits pending Relay bots and client

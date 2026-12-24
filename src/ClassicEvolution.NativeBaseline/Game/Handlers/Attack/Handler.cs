@@ -573,6 +573,37 @@ namespace Albetros.Game
             ApplyHit(packet, user, target, damage, "1051/" + spell.Level, critical, false);
         }
 
+        // NewGeneration MagicEffect 103090..4. Canyon ProcessChainXpAsync
+        // reduces each target's own magic damage by 20 points per hop.
+        internal static int BoltLimit(int rank)
+        {
+            return rank < 0 || rank > 4 ? 0 : rank < 2 ? 2 : rank == 2 ? 3 : 4;
+        }
+
+        internal static int BoltDamage(int damage, int hop)
+        {
+            return (int)((long)damage * (100 - 20 * hop) / 100);
+        }
+
+        private static void ChainTargets(Player caster, Entity first, SpellInformation spell, ThreadSafeList<Targ> hits)
+        {
+            var remaining = caster.Map.QueryScreen(caster).OfType<Entity>()
+                .Where(e => e.UID != caster.UID && e.UID != first.UID && e.Alive &&
+                    Calculations.Movement.GetDistance(caster.X, caster.Y, e.X, e.Y) <= spell.Distance).ToList();
+            Entity current = first;
+            int limit = BoltLimit(spell.Level);
+            for (int hop = 0; hop < limit && current != null; hop++)
+            {
+                int damage = Calculations.Damage.MagicDamage(spell, caster, current);
+                hits.Add(new Targ(current, BoltDamage(damage, hop)));
+                if (hop + 1 == limit) break;
+                var previous = current;
+                current = remaining.OrderBy(e => Calculations.Movement.GetDistance(previous.X, previous.Y, e.X, e.Y))
+                    .ThenBy(e => e.UID).FirstOrDefault(e => ValidTarget(caster, e));
+                if (current != null) remaining.RemoveAll(e => e.UID == current.UID);
+            }
+        }
+
         public static void ProcessMagicAttack(Packet.InteractPacket packet, Entity user)
         {
             try
@@ -610,6 +641,27 @@ namespace Albetros.Game
                     packet.TargetId = 0;
                     packet.PositionX = user.X;
                     packet.PositionY = user.Y;
+                }
+                if (packet.MagicType == 10309)
+                {
+                    if (caller5987 == null) return;
+                    caller5987.AttackPacket = null;
+                    if (!caller5987.Alive || !user.Skills.ContainsKey(10309)) return;
+                    var rank = user.Skills[10309].Level;
+                    if (rank > 4 || !SpellTable.SpellInformations[10309].ContainsKey((byte)rank)) return;
+                    if (!user.ContainsFlag2(Effect2.ChainBoltActive))
+                    {
+                        var bolt = SpellTable.SpellInformations[10309][(byte)rank];
+                        if (!user.ContainsFlag1(Effect1.StartXp) || !Calculations.Damage.CanUseSkill(bolt, user) ||
+                            !Calculations.Damage.TakeCost(bolt, user)) return;
+                        user.RemoveFlag1(Effect1.StartXp);
+                        caller5987.XP = 0;
+                        // Client status 88 maps to Albetros ChainBoltActive (Canyon status 93).
+                        user.AddEffect2(Effect2.ChainBoltActive, 30000);
+                        caller5987.NextAttack = DateTime.Now.AddMilliseconds(nextSpellDelay);
+                        return; // Activation has no trace and sends no 1105.
+                    }
+                    if (packet.TargetId == 0 || packet.TargetId == user.UID) return;
                 }
                 Entity Target = user;
                 if (packet.TargetId != 0)
@@ -651,7 +703,7 @@ namespace Albetros.Game
                         (user as Player).AttackPacket = null;
                     return;
                 }
-                if (spellID == 11650 && Target != user)
+                if ((spellID == 11650 || spellID == 10309) && Target != user)
                 {
                     packet.PositionX = Target.X;
                     packet.PositionY = Target.Y;
@@ -692,6 +744,13 @@ namespace Albetros.Game
                         praying.NextAttack = DateTime.Now.AddMilliseconds(nextSpellDelay);
                         praying.BeginBless();
                         return;
+                    case 10309:
+                        if (!ValidTarget(user, Target)) return;
+                        // Canyon starts the ordered trace at the caster's coordinates.
+                        ToSend.TargetX = user.X;
+                        ToSend.TargetY = user.Y;
+                        ChainTargets(caller5987, Target, spell, SpellTargets);
+                        break;
                     #region Single Magic
                     case 10310:
                     case 1000:
@@ -2067,6 +2126,13 @@ namespace Albetros.Game
         {
             try
             {
+                if (user is Player && user.ContainsFlag2(Effect2.ChainBoltActive) && user.Skills.ContainsKey(10309))
+                {
+                    packet.Action = InteractAction.MagicAttack;
+                    packet.MagicType = 10309;
+                    ProcessMagicAttack(packet, user);
+                    return;
+                }
                 ushort wep1Type = 0;
                 ushort wep2Type = 0;
 

@@ -115,6 +115,23 @@ namespace Albetros.Game
         public static Core.Util.SafeDictionary<ushort, Core.Util.SafeDictionary<byte, SpellInformation>> SpellInformations = new Core.Util.SafeDictionary<ushort, Core.Util.SafeDictionary<byte, SpellInformation>>(100000);
         public static Core.Util.SafeDictionary<ushort, ushort> WeaponSpells = new Core.Util.SafeDictionary<ushort, ushort>(100);
         // 5987 magictype, columns named by Canyon cq_magictype. Keep SQL ranks authoritative.
+        // Import-Albetros contains only ranks 1..4. Canyon cq_magictype 10309
+        // supplies rank zero. Apply the loader's distance adjustment (10 - 1).
+        internal static void AddChainBoltRank()
+        {
+            if (!SpellInformations.ContainsKey(10309))
+                SpellInformations.Add(10309, new Core.Util.SafeDictionary<byte, SpellInformation>(5));
+            var ranks = SpellInformations[10309];
+            if (ranks.ContainsKey(0)) return;
+            var bolt = new SpellInformation {
+                ID = 10309, Sort = 37, CanKill = true, Multi = true, Percent = 100,
+                Range = 4, Sector = 80, Distance = 9, NeedXP = 1, Status = 88,
+                Duration = 30, NeedExperience = 628464, NeedLevel = 40
+            };
+            bolt.SetDatabasePower(275);
+            ranks.Add(0, bolt);
+        }
+
         // Canyon cq_magictype 11650-11654, ProcessFanAsync uses Distance + 2.
         internal static void AddWaveRanks()
         {
@@ -295,6 +312,7 @@ namespace Albetros.Game
                     }
                 }
             }
+            AddChainBoltRank();
             AddTrojanRanks();
             AddWaveRanks();
             Kernel.WriteLine("Loaded a total of " + SpellInformations.Count + " spells from database");

@@ -361,7 +361,7 @@ namespace Albetros.Game
             set
             {
                 _xp = value;
-                if (DateTime.Now > lastxpUpdate.AddSeconds(5))
+                if (value == 0 || DateTime.Now > lastxpUpdate.AddSeconds(5))
                 {
                     SetUpdate(UpdateType.XPPct, _xp, SynchroType.True);
                     lastxpUpdate = DateTime.Now;
@@ -5117,6 +5117,7 @@ namespace Albetros.Game
             RemoveFlag1(Effect1.Fly);
             RemoveFlag1(Effect1.Riding);
             RemoveFlag1(Effect1.StartXp);
+            RemoveFlag2(Effect2.ChainBoltActive);
             RemoveFlag1(Effect1.Cyclone);
             RemoveFlag1(Effect1.Superman);
             RemoveFlag1(Effect1.FatalStrike);
