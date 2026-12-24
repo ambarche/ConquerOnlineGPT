@@ -178,6 +178,36 @@ partial class Program
 
     static bool BotGood(string answer) { return !Regex.IsMatch(answer,"^(REFUSED|FAILED|UNKNOWN|disconnected|BOT1_PLAY_FAIL)",RegexOptions.Multiline) && BotPossessions(answer)!=null; }
 
+    // BOT1: a thing is worn and used, a stake is hit by hand and with a skill. It ends in Twin City, where testbot2 looks for testbot1.
+    static void BotFight(Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note)
+    {
+        const uint blade=410005,gate=1060020; // the blade of the first beginner pack; the gate to Twin City
+        act(0,"empty bag","^state .* bag=0 ",new[]{"/clearinventory"});
+        act(0,"command /itemid","^state .* bag=1 ",new[]{"/itemid "+blade});
+        string mine=BotAnswer.Thing(look(0),blade,0);
+        act(0,"item: wear the blade",null,mine==null?new string[0]:new[]{"item 4 "+mine+" 4"}); // original ItemAction.Use, right hand
+        string worn=look(0);
+        note(mine!=null && BotAnswer.Thing(worn,blade,4)==mine,"the blade is in the right hand",worn);
+        // The first row of stakes: 472,522 and every four steps to the north east (NewTwinCity.PlaceStake).
+        act(0,"Training Ground","^state .* map=1039 ",new[]{"/map 473 522 1039","/map 472 523 1039","/map 477 518 1039","/map 476 519 1039","/map 481 514 1039"});
+        string there=look(0),stake=BotAnswer.Near(there,"stake",1);
+        note(stake!=null,"a stake beside testbot1",stake==null?there:"stake "+stake);
+        if(stake!=null)
+        {
+            // One hit in four misses a stake; on this map the server goes on hitting by itself.
+            act(0,"attack",@"^hit \d+ to "+stake+" action=2 skill=0 damage=[1-9]",new[]{"attack "+stake,"wait 4000","wait 4000"});
+            // The example of /skill in Commands.cs is Fast Blade.
+            act(0,"command /skill","^state .* skills=[1-9]",new[]{"/skill 1045 4"});
+            act(0,"skill",@"^hit \d+ to "+stake+" action=24 skill=1045 damage=[1-9]",new[]{"skill 1045 "+stake,"wait 4000","skill 1045 "+stake});
+        }
+        act(0,"command /itemid for the gate",null,new[]{"/itemid "+gate});
+        string way=BotAnswer.Thing(look(0),gate,0);
+        act(0,"item: the gate leads to Twin City","^state .* map=1002 ",way==null?new string[0]:new[]{"item 4 "+way});
+        string after=look(0);
+        note(way!=null && BotAnswer.Thing(after,gate,0)==null,"the gate is used up",after);
+        act(0,"back in the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+    }
+
     // --bot-test: without a window and without a question.
     internal static int BotTestAlone()
     {
@@ -248,6 +278,12 @@ partial class Program
                 }
                 return note(false,step,all.Length==0?"nothing to try":all);
             };
+            Func<int,string> look=who=>
+            {
+                string answer=players[who].Ask("state",clock,stop);
+                last[who]=BotPossessions(answer) ?? last[who];
+                return answer;
+            };
             Func<int,string,bool> leave=(who,step)=>
             {
                 string answer=players[who].Ask("logout",clock,stop);
@@ -265,6 +301,7 @@ partial class Program
                 string seen=players[0].Ask("state",clock,stop);
                 note(BotGood(seen),"state",seen);
                 act(0,"NPC page","^page .*\\S",Regex.Matches(seen,@"^npc (\d+) ",RegexOptions.Multiline).Cast<Match>().Take(8).Select(m=>"npc "+m.Groups[1].Value).ToArray());
+                BotFight(act,look,note);
                 if(enter(1,"login testbot2"))
                 {
                     act(1,"testbot2 goes to testbot1",@"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});

@@ -436,6 +436,9 @@ internal static class BotCheck
                 Must(player.Walk(3, false) && w.X == 299 && w.Y == 277, "walk");
                 Must(player.Jump(304, 281) && w.X == 304 && w.Y == 281, "jump");
                 Must(!player.Jump(330, 281) && w.X == 304 && w.Corrections == 1, "jump that is too far");
+                string seen = player.Do("state");
+                Must(BotAnswer.Thing(seen, 1000000, 0) == Potion.ToString() && BotAnswer.Thing(seen, 1000000, 4) == null && BotAnswer.Thing(seen, 100000, 0) == null, "a thing in the state");
+                Must(BotAnswer.Near(seen, "monster", 1) == Monster.ToString() && BotAnswer.Near(seen, "monster", 0) == null && BotAnswer.Near(seen, "stake", 18) == null, "a target in the state");
                 player.Do("say bot check");
                 player.Do("/map 1036");
                 Must(game.Done.Contains("bot check") && game.Done.Contains("/map 1036"), "talk");
@@ -448,6 +451,7 @@ internal static class BotCheck
                 Must(w.Wait(() => w.Hits.Any(h => h.Skill == 1045 && h.Damage == 12 && h.Struck), 5000), "skill");
                 player.Attack(Monster, false);
                 Must(w.Wait(() => w.Roles[Monster].Dead, 5000), "attack");
+                Must(BotAnswer.Near(player.Do("state"), "monster", 1) == null, "a dead target in the state");
                 Must(player.Do("state").Contains("BotHero map=1002 x=304 y=281") && player.BadFooters == 0 && game.Done.Contains("world"), "state");
             }
         }

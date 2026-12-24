@@ -2,7 +2,7 @@
 - T2 OPEN. Equip slots existed. Final damage, plus and gems pending Relay. Verify display, persistence and refinery.
 - T1 UNVERIFIED. Bot to check GM event invites, duplicate starts, combat and map restrictions, broadcast, named items and titles after login.
 - BOT3 [OPEN] Offline basic list and replay. Verify owner step IDs and /map list, connect BOT1 actions and observations to BOT2 results.
-- BOT1/BOT2 [UNVERIFIED] Server --bot-test and button Test with bots, on 127.0.0.1, only accounts with the bot mark. Run it live, fix what bot-result.txt shows; add item, skill, attack to Bot\BotStart.cs.
+- BOT1/BOT2 [UNVERIFIED] Server --bot-test and button Test with bots, on 127.0.0.1, only accounts with the bot mark. Item, skill and attack steps are written. Run it live, fix what bot-result.txt shows.
 1. P7/V3 A1 [OPEN] Lessons, knife check and Blistering Wave UNVERIFIED. Verify 5987 ranks/timing, implement Blade Flurry and Mortal Wound, then A2/A3 and progression.
 2. W2 [OPEN] 1129, /vip, warehouse, B1 repair, B2 solo and B3 team UNVERIFIED. Check 5987 prompts, timers and arrivals. Next perks and help.
 3. W3/C1 [OPEN] Result, signup, fight pages, ranks and atomic silver purchase UNVERIFIED. Open: yesterday, daily honor, watching, reset, logout recovery.
