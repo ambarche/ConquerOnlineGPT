@@ -1992,4 +1992,13 @@ foreach ($idW7 in 2232,2252) {
     $qW7[4]=3; $qW7[0]=124
     Check "W7 $idW7 invalid length" ($null -eq $teamW7.Invoke($null,(,$qW7)))
 }
+# W8 static evidence only. Check the client writes, never execute the client.
+$clientW8='D:\CQ GPT\ClientCandidates\5987-ReadOnlyQualification\Conquer.exe'
+if (Test-Path -LiteralPath $clientW8) {
+    $bytesW8=[IO.File]::ReadAllBytes($clientW8)
+    foreach ($rowW8 in @(@(2600,0x3b9baa,35),@(2601,0x3b9a36,16),@(2602,0x3b9ab2,32),@(2603,0x3b9b2e,32),@(2604,0x3b9c6e,6))) {
+        $idW8,$posW8,$lenW8=$rowW8
+        if ([BitConverter]::ToInt32($bytesW8,$posW8) -ne $idW8 -or $bytesW8[$posW8+11] -ne $lenW8) { throw "W8 client header changed for $idW8" }
+    }
+}
 "NATIVE_ITEMS=$count/$count PASS"
