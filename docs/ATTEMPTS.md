@@ -1,0 +1,1 @@
+- 2026-12-24 01:24 | codex | F72: go through the uses of UsesNative5987Game in Game. List in docs\INTEGRATION_BACKLOG.md in one short line each what a player of the 5987 client still cannot do because of them, and make the most useful one work. | Relay: claude refused the version before and could not check this one | git stash a6bc1df
