@@ -13,12 +13,13 @@ finish  builds, commits and uploads. A failed build commits nothing.
 undo    puts the last good version back; the failed change is kept in git stash.
 #>
 param(
-    [Parameter(Position = 0)][ValidateSet('status', 'begin', 'finish', 'undo', 'find', 'index')][string]$Action = 'status',
+    [Parameter(Position = 0)][ValidateSet('status', 'begin', 'finish', 'undo', 'resume', 'find', 'index')][string]$Action = 'status',
     [ValidateSet('codex', 'claude', 'gemini')][string]$Agent,
     [string]$Text,
     [ValidateSet('codex', 'claude', 'gemini', 'pending')][string]$Review,
     [ValidateSet('codex', 'claude', 'gemini')][string]$Writer,
-    [switch]$TakeOver
+    [switch]$TakeOver,
+    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$RelayTested
 )
 $repo = Split-Path -Parent $PSScriptRoot
 $state = Join-Path $repo '.worker-state'
@@ -62,7 +63,7 @@ function Save-Commit([string]$message) {
     Invoke-Git commit --quiet --file $file
 }
 
-if ($Action -in 'begin', 'finish', 'undo') {
+if ($Action -in 'begin', 'finish', 'undo', 'resume') {
     if (-not $Agent) { Stop-Work 'Say who you are: -Agent codex, claude or gemini.' }
     if (-not $Text) { Stop-Work 'Say what this is about: -Text "...".' }
 }
@@ -109,7 +110,12 @@ switch ($Action) {
         if (-not (Get-Changes)) { Remove-Item -LiteralPath $lock; 'RELEASED: there was nothing to save.'; break }
         if (-not $Writer -or -not $Review) { Stop-Work 'Say who wrote it and who checked it: -Writer codex -Review claude (or -Review pending).' }
         if ($Review -eq $Writer) { Stop-Work "$Writer wrote it, so another agent has to check it." }
-        if ((Get-ChangedPaths) -match '^src/ClassicEvolution\.NativeBaseline/|^scripts/.*Baseline') {
+        # Relay already built and ran the full checks in build-next. Never rebuild over a playing owner.
+        if ($RelayTested) {
+            $tested = "$state\release-tested"
+            if (!(Test-Path -LiteralPath "$tested\ClassicEvolution.Native\Build.Result.json") -or
+                (Get-FileHash -LiteralPath "$tested\pins.json").Hash -ne $RelayTested) { Stop-Work 'Missing or changed staged build receipt.' }
+        } elseif ((Get-ChangedPaths) -match '^src/ClassicEvolution\.NativeBaseline/|^scripts/.*Baseline') {
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Build-ClassicEvolutionBaseline.ps1')
             if ($LASTEXITCODE -ne 0) { Stop-Work 'The build failed. Nothing was committed. Fix it, or run undo.' }
         }
@@ -121,6 +127,13 @@ switch ($Action) {
         if ($banned) { $banned; Stop-Work 'Programs, game files and files over 5 MB do not go to GitHub. Move them out of the repo.' }
         Invoke-Git add --all
         Save-Commit "$Text`n`nTeam: driver=$Agent write=$Writer review=$Review`n"
+        if ($RelayTested -and $Review -ne 'pending') {
+            # Publish the exact local commit before releasing the driver or waiting for the backup.
+            . (Join-Path $PSScriptRoot 'RelayRelease.ps1')
+            $guard = Open-ReleaseLock $repo
+            try { Save-Release $repo (Invoke-Git rev-parse HEAD) }
+            finally { $guard.Dispose() }
+        }
         Remove-Item -LiteralPath $lock
         "SAVED on this PC: $(Invoke-Git log -1 '--format=%h %s')"
         & git.exe -C $repo push --quiet origin main
@@ -128,12 +141,26 @@ switch ($Action) {
         else { 'NOT UPLOADED. The work is safe on this PC. Do not pull, merge or force; the next finish tries again. If it repeats, tell the owner.' }
         if ($Review -eq 'pending') { 'NOT DONE YET: another agent still has to check it.' }
     }
+    'resume' {
+        $null = Assert-Driver
+        if ((Get-Changes) -or $Text -notmatch '^[0-9a-f]{40}$' -or $Text -notin @(Invoke-Git stash list '--format=%H')) {
+            Stop-Work 'Resume needs a clean folder and a saved stash.'
+        }
+        # Keep the stash even after a successful apply. A later unit can overlap the same lines.
+        & git.exe -C $repo stash apply $Text
+        if ($LASTEXITCODE -ne 0) {
+            if (!(Invoke-Git ls-files -u)) { Stop-Work 'Could not restore the saved work.' }
+            'CONFLICTS: resolve the overlapping changes before testing.'
+        }
+        Invoke-Git restore --staged -- .
+        "RESUMED: $Text"
+    }
     'undo' {
         $driver = Assert-Driver
         $kept = 'no files changed'
         if (Get-Changes) {
             Invoke-Git stash push --quiet --include-untracked --message "failed $Agent - $($driver.unit)"
-            $kept = "git stash $(Invoke-Git rev-parse --short 'stash@{0}')"
+            $kept = "git stash $(Invoke-Git rev-parse 'stash@{0}')"
         }
         $line = "- $((Get-Date).ToString('yyyy-MM-dd HH:mm')) | $Agent | $($driver.unit) | $Text | $kept`n"
         [IO.File]::AppendAllText((Join-Path $repo 'docs\ATTEMPTS.md'), $line, $utf8)

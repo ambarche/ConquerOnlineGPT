@@ -14606,3 +14606,4 @@ VIP,B2 solo travel,5987 VipTrans.ini + Canyon MsgVipUserHandle Character cq_vipt
 VIP,B3 team travel,Albetros Team and ChangeMap + Canyon MsgVipUserHandle Team Character PacketWriter,W2,1128 prompt,UNVERIFIED
 events,E1,Runtime-Local NPCs/31.npc and 10.npc + Build-Original Player.cs 125-134,1,pending,UNVERIFIED option 1 starts duel and NPC 10 exits
 tooling,RUN1,together-task RUN1 + Relay Test-Unit,1,pending,UNVERIFIED build-next isolated INIs + Gate2 and P12 pins + medium writer effort
+tooling,RUN2,run2-task + RelayRelease.ps1 + Work undo/resume,1,pending,UNVERIFIED idle promotion and rollback fixture passed x86/x64 + window notices + 20 minute review cap

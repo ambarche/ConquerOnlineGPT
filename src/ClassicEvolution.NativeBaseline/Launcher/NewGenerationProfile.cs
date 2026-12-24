@@ -236,8 +236,13 @@ internal static partial class Launcher
         DateTime built=File.GetLastWriteTimeUtc(program);
         bool asking=false;
         int seconds=0;
+        var notice=new Label { Left=12,Top=form.ClientSize.Height,AutoSize=true };
+        form.Controls.Add(notice);
+        form.Height+=25;
         var timer=new Timer{Interval=1000};
         timer.Tick+=async delegate{
+            notice.Text=File.Exists(Path.Combine(Application.StartupPath,@"..\..\.worker-state\release.txt"))
+                ?"A newer version is ready. Close this program, wait a minute and open it again.":"";
             if(File.GetLastWriteTimeUtc(program)!=built){
                 // This window belongs to the version before.
                 play.Enabled=false;

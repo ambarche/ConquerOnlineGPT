@@ -199,8 +199,15 @@ internal static class ServerWindow
             finally { busy=false; refresh(); }
             if(stopped) form.BeginInvoke(new Action(form.Close));
         };
+        var notice=new Label { Left=12,Top=form.ClientSize.Height,AutoSize=true };
+        form.Controls.Add(notice);
+        form.Height+=25;
         var timer=new Timer { Interval=1000 };
-        timer.Tick+=delegate { refresh(); };
+        timer.Tick+=delegate {
+            notice.Text=File.Exists(Path.Combine(Application.StartupPath,@"..\..\.worker-state\release.txt"))
+                ?"A newer version is ready. Close this program, wait a minute and open it again.":"";
+            refresh();
+        };
         form.Disposed+=delegate { timer.Dispose(); };
         refresh();
         timer.Start();

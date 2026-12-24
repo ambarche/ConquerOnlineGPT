@@ -12,6 +12,7 @@ It can be closed at any time. Then: Work.ps1 status, and begin -TakeOver to go o
 param([int]$Units = 5, [string]$Unit, [ValidateSet('codex', 'claude')][string]$First, [int]$Rounds = 8, [switch]$NoWait)
 . (Join-Path $PSScriptRoot 'Quota.ps1')
 . (Join-Path $PSScriptRoot 'Bot.ps1')
+. (Join-Path $PSScriptRoot 'RelayRelease.ps1')
 $repo = Split-Path -Parent $PSScriptRoot; $root = Split-Path -Parent $repo; $state = Join-Path $repo '.worker-state'
 $tools = Join-Path $env:USERPROFILE '.local\share\frenemy\2.0.0\tools'; $ps32 = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
 $usedUp = 'usage limit|session limit|weekly limit|hit your limit|limit reached'
@@ -70,18 +71,14 @@ function Ask([string]$agent, [string]$text, [switch]$Write) {
 }
 function Get-LastLine([string]$text) { $lines = @($text -split "`r?`n" | Where-Object { $_.Trim() }); if ($lines) { $lines[-1].Trim().Trim('*', '`', ' ') } }
 function Test-Unit {
-    if (Get-Process -Name 'ClassicEvolution.IntegratedLauncher', 'ClassicEvolution.Launcher', 'ClassicEvolution.Launcher.Test', 'ClassicEvolution.Server', 'Albetros.Game', 'Albetros.Login' -ErrorAction SilentlyContinue) {
-        Say 'Playing now. Building and testing in build-next.'
-        try {
-            $env:CE_RELAY_STAGE = '1'
-            $failure = Test-Outputs
-        } finally { $env:CE_RELAY_STAGE = $null }
+    if (& git.exe -C $repo diff --check | Select-String 'leftover conflict marker') { return 'Resolve the remaining stash conflicts before testing.' }
+    $guard = Open-ReleaseLock $repo
+    try {
+        $env:CE_RELAY_STAGE = '1'
+        $failure = Test-Outputs
         if ($failure) { return $failure }
-        Say 'Staged tests passed. Waiting for programs to close before rebuilding in build.'
-        while (Get-Process -Name 'ClassicEvolution.IntegratedLauncher', 'ClassicEvolution.Launcher', 'ClassicEvolution.Launcher.Test', 'ClassicEvolution.Server', 'Albetros.Game', 'Albetros.Login' -ErrorAction SilentlyContinue) { Wait-Until (Get-Date).AddSeconds(30) }
-    }
-    $env:CE_RELAY_STAGE = $null
-    Test-Outputs
+        $script:testedPins = Copy-TestedRelease $repo
+    } finally { $env:CE_RELAY_STAGE = $null; $guard.Dispose() }
 }
 function Test-Outputs {
     $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Build-ClassicEvolutionBaseline.ps1 2>&1 | Out-String -Width 400
@@ -112,6 +109,25 @@ The last line of your answer is exactly one of these: DONE: <one English sentenc
 If something of the work is left after DONE, the line before it is REST: <what is left, in one line, with the file where to go on>. Without that line the work counts as finished.
 "@
 $skipped = @(); $go = $true; $driver = $null
+$client = Join-Path $root 'ClientCandidates\5987-PEQualifiedStage-20261218'
+function Update-IdleBuild {
+    try { Install-Release $repo $client { Get-BotBusy } }
+    catch { Say "Update pending: $($_.Exception.Message)" }
+}
+Update-IdleBuild
+$watchFlag = "$state\watch-$PID"
+[IO.File]::WriteAllText($watchFlag,'')
+$watch = Start-Job -ArgumentList $repo,$client,$watchFlag,$PID -ScriptBlock {
+    param($base,$copy,$flag,$parent)
+    . "$base\scripts\Bot.ps1"
+    . "$base\scripts\RelayRelease.ps1"
+    while ([IO.File]::Exists($flag) -and (Get-Process -Id $parent -ErrorAction SilentlyContinue)) {
+        try { Install-Release $base $copy { Get-BotBusy } }
+        catch { [IO.File]::WriteAllText("$base\.worker-state\release-error.txt",$_.Exception.Message) }
+        Start-Sleep -Seconds 4
+    }
+}
+try {
 for ($n = 1; $n -le $Units -and $go; $n++) {
     $planned = if (-not $Unit -and (Test-Path -LiteralPath $list)) { Get-Content -LiteralPath $list -Encoding UTF8 | Where-Object { $_.Trim() } | Select-Object -First 1 }
     $script:unitWish = if ($planned -match '^@(codex|claude) ') { $Matches[1] }
@@ -120,11 +136,22 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
     if (& git.exe -C $repo status --porcelain) { Say 'Somebody left unfinished changes. Finish or undo them first (Work.ps1 status).'; break }
     $planned = if (-not $Unit -and (Test-Path -LiteralPath $list)) { Get-Content -LiteralPath $list -Encoding UTF8 | Where-Object { $_.Trim() } | Select-Object -First 1 } # again: it may have waited for hours
     $name = if ($Unit) { $Unit } elseif ($planned) { $planned -replace '^@(codex|claude) ', '' } else { 'Relay: the next unit of the QUEUE' }
+    $stash = $null; $reason = $null
+    if ($name -match '^(.*) \[stash ([a-f0-9]{40}) refused: (.*)\]$') {
+        $name = $Matches[1]; $stash = $Matches[2]; $reason = $Matches[3]
+    }
     $what = if ($Unit -or $planned) { $name } else { 'Take the first unit of the QUEUE in docs\STATUS.md that is OPEN and needs neither the owner nor a play-test. Do one finished part of it that a player notices: something that does not work now and works after it. More checks for what already works are not a unit; then take the next one.' }
     if ($skipped -and -not $Unit -and -not $planned) { $what += ' Not these, they were tried just now: ' + ($skipped -join ' | ') }
     $answer = Invoke-Work begin -Agent $writer -Text $name
     if ($answer -notmatch '(?m)^STARTED') { Say $answer; break }
     $driver = $writer; $refused = $false
+    $retry = $null
+    if ($stash) {
+        $resume = Invoke-Work resume -Agent $driver -Text $stash
+        if ($resume -notmatch '(?m)^RESUMED:') { Say $resume; break }
+        $refused = $true
+        $what += "`nThe saved work is back in this folder. Resolve any overlapping changes, preserve intervening work and fix this refusal: $reason`n$resume"
+    }
     $ask = "$rules`n`nThe work: $what"; $done = 'one part of a unit'; $saved = $false; $end = 'no agreement after all rounds'; $changes = 0; $again = 0; $left = $null
     for ($round = 1; $round -le $Rounds; $round++) {
         Say "round $round, $writer writes"; $answer = Ask $writer $ask -Write
@@ -150,24 +177,37 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         $bad = Test-Unit
         if ($bad) { $end = ($bad -split "`n")[0]; Say $bad; $ask = "$rules`n`nThe work: $what`n`nThe change is in this folder (git diff). It did not pass:`n$bad`n`nFind the cause and put it right."; continue }
         $reviewer = Get-Other $writer; $review = 'pending'
+        $deadline = (Get-Date).AddMinutes(20)
         while ($true) {
             $usage = @(Get-Room | Where-Object { $_.Agent -eq $reviewer }); $room = $usage[0].Known -and $usage[0].Five -lt $empty -and $usage[0].Week -lt $empty
             $at = Get-NextReset $usage; if ($room -or -not $refused -or $NoWait -or -not $at) { break }
-            Say "$reviewer refused the last version and has to check this one. Waiting until $at."; Wait-Until $at.AddMinutes(1)
+            if ((Get-Date) -ge $deadline) { break }
+            Say "$reviewer has no quota. Waiting until $deadline at most."
+            Wait-Until (Get-Date).AddSeconds(30)
         }
         if ($room) {
             $check = Ask $reviewer "Read only, change nothing. Short answer; the last line must be exactly APPROVE or REJECT.`nCheck the change of the other agent. The whole change is in $(Save-Diff); the files are in $repo. The work was: $what`nThe writer says: $done`nBuild and all tests passed, do not repeat them. $thrift`nCompare what it touches with the original source in $root\Albetros-Validation\Build-Original; for things the original does not have, with what the change names as its source. The rules: original behavior wins; no guessed packets, offsets or formulas (uncertain ones are marked UNVERIFIED); nothing is removed, stubbed or switched off for the NewGeneration client; money and items change in one transaction; no credentials or game files in the repo; docs\STATUS.md, docs\INTEGRATION_BACKLOG.md and docs\inventory\COVERAGE.csv have a line about it. Name everything at once. Reject only for something that a player can really meet and that does real harm, or that breaks one of these rules."
             if ($check.Ok -and (Get-LastLine $check.Text) -ceq 'APPROVE') { $review = $reviewer }
-            elseif ($check.Ok) { $refused = $true; $end = "$reviewer refused it"; Say "$reviewer`: $($check.Text)"; $ask = "$rules`n`nThe work: $what`n`nThe change is in this folder (git diff). The other agent refused it:`n$($check.Text)`n`nPut it right, or say with file and line why a point is wrong."; continue }
+            elseif ($check.Ok) { $refused = $true; $reason = ($check.Text -replace '\s+',' ').Trim(); $end = "$reviewer refused it"; Say "$reviewer`: $($check.Text)"; $ask = "$rules`n`nThe work: $what`n`nThe change is in this folder (git diff). The other agent refused it:`n$($check.Text)`n`nPut it right, or say with file and line why a point is wrong."; continue }
         }
-        if ($refused -and $review -eq 'pending') { $end = "$reviewer refused the version before and could not check this one"; $go = $false; break }
-        Say "Checked by: $review"; $answer = Invoke-Work finish -Agent $driver -Text $done -Writer $writer -Review $review; Say $answer
+        if ($refused -and $review -eq 'pending') { $end = "$reviewer refused the version before and could not check this one"; break }
+        Say "Checked by: $review"
+        $answer = Invoke-Work finish -Agent $driver -Text $done -Writer $writer -Review $review -RelayTested $script:testedPins
+        Say $answer
         $saved = $answer -match '(?m)^SAVED'; if (-not $saved) { $end = 'Nothing was saved.'; $go = $answer -match '(?m)^RELEASED' }
         break
     }
     if (-not $saved) {
         Say $end; $skipped += $end.Substring(0, [Math]::Min(150, $end.Length))
-        if (& git.exe -C $repo status --porcelain) { Say (Invoke-Work undo -Agent $driver -Text "Relay: $end") }
+        if (& git.exe -C $repo status --porcelain) {
+            $undo = Invoke-Work undo -Agent $driver -Text "Relay: $end"
+            Say $undo
+            if ($undo -notmatch '(?m)^UNDONE: .*\(git stash ([a-f0-9]{40})\)') { throw 'Undo did not record a stash.' }
+            if ($refused) {
+                $retry = "$name [stash $($Matches[1]) refused: $reason]"
+                if (!$planned) { Edit-BotLines $list { param($lines) $lines; $retry } }
+            }
+        }
         Say (Invoke-Work finish -Agent $driver -Text 'nothing')
     }
     $driver = $null
@@ -178,10 +218,11 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
             $reader = New-Object IO.StreamReader($file, (New-Object Text.UTF8Encoding $false), $true)
             [string[]]$lines = @($reader.ReadToEnd() -split "`r?`n" | Where-Object { $_.Trim() }); $at = [Array]::IndexOf($lines, [string]$planned)
             $before = [string[]]@($lines | Select-Object -First ([Math]::Max(0, $at))); $after = [string[]]@($lines | Select-Object -Skip ($at + 1)); $rest = $before + $after
-            if (-not $saved) { $rest += [string]$planned } # not solved: it comes back after the others
+            if ($retry) { $rest += $retry }
+            elseif (-not $saved) { $rest += [string]$planned }
             elseif ($left) {
                 $part = if ($planned -match ' \[part (\d+), left: ') { 1 + [int]$Matches[1] } else { 2 }
-                $next = "$($planned -replace ' \[part \d+, left: .*$', '') [part $part, left: $left]"
+                $next = "$($planned -replace ' \[stash .*$', '' -replace ' \[part \d+, left: .*$', '') [part $part, left: $left]"
                 # At its place; from the tenth part on behind the others, so that nothing blocks the list.
                 $rest = if ($part -lt 10) { $before + [string[]]@($next) + $after } else { $before + $after + [string[]]@($next) }
             }
@@ -190,7 +231,16 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         if ($saved -and $left) { Say "LEFT: $left" }
     }
     # The test with bots: after every fifth saved unit and when the list has just become empty. Only then are the programs in build those that were saved.
-    if ($saved) { Invoke-BotTurn $state ([bool]($planned -and $at -ge 0 -and @($rest).Count -eq 0)) }
+    if ($saved) {
+        Update-IdleBuild
+        Invoke-BotTurn $state ([bool]($planned -and $at -ge 0 -and @($rest).Count -eq 0)) -busy {
+            if ($review -eq 'pending' -or (Test-Path -LiteralPath "$state\release.txt")) { 'Release pending' } else { Get-BotBusy }
+        }
+    }
     if ($Unit) { break }
+}
+} finally {
+    [IO.File]::Delete($watchFlag)
+    Remove-Job -Job (Wait-Job $watch)
 }
 Say 'END'

@@ -521,13 +521,16 @@ if output_root.name=='build-next':
     preview.mkdir(parents=True,exist_ok=True)
     files={name:((patch_ini/name).read_bytes(),want) for name,want in patch_gui.items()}
     files.update(page_files)
+    before={}
     for name,(data,want) in files.items():
         current=staged_client/'ini'/name
+        before[name]=sha(current)
         signed=updated.get('ini\\'+name.lower())
         if sha(current)==signed:
             data,want=current.read_bytes(),signed
         (preview/name).write_bytes(data)
         if sha(preview/name)!=want:raise RuntimeError('Staged copy failed: '+name)
+    (preview.parent/'before.json').write_text(json.dumps(before),encoding='utf-8')
 else:
     # Last, when nothing else can fail: the client copy gets the two files that the new launcher expects.
     for name,want in patch_gui.items():
