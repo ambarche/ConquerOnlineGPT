@@ -3631,6 +3631,11 @@ namespace Albetros.Game
                                     case 5:
                                         {
                                             Kernel.WriteLine("buying arena points");
+                                            if (user.UsesNative5987Game)
+                                            {
+                                                user.BuyArenaPoints();
+                                                break;
+                                            }
                                             if (user.ArenaStats.ArenaPoints <= 1500)
                                             {
                                                 if (user.Money >= 9000000)

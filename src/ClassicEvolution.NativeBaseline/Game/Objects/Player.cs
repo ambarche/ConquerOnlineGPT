@@ -786,6 +786,28 @@ namespace Albetros.Game
             return true;
         }
 
+        internal static int ArenaPurchaseBalance(int points, uint silver)
+        {
+            return points >= 0 && points <= 1500 && silver >= ArenaPrice ? points + 1500 : -1;
+        }
+
+        private const uint ArenaPrice = 9000000;
+        internal void BuyArenaPoints()
+        {
+            lock (persistenceGate)
+            {
+                if (ArenaStats == null || QualifierMatch != null) return;
+                int before = ArenaStats.ArenaPoints;
+                int after = ArenaPurchaseBalance(before, _money);
+                if (after < 0 || !TryNativePayment(ArenaPrice, c =>
+                {
+                    Database.WriteArenaPurchase(c, before, after);
+                })) return;
+                ArenaStats.ArenaPoints = after;
+                Send(ArenaStats);
+            }
+        }
+
         internal bool TryCreditNativeCurrency(uint money, uint cp)
         {
             lock (persistenceGate)

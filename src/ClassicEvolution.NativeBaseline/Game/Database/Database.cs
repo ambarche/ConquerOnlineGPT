@@ -130,6 +130,14 @@ namespace Albetros.Game
             }
             return;
         }
+        internal static void WriteArenaPurchase(System.Data.IDbCommand c, int before, int after)
+        {
+            BindItemParameter(c, "@oldPoints", before);
+            BindItemParameter(c, "@newPoints", after);
+            c.CommandText = "UPDATE Characters SET ArenaPoints=@newPoints WHERE UID=@owner AND ArenaPoints=@oldPoints";
+            if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Arena balance changed");
+        }
+
         internal static int ArenaTransfer(int points)
         {
             return (int)(points * .03);

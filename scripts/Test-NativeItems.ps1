@@ -1614,6 +1614,9 @@ foreach ($tierW5 in @(@(69,0),@(70,1500),@(90,2200),@(100,2700),@(110,3200),@(12
 }
 $queryW5[0]=48
 Check 'W5 rejects mismatched length' ($null -eq $teamW5.Invoke($null,[object[]]@($queryW5,120,[uint32]0,[uint32]0)))
+$buyC1 = $game.GetType('Albetros.Game.Player',$true).GetMethod('ArenaPurchaseBalance',$all)
+Check 'C1 original arena price and inclusive cap' ($buyC1.Invoke($null,[object[]]@(1500,[uint32]9000000)) -eq 3000 -and $buyC1.Invoke($null,[object[]]@(0,[uint32]9000000)) -eq 1500)
+Check 'C1 reject insufficient silver or excess points' ($buyC1.Invoke($null,[object[]]@(0,[uint32]8999999)) -eq -1 -and $buyC1.Invoke($null,[object[]]@(1501,[uint32]9000000)) -eq -1)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
