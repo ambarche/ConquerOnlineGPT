@@ -335,8 +335,13 @@ internal static class BotCheck
                     BotBytes.Put32(gone, 12, 3);
                     Send(Encoded("Packet.ItemPacket", "EncodeNativeItemReply", gone, 1u));
                     return;
+                case 1024:
+                    v = new object[] { p, Uid, null };
+                    Must((bool)Call("Player", "TryDecodeAttributes", v), "1024");
+                    Done.Add("points " + String.Join(",", (uint[])v[2]));
+                    return;
                 case 1101:
-                    v = new object[] { p, null };
+                    v =new object[] { p, null };
                     Must((bool)Call("Packet.GroundItem", "TryDecodeNativePickup", v) && (uint)v[1] == Dropped, "1101");
                     Send(Ground(2));
                     return;
@@ -467,6 +472,9 @@ internal static class BotCheck
                 Must(BotAnswer.Points(pkNames) == 0 && BotAnswer.Life(pkNames) == 93 && BotAnswer.Coloured(pkNames, Uid.ToString(), 29) && !BotAnswer.Coloured(pkNames, null, 30), "PK points in the answer");
                 Must(BotWorld.Colour(1UL << 14 | 1) == "red" && BotWorld.Colour(1UL << 15) == "black" && BotWorld.Colour(1UL | 1UL << 5) == "white" &&
                     BotAnswer.Coloured("sees 7 name=red", "7", 30) && !BotAnswer.Coloured("sees 7 name=red", "7", 100) && !BotAnswer.Coloured("sees 7 name=red", "8", 30), "name colours");
+                var figures = BotAnswer.Stats(player.Do("points 1 2 3 4294967295"));
+                Must(game.Done.Contains("points 1,2,3,4294967295") && figures != null && figures[5] == 93 && figures[6] == 110 && BotAnswer.Stats("state") == null, "attribute points");
+                Must(BotAnswer.LifeOf(10, 10) == 240 && BotAnswer.LifeOf(15, 10) == 276 && BotAnswer.LifeOf(135, 10) == 240, "life of the vitality");
                 player.Do("say bot check");
                 player.Do("/map 1036");
                 Must(game.Done.Contains("bot check") && game.Done.Contains("/map 1036"), "talk");

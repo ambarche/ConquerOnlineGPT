@@ -353,6 +353,12 @@ internal sealed class BotWorld
             String.Concat(Roles.Values.Where(r => r.Kind == "player").Select(r => "sees " + r.Uid + " name=" + Colour(r.Flags) + "\n").ToArray());
     }
 
+    // Original UpdateType: 15 strength, 16 agility, 14 vitality, 13 spirit, 10 the free points, 3 the most mana.
+    internal string Attributes()
+    {
+        return "stats " + String.Join(" ", new[] { 15, 16, 14, 13, 10, Hp, MaxHp, Mana, 3 }.Select(i => Value(i).ToString()).ToArray()) + "\n";
+    }
+
     internal string Describe()
     {
         lock (Sync)

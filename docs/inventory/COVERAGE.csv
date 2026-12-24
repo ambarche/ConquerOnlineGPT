@@ -14618,3 +14618,4 @@ combat,SK11C,Build-Original Attack/Handler.cs:1211 + staged UseSpell.EncodeNativ
 combat,SK11D,Build-Original Attack/Handler.cs:1211 SendToScreen + BotWorld.Apply,1,pending,UNVERIFIED compare caster and observer source target and damage per hop
 combat,SK11E,Build-Original Attack/Handler.cs ProcessMeleeAttack lock-on + Canyon MagicDataProcessing.cs:453 training repeat,1,pending,UNVERIFIED chain repeats as plain attack until target or 30s end and never in another shape
 combat,FX1,Build-Original Player.cs PkPoints and Attack/Handler.cs + Import-Albetros characters.Pk and items.Dura + 5987 Common.ini PkTitle,5,pending,UNVERIFIED death before points and one name colour rule and bot kills to red and black
+character,FX2,Build-Original PacketHandler.cs:1183 and Player.cs CalculateMaxLife + zf5517 1024-AttributePoints.cs + Canyon MsgAllot.cs,2,pending,UNVERIFIED points raise life and mana and forged sums are refused and 5987 layout of 1024 to prove by log

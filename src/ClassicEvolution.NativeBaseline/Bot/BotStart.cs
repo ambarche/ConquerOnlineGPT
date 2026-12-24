@@ -250,6 +250,55 @@ partial class Program
         act(0,"back in the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
     }
 
+    // FX2: points in vitality and spirit raise life and mana, potions fill up to the new maximum, a forged sum changes nothing.
+    static void BotAttributes(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop)
+    {
+        const uint potion=1000030,pill=1001000; // 500 life and 70 mana (UseItem.cs), more than the test takes away
+        Func<string,long[]> ask=line=>BotAnswer.Stats(players[0].Ask(line,clock,stop));
+        Func<long[],string> show=x=>x==null?"nothing":String.Join(" ",x);
+        var first=ask("stats");
+        if(!note(first!=null && first[0]+first[1]+first[2]+first[3]>0 && first.Take(5).All(x=>x<=275),"attributes before the test",show(first))) return;
+        int job=Int32.Parse(Regex.Match(look(0),@" class=(\d+) ").Groups[1].Value);
+        act(0,"attributes: 50 vitality",null,new[]{"/vit 50"});
+        act(0,"attributes: 20 free points",null,new[]{"/stat 20"});
+        act(0,"attributes: full life and mana",null,new[]{"/heal"});
+        var before=ask("stats");
+        var after=ask("points 0 0 10 10");
+        string both=show(before)+"\n"+show(after);
+        if(before!=null && after!=null)
+        {
+            note(after[2]==before[2]+10 && after[3]==before[3]+10 && after[4]==before[4]-20,"attributes: 20 points are spent",both);
+            // 3 life for each spirit besides; the bonus of a Trojan is rounded on the whole sum.
+            long spirit=30*BotAnswer.LifeOf(job,100)/2400,rise=BotAnswer.LifeOf(job,10)+spirit;
+            note(Math.Abs(after[6]-before[6]-rise)<=2 && after[8]>=before[8]+50,"attributes: the most life and mana rise",both);
+            note(after[5]==before[5] && after[7]==before[7],"attributes: life and mana below the maximum stay",both);
+        }
+        else note(false,"attributes: an answer",both);
+        foreach(uint type in new[]{potion,pill})
+        {
+            act(0,"command /itemid "+type,null,new[]{"/itemid "+type});
+            string mine=BotAnswer.Thing(look(0),type,0);
+            act(0,"item: "+type,null,mine==null?new string[0]:new[]{"item 4 "+mine});
+        }
+        var full=ask("stats");
+        note(full!=null && after!=null && full[6]==after[6] && full[5]==full[6] && full[7]==full[8],"attributes: potions fill up to the new maximum",show(full));
+        act(0,"attributes: 10 free points",null,new[]{"/stat 10"});
+        var honest=ask("stats");
+        // The sum of these runs over to 0 and to 5.
+        foreach(string forged in new[]{"points 4294967295 1 0 0","points 4294967295 6 0 0","points 11 0 0 0"})
+        {
+            var kept=ask(forged);
+            note(honest!=null && kept!=null && kept.SequenceEqual(honest),"attributes: forged "+forged+" is refused",show(honest)+"\n"+show(kept));
+        }
+        act(0,"attributes: less vitality",null,new[]{"/vit 20"});
+        var cut=ask("stats");
+        note(cut!=null && honest!=null && cut[6]<honest[6] && cut[5]==cut[6],"attributes: life above the new maximum is cut",show(cut));
+        string[] names={"/str ","/agi ","/vit ","/spi ","/stat "};
+        for(int i=0;i<names.Length;i++) act(0,"attributes back: "+names[i].Trim(),null,new[]{names[i]+first[i]});
+        var last=ask("stats");
+        note(last!=null && last.Take(5).SequenceEqual(first.Take(5)),"attributes as before the test",show(last));
+    }
+
     // The two test players begin without PK points; those of the last run would hide the first kill.
     static void ClearBotPk(string databasePassword)
     {
@@ -678,6 +727,7 @@ partial class Program
                 note(BotGood(seen),"state",seen);
                 act(0,"NPC page","^page .*\\S",Regex.Matches(seen,@"^npc (\d+) ",RegexOptions.Multiline).Cast<Match>().Take(8).Select(m=>"npc "+m.Groups[1].Value).ToArray());
                 BotFight(act,look,note);
+                BotAttributes(players,act,look,note,clock,stop);
                 if(enter(1,"login testbot2"))
                 {
                     act(1,"testbot2 goes to testbot1",@"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});

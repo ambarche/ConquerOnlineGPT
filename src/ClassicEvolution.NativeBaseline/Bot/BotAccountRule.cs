@@ -75,6 +75,20 @@ internal static class BotAnswer
     internal static int Points(string answer) { return Of(answer,"points"); }
     internal static int Life(string answer) { return Of(answer,"life"); }
 
+    // The answer to "stats" (BotWorld.Attributes): strength, agility, vitality, spirit, free points, life, most life, mana, most mana. Null: not there.
+    internal static long[] Stats(string answer)
+    {
+        var m=Regex.Match(answer,@"^stats((?: \d+){9})\r?$",RegexOptions.Multiline);
+        return m.Success?m.Groups[1].Value.Trim().Split(' ').Select(x=>Int64.Parse(x)).ToArray():null;
+    }
+
+    // Life for so much vitality, the formula of the original: 24 each, more for a Trojan (Common.cs).
+    internal static long LifeOf(int job,int vitality)
+    {
+        int bonus=job>=10 && job<=15?new[]{100,105,108,110,112,115}[job-10]:100;
+        return 24L*vitality*bonus/100;
+    }
+
     // The name of this player, own or on the screen, has the colour of the points. Null: the own one.
     internal static bool Coloured(string answer,string uid,int points)
     {

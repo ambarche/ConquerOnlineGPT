@@ -1066,12 +1066,75 @@ namespace Albetros.Game
         }
         public void SetCharacterAttributes(ushort str, ushort agi, ushort vit, ushort spi, ushort unassigned)
         {
-            Strength = str;
-            Agility = agi;
-            Vitality = vit;
-            Spirit = spi;
-            StatPoint = unassigned;
-            Save();//Update Database
+            lock (persistenceGate) TakeAttributes(new[] { str, agi, vit, spi, unassigned });
+            ShowAttributes();
+        }
+        private void TakeAttributes(ushort[] values)
+        {
+            Strength = values[0];
+            Agility = values[1];
+            Vitality = values[2];
+            Spirit = values[3];
+            _statpt = values[4];
+        }
+        // Message 1024: the original keeps the player at 4 and strength, agility, vitality and spirit from 8 on (zf5517 the same).
+        // Canyon has a tick at 4, the player at 8 and the four numbers from 12 on. The place of the player tells which one it is.
+        internal static bool TryDecodeAttributes(byte[] frame, uint uid, out uint[] add)
+        {
+            add = null;
+            if (frame == null || uid == 0 || frame.Length < 32 || BitConverter.ToUInt16(frame, 0) + 8 != frame.Length ||
+                BitConverter.ToUInt16(frame, 2) != 1024) return false;
+            int body = frame.Length - 8;
+            int at = body == 24 ? 8 : body >= 28 && BitConverter.ToUInt32(frame, 8) == uid ? 12 : 0;
+            if (at == 0) return false;
+            add = new uint[4];
+            for (int i = 0; i < 4; i++) add[i] = BitConverter.ToUInt32(frame, at + 4 * i);
+            return true;
+        }
+        // The four new values and the points that are left, or null. Each number is checked alone, so their sum cannot run over.
+        internal static ushort[] SpendPoints(ushort[] now, ushort free, uint[] add)
+        {
+            var next = new ushort[5];
+            uint left = free;
+            for (int i = 0; i < 4; i++)
+            {
+                if (add[i] > left || now[i] + add[i] > ushort.MaxValue) return null;
+                left -= add[i];
+                next[i] = (ushort)(now[i] + add[i]);
+            }
+            next[4] = (ushort)left;
+            return left == free ? null : next;
+        }
+        internal bool AddAttributes(uint[] add, byte[] answer)
+        {
+            lock (persistenceGate)
+            {
+                var next = SpendPoints(new[] { Strength, Agility, Vitality, Spirit }, _statpt, add);
+                if (next == null) return false;
+                TakeAttributes(next);
+            }
+            Send(answer); // the original answer; the whole values follow, so it does not matter whether the client adds by itself
+            ShowAttributes();
+            return true;
+        }
+        // Life and mana above the new maximum are cut, below it they stay.
+        private void CutToMaximum()
+        {
+            if (_maxLife > 0 && _health > _maxLife)
+            {
+                if (shape == null) Health = (uint)_maxLife; else _health = (uint)_maxLife;
+            }
+            if (_mana > MaxMana) Mana = MaxMana;
+        }
+        private void ShowAttributes()
+        {
+            SendAttributes();
+            Recalculate();
+            CutToMaximum();
+            Save(); // all of it in one transaction
+        }
+        internal void SendAttributes()
+        {
             UpdatePacket toSend = UpdatePacket.Create(UID);
             toSend.AddUpdate(UpdateType.Strength, Strength);
             toSend.AddUpdate(UpdateType.Agility, Agility);
@@ -1079,7 +1142,6 @@ namespace Albetros.Game
             toSend.AddUpdate(UpdateType.Spirit, Spirit);
             toSend.AddUpdate(UpdateType.Stats, StatPoint);
             Send(toSend);
-            Recalculate();
         }
         public Dictionary<ushort, Structures.ProficiencySpellStructure> Profs = new Dictionary<ushort, Structures.ProficiencySpellStructure>();
         private Dictionary<ushort, Structures.ProficiencySpellStructure> _skills = new Dictionary<ushort, Structures.ProficiencySpellStructure>();

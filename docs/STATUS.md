@@ -37,7 +37,7 @@
 - F45-F47, F49, F53, F65, F66: official NPC pages, new name, first rebirth, LadyLuck, daily quest, FlameLit, event exit, Labyrinth and guild gates.
 - F29-F34, F36, F41, F43: ghost and other chat, status window, monster return, Shuriken Vortex, Toxic Fog, speed skills, shields.
 - SK11 UNVERIFIED Chain goes on like a plain attack; Relay bots to check hops and damage. WAITING OWNER Do both 5987 clients stay open and show the chain on monsters after quiet activation? V1/P1/P4/P6/K4/F67 aim, Golem, Dash, Roar, Market, flight, knives, Bless, Lucky Time, skill removal.
-- F11: hits, boss loot, melee reward, respawn, silver, gems, plus stones, Meteor and DragonBall, quality, sockets, blessing, boots. FX1: a killed player dies, PK points are saved, name red from 30 and black from 100 (bots check it).
+- F11: hits, boss loot, melee reward, respawn, silver, gems, plus stones, Meteor and DragonBall, quality, sockets, blessing, boots. FX1: a killed player dies, PK points are saved, name red from 30 and black from 100 (bots check it). FX2: added points raise life and mana at once, a forged 1024 is refused; the log line "PLAY attributes" of a real click must still prove the 5987 layout.
 - K1-K3: Stop saves or asks, guild creation and paid retry, ranks at rebirth (also removal of 5002 at the second one).
 - E1, E2, F38, F52, W9, W10: revival look, TDM prize and logout, event waiting room, own copy battle, NPC 8713, flower ranking, empty 1063.
 - Codex checked a916013, 449e7b4 and 492ae00 against Build-Original, 5987 and Canyon. Static review only, Relay tests pending.

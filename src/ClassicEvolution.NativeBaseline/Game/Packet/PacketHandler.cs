@@ -2413,21 +2413,17 @@ namespace Albetros.Game
                         #region 1024: AttributePoints
                         case 1024:
                             {
-                                UInt32 str = BitConverter.ToUInt32(packet, 8);
-                                UInt32 agi = BitConverter.ToUInt32(packet, 12);
-                                UInt32 vit = BitConverter.ToUInt32(packet, 16);
-                                UInt32 spi = BitConverter.ToUInt32(packet, 20);
-                                UInt32 total = str + agi + vit + spi;
-
-                                if (user.StatPoint >= total)
+                                if (!user.FinishedLogin) break;
+                                uint[] add;
+                                bool read = Player.TryDecodeAttributes(packet, user.UID, out add);
+                                bool added = read && user.AddAttributes(add, packet);
+                                Handler.PlayJournal.Write(user, "attributes", (added ? "done" : "refused") + " size=" + packet.Length +
+                                    (read ? " add=" + String.Join(",", add) : " unknown_layout") + " free=" + user.StatPoint +
+                                    " life=" + user.Health + "/" + user.MaxHealth + " mana=" + user.Mana + "/" + user.MaxMana);
+                                if (!added)
                                 {
-                                    user.StatPoint -= (UInt16)total;
-                                    user.Strength += (UInt16)str;
-                                    user.Agility += (UInt16)agi;
-                                    user.Vitality += (UInt16)vit;
-                                    user.Spirit += (UInt16)spi;
-
-                                    user.Send(packet);
+                                    user.SendAttributes(); // the window shows again what the player has
+                                    user.SendSystemMsg("The attribute points could not be added.");
                                 }
                                 break;
                             }

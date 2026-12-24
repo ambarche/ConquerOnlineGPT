@@ -251,6 +251,16 @@ internal sealed class BotPlayer : IDisposable
         return p;
     }
 
+    // Strength, agility, vitality, spirit. The form with the tick, as Canyon reads it (MsgAllot.cs); the builder of the 5987 client was not read yet.
+    internal static byte[] Points(uint uid, uint[] add)
+    {
+        var p = BotBytes.Frame(28, 1024);
+        BotBytes.Put32(p, 4, Tick);
+        BotBytes.Put32(p, 8, uid);
+        for (int i = 0; i < 4; i++) BotBytes.Put32(p, 12 + 4 * i, add[i]);
+        return p;
+    }
+
     static uint Right16(uint value, int bits) { value &= 0xffff; return (value >> bits | value << (16 - bits)) & 0xffff; }
 
     // 0x76A185 and following. 2 hit, 28 shoot, 24 skill.
@@ -419,6 +429,8 @@ internal sealed class BotPlayer : IDisposable
             case "answer": good = Answer((int)Number(words, 1, 0), String.Join(" ", words.Skip(2))); break;
             case "item": Item((int)Number(words, 1, 0), Number(words, 2, 0), Number(words, 3, 0), Number(words, 4, 0)); Settle(); break;
             case "pickup": good = PickUp(Number(words, 1, 0)); break;
+            case "stats": good = Settle(); break;
+            case "points": wire.Send(Points(World.Uid, Enumerable.Range(1, 4).Select(i => Number(words, i, 0)).ToArray())); good = Settle(); break;
             case "pk": good = Settle(); break;
             case "pkmode": wire.Send(Data(World.Uid, 96, Number(words, 1, 0), 0, 0, 0)); Settle(); break; // original PkMode: 0 everybody, 3 only blue and black names
             case "attack": Attack(Number(words, 1, 0), false); Settle(); break;
@@ -447,6 +459,7 @@ internal sealed class BotPlayer : IDisposable
                 answer.Append("boltpath " + World.BoltPath() + "\n");
             }
             if (words[0] == "pk") answer.Append(World.Names());
+            if (words[0] == "stats" || words[0] == "points") answer.Append(World.Attributes());
             if (words[0] == "state")
             {
                 foreach (var i in World.Items.Values) answer.Append("item " + i.Uid + " type=" + i.Type + " place=" + i.Place + " amount=" + i.Amount + " plus=" + i.Plus + "\n");

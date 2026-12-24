@@ -2299,5 +2299,38 @@ $loginFX1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/Class
 Check 'FX1 points go to Characters and a failed save is only logged' ($playerFX1 -match 'try \{ Database\.ModifyCharacter\(value, "Pk", UID\); \}\s*catch \(Exception error\)' -and $playerFX1 -notmatch 'ModifyAccount\(')
 Check 'FX1 death comes before the points' ($hitFX1 -match '(?s)attacked\.Health = 0;.{0,900}?attacked\.Kill\(attacker\);\s*if \(hunter != null && pkPoints != 0\) hunter\.PkPoints \+= pkPoints;' -and [regex]::Matches($hitFX1, 'PkPoints \+=').Count -eq 1)
 Check 'FX1 colour is shown at login and after both revivals' ($loginFX1 -match 'FinishedLogin = true;\s*user\.ShowNameColour\(\);' -and [regex]::Matches($playerFX1, 'RemoveFlag1\(Effect1\.Dead\);\s*ShowNameColour\(\);').Count -eq 2)
+# FX2: message 1024 in both known layouts, no sum that runs over, and life and mana follow the attributes.
+$readFX2 = $playerType.GetMethod('TryDecodeAttributes', $all); $spendFX2 = $playerType.GetMethod('SpendPoints', $all)
+function Frame-FX2([int]$body, [int]$at, [uint32]$uid, [uint32[]]$add) {
+    [byte[]]$f = New-Object byte[] ($body + 8)
+    [BitConverter]::GetBytes([uint16]$body).CopyTo($f, 0); [BitConverter]::GetBytes([uint16]1024).CopyTo($f, 2)
+    [BitConverter]::GetBytes($uid).CopyTo($f, $at - 4)
+    for ($i = 0; $i -lt 4; $i++) { [BitConverter]::GetBytes($add[$i]).CopyTo($f, $at + 4 * $i) }
+    , $f
+}
+function Read-FX2([byte[]]$frame) { $a = [object[]]@($frame, [uint32]1000001, $null); if ($readFX2.Invoke($null, $a)) { $a[2] -join ',' } else { 'refused' } }
+Check 'FX2 the original layout of 1024 is read' ((Read-FX2 (Frame-FX2 24 8 1000001 @(1, 2, 3, 4))) -eq '1,2,3,4')
+Check 'FX2 the layout with a tick is read' ((Read-FX2 (Frame-FX2 28 12 1000001 @(1, 2, 3, 4))) -eq '1,2,3,4')
+Check 'FX2 a layout that is not known is refused' ((Read-FX2 (Frame-FX2 28 12 1000002 @(1, 2, 3, 4))) -eq 'refused' -and (Read-FX2 (Frame-FX2 20 8 1000001 @(1, 2, 3, 4))) -eq 'refused')
+function Spend-FX2([uint32[]]$add, [uint16]$free = 10, [uint16]$old = 5) {
+    $r = $spendFX2.Invoke($null, [object[]]@([uint16[]]@($old, 6, 7, 8), $free, $add)); if ($null -eq $r) { 'refused' } else { $r -join ',' }
+}
+Check 'FX2 points go to the four attributes' ((Spend-FX2 @(1, 2, 3, 4)) -eq '6,8,10,12,0' -and (Spend-FX2 @(0, 0, 9, 0)) -eq '5,6,16,8,1')
+foreach ($forgedFX2 in @(4294967295, 1, 0, 0), @(4294967295, 6, 0, 0), @(2147483648, 2147483648, 0, 0), @(11, 0, 0, 0), @(5, 5, 1, 0), @(0, 0, 0, 0)) {
+    Check "FX2 forged $($forgedFX2 -join ',') is refused" ((Spend-FX2 $forgedFX2) -eq 'refused')
+}
+Check 'FX2 an attribute never runs over' ((Spend-FX2 @(2, 0, 0, 0) 10 65534) -eq 'refused')
+$manFX2 = New-Raw $playerType
+$stepsFX2 = foreach ($name in 'CalculateMaxLife', 'CalculateMaxMana', 'CutToMaximum') { $playerType.GetMethod($name, $all) }
+function Most-FX2([uint16]$vitality, [uint16]$spirit) {
+    Set-Field $manFX2 'Vitality' $vitality; Set-Field $manFX2 'Spirit' $spirit
+    foreach ($m in $stepsFX2) { [void]$m.Invoke($manFX2.PSObject.BaseObject, $null) }
+    "$($manFX2.Health)/$($manFX2.MaxHealth) $($manFX2.Mana)/$($manFX2.MaxMana)"
+}
+Set-Field $manFX2 '_health' ([uint32]200); Set-Field $manFX2 '_mana' ([uint16]40)
+Check 'FX2 more vitality and spirit raise the maximum and leave life and mana' ((Most-FX2 10 10) -eq '200/270 40/50' -and (Most-FX2 20 20) -eq '200/540 40/100')
+Check 'FX2 less vitality and spirit cut life and mana' ((Most-FX2 5 5) -eq '135/135 25/25')
+Check 'FX2 commands and message 1024 recalculate, cut and save once' ([regex]::Matches($playerFX1, '(?m)^\s+ShowAttributes\(\);').Count -eq 2 -and
+    $playerFX1 -match 'SendAttributes\(\);\s*Recalculate\(\);\s*CutToMaximum\(\);\s*Save\(\);')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -1202,8 +1202,8 @@ namespace Albetros.Game
         private static bool Command_Heal(Player user, string[] data)
         {
             if (user.Permission < PlayerPermission.GM) return false;
-            user.Health = (ushort)user.MaxLife;
-            user.Mana = (ushort)user.MaxMana;
+            user.Health = user.MaxHealth;
+            user.Mana = user.MaxMana;
             return true;
         }
         private static bool Command_Mob(Player user, string[] data)
@@ -1926,16 +1926,16 @@ namespace Albetros.Game
                     user.CP = uint.Parse(data[2]);
                     break;
                 case UpdateType.Agility:
-                    user.Agility = ushort.Parse(data[2]);
+                    user.SetCharacterAttributes(user.Strength, ushort.Parse(data[2]), user.Vitality, user.Spirit, user.StatPoint);
                     break;
                 case UpdateType.Strength:
-                    user.Strength = ushort.Parse(data[2]);
+                    user.SetCharacterAttributes(ushort.Parse(data[2]), user.Agility, user.Vitality, user.Spirit, user.StatPoint);
                     break;
                 case UpdateType.Vitality:
-                    user.Vitality = ushort.Parse(data[2]);
+                    user.SetCharacterAttributes(user.Strength, user.Agility, ushort.Parse(data[2]), user.Spirit, user.StatPoint);
                     break;
                 case UpdateType.Spirit:
-                    user.Spirit = ushort.Parse(data[2]);
+                    user.SetCharacterAttributes(user.Strength, user.Agility, user.Vitality, ushort.Parse(data[2]), user.StatPoint);
                     break;
                 case UpdateType.Level:
                     user.Level = byte.Parse(data[2]);
