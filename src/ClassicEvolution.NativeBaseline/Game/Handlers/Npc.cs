@@ -523,8 +523,8 @@ namespace Albetros.Game
             if (option == 0)
             {
                 string text = clan.Name + " is at Clan Level " + (clan.Level + 1) + " and has " + clan.Money.ToString("n0") + " silver in the Clan Fund. " + (clan.Level > 3 ? "Your Clan has reached the highest Level." : "You need " + Clans.LevelPrice[clan.Level].ToString("n0") + " in the Clan Fund to upgrade the Clan Level.");
-                if (leads && clan.Level < 4) Page(user, face, text, "Upgrade the Clan Level.", 4, "Disband my Clan.", 6, "Leave", 255);
-                else if (leads) Page(user, face, text, "Disband my Clan.", 6, "Leave", 255);
+                if (leads && clan.Level < 4) Page(user, face, text, "Upgrade the Clan Level.", 4, "BP Bonus Level.", 5, "Disband my Clan.", 6, "Leave", 255);
+                else if (leads) Page(user, face, text, "BP Bonus Level.", 5, "Disband my Clan.", 6, "Leave", 255);
                 else Page(user, face, text, "Leave", 255);
             }
             else if (!leads) Page(user, face, "You aren`t the Clan Leader. Only the Clan Leader can upgrade or disband the Clan.", "I see.", 255);
@@ -534,6 +534,22 @@ namespace Albetros.Game
                 bool done = price != 0 && clan.Money >= price && Clans.Upgrade(user, false);
                 Page(user, face, done ? "Your Clan Level has been upgraded to Level " + (clan.Level + 1) + "!" : clan.Money < price ? "You don`t have enough money in the Clan Fund to upgrade the Clan. Please try again when you have the money." : "Your Clan was not upgraded.", "Okay.", 255);
             }
+            // Canyon 5022611-5022732. Each confirmation identifies the tier quoted.
+            else if (option == 5)
+            {
+                int tier = clan.Tower;
+                uint cost = Clans.TowerCost(clan.Level, tier, tier);
+                if (tier >= 4) Page(user, face, "BP Bonus Level 4 is the maximum (70 percent).", "Okay.", 255);
+                else if (cost == 0) Page(user, face, "Upgrade your Clan to Level " + (tier + 2) + " first.", "Okay.", 255);
+                else
+                {
+                    string offer = "Battle Power sharing is not active yet. This upgrade only saves BP Bonus Level " + (tier + 1) + " (" + Clans.Share[tier + 1] + " percent). ";
+                    if (clan.Money < cost) Page(user, face, offer + "You need " + cost.ToString("n0") + " silver in the Clan Fund.", "Okay.", 255);
+                    else Page(user, face, offer + "Spend " + cost.ToString("n0") + " silver from the Clan Fund?", "Upgrade.", 8 + tier, "Cancel.", 255);
+                }
+            }
+            else if (option >= 8 && option <= 11)
+                Page(user, face, Clans.Upgrade(user, true, (int)option - 8) ? "BP Bonus Level upgraded to " + clan.Tower + "." : "Upgrade failed. Check the Clan Level and fund.", "Okay.", 255);
             else if (option == 6) Page(user, face, "Only the Clan Leader has the right to disband the Clan. Do you really want to disband your Clan?", "Yes.", 7, "Of course not.", 255);
             else if (option == 7) Page(user, face, Clans.Disband(user) ? "Your Clan has been disbanded." : "Your Clan was not disbanded. First all other members have to leave it.", "I see.", 255);
         }

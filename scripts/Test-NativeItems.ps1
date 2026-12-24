@@ -1514,5 +1514,15 @@ foreach ($kind70 in 0..3) {
         [Text.Encoding]::ASCII.GetString($gift70,16,6) -eq 'Sender' -and [Text.Encoding]::ASCII.GetString($gift70,32,8) -eq 'Receiver' -and
         [BitConverter]::ToUInt32($gift70,48) -eq 999 -and [BitConverter]::ToUInt32($gift70,52) -eq $kind70 -and [BitConverter]::ToUInt32($gift70,56) -eq ($kind70 + 1))
 }
+$cost71 = $clansType.GetMethod('TowerCost', $all)
+foreach ($tier71 in 0..3) {
+    Check "F71 BP Bonus tier $tier71 price, rank and stale confirmation" (
+        $cost71.Invoke($null, [object[]]@(($tier71+1), $tier71, $tier71)) -eq @(2500000,12000000,35000000,120000000)[$tier71] -and
+        $cost71.Invoke($null, [object[]]@($tier71, $tier71, $tier71)) -eq 0 -and
+        $cost71.Invoke($null, [object[]]@(4, $tier71, ($tier71-1))) -eq 0)
+}
+$npc71 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..\src\ClassicEvolution.NativeBaseline\Game\Handlers\Npc.cs')
+Check 'F71 warns before spending clan funds' ($npc71 -match 'string offer = "Battle Power sharing is not active yet\.[^;]+;\s*if [^;]+;\s*else Page\(user, face, offer \+ "Spend "[^;]+"Upgrade\.", 8 \+ tier')
+Check 'F71 BP Bonus capped' ($cost71.Invoke($null, [object[]]@(5,4,4)) -eq 0)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

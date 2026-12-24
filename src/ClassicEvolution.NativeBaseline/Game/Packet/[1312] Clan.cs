@@ -317,15 +317,20 @@ namespace Albetros.Game
         internal static bool Leads(Player user) { var member = MemberOf(user.UID); return member != null && member.Rank == Clan.Leader; }
 
         // Clan level, or the tower that gives the share of battle power; paid from the fund.
-        internal static bool Upgrade(Player user, bool tower)
+        internal static uint TowerCost(int level, int tier, int quoted)
+        {
+            return tier == quoted && tier >= 0 && tier < TowerPrice.Length && tier < level ? TowerPrice[tier] : 0;
+        }
+
+        internal static bool Upgrade(Player user, bool tower, int quoted = -1)
         {
             Clan clan;
             lock (gate)
             {
                 clan = Of(user.UID);
-                if (!Leads(user) || (tower ? clan.Tower > 3 || clan.Tower >= clan.Level : clan.Level > 3)) return false;
-                uint price = tower ? TowerPrice[clan.Tower] : LevelPrice[clan.Level]; string column = tower ? "tower" : "level";
-                if (clan.Money < price || !Write(c => One(Database.Run(c, "UPDATE clan SET money=money-{0}," + column + "=" + column + "+1 WHERE id={1} AND money={2} AND " + column + "={3}", price, clan.Id, clan.Money, tower ? clan.Tower : clan.Level)))) return false;
+                if (!Leads(user) || (!tower && clan.Level > 3)) return false;
+                uint price = tower ? TowerCost(clan.Level, clan.Tower, quoted) : LevelPrice[clan.Level]; string column = tower ? "tower" : "level";
+                if (price == 0 || clan.Money < price || !Write(c => One(Database.Run(c, "UPDATE clan SET money=money-{0}," + column + "=" + column + "+1 WHERE id={1} AND money={2} AND " + column + "={3}", price, clan.Id, clan.Money, tower ? clan.Tower : clan.Level)))) return false;
                 clan.Money -= price; if (tower) clan.Tower++; else clan.Level++;
             }
             foreach (var one in Here(clan)) Publish(one);
