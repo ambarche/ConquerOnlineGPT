@@ -1,5 +1,5 @@
 # QUEUE (take the first OPEN unit; one unit is one small change)
-1. P7/V3 [OPEN] Archer knives: lessons at NPC 400 and knife check UNVERIFIED. Open: cast, effect, damage, range, statuses, costs, progression.
+1. P7/V3 A1 [OPEN] Lessons, knife check and Blistering Wave UNVERIFIED. Verify 5987 ranks/timing, implement Blade Flurry and Mortal Wound, then A2/A3 and progression.
 2. W2 [OPEN] VIP: 1129, GM /vip and remote warehouse UNVERIFIED. Open: repair of worn gear, teleports, perks, help.
 3. W3 [OPEN] Qualifier: result, signup, fight pages, daily/honor ranks UNVERIFIED. Open: yesterday, honor awards, watching, purchases, reset, logout recovery.
 4. W5 [OPEN] Team Qualifier: first points (2245) UNVERIFIED. Open: signup, fights, storage, lists.

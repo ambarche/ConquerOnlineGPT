@@ -2073,5 +2073,10 @@ if (Test-Path -LiteralPath $clientW8) {
         if ([BitConverter]::ToInt32($bytesW8,$posW8) -ne $idW8 -or $bytesW8[$posW8+11] -ne $lenW8) { throw "W8 client header changed for $idW8" }
     }
 }
+$table73.GetMethod('AddWaveRanks',$all).Invoke($null,@())
+$waves = $r73[[uint16]11650]
+$waveHit = $attackV1.GetMethod('WaveHit',$all)
+Check 'A1 Wave ranks and stamina' ($waves[[byte]0].Power -eq 30280 -and $waves[[byte]4].Power -eq 30350 -and $waves[[byte]0].UseStamina -eq 30 -and $waves[[byte]0].Distance -eq 15)
+Check 'A1 Wave fan and reach' ($waveHit.Invoke($null,[object[]]@(1,0,17,0,17)) -and $waveHit.Invoke($null,[object[]]@(1,0,1,-1,17)) -and -not $waveHit.Invoke($null,[object[]]@(1,0,1,2,17)) -and -not $waveHit.Invoke($null,[object[]]@(1,0,18,0,17)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

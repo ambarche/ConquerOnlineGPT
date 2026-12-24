@@ -434,6 +434,15 @@ namespace Albetros.Game
                 ? item.ItemtypeData.Value.AttackRange : 0;
         }
         // NewGeneration weapon 613, Canyon CheckWeaponSubType accepts either hand.
+        // Canyon IsInFan compares angular deviation to 60 degrees on either side.
+        internal static bool WaveHit(int dx, int dy, int tx, int ty, int distance)
+        {
+            double dot = (double)dx * tx + (double)dy * ty;
+            double length2 = (double)tx * tx + (double)ty * ty;
+            return dot > 0 && length2 <= (double)distance * distance &&
+                4 * dot * dot >= ((double)dx * dx + (double)dy * dy) * length2;
+        }
+
         internal static bool KnifeCastAllowed(bool learned, uint right, uint left)
         {
             return learned && (right / 1000 == 613 || left / 1000 == 613);
@@ -616,6 +625,11 @@ namespace Albetros.Game
                     if (user is Player)
                         (user as Player).AttackPacket = null;
                     return;
+                }
+                if (spellID == 11650 && Target != user)
+                {
+                    packet.PositionX = Target.X;
+                    packet.PositionY = Target.Y;
                 }
                 if (!AimAllowed(spell.ID, spell.Distance, WeaponRange(caller5987), user.X, user.Y, packet.PositionX, packet.PositionY))
                 {
@@ -1644,6 +1658,7 @@ namespace Albetros.Game
                         }
                     #endregion 
                     #region Arc
+                    case 11650:
                     case 1250:
                     case 5050:
                     case 5020:
@@ -1651,21 +1666,25 @@ namespace Albetros.Game
                         {
                             if (!Calculations.Damage.CanUseSkill(spell, user))
                                 return;
-                            Calculations.Damage.TakeCost(spell, user);
+                            bool wave = spellID == 11650;
+                            int dx = packet.PositionX - user.X, dy = packet.PositionY - user.Y;
+                            if (wave && (caller5987 == null || (dx == 0 && dy == 0))) return;
+                            if (!Calculations.Damage.TakeCost(spell, user) && wave) return;
                             Calculations.Attack.Targeting.Sector sector = new Calculations.Attack.Targeting.Sector(user.X, user.Y, packet.PositionX, packet.PositionY);
                             sector.Arrange(spell.Sector, spell.Range);
                             var possibleTargets =
               from I in user.Map.QueryScreen(user)
               where (I is Entity && (I as Entity).Health > 0)
               select I;
-                            if (possibleTargets.Count() < 1)
+                            if (!wave && possibleTargets.Count() < 1)
                                 return;
                             foreach (ILocatableObject _obj in possibleTargets)
                             {
                                 Entity role = _obj as Entity;
                                 if (role == null)
                                     continue;
-                                if (!sector.Inside(role.X, role.Y))
+                                if (wave ? !WaveHit(dx, dy, role.X - user.X, role.Y - user.Y, spell.Distance + 2)
+                                         : !sector.Inside(role.X, role.Y))
                                     continue;
                                 if (!ValidTarget(user, role))
                                     continue;
@@ -1678,7 +1697,7 @@ namespace Albetros.Game
                                     T.Dmg = (int)(T.Dmg * 1.5);
                                     T.ActivationType = 4;
                                 } 
-                                if (user is Player)
+                                if (!wave && user is Player)
                                 {
                                     packet.Action = InteractAction.Attack;
                                     packet.MagicLevel = 0;

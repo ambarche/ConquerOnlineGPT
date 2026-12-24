@@ -115,6 +115,29 @@ namespace Albetros.Game
         public static Core.Util.SafeDictionary<ushort, Core.Util.SafeDictionary<byte, SpellInformation>> SpellInformations = new Core.Util.SafeDictionary<ushort, Core.Util.SafeDictionary<byte, SpellInformation>>(100000);
         public static Core.Util.SafeDictionary<ushort, ushort> WeaponSpells = new Core.Util.SafeDictionary<ushort, ushort>(100);
         // 5987 magictype, columns named by Canyon cq_magictype. Keep SQL ranks authoritative.
+        // Canyon cq_magictype 11650-11654, ProcessFanAsync uses Distance + 2.
+        internal static void AddWaveRanks()
+        {
+            if (!SpellInformations.ContainsKey(11650))
+                SpellInformations.Add(11650, new Core.Util.SafeDictionary<byte, SpellInformation>(5));
+            var ranks = SpellInformations[11650];
+            int[] powers = { 30280, 30300, 30310, 30330, 30350 };
+            uint[] experience = { 900000, 3500000, 8000000, 12000000, 0 };
+            byte[] levels = { 70, 80, 90, 100, 0 };
+            for (byte i = 0; i < powers.Length; i++)
+            {
+                if (ranks.ContainsKey(i)) continue;
+                var wave = new SpellInformation {
+                    ID = 11650, Level = i, Sort = 69, CanKill = true, OnlyGround = true,
+                    Target = 4, Percent = 100, Range = 12, Distance = 15, NeedXP = 2,
+                    NativeWeaponSubtype = 613, UseStamina = 30,
+                    NeedExperience = experience[i], NeedLevel = levels[i]
+                };
+                wave.SetDatabasePower(powers[i]);
+                ranks.Add(i, wave);
+            }
+        }
+
         internal static void AddTrojanRanks()
         {
             // BreathFocus
@@ -273,6 +296,7 @@ namespace Albetros.Game
                 }
             }
             AddTrojanRanks();
+            AddWaveRanks();
             Kernel.WriteLine("Loaded a total of " + SpellInformations.Count + " spells from database");
         }
     }
