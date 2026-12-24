@@ -105,6 +105,8 @@ internal static partial class Launcher {
     // one game, with the two numbers on two lines, and the test build kept its second one in a file of its own. Both are still read.
     const string ClientRecord="client-process.txt",OldSecondRecord="client-process-2.txt";
     static readonly object ClientList=new object();
+    // Of these games the ones that this run of the program started itself, also when their window never became ready.
+    static readonly List<KeyValuePair<int,long>> StartedHere=new List<KeyValuePair<int,long>>();
     static List<KeyValuePair<int,long>> RunningClients(string folder){
         var running=new List<KeyValuePair<int,long>>();
         lock(ClientList)foreach(string name in new[]{ClientRecord,OldSecondRecord}){
@@ -154,6 +156,7 @@ internal static partial class Launcher {
             try{
                 running.Add(new KeyValuePair<int,long>(p.Id,p.StartTime.ToUniversalTime().Ticks));
                 WriteClients(folder,running);
+                StartedHere.Add(running[running.Count-1]);
                 return p;
             }catch{
                 // A game that is not in the list would not be seen later, so it does not stay.

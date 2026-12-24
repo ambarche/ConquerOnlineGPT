@@ -1,5 +1,6 @@
 # Classic Evolution integration backlog (Albetros / Native5987)
 - T1 UNVERIFIED. GM /tdm /freeze /infect /ctf /goto /call /broadcast /item /addtitle and /help examples. Verify with tests/bot.
+- BOT8 UNVERIFIED. BotWindow starts the real client like the launcher, logs in, types and clicks by messages, takes pictures, stops at the first refusal, closes only the game of its own run; both servers listen only on the Server.dat address and Login takes only testbot1/2; the saved place proves words and clicks. First live run pending.
 - BOT3 OPEN. Basic plan reader and timed results pending Relay, owner plan mapping and live adapter.
 - BOT1 UNVERIFIED. Bot --play plays on 127.0.0.1, --check replays a session offline; BOT2 start --bot-test written, changes only accounts with its mark, wears and uses items, hits and casts on a stake, compares place, money, CP, items and their amounts after login and in the database; first live run needs the owner's approval.
 Albetros handlers are the base; provenance goes to docs/inventory/COVERAGE.csv (grep only). 5517/G evidence is parked, not a current PASS.

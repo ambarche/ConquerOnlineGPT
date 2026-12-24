@@ -482,6 +482,13 @@ internal static class BotCheck
         Must(AccountStep(1, 0, true) == -1 && AccountStep(2, 1, true) == -1, "a test refuses an account of somebody else");
         Must(AccountStep(1, 1, false) == 2 && AccountStep(1, 0, false) == 0 && AccountStep(2, 1, false) == 2 && AccountStep(0, 0, false) == 0,
             "a server start locks only the account of the test");
+        Must(BotTestLogin.Allows("127.0.0.1", "testbot1") && BotTestLogin.Allows("127.0.0.1", "testbot2") && !BotTestLogin.Allows("127.0.0.1", "owner") &&
+            !BotTestLogin.Allows("127.0.0.1", "testbot10") && !BotTestLogin.Allows("127.0.0.1", null) && BotTestLogin.Allows(null, "owner") && BotTestLogin.Allows("", "owner"),
+            "during a test only the test players log in, otherwise everybody");
+        Must(BotPictureRule.Old(new[] { "20261224-130000", "mine", "20261225-090000", "20261223-080000", "20261224-140000" }).SequenceEqual(new[] { "20261224-130000", "20261223-080000" }),
+            "a new run leaves the pictures of the two before it");
+        Must(BotPlaceRule.Steps("1002 300 278 5 6", 1002, 300, 278) == 0 && BotPlaceRule.Steps("1002 303 274 5 6", 1002, 300, 278) == 4 &&
+            BotPlaceRule.Steps("1039 300 278 5 6", 1002, 300, 278) == -1 && BotPlaceRule.Steps(null, 1002, 300, 278) == -1, "steps from a saved place");
     }
 
     // --play account realm name class: the password is the first line of the standard input, then one action in each line.

@@ -157,7 +157,7 @@ namespace Albetros.Login
         }
         internal static bool CanAuthenticate(Albetros.Core.Database.Domain.DbAccount account, string password)
         {
-            return account != null && account.UID != 0 && !Cp03LocalGameCredential.IsTestAccount(account.Username) && !Cp03LocalGameCredential.IsMarker(account.Password) &&
+            return account != null && account.UID != 0 && BotTestLogin.Allows(account.Username) && !Cp03LocalGameCredential.IsTestAccount(account.Username) && !Cp03LocalGameCredential.IsMarker(account.Password) &&
                 Albetros.Core.Database.Repositories.AccountRepository.IsLoginPermission(account.Permission) &&
                 !String.IsNullOrEmpty(password) && password.Length <= 16 &&
                 !String.IsNullOrEmpty(account.Password) &&
@@ -206,7 +206,7 @@ namespace Albetros.Login
             Console.WriteLine("NATIVE_REALM_DIAG requestedRealm={0} expectedRealm={1} challengeSize={2} settingsValid={3}", SafeRealmDiagnostic(realm, 16), SafeRealmDiagnostic(expectedRealm, 16), SafeRealmDiagnostic(configuredSize, 3), settingsValid);
             if (!settingsValid) { RejectNative(user, "native_settings_rejected"); return; }
             var account = ServerDatabase.Context.Accounts.GetByName(name);
-            if (account == null || account.UID == 0 || !Albetros.Core.Database.Repositories.AccountRepository.IsLoginPermission(account.Permission)) { RejectNative(user, "native_account_ineligible"); return; }
+            if (account == null || account.UID == 0 || !BotTestLogin.Allows(account.Username) || !Albetros.Core.Database.Repositories.AccountRepository.IsLoginPermission(account.Permission)) { RejectNative(user, "native_account_ineligible"); return; }
             var password = GetAsciiPassword(Cp03LocalGameCredential.ResolveNative(account.Username, account.Password, account.UID, (uint)account.Permission, AppDomain.CurrentDomain.BaseDirectory, Environment.GetEnvironmentVariable("ALBETROS_LOCAL_DB_CONNECTION")));
             if (password == null) { RejectNative(user, "native_password_format_rejected"); return; }
             try { user.NativeSession = Native5987Session.Create(buffer, password); }

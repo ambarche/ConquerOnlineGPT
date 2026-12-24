@@ -214,10 +214,12 @@ internal static partial class Launcher
             if(!ServerPortReachable(login,port)) return "The game server runs, but the login server does not answer at "+login+":"+port+".";
         return null;
     }
+    // Only the test with the real game (Bot\BotWindow.cs) changes it: both servers are then on the one address of Server.dat.
+    static string GameHost=OriginalClientPin.PrivateAddress;
     static string ServerRefusal()
     {
-        NewGenerationPorts();
-        return AskServers(OriginalClientPin.EndpointAddress,new[]{9959,9960},NewGenerationPrivateAddress().ToString(),OriginalClientPin.GamePort);
+        NewGenerationPorts(); // checks the private address too
+        return AskServers(OriginalClientPin.EndpointAddress,new[]{9959,9960},GameHost,OriginalClientPin.GamePort);
     }
     static void RequireNewGenerationRealmReady()
     {

@@ -44,15 +44,17 @@ partial class Program
 
     const string RealmAddress="169.254.68.168"; // Game.IP of the two servers
 
-    // bots: only from RunBots (Bot\BotStart.cs), both servers on 127.0.0.1.
-    internal static void StartServerPair(string password, string realm, string challenge, bool bots=false)
+    // bots: only from RunBots (Bot\BotStart.cs), both servers only on 127.0.0.1; with client only on the address in the Server.dat of the real game.
+    internal static void StartServerPair(string password, string realm, string challenge, bool bots=false, bool client=false)
     {
         if(HasIntegratedChildren) throw new InvalidOperationException("Stop the existing owned processes first.");
         if(String.IsNullOrEmpty(password) || String.IsNullOrEmpty(realm) || realm.Length>16 ||
            realm.Any(c=>c<33||c>126) || (challenge!="520" && challenge!="653"))
             throw new ArgumentException("Invalid explicit native test settings.");
+        if(client && (!bots || !PrivateEndpoint.IsAddressOfThisPc(OriginalClientPin.EndpointAddress)))
+            throw new InvalidOperationException("The address for the game is not set on this PC.");
         BotTest=bots;
-        BindAddress=bots?"127.0.0.1":PrivateEndpoint.Resolve(RealmAddress);
+        BindAddress=client?OriginalClientPin.EndpointAddress:bots?"127.0.0.1":PrivateEndpoint.Resolve(RealmAddress);
         Realm=realm; ChallengeSize=challenge;
         Interlocked.Exchange(ref GameStopConfirmed,0); Interlocked.Exchange(ref WorldReady,0); GameFailure=null;
         VerifyFiles(); FreePorts();

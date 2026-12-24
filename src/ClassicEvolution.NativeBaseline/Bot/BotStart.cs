@@ -19,7 +19,7 @@ partial class Program
     const string BotRealm="Champions_EU"; // as ReadSettings
     const string BotMark=BotAccountRule.Mark;
     const int BotLimit=20*60*1000;
-    static bool BotTest; // Login and Game only on 127.0.0.1
+    static bool BotTest; // Login and Game only on BindAddress, and Login takes only the test players
 
     // The standard input and output of one ClassicEvolution.Bot.exe --play. Each answer ends with a line that holds one point.
     sealed class BotTalk : IDisposable
@@ -28,17 +28,38 @@ partial class Program
         readonly BlockingCollection<string> lines=new BlockingCollection<string>();
         readonly ConcurrentQueue<string> errors=new ConcurrentQueue<string>();
 
+        readonly int limit; // milliseconds for one answer
+
         internal BotTalk(int who,string password)
+            : this(Path.Combine(Runtime,"ClassicEvolution.Bot.exe"),BotTestPin.Bot,"--play "+BotAccounts[who]+" "+BotRealm+" "+BotNames[who]+" "+BotPlaces[who],120000)
         {
-            string exe=Path.Combine(Runtime,"ClassicEvolution.Bot.exe");
-            RequireHash(exe,BotTestPin.Bot);
-            process=new Process { StartInfo=new ProcessStartInfo(exe,"--play "+BotAccounts[who]+" "+BotRealm+" "+BotNames[who]+" "+BotPlaces[who])
-                { WorkingDirectory=Runtime,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true } };
+            Write(password);
+        }
+
+        // BOT8: the real game window of testbot1. The check of all game files before the start takes minutes.
+        internal BotTalk(string password,string updateKey,string pictures)
+            : this(BotWindowProgram,BotTestPin.Window,"--play "+BotAccounts[0]+" \""+pictures+"\"",8*60*1000)
+        {
+            Write(updateKey); Write(password);
+        }
+
+        BotTalk(string exe,string hash,string arguments,int limit)
+        {
+            this.limit=limit;
+            RequireHash(exe,hash);
+            process=new Process { StartInfo=new ProcessStartInfo(exe,arguments)
+                { WorkingDirectory=Path.GetDirectoryName(exe),UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true } };
             process.OutputDataReceived+=(sender,e)=>{ if(e.Data==null) lines.CompleteAdding(); else lines.Add(e.Data); };
             process.ErrorDataReceived+=(sender,e)=>{ if(e.Data!=null) errors.Enqueue(e.Data); };
             if(!process.Start()) throw new InvalidOperationException("The bot did not start.");
             process.BeginOutputReadLine(); process.BeginErrorReadLine();
-            Write(password);
+        }
+
+        // The end of the input: the window program closes its game before it ends. False: it had to be ended itself, the game may be open.
+        internal bool End()
+        {
+            try { process.StandardInput.Close(); } catch(IOException) { /* it has ended already */ }
+            return process.WaitForExit(limit);
         }
 
         void Write(string line)
@@ -56,7 +77,7 @@ partial class Program
             var wait=Stopwatch.StartNew();
             while(true)
             {
-                long left=Math.Min(120000-wait.ElapsedMilliseconds,BotLimit-clock.ElapsedMilliseconds);
+                long left=Math.Min(limit-wait.ElapsedMilliseconds,BotLimit-clock.ElapsedMilliseconds);
                 string line;
                 if(left<=0) throw new TimeoutException();
                 if(lines.TryTake(out line,(int)left,stop))
@@ -84,7 +105,7 @@ partial class Program
 
     static void RequireNothingOpen()
     {
-        foreach(string name in new[]{"Conquer","ClassicEvolution.Launcher","Albetros.Game","Albetros.Login","ClassicEvolution.Bot"})
+        foreach(string name in new[]{"Conquer","ClassicEvolution.Launcher","Albetros.Game","Albetros.Login","ClassicEvolution.Bot","ClassicEvolution.BotWindow"})
         {
             var open=Process.GetProcessesByName(name);
             foreach(var one in open) one.Dispose();
@@ -207,7 +228,7 @@ partial class Program
         string worn=look(0);
         note(mine!=null && BotAnswer.Thing(worn,blade,4)==mine,"the blade is in the right hand",worn);
         // The first row of stakes: 472,522 and every four steps to the north east (NewTwinCity.PlaceStake).
-        act(0,"Training Ground","^state .* map=1039 ",new[]{"/map 473 522 1039","/map 472 523 1039","/map 477 518 1039","/map 476 519 1039","/map 481 514 1039"});
+        act(0,"Training Ground","^state .* map=1039 ",BotTraining);
         string there=look(0),stake=BotAnswer.Near(there,"stake",1);
         note(stake!=null,"a stake beside testbot1",stake==null?there:"stake "+stake);
         if(stake!=null)
@@ -226,22 +247,87 @@ partial class Program
         act(0,"back in the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
     }
 
-    // --bot-test: without a window and without a question.
-    internal static int BotTestAlone()
+    static readonly string[] BotTraining={"/map 473 522 1039","/map 472 523 1039","/map 477 518 1039","/map 476 519 1039","/map 481 514 1039"};
+    static string BotWindowProgram { get { return Path.GetFullPath(Path.Combine(Runtime,@"..\ClassicEvolution.BotWindow\ClassicEvolution.BotWindow.exe")); } }
+    static BotTalk BotGame; // the real game window of this run
+
+    // A new folder for the pictures of this run; the last three runs stay.
+    static string BotPictures(string folder)
+    {
+        string all=Path.Combine(folder,"bot-pictures");
+        Directory.CreateDirectory(all);
+        foreach(string old in BotPictureRule.Old(Directory.GetDirectories(all).Select(Path.GetFileName)))
+        {
+            foreach(string picture in Directory.GetFiles(Path.Combine(all,old),"*.png")) File.Delete(picture);
+            Directory.Delete(Path.Combine(all,old),false); // something else in it stays, and the test says so
+        }
+        return Directory.CreateDirectory(Path.Combine(all,DateTime.Now.ToString(BotPictureRule.Name))).FullName;
+    }
+
+    // BOT8: testbot1 stands on the Training Ground. In the real client it logs in, types the way to Twin City and clicks on the
+    // ground there. The place in the database afterwards proves that the client took the name, the password, the words and the clicks,
+    // not only that messages were sent. The first thing that is refused, a picture too, ends it: nothing more is typed or clicked.
+    static void BotWindowTest(string databasePassword,string password,string folder,Stopwatch clock,CancellationToken stop,Func<bool,string,string,bool> note)
+    {
+        string place=BotSaved(databasePassword,0);
+        if(!note(place!=null && BotPlaceRule.Steps(place,1002,300,278)<0,"testbot1 waits at another place","saved "+place)) return;
+        string pictures=BotPictures(folder),key;
+        byte[] own=UpdateKey.Open(UpdateServer.Folder);
+        try { key=UpdateKey.Public(own); } finally { Array.Clear(own,0,own.Length); }
+        StartServerPair(databasePassword,BotRealm,"520",true,true);
+        Log("BOT_TEST_ON "+BindAddress);
+        BotGame=new BotTalk(password,key,pictures);
+        Func<string,string,string,bool> ask=(line,step,expected)=>
+        {
+            string answer=line==null?BotGame.Answer(clock,stop):BotGame.Ask(line,clock,stop);
+            return note(!Regex.IsMatch(answer,"^(FAILED|UNKNOWN)",RegexOptions.Multiline) && Regex.IsMatch(answer,expected,RegexOptions.Multiline),step,answer);
+        };
+        if(!ask(null,"the game opens its window","^STARTED")) return;
+        bool pictured=true;
+        Func<string,string,bool> picture=(name,step)=>pictured=ask("picture "+name,step,"^PICTURE ");
+        bool done=ask("windows","the windows of the game","^window ")
+            && ask("name","the login page takes the name","^TYPED ")
+            && picture("login","picture of the login page") // before the password is typed
+            && ask("password","the login page takes the password","^The login page is left")
+            && ask("wait 20000","the game goes on","^WAITED")
+            && ask("windows","the windows after the login","^window ")
+            && picture("entered","picture after the login")
+            && ask("say /map 300 278 1002","words typed in the game","^TYPED ")
+            && ask("wait 8000","the game still runs","^WAITED")
+            && picture("twin-city","picture of Twin City")
+            // Right of the player and then below: two ways that do not lead back to the same place, if something stands in one of them.
+            && ask("click 60% 50%","click on the ground to the right","^CLICKED ")
+            && ask("wait 4000","the game runs after the click","^WAITED")
+            && ask("click 50% 65%","click on the ground below","^CLICKED ")
+            && ask("wait 4000","the game runs after the second click","^WAITED")
+            && picture("clicked","picture after the clicks");
+        if(!done && pictured) picture("failed","picture of what the game shows instead"); // not when a picture was what failed
+        ask("close","the game closes","^CLOSED");
+        Thread.Sleep(5000); // the server first saves the player who left
+        if(!note(StopServerPair(),"Game confirmed that testbot1 is saved",StopFailure) || !done) return;
+        place=BotSaved(databasePassword,0);
+        int steps=BotPlaceRule.Steps(place,1002,300,278);
+        note(steps>=0,"the typed command brought testbot1 to Twin City","saved "+place);
+        note(steps>0,"the clicks made testbot1 walk","saved "+place);
+    }
+
+    // --bot-test and --bot-window: without a window and without a question.
+    internal static int BotTestAlone(bool window=false)
     {
         string password=null; bool refused;
         try { password=ReadCp03Credential(); }
         catch(Exception error) { Log("BOT_TEST_FAIL "+StopDiagnostic(error)); return 1; }
-        return RunBots(password,CancellationToken.None,null,out refused)?0:1;
+        return RunBots(password,CancellationToken.None,null,out refused,window)?0:1;
     }
 
-    // The whole test. The result is in .worker-state\bot-result.txt. Whatever happens: no GM, new passwords, everything stopped that it started.
-    internal static bool RunBots(string databasePassword,CancellationToken stop,IProgress<string> show,out bool passwordRefused)
+    // The whole test. The result is in .worker-state\bot-result.txt, with the real game window in bot-window-result.txt.
+    // Whatever happens: no GM, new passwords, everything stopped that it started.
+    internal static bool RunBots(string databasePassword,CancellationToken stop,IProgress<string> show,out bool passwordRefused,bool window=false)
     {
         passwordRefused=false;
         string folder=Path.GetFullPath(Path.Combine(Runtime,@"..\..\.worker-state"));
         if(!Directory.Exists(folder)) folder=Runtime;
-        string result=Path.Combine(folder,"bot-result.txt");
+        string result=Path.Combine(folder,window?"bot-window-result.txt":"bot-result.txt");
         int passed=0,failed=0;
         var clock=Stopwatch.StartNew();
         // A result file that is open elsewhere must not keep the end of the test from locking the accounts.
@@ -268,6 +354,13 @@ partial class Program
         try
         {
             RequireNothingOpen();
+            if(window)
+            {
+                // Before anything starts. This test never asks for administrator rights.
+                if(!PrivateEndpoint.IsAddressOfThisPc(OriginalClientPin.EndpointAddress))
+                    throw new InvalidOperationException("The address for the game is not set on this PC. Press Start Server and Stop Server once, then start the test again.");
+                RequireHash(BotWindowProgram,BotTestPin.Window);
+            }
             mine=true; BotTest=true;
             VerifyFiles(); VerifyDatabase(databasePassword);
             var passwords=BotPasswords();
@@ -313,7 +406,16 @@ partial class Program
                 players[who].Dispose(); players[who]=null;
                 return note(answer=="LOGOUT",step,answer);
             };
-            if(enter(0,"login testbot1"))
+            if(window)
+            {
+                // First without the game, on 127.0.0.1: the character exists then and stands at another place.
+                if(!enter(0,"login testbot1") || !act(0,"Training Ground","^state .* map=1039 ",BotTraining) || !leave(0,"logout testbot1")) return false;
+                Thread.Sleep(5000); // the server first saves the player who left
+                if(!note(StopServerPair(),"Game confirmed that testbot1 is saved",StopFailure)) return false;
+                last[0]=null; things[0]=null; // from here on the game moves it
+                BotWindowTest(databasePassword,passwords[0],folder,clock,stop,note);
+            }
+            else if(enter(0,"login testbot1"))
             {
                 // The example of /map in Commands.cs is the square of Twin City.
                 act(0,"command /map","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
@@ -348,6 +450,12 @@ partial class Program
         catch(Exception error) { note(false,"the test broke off",FailureReason(error,databasePassword,out passwordRefused)); }
         finally
         {
+            if(BotGame!=null) // the game first, so that its player is saved
+            {
+                try { if(!BotGame.End()) note(false,"the game may still be open, close it by hand",null); }
+                catch(Exception error) { note(false,"end of the game",StopDiagnostic(error)); }
+                BotGame.Dispose(); BotGame=null;
+            }
             foreach(var player in players) if(player!=null) player.Dispose();
             bool started=mine && HasIntegratedChildren,saved=false;
             try { if(started) saved=StopServerPair(); }

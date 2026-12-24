@@ -128,7 +128,7 @@ partial class Program {
   info.EnvironmentVariables.Remove("ALBETROS_GAME_NATIVE5987");
   info.EnvironmentVariables.Remove("ALBETROS_CLIENT_LOGIN_IP");
   info.EnvironmentVariables.Remove("ALBETROS_BOT_TEST");
-  if(BotTest)info.EnvironmentVariables["ALBETROS_BOT_TEST"]="1";
+  if(BotTest)info.EnvironmentVariables["ALBETROS_BOT_TEST"]=BindAddress; // the only address of both servers
   if(role=="Login"&&Realm!=null&&!BotTest&&PrivateEndpoint.IsAddressOfThisPc(OriginalClientPin.EndpointAddress))info.EnvironmentVariables["ALBETROS_CLIENT_LOGIN_IP"]=OriginalClientPin.EndpointAddress;
   if(role=="Game"&&Realm!=null)info.EnvironmentVariables["ALBETROS_GAME_NATIVE5987"]="1";
   if(role=="Login"&&Realm!=null){info.EnvironmentVariables["ALBETROS_NATIVE5987_ENABLED"]="1";info.EnvironmentVariables["ALBETROS_NATIVE5987_REALM"]=Realm;info.EnvironmentVariables["ALBETROS_NATIVE5987_CHALLENGE_SIZE"]=ChallengeSize;}

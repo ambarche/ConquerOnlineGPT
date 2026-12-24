@@ -19,6 +19,29 @@ internal static class BotAccountRule
     }
 }
 
+// BOT8: the pictures of one run lie in one folder with the time as its name.
+internal static class BotPictureRule
+{
+    internal const string Name="yyyyMMdd-HHmmss";
+
+    // The folders to remove before a new run, so that the last three runs stay. Anything with another name is left alone.
+    internal static string[] Old(IEnumerable<string> folders)
+    {
+        return folders.Where(x=>Regex.IsMatch(x,@"\A[0-9]{8}-[0-9]{6}\z")).OrderByDescending(x=>x,StringComparer.Ordinal).Skip(2).ToArray();
+    }
+}
+
+// BOT8: how far a saved place ("map x y money cp") is from a point. -1: another map or nothing saved.
+internal static class BotPlaceRule
+{
+    internal static int Steps(string saved,int map,int x,int y)
+    {
+        var m=Regex.Match(saved??"",@"\A(\d+) (\d+) (\d+) ");
+        if(!m.Success || Int32.Parse(m.Groups[1].Value)!=map) return -1;
+        return Math.Max(Math.Abs(Int32.Parse(m.Groups[2].Value)-x),Math.Abs(Int32.Parse(m.Groups[3].Value)-y));
+    }
+}
+
 // Reads the answer to "state" of the test player (BotPlayer.Do, BotWorld.Describe). The check of the bot program proves that both fit together.
 internal static class BotAnswer
 {

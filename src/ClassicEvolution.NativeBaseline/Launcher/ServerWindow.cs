@@ -15,6 +15,8 @@ internal static class ServerWindow
         if(args.Length==1 && args[0]=="--update-key") return UpdateKey.WriteForBuild(); // asked by the build, without a window
         bool smoke=args.Length==1 && args[0]=="--cp03-start-stop"; // the start and stop test without a window
         bool bots=args.Length==1 && args[0]=="--bot-test"; // the test players without a window, result in .worker-state\bot-result.txt
+        bool botWindow=args.Length==1 && args[0]=="--bot-window"; // the same with the real game, result in .worker-state\bot-window-result.txt
+        bots|=botWindow;
         if(args.Length!=0 && !smoke && !bots) return 1;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -28,7 +30,7 @@ internal static class ServerWindow
         using(guard)
         {
             if(smoke) return Program.Cp03Smoke();
-            if(bots) return Program.BotTestAlone();
+            if(bots) return Program.BotTestAlone(botWindow);
             using(var form=Create()) Application.Run(form);
         }
         return 0;
@@ -39,7 +41,7 @@ internal static class ServerWindow
 
     internal static Form Create()
     {
-        var form=new Form { Text="Classic Evolution Server",ClientSize=new Size(640,746),FormBorderStyle=FormBorderStyle.FixedDialog,
+        var form=new Form { Text="Classic Evolution Server",ClientSize=new Size(640,790),FormBorderStyle=FormBorderStyle.FixedDialog,
             MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen };
         var heading=new Label { Text="CLASSIC EVOLUTION SERVER",Font=new Font("Segoe UI",15,FontStyle.Bold),AutoSize=true,Location=new Point(22,18) };
         var status=new Label { Text="Press Start Server.",Location=new Point(24,56),Size=new Size(592,40) };
@@ -58,7 +60,10 @@ internal static class ServerWindow
         var bots=new Button { Text="Test with bots",Location=new Point(24,696),Size=new Size(140,34) };
         var botsText=new Label { Location=new Point(174,696),Size=new Size(442,40),
             Text="Two test players try the server on this PC alone, at most 20 minutes. Close the game, the launcher, the updates and the door first." };
-        form.Controls.AddRange(new Control[]{bots,botsText});
+        var botGame=new Button { Text="Test with the game",Location=new Point(24,740),Size=new Size(140,34) };
+        var botGameText=new Label { Location=new Point(174,740),Size=new Size(442,40),
+            Text="One test player logs in through the real game window, which opens and closes by itself. The game must be set to a window, not full screen." };
+        form.Controls.AddRange(new Control[]{bots,botsText,botGame,botGameText});
         System.Threading.CancellationTokenSource botsStop=null;
 
         bool busy=false,passwordRefused=false;
@@ -78,6 +83,7 @@ internal static class ServerWindow
             restart.Enabled=stop.Enabled && !renewed();
             bots.Text=botsRun?"Stop the test":"Test with bots";
             bots.Enabled=botsRun?!botsStop.IsCancellationRequested:start.Enabled && !updatesOn && !doorOn;
+            botGame.Enabled=!botsRun && bots.Enabled;
             if(busy) return;
             game.Text="Game server: "+Program.ServerState("Game");
             login.Text="Login server: "+Program.ServerState("Login");
@@ -133,9 +139,8 @@ internal static class ServerWindow
             }
             finally { password=null; busy=false; refresh(); }
         };
-        bots.Click+=async delegate
+        Func<bool,Task> test=async withGame=>
         {
-            if(botsRun) { botsStop.Cancel(); status.Text="Stopping the test with bots..."; refresh(); return; }
             if(busy || renewed() || Program.HasIntegratedChildren || updatesOn || doorOn) return;
             string password,realm,challenge;
             if(!Program.ReadSettings(form,passwordRefused,out password,out realm,out challenge)) return;
@@ -148,15 +153,21 @@ internal static class ServerWindow
                 try
                 {
                     bool refused=false;
-                    bool good=await Task.Run(()=>Program.RunBots(password,botsStop.Token,show,out refused));
+                    bool good=await Task.Run(()=>Program.RunBots(password,botsStop.Token,show,out refused,withGame));
                     passwordRefused=refused;
-                    end=(good?"The test with bots passed.":"The test with bots found something.")+@" See .worker-state\bot-result.txt.";
+                    end=(good?"The test with bots passed.":"The test with bots found something.")+@" See .worker-state\"+(withGame?"bot-window-result.txt and bot-pictures.":"bot-result.txt.");
                 }
                 catch(Exception error) { end="The test with bots failed: "+Program.StopDiagnostic(error); }
                 finally { password=null; botsRun=false; busy=false; }
                 status.Text=end; refresh();
             }
         };
+        bots.Click+=async delegate
+        {
+            if(botsRun) { botsStop.Cancel(); status.Text="Stopping the test with bots..."; refresh(); return; }
+            await test(false);
+        };
+        botGame.Click+=async delegate { await test(true); };
         start.Click+=async delegate { await run(false); };
         restart.Click+=async delegate { await run(true); };
         stop.Click+=async delegate

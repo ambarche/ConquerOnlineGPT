@@ -1179,7 +1179,7 @@ Add-Type -AssemblyName System.Windows.Forms
 $server1 = [Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot '..\build\ClassicEvolution.Native\ClassicEvolution.Server.exe' | Resolve-Path).Path)
 $program1 = $server1.GetType('Program', $true); $window1 = $server1.GetType('ServerWindow', $true).GetMethod('Create', $all).Invoke($null, @())
 try { $buttons1 = @($window1.Controls | Where-Object { $_ -is [Windows.Forms.Button] } | ForEach-Object { $_.Text }); $on1 = @($window1.Controls | Where-Object { $_ -is [Windows.Forms.Button] -and $_.Enabled } | ForEach-Object { $_.Text }) } finally { $window1.Dispose() }
-Check 'S1 the server window has Start, Stop, Restart and the log, and no Play' (($buttons1 -join ',') -eq 'Start Server,Stop Server,Restart Server,Open log,Open update folder,Make update,Give out updates,Let players in,Test with bots' -and -not $server1.GetType('Launcher'))
+Check 'S1 the server window has Start, Stop, Restart and the log, and no Play' (($buttons1 -join ',') -eq 'Start Server,Stop Server,Restart Server,Open log,Open update folder,Make update,Give out updates,Let players in,Test with bots,Test with the game' -and -not $server1.GetType('Launcher'))
 Check 'S1 without a running server only Start can be pressed' ($on1 -contains 'Start Server' -and $on1 -notcontains 'Stop Server' -and $on1 -notcontains 'Restart Server')
 $state1 = $program1.GetMethod('ServerState', $all); $reason1 = $program1.GetMethod('FailureReason', $all)
 Check 'S1 Login and Game are shown as stopped' ($state1.Invoke($null, [object[]]@('Game')) -eq 'stopped' -and $state1.Invoke($null, [object[]]@('Login')) -eq 'stopped')

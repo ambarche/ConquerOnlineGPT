@@ -144,6 +144,9 @@ old_test_launcher_exe=launcher_out/'ClassicEvolution.Launcher.Test.exe' # the te
 old_launcher_exe=out/'ClassicEvolution.IntegratedLauncher.exe' # the combined program before part S2
 server_exe=out/'ClassicEvolution.Server.exe'
 bot_exe=out/'ClassicEvolution.Bot.exe'
+# The test player with the real game window (BOT8): the launcher's sources with another start, in a folder of its own, never in the player package.
+bot_window_out=repo/'build'/'ClassicEvolution.BotWindow';bot_window_out.mkdir(parents=True,exist_ok=True)
+bot_window_exe=bot_window_out/'ClassicEvolution.BotWindow.exe'
 # Windows lets a running program be renamed. So a build works while the owner's launcher or servers are open, and
 # nobody can start an old launcher beside new server files. If the build fails, the old set comes back.
 replaced=repo/'build'/'replaced';replaced.mkdir(parents=True,exist_ok=True)
@@ -156,7 +159,7 @@ def put_back(kind,error,trace):
         program.unlink(missing_ok=True);kept.rename(program)
     sys.__excepthook__(kind,error,trace)
 sys.excepthook=put_back
-for program in (launcher_exe,old_test_launcher_exe,old_launcher_exe,server_exe,bot_exe,game_exe,login_exe,out/'Client-Address.ps1'): # all that changes and is checked by a program
+for program in (launcher_exe,old_test_launcher_exe,old_launcher_exe,server_exe,bot_exe,bot_window_exe,game_exe,login_exe,out/'Client-Address.ps1'): # all that changes and is checked by a program
     if program.exists():
         kept=replaced/(datetime.datetime.now().strftime('%H%M%S%f-')+program.name)
         program.rename(kept);moved[program]=kept
@@ -481,10 +484,18 @@ bot_rsp.write_text('\n'.join(bot_options)+'\n',encoding='utf-8')
 warn_bot=compile_unit('Bot',bot_rsp)
 shutil.copyfile(repo/'tests'/'bot'/'basic.txt',out/'basic.txt')
 subprocess.run([str(bot_exe),'--check'],cwd=out,timeout=60,check=True)
-# The server program starts exactly this test player and no other file (Bot/BotStart.cs).
-bot_start=tree/'Bot'/'BotStart.cs';bot_pin=out/'BotTestPin.Generated.cs'
-bot_pin.write_text('internal static class BotTestPin { internal const string Bot="'+sha(bot_exe)+'"; }\n',encoding='ascii')
 no_database=[(r'^/reference:"[^"\n]+\\MySql\.Data\.dll"\n',''),(r'^/reference:"[^"\n]+\\System\.Data\.dll"\n','')]
+# BOT8. The public key of the updates comes from the server program at each start, because the server program holds the hash of this one.
+for source in (manifest_out,locator_out):shutil.copyfile(source,bot_window_out/source.name)
+shutil.copyfile(launcher_out/(launcher_exe.name+'.config'),bot_window_out/(bot_window_exe.name+'.config'))
+bot_window_pins=out/'BotWindowPins.Generated.cs'
+bot_window_pins.write_text('internal static class RuntimePins {\n internal const string ApprovedClientManifest="'+file_hashes['ApprovedClientManifest']+'";\n}\n',encoding='ascii')
+warn_bot_window=compile_program('BotWindow',bot_window_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$',''),(r'^/main:Launcher$','/main:BotWindow')],
+    ['"'+str(x)+'"' for x in (bot_window_pins,update_list,update_client,passage,launcher_road,tree/'Bot'/'BotWindow.cs')])
+subprocess.run([str(bot_window_exe),'--check'],cwd=bot_window_out,timeout=60,check=True) # starts no game
+# The server program starts exactly these test players and no other file (Bot/BotStart.cs).
+bot_start=tree/'Bot'/'BotStart.cs';bot_pin=out/'BotTestPin.Generated.cs'
+bot_pin.write_text('internal static class BotTestPin { internal const string Bot="'+sha(bot_exe)+'",Window="'+sha(bot_window_exe)+'"; }\n',encoding='ascii')
 warn_server=compile_program('Server',server_exe,server_shared,[(r'^/main:Launcher$','/main:ServerWindow')],['"'+str(pins)+'"','"'+str(server_window)+'"',
     '"'+str(update_list)+'"','"'+str(update_server)+'"','"'+str(passage)+'"','"'+str(server_door)+'"','"'+str(bot_start)+'"','"'+str(tree/'Bot'/'BotAccountRule.cs')+'"','"'+str(bot_pin)+'"',
     '/reference:"C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Security.dll"'])
@@ -526,7 +537,8 @@ result={
     'gameSources':len(game_sources),'loginSources':len(login_sources),
     'launcherSources':len(player_sources)+4,'Game':'PASS','Login':'PASS','Launcher':'PASS','Server':'PASS',
     'Bot':'PASS','botSha256':sha(bot_exe),'botSources':len(bot_sources),
-    'warnings':{'Game':warn_game,'Login':warn_login,'Launcher':warn_launcher,'Server':warn_server,'Bot':warn_bot},
+    'warnings':{'Game':warn_game,'Login':warn_login,'Launcher':warn_launcher,'Server':warn_server,'Bot':warn_bot,'BotWindow':warn_bot_window},
+    'botWindowSha256':sha(bot_window_exe),
     'serverSources':len(server_shared)+7,'serverSha256':sha(server_exe),
     'gameSha256':sha(game_exe),'loginSha256':sha(login_exe),
     'launcherSha256':sha(launcher_exe),'pinMatch':True,

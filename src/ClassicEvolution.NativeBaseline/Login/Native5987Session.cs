@@ -5,6 +5,18 @@ using Fetih.Network.Security;
 
 namespace Albetros.Login
 {
+    // While a test with bots runs (Bot\BotStart.cs), nobody else can log in, on whatever address the test listens.
+    internal static class BotTestLogin
+    {
+        // testAddress: ALBETROS_BOT_TEST, empty without a test.
+        internal static bool Allows(string testAddress, string account)
+        {
+            return String.IsNullOrEmpty(testAddress) || String.Equals(account, "testbot1", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(account, "testbot2", StringComparison.OrdinalIgnoreCase);
+        }
+        internal static bool Allows(string account) { return Allows(Environment.GetEnvironmentVariable("ALBETROS_BOT_TEST"), account); }
+    }
+
     // Private evaluation: 5619 candidate parameters, 5987 request/proof envelope.
     // The 520-byte challenge and proof algorithm are NOT yet qualified on native 5987.
     internal sealed class Native5987Session
