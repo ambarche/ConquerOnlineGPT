@@ -1,6 +1,6 @@
 # Classic Evolution integration backlog (Albetros / Native5987)
 - RUN2 UNVERIFIED. Both windows show pending updates. Relay promotes tested programs and INIs together and requeues stalled reviews.
-- BOT10 OPEN. Shared basic.txt movement and persistence retry after visitor disconnect. Finish chat, shop, storage, ground and map checks, verify with owner.
+- BOT10 OPEN. Market checks fresh teleport and map replies on repeat visits. Finish chat, shop, storage and ground checks, verify with owner.
 - T1 UNVERIFIED. GM /tdm /freeze /infect /ctf /goto /call /broadcast /item /addtitle and /help examples. Verify with tests/bot.
 - BOT7 UNVERIFIED. Relay starts --bot-test after every fifth saved unit and at the end of units.txt; new failures go to its top once, bot mistakes first. Bot.ps1 -SelfTest is written but was not run yet (Relay runs it with the tests of each unit); first live run started by Relay pending.
 - BOT8 UNVERIFIED. BotWindow starts the real client like the launcher, logs in, types and clicks by messages, takes pictures, stops at the first refusal, closes only the game of its own run; both servers listen only on the Server.dat address and Login takes only testbot1/2; the saved place proves words and clicks. First live run pending.

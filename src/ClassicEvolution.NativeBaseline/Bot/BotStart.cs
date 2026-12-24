@@ -350,6 +350,12 @@ partial class Program
                     answer=bot.Ask(step.Action,clock,stop);
                     if(BotGood(answer)) observed=step.Action+"-position-confirmed";
                 }
+                else if(bot!=null && step.Action=="/map 1036")
+                {
+                    answer=bot.Ask("/map 1036",clock,stop);
+                    if(BotGood(answer) && answer.StartsWith("state "+BotNames[who]+" map=1036 x=211 y=196 ",StringComparison.Ordinal))
+                        observed="map 1036";
+                }
                 else if(bot!=null && (step.Action=="snapshot and logout" || step.Action=="logout"))
                 {
                     string state=bot.Ask("state",clock,stop);

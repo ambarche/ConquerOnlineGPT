@@ -298,7 +298,18 @@ internal static class BotCheck
                 case 1004:
                     v = new object[] { p, null };
                     Must((bool)Call("Packet.TalkPacket", "TryDecodeNativeGameplayChat", v), "1004");
-                    Done.Add(((TalkPacket)v[1]).Words);
+                    string message = ((TalkPacket)v[1]).Words;
+                    if (message == "/map 211 196 1036")
+                    {
+                        if (Done.Contains(message))
+                            Send(Text(2005, "Teleport rejected: invalid destination or character state."));
+                        else
+                        {
+                            Send(General(Uid, 1036, 86, 211, 196, 0));
+                            Send(General(Uid, 1036, 85, 211, 196, 0));
+                        }
+                    }
+                    Done.Add(message);
                     return;
                 case 2031:
                     v = new object[] { p, null };
@@ -466,6 +477,10 @@ internal static class BotCheck
                 Must(w.Wait(() => w.Roles[Monster].Dead, 5000), "attack");
                 Must(BotAnswer.Near(player.Do("state"), "monster", 1) == null, "a dead target in the state");
                 Must(player.Do("state").Contains("BotHero map=1002 x=304 y=281") && player.BadFooters == 0 && game.Done.Contains("world"), "state");
+                Must(SharedStep(player, "/map 211 196 1036", ref homeX, ref homeY) == "REFUSED shared test", "no raw map command");
+                Must(SharedStep(player, "/map 1036", ref homeX, ref homeY).StartsWith("state BotHero map=1036 x=211 y=196 "), "market arrival");
+                Must(SharedStep(player, "/map 1036", ref homeX, ref homeY) == "REFUSED market", "stale market position");
+                Console.WriteLine("BOT10_MARKET_PASS");
             }
         }
         catch (Exception) { if (fault != null) throw fault; throw; }
@@ -529,6 +544,27 @@ internal static class BotCheck
             lock (w.Sync) if (x < 0 || (w.X == x && w.Y == y)) return "REFUSED jump";
             if (!player.Jump(x, y)) return "REFUSED jump";
             x = -1;
+        }
+        else if (line == "/map 1036")
+        {
+            // Albetros Command_ChangeMap takes X Y MapID. NPC 6298 option 1 returns here.
+            lock (w.Sync)
+            {
+                w.Answered.Remove(86);
+                w.Answered.Remove(85);
+            }
+            if (w.Retreat) return "RETREAT";
+            player.Talk("/map 211 196 1036");
+            // Player.SendMessage rate-limits the success text. Check ChangeMapCore's own
+            // Teleport and ChangeMap replies after the ping, even on a repeat visit.
+            bool settled = player.Settle();
+            lock (w.Sync)
+            {
+                if (w.Retreat) return "RETREAT";
+                if (!settled || !w.Answered.Contains(86) || !w.Answered.Contains(85) ||
+                    w.Map != 1036 || w.X != 211 || w.Y != 196) return "REFUSED market";
+                x = -1;
+            }
         }
         else if (!ObservationOnly(line)) return "REFUSED shared test";
         lock (w.Sync)
