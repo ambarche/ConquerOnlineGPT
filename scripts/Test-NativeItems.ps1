@@ -761,9 +761,9 @@ function Read-Guild([byte[]]$f) { $a = [object[]]@($f, $null); if (-not $guildTy
 $long = Guild-Frame 28 990 @('Tester'); $long[25] = 200; $dirty = Guild-Frame 28 990 @('Tester'); $dirty[$dirty.Length - 9] = 1
 Check 'a guild request is read, a string that is too long is not' ((Read-Guild (Guild-Frame 11 50000 @())) -eq '11/50000/70/' -and (Read-Guild (Guild-Frame 28 990 @('Tester'))) -eq '28/990/70/Tester' -and (Read-Guild $long) -eq 'no' -and (Read-Guild $dirty) -eq 'no' -and (Read-Guild (Guild-Frame 11 1 @() 4)) -eq 'no')
 $row = $game.GetType('Albetros.Game.Packet.GuildMemberInfo', $true); $people = [Array]::CreateInstance($row, 14)
-foreach ($i in 0..13) { $m = [Activator]::CreateInstance($row); $rank = if ($i -eq 5) { 1000 } else { 200 }
+foreach ($i in 0..13) { $m = [Activator]::CreateInstance($row); $guildRankCode = if ($i -eq 5) { 1000 } else { 200 }
     foreach ($v in @('Name', "Member$i"), @('Level', [uint32](100 + $i)), @('IsOnline', ($i -eq 3)), @('Donation', $i), @('Unknown44', [uint32]15)) { $row.GetField($v[0]).SetValue($m, $v[1]) }
-    $row.GetField('Rank').SetValue($m, [Enum]::ToObject($row.GetField('Rank').FieldType, $rank)); $people.SetValue($m.PSObject.BaseObject, $i) }
+    $row.GetField('Rank').SetValue($m, [Enum]::ToObject($row.GetField('Rank').FieldType, $guildRankCode)); $people.SetValue($m.PSObject.BaseObject, $i) }
 $pages = $game.GetType('Albetros.Game.Packet.GuildMemberPacket', $true).GetMethod('EncodeNative', $all)
 $first = $pages.Invoke($null, [object[]]@(0, $people)); $second = $pages.Invoke($null, [object[]]@(12, $people))
 Check 'the member list has 60 bytes for each, those who are here and the leader first' ($first.Length -eq 744 -and [BitConverter]::ToInt32($first, 12) -eq 12 -and [Text.Encoding]::ASCII.GetString($first, 16, 7) -eq 'Member3' -and $first[56] -eq 1 -and $first[64] -eq 15 -and
@@ -1734,5 +1734,20 @@ foreach ($fileP12 in 'Shop.dat','emoneyshopv2.ini') {
     $badP12 = @($idsP12 | Where-Object { Closed 'Item' ([uint32]$_.Groups[1].Value) })
     Check "P12 $fileP12 retains stock and hides closed items" ($idsP12.Count -gt 0 -and $badP12.Count -eq 0)
 }
+Check 'P15 GM only and range' ((Ask-Gm '/monsters') -eq 'Allowed' -and (Ask-Gm '/monsters 10') -eq 'Allowed' -and (Ask-Gm '/monsters 200') -eq 'Allowed' -and (Ask-Gm '/monsters 9') -eq 'Usage' -and (Ask-Gm '/monsters 201') -eq 'Usage' -and (Ask-Gm '/monsters 75' 'Player') -eq 'Denied')
+$start15 = $monster11.GetMethod('StartLife', $all)
+$mob15 = New-Raw $monster11
+Set-Field $mob15 'BaseMonster' ([Activator]::CreateInstance((Find-Field $monster11 'BaseMonster').FieldType, [object[]]@([uint32]1, [uint32]200000, [byte]100, 'Beast')))
+$start15.Invoke($mob15.PSObject.BaseObject, [object[]]@(75))
+Check 'P15 ordinary life attack and full XP' ($mob15.Health -eq 150000 -and $mob15.BaseMonster.MaxAtk -eq 75 -and $experience11.Invoke($null, [object[]]@($mob15.PSObject.BaseObject, $hunter11.PSObject.BaseObject, [uint32]150000)) -eq 200000)
+$start15.Invoke($mob15.PSObject.BaseObject, [object[]]@(200))
+Check 'P15 respawn uses original stats' ($mob15.Health -eq 400000 -and $mob15.BaseMonster.MaxAtk -eq 200)
+Set-Field $mob15 'Boss' $true
+$start15.Invoke($mob15.PSObject.BaseObject, [object[]]@(75))
+Check 'P15 boss unchanged' ($mob15.Health -eq 200000 -and $mob15.BaseMonster.MaxAtk -eq 100)
+Set-Field $mob15 'Boss' $false
+Set-Field $mob15 'BaseMonster' ([Activator]::CreateInstance((Find-Field $monster11 'BaseMonster').FieldType, [object[]]@([uint32]900, [uint32]200000, [byte]100, 'Guard')))
+$start15.Invoke($mob15.PSObject.BaseObject, [object[]]@(75))
+Check 'P15 guard unchanged' ($mob15.Health -eq 200000 -and $mob15.BaseMonster.MaxAtk -eq 100)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

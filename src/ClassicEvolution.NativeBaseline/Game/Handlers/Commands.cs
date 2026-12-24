@@ -118,7 +118,7 @@ namespace Albetros.Game
         // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
         internal static readonly string[][] NativeGmCommands = {
             new[]{"/vip", "0-6"},
-            new[]{"/duel", ""}, new[]{"/help", "[command]"}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
+            new[]{"/monsters", "[10-200]"}, new[]{"/duel", ""}, new[]{"/help", "[command]"}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
             new[]{"/set", "Money 0-999999999 or /set CP 0-2147483647 or /set Virtue 0-999999"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 135, 145"},
             new[]{"/str", "0-275"}, new[]{"/agi", "0-275"}, new[]{"/vit", "0-275"}, new[]{"/spi", "0-275"}, new[]{"/stat", "0-275"},
             new[]{"/skill", "SkillID level"}, new[]{"/prof", "WeaponType 0-20 or /prof all 20"}, new[]{"/heal", ""}, new[]{"/revive", ""}, new[]{"/xp", ""},
@@ -128,12 +128,13 @@ namespace Albetros.Game
             "Balance: /duel.   Places:  /map X Y MapID  and  /locate.   Life:  /heal  and  /revive.   ",
             "Character:  /vip 0-6,  /level 1-140,  /job number,  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
             "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /items ItemID count,  /set Money amount,  /set CP amount,  ",
-            "/set Virtue points,  /clearinventory (deletes everything in the bag).   /permission shows your rank.   ",
+            "/monsters [10-200], /set Virtue points,  /clearinventory (deletes everything in the bag).   /permission shows your rank.   ",
             "More about one of them, with an example:  /help map,  /help itemid,  /help job,  /help skill." };
 
         // What /help <command> shows: what it does and one that can be typed as it stands.
         internal static readonly Dictionary<string, string> NativeHelpFor = new Dictionary<string, string> {
             {"duel", "/duel starts measuring your fight with the first player you hit or who hits you. Use /duel again for both scores."},
+            {"monsters", "/monsters shows life and attack. /monsters 75 sets both to 75% for new ordinary monsters. Bosses, guards and XP stay unchanged."},
             {"help", "/help shows all commands.  /help and a command shows more about it, with an example."},
             {"map", "/map X Y MapID takes you to a place.  Example: /map 300 278 1002 is Twin City.  /locate shows where you are now."},
             {"locate", "/locate shows the place where you stand, written as /map would need it."},
@@ -184,6 +185,7 @@ namespace Albetros.Game
             uint value, second; ushort x, y; bool good;
             switch (command)
             {
+                case "/monsters": good = data.Length == 1 || (data.Length == 2 && NativeNumber(data[1], 10, 200, out value)); break;
                 case "/map": good = TryNativeMapCommand(data, out x, out y, out value); break;
                 case "/set":
                     good = data.Length == 3 && NativeNumber(data[2], 0, uint.MaxValue, out value) &&
@@ -234,6 +236,14 @@ namespace Albetros.Game
         {
             switch (command)
             {
+                case "/monsters":
+                    if (data.Length == 2 && !Monster.Difficulty.Save(int.Parse(data[1], CultureInfo.InvariantCulture)))
+                    {
+                        user.SendSystemMsg("Could not save monster difficulty.");
+                        return false;
+                    }
+                    user.SendSystemMsg("Ordinary monster life and attack for new spawns: {0}%", Monster.Difficulty.Percent);
+                    return true;
                 case "/duel":
                     foreach (string line in PlayJournal.Toggle(user.UID)) user.SendSystemMsg(line);
                     return true;

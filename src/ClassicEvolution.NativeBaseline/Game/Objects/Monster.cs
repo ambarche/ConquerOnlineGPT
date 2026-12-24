@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -342,7 +343,7 @@ namespace Albetros.Game
                // A revived monster must not be processed by its previous death timers.
                Killed = false;
                Removed = false;
-               Health = MaxHealth;
+               StartLife(Difficulty.Percent);
                this.NextAttack = DateTime.Now.AddSeconds(2);
                this.NextMove = DateTime.Now.AddSeconds(2);
                BroadcastToScreen(SpawnPlayerPacket.Create(this), RespawnPublication.Spawn);
@@ -354,11 +355,79 @@ namespace Albetros.Game
        }
 
        #endregion
+       internal static class Difficulty
+       {
+           private static readonly string FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClassicEvolution", "monsters.txt");
+           private static readonly object Gate = new object();
+           internal static volatile int Percent = Load();
+
+           private static int Load()
+           {
+               try
+               {
+                   if (!File.Exists(FileName)) return 75;
+                   int value;
+                   if (int.TryParse(File.ReadAllText(FileName), out value) && value >= 10 && value <= 200)
+                       return value;
+               }
+               catch (IOException) { }
+               catch (UnauthorizedAccessException) { }
+               Console.WriteLine("Invalid or unreadable monsters.txt, using 75%");
+               return 75;
+           }
+
+           internal static bool Save(int value)
+           {
+               if (value < 10 || value > 200) return false;
+               lock (Gate)
+               {
+                   try
+                   {
+                       Directory.CreateDirectory(Path.GetDirectoryName(FileName));
+                       string temp = FileName + ".tmp";
+                       File.WriteAllText(temp, value.ToString());
+                       if (File.Exists(FileName)) File.Replace(temp, FileName, null);
+                       else File.Move(temp, FileName);
+                       Percent = value;
+                       return true;
+                   }
+                   catch (IOException) { return false; }
+                   catch (UnauthorizedAccessException) { return false; }
+               }
+           }
+       }
+
+       private uint originalHp;
+       private int originalMin, originalMax;
+       internal uint OriginalHp { get { return originalHp == 0 ? MaxHealth : originalHp; } }
+
+       private void StartLife(int percent)
+       {
+           if (originalHp == 0)
+           {
+               originalHp = BaseMonster.MaxHp;
+               originalMin = BaseMonster.MinAtk;
+               originalMax = BaseMonster.MaxAtk;
+           }
+           if (Boss || BaseMonster.Mesh == 900 || AttackType == MonsterAttackType.Guard || originalHp == 0)
+               percent = 100;
+           BaseMonster.MaxHp = percent == 100 ? originalHp :
+               (uint)Math.Max(1L, Math.Min(uint.MaxValue, (long)originalHp * percent / 100));
+           BaseMonster.MinAtk = ScaleAttack(originalMin, percent);
+           BaseMonster.MaxAtk = ScaleAttack(originalMax, percent);
+           Health = MaxHealth;
+       }
+
+       private static int ScaleAttack(int attack, int percent)
+       {
+           return attack <= 0 ? attack : (int)Math.Max(1L, Math.Min(int.MaxValue, (long)attack * percent / 100));
+       }
+
        public Monster(Structures.MonsterInfo info)
        {
            BaseMonster = info;
            Boss = info.Boss;
-           Health = info.MaxHp;
+           StartLife(Difficulty.Percent);
            NextMove = NextAttack = DateTime.Now;
            Owner = null;
            if (BaseMonster.Mesh == 900)
@@ -373,7 +442,7 @@ namespace Albetros.Game
        {
            BaseMonster = info;
            Boss = info.Boss;
-           Health = info.MaxHp;
+           StartLife(Difficulty.Percent);
            NextMove = NextAttack = DateTime.Now;
            Owner = owner;
            if (Boss)

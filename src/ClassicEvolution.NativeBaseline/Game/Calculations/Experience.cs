@@ -62,7 +62,8 @@ namespace Albetros.Game.Calculations
         public static void GiveKillExperience(Entity attacked, Player attacker)
         {
             //This is the bonus experience gained for killing a monster. 
-            var  bonusExp = Albetros.Core.Common.MulDiv(attacked.MaxHealth, 5, 100);
+            var monster = attacked as Monster;
+            var bonusExp = Albetros.Core.Common.MulDiv(monster == null ? attacked.MaxHealth : monster.OriginalHp, 5, 100);
             bool sendmsg = Core.Native.timeGetTime() > attacker.lastTalk.AddMilliseconds(500);
             var team = attacker.Team;
             if (team != null)
@@ -111,10 +112,19 @@ namespace Albetros.Game.Calculations
         
         public static ulong GiveExp(Entity attacked, Player attacker, uint dmg)
         {
-            double exp = Math.Min(attacked.Health, dmg);
             if (!(attacked is Monster))
                 return 0;
             var role = attacked as Monster;
+            uint life = role.Health, maximum = role.MaxHealth;
+            uint hit = Math.Min(life, dmg);
+            double exp = hit;
+            // Credit the interval on the original HP bar. Adjacent hits share the same boundary.
+            if (maximum != 0 && role.OriginalHp != maximum && hit != 0)
+            {
+                ulong original = role.OriginalHp;
+                exp = life * original / maximum - (life - hit) * original / maximum;
+                if (exp == 0) return 0;
+            }
             var deltaLevel = attacker.Level - role.BaseMonster.Level;
             if (deltaLevel >= 3)//green
             {
