@@ -243,6 +243,24 @@ namespace Albetros.Game
 
     public static class AttackProcessor
     {
+        internal static uint TrainingExp(uint amount)
+        {
+            return amount == 0 ? 0u : Math.Max(1u, amount / 10u);
+        }
+
+        // Return the unscaled skill/proficiency input. Player applies the training
+        // divisor after fixed skill awards (e.g. Phoenix), rates and gems.
+        internal static uint StructureExp(uint map, uint uid, uint life, uint damage, out uint levelExp)
+        {
+            levelExp = 0;
+            uint hit = Math.Min(life, damage);
+            if (map == 1038 && uid >= 6700 && uid <= 6702) return hit;
+            if (uid <= 10000 || (map == 2060 && ((uid >= 10001 && uid <= 10004) ||
+                (uid >= 10011 && uid <= 10014)))) return 0;
+            levelExp = map == 1039 ? TrainingExp(hit) : hit;
+            return hit;
+        }
+
         #region Process Packet
         public static void ProcessAttackPacket(Packet.InteractPacket packet, Entity user)
         {
@@ -562,14 +580,11 @@ namespace Albetros.Game
             user.NextAttack = DateTime.Now.AddMilliseconds(750);
             if (target == null) return;
 
-            ulong exp = 0;
-            if (beast != null) exp = Calculations.Experience.GiveExp(target, user, damage);
-            else if (target is SOB && target.UID > 10000) exp = Math.Min(target.Health, damage) / (user.Map.ID == 1039 ? 10u : 1u);
-            if (exp > 0)
-            {
-                if (user.Level < 140) user.GainExp(exp);
-                user.SkillExp(1051, (uint)exp);
-            }
+            uint levelAward = 0, skillAward = 0;
+            if (beast != null) skillAward = levelAward = (uint)Calculations.Experience.GiveExp(target, user, damage);
+            else if (target is SOB) skillAward = StructureExp(user.Map.ID, target.UID, target.Health, damage, out levelAward);
+            if (levelAward > 0 && user.Level < 140) user.GainExp(levelAward);
+            if (skillAward > 0) user.SkillExp(1051, skillAward);
             ApplyHit(packet, user, target, damage, "1051/" + spell.Level, critical, false);
         }
 
@@ -613,7 +628,7 @@ namespace Albetros.Game
             return packet;
         }
 
-        public static void ProcessMagicAttack(Packet.InteractPacket packet, Entity user, bool plainAttack = false)
+        public static void ProcessMagicAttack(Packet.InteractPacket packet, Entity user, bool plainAttack = false, ushort procWeapon = 0)
         {
             try
             {
@@ -1838,7 +1853,7 @@ namespace Albetros.Game
                             return;
                         }
                 }
-                ulong expGain = 0;
+                ulong expGain = 0, skillGain = 0, weaponGain = 0;
 
                 if (SpellTargets.Count > 0)
                     foreach (Targ t in SpellTargets.ToArray())
@@ -1922,14 +1937,20 @@ namespace Albetros.Game
                             }
                         }
                         catch { }
-                        if(t.Who is Monster)
-                            expGain += Calculations.Experience.GiveExp(t.Who, user as Player, (uint)t.Dmg);
-                        else if (t.Who is SOB && t.Who.UID > 10000)
+                        if (t.Hit && t.Dmg > 0 && t.Who is Monster)
                         {
-                            if (user.Map.ID == 1039)
-                                expGain += (uint)Math.Min(t.Who.Health, t.Dmg) /10;
-                            else
-                                expGain += (uint)Math.Min(t.Who.Health, t.Dmg);
+                            ulong earned = Calculations.Experience.GiveExp(t.Who, user as Player, (uint)t.Dmg);
+                            expGain += earned;
+                            skillGain += earned;
+                            weaponGain += Math.Min(t.Who.Health, (uint)t.Dmg);
+                        }
+                        else if (t.Hit && t.Dmg > 0 && t.Who is SOB)
+                        {
+                            uint levelAward;
+                            uint earned = StructureExp(user.Map.ID, t.Who.UID, t.Who.Health, (uint)t.Dmg, out levelAward);
+                            expGain += levelAward;
+                            skillGain += earned;
+                            weaponGain += earned;
                         }
                         ToSend.AddTarget(t.Who.UID, (uint)t.Dmg, true, t.ActivationType, t.ActivationValue);
                         if(t.Hit)
@@ -1946,12 +1967,9 @@ namespace Albetros.Game
                 if (user is Player)
                 {
                     var r = user as Player;
-                    if (expGain > 0)
-                    {
-                        if (user.Level < 140)
-                            (user as Player).GainExp(expGain);
-                        (user as Player).SkillExp(spellID, (uint)expGain);
-                    }
+                    if (expGain > 0 && user.Level < 140) r.GainExp(expGain);
+                    if (skillGain > 0) r.SkillExp(spellID, (uint)Math.Min(skillGain, uint.MaxValue));
+                    if (procWeapon != 0 && weaponGain > 0) r.ProfExp(procWeapon, (uint)Math.Min(weaponGain, uint.MaxValue));
                     if (user.ContainsFlag1(Effect1.Cyclone))
                         nextSpellDelay = 300;
                     if (user.ContainsFlag1(Effect1.Superman))
@@ -2069,14 +2087,12 @@ namespace Albetros.Game
                             if (user.Level < 140)
                                 (user as Player).GainExp(Calculations.Experience.GiveExp(targ, user as Player, dmg));
                         }
-                        else if (targ is SOB && targ.UID > 10000)
+                        else if (targ is SOB)
                         {
-                            uint profDmg = Math.Min(targ.Health, dmg);
-                            if (user.Map.ID == 1039)
-                                profDmg /= 10;
-                            (user as Player).ProfExp(500, Math.Min(targ.Health, profDmg));
-                            if (user.Level < 140)
-                                (user as Player).GainExp(Math.Min(targ.Health, profDmg));
+                            uint levelAward;
+                            uint profDmg = StructureExp(user.Map.ID, targ.UID, targ.Health, dmg, out levelAward);
+                            if (profDmg > 0) ((Player)user).ProfExp(500, profDmg);
+                            if (levelAward > 0 && user.Level < 140) ((Player)user).GainExp(levelAward);
                         }
                     }
                 }
@@ -2222,7 +2238,7 @@ namespace Albetros.Game
                                     packet.MagicLevel = spell.Level;
                                     packet.Action = Core.Enum.InteractAction.MagicAttack;
                                     CombatDiagnostic.Mark("VALIDATE", "weapon_proc_magic_out_of_scope");
-                                    ProcessMagicAttack(packet, user);
+                                    ProcessMagicAttack(packet, user, false, wep1Type);
                                     return;
                                 }
                         }
@@ -2247,7 +2263,7 @@ namespace Albetros.Game
                                     packet.MagicLevel = spell.Level;
                                     packet.Action = Core.Enum.InteractAction.MagicAttack;
                                     CombatDiagnostic.Mark("VALIDATE", "weapon_proc_magic_out_of_scope");
-                                    ProcessMagicAttack(packet, user);
+                                    ProcessMagicAttack(packet, user, false, wep2Type);
                                     return;
                                 }
                         }
@@ -2309,16 +2325,15 @@ namespace Albetros.Game
                             if (wep2Type != wep1Type && wep2Type != 0)
                                 (user as Player).ProfExp(wep2Type, Math.Min(targ.Health, dmg));
                         }
-                        else if (targ is SOB && targ.UID > 10000)
+                        else if (targ is SOB)
                         {
-                            uint profDmg = Math.Min(targ.Health, dmg);
-                            if (user.Map.ID == 1039)
-                                profDmg /= 10;
-                            if (user.Level < 140)
-                                (user as Player).GainExp(Math.Min(targ.Health, profDmg));
-                            (user as Player).ProfExp(wep1Type, Math.Min(targ.Health, profDmg));
-                            if (wep2Type != wep1Type)
-                                (user as Player).ProfExp(wep2Type, Math.Min(targ.Health, profDmg));                            
+                            uint levelAward;
+                            uint profDmg = StructureExp(user.Map.ID, targ.UID, targ.Health, dmg, out levelAward);
+                            var fighter = (Player)user;
+                            if (levelAward > 0 && user.Level < 140) fighter.GainExp(levelAward);
+                            if (profDmg > 0 && wep1Type != 0) fighter.ProfExp(wep1Type, profDmg);
+                            if (profDmg > 0 && wep2Type != 0 && wep2Type != wep1Type)
+                                fighter.ProfExp(wep2Type, profDmg);
                         }
                     }
                 }

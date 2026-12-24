@@ -4157,6 +4157,7 @@ namespace Albetros.Game
                 uint scaled;
                 if(!TryScaleNativeProgress(amount,DateTime.Now<ExpBoostEnds,DateTime.Now<BlessingEnds,
                     Kernel.ProfRate,VioletPercentage,out scaled) || scaled==0) return;
+                if(MapID==1039) scaled=AttackProcessor.TrainingExp(scaled);
                 Structures.ProficiencySpellStructure prior,next;
                 bool up=false;
                 if(Profs.TryGetValue(profType,out prior))
@@ -4195,7 +4196,7 @@ namespace Albetros.Game
                 uint scaled;
                 if(!TryScaleNativeProgress(amount,DateTime.Now<ExpBoostEnds,DateTime.Now<BlessingEnds,
                     Kernel.SkillRate,MoonPercentage,out scaled)) return;
-                if(Map.ID==1039) scaled/=40;
+                if(Map.ID==1039) scaled=AttackProcessor.TrainingExp(scaled);
                 ushort before;
                 if(rebornSkills.TryGetValue(skillId,out before) && Rebirth.ComesBack(prior.Level,before))
                     next=new Structures.ProficiencySpellStructure(skillId,(ushort)(prior.Level+1),0);
@@ -4213,6 +4214,7 @@ namespace Albetros.Game
                 amount = (uint)(amount * 1.3);
             amount = (uint)(amount * Kernel.ProfRate);
             amount = (uint)(amount * (1 + VioletPercentage));
+            if (MapID == 1039) amount = AttackProcessor.TrainingExp(amount);
             bool up = false;
             if(amount > 0)
                 if (Profs.ContainsKey(profType))
@@ -4265,7 +4267,7 @@ namespace Albetros.Game
                     amount = (uint)(amount * (1 + MoonPercentage));
                     //MOON GEMS
                     if (Map.ID == 1039)
-                        amount /= 40;
+                        amount = AttackProcessor.TrainingExp(amount);
                     Structures.ProficiencySpellStructure Skill = Skills[skillId];
                     if (spell.NeedExperience != 0 && spell.NeedLevel <= Level)
                     {

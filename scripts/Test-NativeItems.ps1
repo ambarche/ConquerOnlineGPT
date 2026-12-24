@@ -2402,5 +2402,26 @@ foreach ($pair in @(0,20), @(19001,1), @(20000,0)) {
 Check 'FX14 revive keeps the private room and restores both fighters' ($playerFX1 -match 'room.DynamicID != UID' -and
     $playerFX1 -match 'GotoDynamicMap\(50, 51, 700, room\)\) return false;\s+Duelist.StandUp\(\)' -and
     $playerFX1 -match 'MoveForRevive\(\)[\s\S]{0,450}Stamina = MaxStamina;\s+Health = NativeCityReviveHealth\(MaxHealth\)')
+$structureFX8 = $attackV1.GetMethod('StructureExp', $all)
+$trainingFX8 = $attackV1.GetMethod('TrainingExp', $all)
+function Measure-FX8([uint32]$mapId, [uint32]$targetId, [uint32]$life, [uint32]$damage) {
+    $values = [object[]]@($mapId, $targetId, $life, $damage, [uint32]0)
+    $award = $structureFX8.Invoke($null, $values)
+    "$award $($values[4])"
+}
+foreach ($uidFX8 in 6700..6702) {
+    Check "FX8 Guild War $uidFX8 trains weapons and skills only" ((Measure-FX8 1038 $uidFX8 900 321) -eq '321 0' -and
+        (Measure-FX8 1038 $uidFX8 15 321) -eq '15 0' -and (Measure-FX8 1038 $uidFX8 900 0) -eq '0 0' -and
+        (Measure-FX8 1002 $uidFX8 900 321) -eq '0 0')
+}
+foreach ($uidFX8 in 10001,10002,10003,10004,10011,10012,10013,10014) {
+    Check "FX8 flag $uidFX8 gives no experience" ((Measure-FX8 2060 $uidFX8 500 321) -eq '0 0')
+}
+Check 'FX8 stakes reduce level XP once and keep full input for skill and proficiency rates' (
+    (Measure-FX8 1039 100001 900 321) -eq '321 32' -and (Measure-FX8 1039 100001 1 321) -eq '1 1' -and
+    (Measure-FX8 1039 100001 900 0) -eq '0 0' -and (Measure-FX8 1002 100001 900 321) -eq '321 321')
+Check 'FX8 training Phoenix yields 22 from 225 and preserves small positive awards' (
+    $trainingFX8.Invoke($null, @([uint32]225)) -eq 22 -and $trainingFX8.Invoke($null, @([uint32]1)) -eq 1 -and
+    $trainingFX8.Invoke($null, @([uint32]0)) -eq 0)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
