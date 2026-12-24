@@ -304,7 +304,7 @@ namespace Albetros.Game
             {1020,200,224}, {1020,322,621}, {1015,725,574}, {1015,400,303}, {1015,520,730},
             {1015,572,370}, {1015,329,375}, {1000,502,655}, {1000,758,750}, {1000,291,450}, {1000,87,321}
         };
-        private readonly DateTime[] vipReady = new DateTime[2];
+        private readonly DateTime[] vipReady = new DateTime[4];
 
         // Canyon MsgVipUserHandle, personal mode only. Handle already checked length and trailer.
         internal static int PersonalVipPoint(byte[] frame, byte level)
@@ -315,10 +315,40 @@ namespace Albetros.Game
             return id > 0 && id < VipPoints.GetLength(0) && level >= (id <= 5 ? 2 : 3) ? id : 0;
         }
 
-        private void PersonalVipTravel(byte[] frame)
+        internal static byte[] VipQuestion(int point, string name)
+        {
+            byte[] bytes = System.Text.Encoding.GetEncoding(1252).GetBytes(name);
+            byte[] frame = new byte[25 + bytes.Length];
+            BitConverter.GetBytes((ushort)(frame.Length - 8)).CopyTo(frame, 0);
+            BitConverter.GetBytes((ushort)1128).CopyTo(frame, 2);
+            BitConverter.GetBytes(2).CopyTo(frame, 4);
+            BitConverter.GetBytes(point).CopyTo(frame, 8);
+            BitConverter.GetBytes(30).CopyTo(frame, 12);
+            frame[16] = (byte)bytes.Length;
+            bytes.CopyTo(frame, 17);
+            return frame;
+        }
+
+        private void VipTravel(byte[] frame)
         {
             lock (vipReady)
             {
+                if (frame.Length < 25 || frame.Length != 25 + frame[16]) return;
+                int mode = BitConverter.ToInt32(frame, 4);
+                if (mode != 0)
+                {
+                    int point = BitConverter.ToInt32(frame, 8);
+                    var team = user.Team;
+                    if (team == null || point <= 0 || point >= VipPoints.GetLength(0)) return;
+                    team.VipTravel(user, mode, point, vipReady, destination =>
+                    {
+                        if (!NativeRemoteAccess() || Kernel.CQMAP[user.MapID].ContainsFlag(MapTypeFlags.TeleportDisable) ||
+                            !user.ChangeMap(VipPoints[destination,1], VipPoints[destination,2], VipPoints[destination,0])) return false;
+                        user.Send(frame);
+                        return true;
+                    });
+                    return;
+                }
                 int id = PersonalVipPoint(frame, user.VipLevel);
                 if (id == 0 || !NativeRemoteAccess() ||
                     Kernel.CQMAP[user.MapID].ContainsFlag(MapTypeFlags.TeleportDisable)) return;
@@ -1203,7 +1233,7 @@ namespace Albetros.Game
                     switch (type)
                     {
                         case 1128:
-                            PersonalVipTravel(packet);
+                            VipTravel(packet);
                             return;
                         #region 1001 Character creation
                         case 1001:

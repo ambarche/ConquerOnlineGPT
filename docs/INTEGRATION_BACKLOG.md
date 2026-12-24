@@ -26,7 +26,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 | 17 | Server program and Launcher | UNVERIFIED | L12, S1-S6, M1 in use; L13 OPEN; second PC, first full package run; S6 address WAITING OWNER. |
 | 18 | Custom features | N/A (parked) | Only after original parity and approval of the owner. |
 ## Open units
-- W2 [OPEN] B1 repair and B2 solo city/portal UNVERIFIED. Verify login flags, /vip, city warehouses and travel. Next B3 team, perks and help.
+- W2 [OPEN] B1 repair, B2 solo and B3 team travel UNVERIFIED. Verify flags, /vip, warehouses and team acceptance. Next perks and help.
 - W3/C1 [OPEN] Yesterday, daily honor, watching, reset, logout recovery. Verify atomic purchases, signup, 2206, 2207 and relogin.
 - W4 [OPEN] Capture the Flag: list, flags, scoring, prize. W5 [OPEN] Team Qualifier: signup, fights, storage, lists.
 - W6, W7 [OPEN] Elite, Team and Skill Team PK: signup, matches, rankings, rewards, bulletin. W8 [OPEN] Champion: replies, signup, matches, rewards.

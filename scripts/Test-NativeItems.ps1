@@ -2114,5 +2114,14 @@ foreach ($tierB2 in 1,2,3) {
 $frameB2[8] = 1
 $frameB2[4] = 1
 Check 'B2 team request cannot travel solo' ($pointB2.Invoke($null,[object[]]@($frameB2,[byte]6)) -eq 0)
+$askB3 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('VipQuestion',$all)
+foreach ($pointB3 in 1,31) {
+    $promptB3 = $askB3.Invoke($null,[object[]]@([int]$pointB3,'Alex'))
+    Check "B3 team prompt $pointB3" ($promptB3.Length -eq 29 -and
+        [BitConverter]::ToUInt16($promptB3,0) -eq 21 -and [BitConverter]::ToUInt16($promptB3,2) -eq 1128 -and
+        [BitConverter]::ToInt32($promptB3,4) -eq 2 -and [BitConverter]::ToInt32($promptB3,8) -eq $pointB3 -and
+        [BitConverter]::ToInt32($promptB3,12) -eq 30 -and $promptB3[16] -eq 4 -and
+        [Text.Encoding]::ASCII.GetString($promptB3,17,4) -eq 'Alex')
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

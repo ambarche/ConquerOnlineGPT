@@ -14600,3 +14600,4 @@ player,B1 VIP remote repair,Albetros ItemAction 15 and PacketHandler 481-516 + C
 admin,T1 GM commands and event signup,Build-Original Commands.cs Items.cs Threads/Floor.cs and event handlers via b002612,15,pending,UNVERIFIED tests/bot
 combat,T2 fan and tower,Albetros Player and Damage plus Canyon Item.cs 582-805 3068 and BattleSystem.cs 629 744,2,pending,OPEN display persistence refinery
 VIP,B2 solo travel,5987 VipTrans.ini + Canyon MsgVipUserHandle Character cq_viptranspoint 20240218 + Albetros ChangeMap,W2,pending,UNVERIFIED
+VIP,B3 team travel,Albetros Team and ChangeMap + Canyon MsgVipUserHandle Team Character PacketWriter,W2,1128 prompt,UNVERIFIED

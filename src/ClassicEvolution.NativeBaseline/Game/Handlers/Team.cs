@@ -18,6 +18,35 @@ namespace Albetros.Game
         internal const int MostMembers = 5;
 
         private static readonly object gate = new object();
+        private DateTime vipUntil;
+        private int vipDestination;
+        private readonly HashSet<Player> vipGuests = new HashSet<Player>();
+
+        internal void VipTravel(Player player, int mode, int point, DateTime[] ready, Func<int, bool> move)
+        {
+            lock (gate)
+            {
+                if (player.Team != this || !All.Contains(player)) return;
+                if (mode == 3)
+                {
+                    if (DateTime.UtcNow < vipUntil && point == vipDestination &&
+                        vipGuests.Contains(player) && move(point)) vipGuests.Remove(player);
+                    return;
+                }
+                int timer = point <= 5 ? 2 : 3;
+                if (mode != 1 || player.VipLevel < 3 || DateTime.UtcNow < vipUntil ||
+                    DateTime.UtcNow < ready[timer] || !move(point)) return;
+                ready[timer] = DateTime.UtcNow.AddSeconds(300);
+                vipDestination = point;
+                vipUntil = DateTime.UtcNow.AddSeconds(30);
+                vipGuests.Clear();
+                foreach (var guest in All.Where(p => p != player && p.UsesNative5987Game))
+                {
+                    vipGuests.Add(guest);
+                    guest.Send(PacketHandler.VipQuestion(point, player.Name));
+                }
+            }
+        }
         // A question about one team, good for a minute, for one answer and only while both players and the team are there. Under gate.
         private sealed class Question { internal TeamActionID What; internal uint From, To; internal TeamClass Team; internal DateTime At; }
         private static readonly List<Question> asked = new List<Question>();
@@ -106,6 +135,7 @@ namespace Albetros.Game
         private void Out(Player user, TeamActionID how)
         {
             Tell(how, user.UID);
+            vipGuests.Remove(user);
             Members = Members.Where(p => p != user).ToList(); user.Team = null;
         }
         private void End()
