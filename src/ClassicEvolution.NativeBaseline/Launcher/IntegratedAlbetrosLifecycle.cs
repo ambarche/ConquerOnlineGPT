@@ -42,19 +42,24 @@ partial class Program
         return (role=="Game"?OwnedPorts(server,5816):OwnedPorts(server,9959,9960))?"running":"does not answer";
     }
 
-    internal static void StartServerPair(string password, string realm, string challenge)
+    const string RealmAddress="169.254.68.168"; // Game.IP of the two servers
+
+    // bots: only from RunBots (Bot\BotStart.cs), both servers on 127.0.0.1.
+    internal static void StartServerPair(string password, string realm, string challenge, bool bots=false)
     {
         if(HasIntegratedChildren) throw new InvalidOperationException("Stop the existing owned processes first.");
         if(String.IsNullOrEmpty(password) || String.IsNullOrEmpty(realm) || realm.Length>16 ||
            realm.Any(c=>c<33||c>126) || (challenge!="520" && challenge!="653"))
             throw new ArgumentException("Invalid explicit native test settings.");
-        BindAddress=PrivateEndpoint.Resolve("169.254.68.168");
+        BotTest=bots;
+        BindAddress=bots?"127.0.0.1":PrivateEndpoint.Resolve(RealmAddress);
         Realm=realm; ChallengeSize=challenge;
         Interlocked.Exchange(ref GameStopConfirmed,0); Interlocked.Exchange(ref WorldReady,0); GameFailure=null;
         VerifyFiles(); FreePorts();
         try
         {
             VerifyDatabase(password); VerifyFiles(); FreePorts();
+            if(!bots) LockBotAccounts(password);
             Log("RUNTIME_DATABASE_PASS");
             var game=Launch("Game",password); AwaitPorts(game,5816);
             var login=Launch("Login",password); AwaitPorts(login,9959,9960);

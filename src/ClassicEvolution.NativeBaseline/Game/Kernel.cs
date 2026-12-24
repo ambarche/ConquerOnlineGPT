@@ -326,6 +326,9 @@ namespace Albetros.Game
         public static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, Player> Clients = new System.Collections.Concurrent.ConcurrentDictionary<uint, Player>();
         internal static readonly SessionLifecycleFence<Player> SessionLifecycle = new SessionLifecycleFence<Player>(Clients, 4096);
         public static Configuration Config;
+        // While the test players play (Bot\BotStart.cs), Login and Game answer only on this PC.
+        public static string ListenAddress(string configured)
+        { return String.Equals(Environment.GetEnvironmentVariable("ALBETROS_BOT_TEST"), "1", StringComparison.Ordinal) ? "127.0.0.1" : configured; }
         public static DMapServer DmapHandler = new DMapServer();
         public static Dictionary<uint, Map> Maps = new Dictionary<uint, Map>();
         public static Core.Util.IniFile Portals;

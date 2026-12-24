@@ -1,7 +1,7 @@
 # Classic Evolution integration backlog (Albetros / Native5987)
 - T1 UNVERIFIED. GM /tdm /freeze /infect /ctf /goto /call /broadcast /item /addtitle and /help examples. Verify with tests/bot.
 - BOT3 OPEN. Basic plan reader and timed results pending Relay, owner plan mapping and live adapter.
-- BOT1 UNVERIFIED. Bot --play plays on 127.0.0.1, --check replays a session offline; build pending Relay, live run needs the start of BOT2.
+- BOT1 UNVERIFIED. Bot --play plays on 127.0.0.1, --check replays a session offline; BOT2 start --bot-test written, changes only accounts with its mark, build and first live run pending.
 Albetros handlers are the base; provenance goes to docs/inventory/COVERAGE.csv (grep only). 5517/G evidence is parked, not a current PASS.
 R0: shortened on 2026-12-24, one short line for each unit.
 UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and history: docs/archive/INTEGRATION_BACKLOG-20261224.md (grep only).

@@ -456,11 +456,29 @@ internal static class BotCheck
         if (fault != null) throw fault;
     }
 
+    // BOT2: -1 when the rule refuses the account.
+    static int AccountStep(int found, int owned, bool gm)
+    {
+        try { return BotAccountRule.Step("testbot1", found, owned, gm); }
+        catch (InvalidOperationException) { return -1; }
+    }
+
+    // BOT2: a test with bots changes only accounts that carry its own mark.
+    static void Accounts()
+    {
+        int mark = BotAccountRule.Mark.Length;
+        Must(mark > 0 && mark <= 40, "the mark fits accounts.email");
+        Must(AccountStep(0, 0, true) == 1 && AccountStep(1, 1, true) == 2, "a test makes a missing account and changes its own");
+        Must(AccountStep(1, 0, true) == -1 && AccountStep(2, 1, true) == -1, "a test refuses an account of somebody else");
+        Must(AccountStep(1, 1, false) == 2 && AccountStep(1, 0, false) == 0 && AccountStep(2, 1, false) == 2 && AccountStep(0, 0, false) == 0,
+            "a server start locks only the account of the test");
+    }
+
     // --play account realm name class: the password is the first line of the standard input, then one action in each line.
     static int Play(string[] args)
     {
-        string first = Console.ReadLine();
-        if (String.IsNullOrEmpty(first)) return 2;
+        string first = (Console.ReadLine() ?? "").TrimStart('\uFEFF'); // .NET starts a redirected input with this mark when the PC uses UTF-8
+        if (first.Length == 0) return 2;
         var password = Encoding.ASCII.GetBytes(first);
         first = null;
         BotPlayer player;
@@ -498,6 +516,9 @@ internal static class BotCheck
             BotLogin.Check();
             Session();
             Console.WriteLine("BOT1_OFFLINE_PASS");
+            stage = "BOT2_ACCOUNTS";
+            Accounts();
+            Console.WriteLine("BOT2_ACCOUNTS_PASS");
             stage = "BOT3_OFFLINE";
             BotPlan.Check(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "basic.txt"));
             Console.WriteLine("BOT3_OFFLINE_PASS");

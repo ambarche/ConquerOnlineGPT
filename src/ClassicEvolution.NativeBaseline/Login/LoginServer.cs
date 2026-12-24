@@ -15,7 +15,7 @@ namespace Albetros.Login
     {
         public static uint NextLoginKey = 0; private static readonly bool Native5987LiveEnabled = String.Equals(Environment.GetEnvironmentVariable("ALBETROS_NATIVE5987_ENABLED"), "1", StringComparison.Ordinal);
         public LoginServer(int p)
-            : base(p, (string)Kernel.Config["Game.IP"])
+            : base(p, Albetros.Game.Kernel.ListenAddress((string)Kernel.Config["Game.IP"]))
         {
             // init events
         }
@@ -143,7 +143,7 @@ namespace Albetros.Login
                                 response.Key = account.UID;
                                 response.UID = token;
                                 response.Port = Core.Common.GamePort;
-                                response.IPAddress = Kernel.Config["Game.IP"];
+                                response.IPAddress = Albetros.Game.Kernel.ListenAddress((string)Kernel.Config["Game.IP"]);
                                 user.Account = new Account(account);
                             }
                         }
@@ -252,7 +252,7 @@ namespace Albetros.Login
             response.UID = token;
             response.Key = account.UID;
             response.Port = Core.Common.GamePort;
-            response.IPAddress = Kernel.Config["Game.IP"];
+            response.IPAddress = Albetros.Game.Kernel.ListenAddress((string)Kernel.Config["Game.IP"]);
             user.TraceLogin("native_proof_verified", 1214, buffer.Length);
             SendAuthResponse(user, response);
         }

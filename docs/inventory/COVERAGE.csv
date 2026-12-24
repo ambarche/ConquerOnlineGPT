@@ -1,5 +1,6 @@
 category,item,evidence,package,pass,status
 test,BOT3 basic step replay,bot-task BOT3 + play-task P1 Market + BotPlan.Check,BOT3,pending,UNVERIFIED
+test,BOT2 local start and accounts and result,Cp03TestAccount.cs 69-72 ownership mark + Permission.cs + AccountRepository.cs + StartServerPair,BOT2,pending,UNVERIFIED
 test,BOT1 player login and world and actions,Native5987Session + original AuthCrypt.cs and AuthResponse.cs and BlowfishExchange and Common.cs + client5987-packets.md,BOT1,pending,UNVERIFIED
 combat,V1 line aim and Golem and Dash and Roar,zf5517 MagicData.cs ProcessCollide 1299-1366 and Character.cs AddEquipmentDurability and Transform plus Canyon CharacterBattle.cs and client 0x76A70B and MagicEffect.ini,10,pending,UNVERIFIED Relay and play-test
 combat,P1/P4,Albetros Attack/Handler.cs 599/615 + owner 2026-12-24 Market and shield rules,5,Test-NativeItems pending Relay,UNVERIFIED

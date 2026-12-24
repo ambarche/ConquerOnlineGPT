@@ -101,7 +101,7 @@
       "group": "Game",
       "file": "Game/GameServer.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\GameServer.cs",
-      "sha256": "D6185BDF75D8BDE8D6032DD8C6BD43442422FFDCC2A1FE62794B96CB13D7662D"
+      "sha256": "F7769B9B3D89335DD520E3BA2B026B9F0907348F8F0E652F5C956D4774DC3E50"
     },
     {
       "group": "Game",
@@ -251,7 +251,7 @@
       "group": "Game",
       "file": "Game/Kernel.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Build-v3\\WorldOverlay\\Kernel.cs",
-      "sha256": "84082082A206A46FDD5185029E26AC9FC9ED8C6F4C9BEDB7AA208DE027714349"
+      "sha256": "A60D403CE548FA51287441C3F464D6D183994C9C9B0DFB09B678E75A5B64635B"
     },
     {
       "group": "Game",
@@ -905,7 +905,7 @@
       "group": "Login",
       "file": "Login/LoginServer.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Source-v4\\LoginServer.cs",
-      "sha256": "1644F1D1DF3A159DDB12C7961ABDBD6956BDB30E22415E9FBC73C0F2DF3C79B3"
+      "sha256": "A00C6DAB028AC8A2D748E4F3A93801D32A0FE5F4A0B870DD7F50032194E0C7C8"
     },
     {
       "group": "Login",

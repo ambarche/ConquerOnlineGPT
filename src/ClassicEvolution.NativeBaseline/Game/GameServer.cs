@@ -51,7 +51,7 @@ namespace Albetros.Game
         }
         #endregion
         public GameServer()
-            : base(Core.Common.GamePort, (string)Kernel.Config["Game.IP"])
+            : base(Core.Common.GamePort, Kernel.ListenAddress((string)Kernel.Config["Game.IP"]))
         {
             // init events
         }

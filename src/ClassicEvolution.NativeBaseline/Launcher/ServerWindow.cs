@@ -14,27 +14,32 @@ internal static class ServerWindow
     {
         if(args.Length==1 && args[0]=="--update-key") return UpdateKey.WriteForBuild(); // asked by the build, without a window
         bool smoke=args.Length==1 && args[0]=="--cp03-start-stop"; // the start and stop test without a window
-        if(args.Length!=0 && !smoke) return 1;
+        bool bots=args.Length==1 && args[0]=="--bot-test"; // the test players without a window, result in .worker-state\bot-result.txt
+        if(args.Length!=0 && !smoke && !bots) return 1;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         FileStream guard;
         try { guard=new FileStream(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"server.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None); }
         catch(IOException)
         {
-            if(!smoke) MessageBox.Show("The server program is already open.","Classic Evolution Server",MessageBoxButtons.OK,MessageBoxIcon.Information);
+            if(!smoke && !bots) MessageBox.Show("The server program is already open.","Classic Evolution Server",MessageBoxButtons.OK,MessageBoxIcon.Information);
             return 1;
         }
         using(guard)
         {
             if(smoke) return Program.Cp03Smoke();
+            if(bots) return Program.BotTestAlone();
             using(var form=Create()) Application.Run(form);
         }
         return 0;
     }
 
+    // The test with bots runs only while the updates and the door for players are closed, and they stay closed during it.
+    static bool updatesOn,doorOn,botsRun;
+
     internal static Form Create()
     {
-        var form=new Form { Text="Classic Evolution Server",ClientSize=new Size(640,692),FormBorderStyle=FormBorderStyle.FixedDialog,
+        var form=new Form { Text="Classic Evolution Server",ClientSize=new Size(640,746),FormBorderStyle=FormBorderStyle.FixedDialog,
             MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen };
         var heading=new Label { Text="CLASSIC EVOLUTION SERVER",Font=new Font("Segoe UI",15,FontStyle.Bold),AutoSize=true,Location=new Point(22,18) };
         var status=new Label { Text="Press Start Server.",Location=new Point(24,56),Size=new Size(592,40) };
@@ -50,6 +55,11 @@ internal static class ServerWindow
         form.Controls.AddRange(new Control[]{heading,status,game,login,address,start,stop,restart,open,log});
         AddUpdates(form);
         AddDoor(form);
+        var bots=new Button { Text="Test with bots",Location=new Point(24,696),Size=new Size(140,34) };
+        var botsText=new Label { Location=new Point(174,696),Size=new Size(442,40),
+            Text="Two test players try the server on this PC alone, at most 20 minutes. Close the game, the launcher, the updates and the door first." };
+        form.Controls.AddRange(new Control[]{bots,botsText});
+        System.Threading.CancellationTokenSource botsStop=null;
 
         bool busy=false,passwordRefused=false;
         long shown=-1;
@@ -66,6 +76,8 @@ internal static class ServerWindow
             start.Enabled=!busy && !Program.HasIntegratedChildren && !renewed();
             stop.Enabled=!busy && Program.HasIntegratedChildren;
             restart.Enabled=stop.Enabled && !renewed();
+            bots.Text=botsRun?"Stop the test":"Test with bots";
+            bots.Enabled=botsRun?!botsStop.IsCancellationRequested:start.Enabled && !updatesOn && !doorOn;
             if(busy) return;
             game.Text="Game server: "+Program.ServerState("Game");
             login.Text="Login server: "+Program.ServerState("Login");
@@ -121,6 +133,30 @@ internal static class ServerWindow
             }
             finally { password=null; busy=false; refresh(); }
         };
+        bots.Click+=async delegate
+        {
+            if(botsRun) { botsStop.Cancel(); status.Text="Stopping the test with bots..."; refresh(); return; }
+            if(busy || renewed() || Program.HasIntegratedChildren || updatesOn || doorOn) return;
+            string password,realm,challenge;
+            if(!Program.ReadSettings(form,passwordRefused,out password,out realm,out challenge)) return;
+            using(botsStop=new System.Threading.CancellationTokenSource())
+            {
+                busy=true; botsRun=true; refresh();
+                game.Text="Game server: test with bots"; login.Text="Login server: test with bots";
+                var show=new Progress<string>(line=>{ if(botsRun && !form.IsDisposed) status.Text=line; });
+                string end;
+                try
+                {
+                    bool refused=false;
+                    bool good=await Task.Run(()=>Program.RunBots(password,botsStop.Token,show,out refused));
+                    passwordRefused=refused;
+                    end=(good?"The test with bots passed.":"The test with bots found something.")+@" See .worker-state\bot-result.txt.";
+                }
+                catch(Exception error) { end="The test with bots failed: "+Program.StopDiagnostic(error); }
+                finally { password=null; botsRun=false; busy=false; }
+                status.Text=end; refresh();
+            }
+        };
         start.Click+=async delegate { await run(false); };
         restart.Click+=async delegate { await run(true); };
         stop.Click+=async delegate
@@ -144,6 +180,7 @@ internal static class ServerWindow
         {
             if(!busy && !Program.HasIntegratedChildren) return;
             e.Cancel=true;
+            if(botsRun) botsStop.Cancel(); // it stops its servers first; then the window can be closed
             if(busy) return;
             busy=true; refresh();
             bool stopped;
@@ -173,8 +210,9 @@ internal static class ServerWindow
         bool busy=false;
         Action refresh=delegate
         {
+            updatesOn=busy || running!=null;
             make.Enabled=!busy;
-            give.Enabled=!busy && (running!=null || File.Exists(UpdateServer.ListFile(UpdateServer.Folder)));
+            give.Enabled=!busy && (running!=null || !botsRun && File.Exists(UpdateServer.ListFile(UpdateServer.Folder)));
             give.Text=running!=null?"Stop updates":"Give out updates";
         };
         Action<string,Exception> failed=(what,error)=>
@@ -226,7 +264,7 @@ internal static class ServerWindow
         };
         give.Click+=async delegate
         {
-            if(busy) return;
+            if(busy || botsRun) return;
             busy=true; refresh();
             try
             {
@@ -237,7 +275,7 @@ internal static class ServerWindow
             finally { busy=false; if(!form.IsDisposed) refresh(); }
         };
         var timer=new Timer { Interval=1000 };
-        timer.Tick+=delegate { if(!busy && running!=null) text.Text="Players get update "+running.Version+". Files given out: "+running.Given+"."; };
+        timer.Tick+=delegate { if(!busy && running!=null) text.Text="Players get update "+running.Version+". Files given out: "+running.Given+"."; refresh(); };
         form.Disposed+=delegate { timer.Dispose(); if(running!=null) running.Dispose(); };
         refresh();
         timer.Start();
@@ -262,12 +300,13 @@ internal static class ServerWindow
             catch(System.Net.NetworkInformation.NetworkInformationException error) { text.Text="Windows did not name the addresses: "+error.Message; }
             box.SelectedIndex=box.Items.Count==0?-1:Math.Max(0,chosen==null?0:box.Items.IndexOf(chosen));
         };
-        Action refresh=delegate { box.Enabled=door==null; button.Enabled=door!=null || box.SelectedIndex>=0; button.Text=door!=null?"Close the door":"Let players in"; };
+        Action refresh=delegate { doorOn=door!=null; box.Enabled=door==null; button.Enabled=door!=null || !botsRun && box.SelectedIndex>=0; button.Text=door!=null?"Close the door":"Let players in"; };
         Action show=delegate { text.Text="Players come in at "+place+", port "+door.Port+". Connections now: "+door.Count+
             ". From the internet only when your router and firewall let this port in; this program does not change them."; };
         box.DropDown+=delegate { fill(); refresh(); };
         button.Click+=delegate
         {
+            if(botsRun) return;
             try
             {
                 if(door!=null) { door.Dispose(); door=null; text.Text=help; Program.Log("DOOR_CLOSED"); }
@@ -284,7 +323,7 @@ internal static class ServerWindow
             refresh();
         };
         var timer=new Timer { Interval=1000 };
-        timer.Tick+=delegate { if(door!=null) show(); };
+        timer.Tick+=delegate { if(door!=null) show(); refresh(); };
         form.Disposed+=delegate { timer.Dispose(); if(door!=null) door.Dispose(); };
         fill(); refresh();
         timer.Start();

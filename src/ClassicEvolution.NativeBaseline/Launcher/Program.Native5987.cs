@@ -48,7 +48,7 @@ partial class Program {
    RequireHash(Path.Combine(dir,Environment.MachineName+".cfg.xml"),XmlHash);
    RequireHash(exe+".config",role=="Game"?RuntimePins.GameExeConfig:RuntimePins.LoginExeConfig);
    var cfg=File.ReadAllLines(Path.Combine(dir,"config_"+Environment.MachineName+".cfg"));
-   foreach(var line in new[]{"String:Database.Host = 127.0.0.1","String:Database.User = "+User,"String:Database.Name = "+Db,"String:Game.IP = "+BindAddress})
+   foreach(var line in new[]{"String:Database.Host = 127.0.0.1","String:Database.User = "+User,"String:Database.Name = "+Db,"String:Game.IP = "+(BotTest?RealmAddress:BindAddress)})
     if(cfg.Count(x=>x.Trim()==line)!=1)throw new InvalidOperationException("Unexpected effective config: "+role);
   }
  }
@@ -127,7 +127,9 @@ partial class Program {
   foreach(var k in new[]{"ALBETROS_NATIVE5987_ENABLED","ALBETROS_NATIVE5987_REALM","ALBETROS_NATIVE5987_CHALLENGE_SIZE"})info.EnvironmentVariables.Remove(k);
   info.EnvironmentVariables.Remove("ALBETROS_GAME_NATIVE5987");
   info.EnvironmentVariables.Remove("ALBETROS_CLIENT_LOGIN_IP");
-  if(role=="Login"&&Realm!=null&&PrivateEndpoint.IsAddressOfThisPc(OriginalClientPin.EndpointAddress))info.EnvironmentVariables["ALBETROS_CLIENT_LOGIN_IP"]=OriginalClientPin.EndpointAddress;
+  info.EnvironmentVariables.Remove("ALBETROS_BOT_TEST");
+  if(BotTest)info.EnvironmentVariables["ALBETROS_BOT_TEST"]="1";
+  if(role=="Login"&&Realm!=null&&!BotTest&&PrivateEndpoint.IsAddressOfThisPc(OriginalClientPin.EndpointAddress))info.EnvironmentVariables["ALBETROS_CLIENT_LOGIN_IP"]=OriginalClientPin.EndpointAddress;
   if(role=="Game"&&Realm!=null)info.EnvironmentVariables["ALBETROS_GAME_NATIVE5987"]="1";
   if(role=="Login"&&Realm!=null){info.EnvironmentVariables["ALBETROS_NATIVE5987_ENABLED"]="1";info.EnvironmentVariables["ALBETROS_NATIVE5987_REALM"]=Realm;info.EnvironmentVariables["ALBETROS_NATIVE5987_CHALLENGE_SIZE"]=ChallengeSize;}
   var p=new Process{StartInfo=info};

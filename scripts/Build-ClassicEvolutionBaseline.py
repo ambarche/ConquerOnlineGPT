@@ -143,6 +143,7 @@ launcher_exe=launcher_out/'ClassicEvolution.Launcher.exe'
 old_test_launcher_exe=launcher_out/'ClassicEvolution.Launcher.Test.exe' # the test build with Play second game, before 2026-12-24
 old_launcher_exe=out/'ClassicEvolution.IntegratedLauncher.exe' # the combined program before part S2
 server_exe=out/'ClassicEvolution.Server.exe'
+bot_exe=out/'ClassicEvolution.Bot.exe'
 # Windows lets a running program be renamed. So a build works while the owner's launcher or servers are open, and
 # nobody can start an old launcher beside new server files. If the build fails, the old set comes back.
 replaced=repo/'build'/'replaced';replaced.mkdir(parents=True,exist_ok=True)
@@ -155,7 +156,7 @@ def put_back(kind,error,trace):
         program.unlink(missing_ok=True);kept.rename(program)
     sys.__excepthook__(kind,error,trace)
 sys.excepthook=put_back
-for program in (launcher_exe,old_test_launcher_exe,old_launcher_exe,server_exe,game_exe,login_exe,out/'Client-Address.ps1'): # all that changes and is checked by a program
+for program in (launcher_exe,old_test_launcher_exe,old_launcher_exe,server_exe,bot_exe,game_exe,login_exe,out/'Client-Address.ps1'): # all that changes and is checked by a program
     if program.exists():
         kept=replaced/(datetime.datetime.now().strftime('%H%M%S%f-')+program.name)
         program.rename(kept);moved[program]=kept
@@ -463,27 +464,10 @@ def compile_program(unit,exe,names,changes,extra):
     warnings=compile_unit(unit,rsp)
     if not exe.is_file():raise RuntimeError(unit+' output absent')
     return warnings
-no_database=[(r'^/reference:"[^"\n]+\\MySql\.Data\.dll"\n',''),(r'^/reference:"[^"\n]+\\System\.Data\.dll"\n','')]
-warn_server=compile_program('Server',server_exe,server_shared,[(r'^/main:Launcher$','/main:ServerWindow')],['"'+str(pins)+'"','"'+str(server_window)+'"',
-    '"'+str(update_list)+'"','"'+str(update_server)+'"','"'+str(passage)+'"','"'+str(server_door)+'"',
-    '/reference:"C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Security.dll"'])
-# The public half of the key that signs the updates. The server program makes the key once and keeps it for the owner's Windows account;
-# it refuses when update-key.txt of an earlier build names another key, because then the launchers of the players could not update any more.
-asked=subprocess.run([str(server_exe),'--update-key'],timeout=120)
-if asked.returncode:raise RuntimeError('The key of the updates is '+('another one than before' if asked.returncode==2 else 'not available, see launch-native5987.log'))
-update_key=(out/'update-key.txt').read_text(encoding='utf-8-sig').strip()
-if not re.fullmatch(r'[A-Za-z0-9+/]{400,800}={0,2}',update_key):raise RuntimeError('The public key of the updates is invalid')
-# The launcher gets the hash of the list of the client files and this public key; the other pins name the server files.
-player_pins=out/'LauncherPins.Generated.cs'
-player_pins.write_text('internal static class RuntimePins {\n internal const string ApprovedClientManifest="'+
-    file_hashes['ApprovedClientManifest']+'";\n}\ninternal static class UpdatePin {\n internal const string PublicKey="'+update_key+'";\n}\n',encoding='utf-8')
-player_extra=['"'+str(x)+'"' for x in (player_pins,update_list,update_client,passage,launcher_road)]
-warn_launcher=compile_program('Launcher',launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$','')],player_extra)
 # The test player. No launcher sources, database references or player package entries. The build runs only its check, without network.
-bot_exe=out/'ClassicEvolution.Bot.exe'
 bot_pins=out/'BotPins.Generated.cs'
 bot_pins.write_text('internal static class BotPins { internal const string Game="'+sha(game_exe)+'"; }\n',encoding='ascii')
-bot_sources=[tree/'Bot'/name for name in ('BotLogin.cs','BotWire.cs','BotWorld.cs','BotPlayer.cs','BotCheck.cs','BotPlan.cs')]
+bot_sources=[tree/'Bot'/name for name in ('BotLogin.cs','BotWire.cs','BotWorld.cs','BotPlayer.cs','BotCheck.cs','BotPlan.cs','BotAccountRule.cs')]
 bot_sources.extend(tree/'Login'/name for name in ('Native5987Frames.cs','Native5987Session.cs','Srp6.cs'))
 bot_refs=[Path(x) for x in re.findall(r'/reference:"([^"]+)"',login_rsp_new)
           if Path(x).name in ('mscorlib.dll','System.dll','System.Core.dll','System.Numerics.dll')]
@@ -497,6 +481,25 @@ bot_rsp.write_text('\n'.join(bot_options)+'\n',encoding='utf-8')
 warn_bot=compile_unit('Bot',bot_rsp)
 shutil.copyfile(repo/'tests'/'bot'/'basic.txt',out/'basic.txt')
 subprocess.run([str(bot_exe),'--check'],cwd=out,timeout=60,check=True)
+# The server program starts exactly this test player and no other file (Bot/BotStart.cs).
+bot_start=tree/'Bot'/'BotStart.cs';bot_pin=out/'BotTestPin.Generated.cs'
+bot_pin.write_text('internal static class BotTestPin { internal const string Bot="'+sha(bot_exe)+'"; }\n',encoding='ascii')
+no_database=[(r'^/reference:"[^"\n]+\\MySql\.Data\.dll"\n',''),(r'^/reference:"[^"\n]+\\System\.Data\.dll"\n','')]
+warn_server=compile_program('Server',server_exe,server_shared,[(r'^/main:Launcher$','/main:ServerWindow')],['"'+str(pins)+'"','"'+str(server_window)+'"',
+    '"'+str(update_list)+'"','"'+str(update_server)+'"','"'+str(passage)+'"','"'+str(server_door)+'"','"'+str(bot_start)+'"','"'+str(tree/'Bot'/'BotAccountRule.cs')+'"','"'+str(bot_pin)+'"',
+    '/reference:"C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Security.dll"'])
+# The public half of the key that signs the updates. The server program makes the key once and keeps it for the owner's Windows account;
+# it refuses when update-key.txt of an earlier build names another key, because then the launchers of the players could not update any more.
+asked=subprocess.run([str(server_exe),'--update-key'],timeout=120)
+if asked.returncode:raise RuntimeError('The key of the updates is '+('another one than before' if asked.returncode==2 else 'not available, see launch-native5987.log'))
+update_key=(out/'update-key.txt').read_text(encoding='utf-8-sig').strip()
+if not re.fullmatch(r'[A-Za-z0-9+/]{400,800}={0,2}',update_key):raise RuntimeError('The public key of the updates is invalid')
+# The launcher gets the hash of the list of the client files and this public key; the other pins name the server files.
+player_pins=out/'LauncherPins.Generated.cs'
+player_pins.write_text('internal static class RuntimePins {\n internal const string ApprovedClientManifest="'+
+    file_hashes['ApprovedClientManifest']+'";\n}\ninternal static class UpdatePin {\n internal const string PublicKey="'+update_key+'";\n}\n',encoding='utf-8')
+player_extra=['"'+str(x)+'"' for x in (player_pins,update_list,update_client,passage,launcher_road)]
+warn_launcher=compile_program('Launcher',launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$','')],player_extra)
 # Last, when nothing else can fail: the client copy gets the two files that the new launcher expects.
 for name,want in patch_gui.items():
     target=staged_client/'ini'/name
@@ -524,7 +527,7 @@ result={
     'launcherSources':len(player_sources)+4,'Game':'PASS','Login':'PASS','Launcher':'PASS','Server':'PASS',
     'Bot':'PASS','botSha256':sha(bot_exe),'botSources':len(bot_sources),
     'warnings':{'Game':warn_game,'Login':warn_login,'Launcher':warn_launcher,'Server':warn_server,'Bot':warn_bot},
-    'serverSources':len(server_shared)+5,'serverSha256':sha(server_exe),
+    'serverSources':len(server_shared)+7,'serverSha256':sha(server_exe),
     'gameSha256':sha(game_exe),'loginSha256':sha(login_exe),
     'launcherSha256':sha(launcher_exe),'pinMatch':True,
     'ConfigSha256':file_hashes['SharedConfig'],
@@ -534,7 +537,7 @@ result={
 (out/'Build.Result.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
 manifest_path=repo/'docs'/'inventory'/'cp03-native-cumulative-source-manifest-20261222.json'
 manifest_path.write_text(json.dumps({'sourceRoot':str(tree),'sourceFiles':manifest},indent=2)+'\n',encoding='utf-8')
-print('ONE_TREE=PASS GAME_SOURCE='+str(len(game_sources))+' LOGIN_SOURCE='+str(len(login_sources))+' LAUNCHER_SOURCE='+str(len(player_sources)+4)+' SERVER_SOURCE='+str(len(server_shared)+5))
+print('ONE_TREE=PASS GAME_SOURCE='+str(len(game_sources))+' LOGIN_SOURCE='+str(len(login_sources))+' LAUNCHER_SOURCE='+str(len(player_sources)+4)+' SERVER_SOURCE='+str(len(server_shared)+7))
 print('ONE_BUILD=PASS GAME='+result['gameSha256'][:14]+' LOGIN='+result['loginSha256'][:14])
 print('LAUNCHER_AUTO_PINS=PASS '+result['launcherSha256'][:14])
 print('WARNINGS Game='+str(warn_game)+' Login='+str(warn_login)+' Launcher='+str(warn_launcher)+' Server='+str(warn_server))
