@@ -1,0 +1,416 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+
+// One test player: login, character, and the requests of the client. Layouts: docs\inventory\client5987-packets.md.
+internal sealed class BotPlayer : IDisposable
+{
+    // Original Common.Port and Common.GamePort. Never another address than this PC.
+    const int LoginPort = 9959, GamePort = 5816;
+
+    readonly Stream stream;
+    readonly TcpClient socket;
+    readonly BotGameWire wire;
+    readonly BotTicket ticket;
+    Thread reader;
+    uint lastJump;
+    internal readonly BotWorld World = new BotWorld();
+    internal int BadFooters { get { return wire.BadFooters; } }
+
+    internal BotPlayer(Stream stream, BotTicket ticket, TcpClient socket)
+    {
+        this.stream = stream;
+        this.ticket = ticket;
+        this.socket = socket;
+        wire = new BotGameWire(stream);
+    }
+
+    static TcpClient Dial(int port)
+    {
+        var client = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
+        try { client.Connect(new IPEndPoint(IPAddress.Loopback, port)); }
+        catch { client.Close(); throw; }
+        return client;
+    }
+
+    // Login, ticket, Game and the character. A new one gets this name and class when the account has none.
+    internal static BotPlayer Enter(string account, string realm, byte[] password, string name, int place)
+    {
+        BotTicket ticket;
+        using (var login = Dial(LoginPort))
+        using (var stream = login.GetStream())
+        {
+            stream.ReadTimeout = stream.WriteTimeout = 15000;
+            ticket = new BotLoginWire(stream).Run(account, realm, password);
+        }
+        if (ticket.Port != GamePort) throw new InvalidDataException("Login names port " + ticket.Port);
+        var game = Dial(GamePort);
+        var player = new BotPlayer(game.GetStream(), ticket, game);
+        try { player.Start(name, place); return player; }
+        catch { player.Dispose(); throw; }
+    }
+
+    internal void Start(string name, int place)
+    {
+        if (socket != null) socket.ReceiveTimeout = 15000;
+        wire.Handshake();
+        if (socket != null) socket.ReceiveTimeout = 0; // the game may be silent
+        reader = new Thread(ReadAll) { IsBackground = true, Name = "bot reader" };
+        reader.Start();
+        wire.Send(Connect(ticket));
+        if (Reply(2101, 0) == "NEW_ROLE")
+        {
+            int before = Spoken();
+            wire.Send(Create(ticket.Uid, name, place));
+            string answer = Reply(0, before);
+            if (answer != "ANSWER_OK") throw new InvalidOperationException("Character refused: " + answer);
+            before = Spoken();
+            // 0x60D7FF: the client asks once more on the same connection.
+            wire.Send(Connect(ticket));
+            answer = Reply(2101, before);
+            if (answer != "ANSWER_OK") throw new InvalidOperationException("Login after creation: " + answer);
+        }
+        if (!World.Wait(() => World.Uid != 0, 15000)) throw new InvalidOperationException("No 1006 for the own player: " + World.Failure);
+        if (World.Uid != ticket.Uid) throw new InvalidDataException("1006 of another player");
+        // The client asks for the next thing when the last one was answered; 132 has no answer.
+        foreach (int action in new[] { 74, 75, 76, 77, 78, 97, 251 })
+        {
+            int asked = action;
+            wire.Send(Data(World.Uid, action, 0, 0, 0, 0));
+            if (!World.Wait(() => World.Answered.Contains(asked), 15000))
+                throw new InvalidOperationException("No answer to login action " + action + ": " + World.Failure);
+        }
+        wire.Send(Data(World.Uid, 132, 0, 0, 0, 0));
+    }
+
+    int Spoken() { lock (World.Sync) return World.Texts.Count; }
+
+    // Login answers come on 2101 and 2100, a refusal as a message box on 2102. Channel 0: any of them.
+    string Reply(int channel, int from)
+    {
+        BotText found = null;
+        World.Wait(() => (found = World.Texts.Skip(from).FirstOrDefault(t => channel == 0 ? t.Channel >= 2100 && t.Channel <= 2102 : t.Channel == channel)) != null, 15000);
+        if (found == null) throw new InvalidOperationException("The game did not answer the login: " + World.Failure);
+        if (channel == 2101 && found.Words != "ANSWER_OK" && found.Words != "NEW_ROLE") throw new InvalidOperationException("Login refused: " + found.Words);
+        return found.Words;
+    }
+
+    void ReadAll()
+    {
+        try { while (true) World.Apply(wire.Receive()); }
+        catch (Exception e) { World.Close(e.GetBaseException().Message); }
+    }
+
+    internal static uint Tick { get { return (uint)Environment.TickCount; } }
+
+    // ConnectPacket: ticket, account, and 16 bytes of text that the server does not use; they stay empty.
+    internal static byte[] Connect(BotTicket ticket)
+    {
+        var p = BotBytes.Frame(28, 1052);
+        BotBytes.Put32(p, 4, ticket.Token);
+        BotBytes.Put32(p, 8, ticket.Uid);
+        return p;
+    }
+
+    // 0x78BA49. The place is the one in ini\selectCharacter.ini: even is a man, odd a woman. The network address stays empty.
+    internal static byte[] Create(uint account, string name, int place)
+    {
+        if (name == null || name.Length < 4 || name.Length > 15 || !name.All(c => c < 128 && Char.IsLetterOrDigit(c)) || place < 0 || place > 9)
+            throw new ArgumentException("Name or class of the new character");
+        var p = BotBytes.Frame(124, 1001);
+        Encoding.ASCII.GetBytes(name).CopyTo(p, 24);
+        BotBytes.Put16(p, 72, place % 2 == 0 ? 1003 : 2001);
+        BotBytes.Put16(p, 74, place);
+        BotBytes.Put32(p, 76, account);
+        return p;
+    }
+
+    // 0x750910 and 0x750C27.
+    internal static byte[] Data(uint uid, int action, uint data, int direction, int x, int y)
+    {
+        var p = BotBytes.Frame(42, 10010);
+        uint now = Tick;
+        BotBytes.Put32(p, 4, now);
+        BotBytes.Put32(p, 8, uid);
+        BotBytes.Put32(p, 12, data);
+        BotBytes.Put32(p, 20, now);
+        BotBytes.Put16(p, 24, action);
+        BotBytes.Put16(p, 26, direction);
+        BotBytes.Put16(p, 28, x);
+        BotBytes.Put16(p, 30, y);
+        return p;
+    }
+
+    // 0x7B5936 and 0x7B5984.
+    internal static byte[] Step(uint uid, int direction, bool run)
+    {
+        var p = BotBytes.Frame(24, 10005);
+        p[4] = (byte)(direction & 7);
+        BotBytes.Put32(p, 8, uid);
+        p[12] = (byte)(run ? 1 : 0);
+        BotBytes.Put32(p, 16, Tick);
+        return p;
+    }
+
+    internal static byte[] Say(string from, string to, string words, int channel)
+    {
+        var texts = new[] { from, to, "", words, "", "", "" }.Select(t => Encoding.Default.GetBytes(t)).ToArray();
+        if (texts[0].Length > 15 || texts[1].Length > 15 || texts[3].Length < 1 || texts[3].Length > 255) throw new ArgumentException("Text for the chat");
+        var p = BotBytes.Frame(28 + 1 + texts.Sum(t => t.Length + 1) + 3, 1004);
+        var now = DateTime.Now;
+        BotBytes.Put32(p, 4, Tick);
+        BotBytes.Put32(p, 8, 0xffffff);
+        BotBytes.Put16(p, 12, channel);
+        BotBytes.Put32(p, 16, (uint)(now.Hour * 100 + now.Minute));
+        p[28] = 7;
+        int at = 29;
+        foreach (var t in texts)
+        {
+            p[at++] = (byte)t.Length;
+            t.CopyTo(p, at);
+            at += t.Length;
+        }
+        return p;
+    }
+
+    // 0x79E7C1.
+    internal static byte[] Click(uint npc)
+    {
+        var p = BotBytes.Frame(20, 2031);
+        BotBytes.Put32(p, 4, Tick);
+        BotBytes.Put32(p, 8, npc);
+        return p;
+    }
+
+    internal static byte[] Choose(int option, string input)
+    {
+        var text = Encoding.Default.GetBytes(input ?? "");
+        if (option < 0 || option > 255 || text.Length > 255) throw new ArgumentException("Answer to an NPC");
+        var p = BotBytes.Frame(16 + 1 + (text.Length == 0 ? 0 : 1 + text.Length) + 3, 2032);
+        BotBytes.Put32(p, 4, Tick);
+        p[14] = (byte)option;
+        p[15] = 101; // original DialogAction.Answer
+        if (text.Length != 0) { p[16] = 1; p[17] = (byte)text.Length; text.CopyTo(p, 18); }
+        return p;
+    }
+
+    // 0x75A011; the actions are in the table of 1009.
+    internal static byte[] Thing(int action, uint id, uint data1, uint data2)
+    {
+        var p = BotBytes.Frame(92, 1009);
+        BotBytes.Put32(p, 4, Tick);
+        BotBytes.Put32(p, 8, id);
+        BotBytes.Put32(p, 12, data1);
+        BotBytes.Put16(p, 16, action);
+        BotBytes.Put32(p, 24, data2);
+        return p;
+    }
+
+    // 0x7B52BA. The client puts a check value of its own at 12. How it is made is not known and the server does not read it, so it stays empty.
+    internal static byte[] Take(uint uid, int x, int y)
+    {
+        var p = BotBytes.Frame(32, 1101);
+        BotBytes.Put32(p, 4, Tick);
+        BotBytes.Put32(p, 8, uid);
+        BotBytes.Put16(p, 16, x);
+        BotBytes.Put16(p, 18, y);
+        p[22] = 3;
+        return p;
+    }
+
+    static uint Right16(uint value, int bits) { value &= 0xffff; return (value >> bits | value << (16 - bits)) & 0xffff; }
+
+    // 0x76A185 and following. 2 hit, 28 shoot, 24 skill.
+    internal static byte[] Fight(int action, uint uid, uint target, int x, int y, int skill, int level)
+    {
+        var p = BotBytes.Frame(44, 1022);
+        uint now = Tick;
+        BotBytes.Put32(p, 4, now);
+        BotBytes.Put32(p, 8, now);
+        BotBytes.Put32(p, 12, uid);
+        if (action == 24)
+        {
+            // Original InteractPacket.EncodeMagicAttack, and the second mask of the 5987 client at 0x76A246.
+            uint t = (target - 0x8b90b51a) ^ uid ^ 0x5f2d2463;
+            target = t >> 19 | t << 13;
+            x = (int)((Right16((uint)x - 0xdd12, 1) ^ uid ^ 0x2ed6) & 0xffff);
+            y = (int)((Right16((uint)y - 0x76de, 5) ^ uid ^ 0xb99b) & 0xffff);
+            skill = (int)((Right16((uint)skill - 0x14be, 3) ^ uid ^ 0x915d) & 0xffff);
+            level = (int)((((uint)level + 0x100 * (now % 0x100)) ^ 0x3721) & 0xffff);
+            if (skill >= 1000 && skill <= 1002 || skill == 1030 || skill == 1125 || skill == 1150 || skill == 1160 || skill == 1165) level ^= 0x6279;
+        }
+        BotBytes.Put32(p, 16, target);
+        BotBytes.Put16(p, 20, x);
+        BotBytes.Put16(p, 22, y);
+        BotBytes.Put16(p, 24, action);
+        BotBytes.Put16(p, 28, skill);
+        BotBytes.Put16(p, 30, level);
+        return p;
+    }
+
+    // The server answers a step or a jump with the same message to everybody, or it puts the player back (108).
+    bool Moved(byte[] frame, int x, int y)
+    {
+        int back;
+        lock (World.Sync) back = World.Corrections;
+        wire.Send(frame);
+        return World.Wait(() => World.Corrections != back || World.X == x && World.Y == y, 3000) && World.Corrections == back;
+    }
+
+    internal bool Walk(int direction, bool run)
+    {
+        int d = direction & 7, x, y;
+        lock (World.Sync) { x = World.X; y = World.Y; }
+        // The way of a step is counted in BotWorld; here only that it arrives somewhere else.
+        int back;
+        lock (World.Sync) back = World.Corrections;
+        wire.Send(Step(World.Uid, d, run));
+        return World.Wait(() => World.Corrections != back || World.X != x || World.Y != y, 3000) && World.Corrections == back;
+    }
+
+    internal bool Jump(int x, int y)
+    {
+        int fromX, fromY;
+        lock (World.Sync) { fromX = World.X; fromY = World.Y; }
+        // NativeJumpAllowed: at least 400 ms between two jumps, on both clocks.
+        while (lastJump != 0 && unchecked(Tick - lastJump) < 500) Thread.Sleep(20);
+        lastJump = Tick;
+        return Moved(Data(World.Uid, 137, (uint)(x & 0xffff | y << 16), BotWorld.Direction(x - fromX, y - fromY), fromX, fromY), x, y);
+    }
+
+    internal void Talk(string words) { wire.Send(Say(World.Name, "ALLUSERS", words, World.Value(BotWorld.Hp) == 0 ? 2013 : 2000)); }
+    internal void Whisper(string to, string words) { wire.Send(Say(World.Name, to, words, 2001)); }
+
+    // The page is complete with the message 100 at its end.
+    bool Paged(byte[] frame)
+    {
+        lock (World.Sync) World.Page = new BotPage();
+        wire.Send(frame);
+        return World.Wait(() => World.Page.Complete, 5000);
+    }
+
+    internal bool Npc(uint uid) { return Paged(Click(uid)); }
+    internal bool Answer(int option, string input) { return Paged(Choose(option, input)); }
+    internal void Item(int action, uint id, uint data1, uint data2) { wire.Send(Thing(action, id, data1, data2)); }
+
+    internal bool PickUp(uint uid)
+    {
+        int[] at;
+        lock (World.Sync) if (!World.GroundPlace.TryGetValue(uid, out at)) return false;
+        wire.Send(Take(uid, at[0], at[1]));
+        return World.Wait(() => !World.Ground.ContainsKey(uid), 5000);
+    }
+
+    // Place of the target when it is on the screen, else the own place.
+    void Aim(uint target, out int x, out int y)
+    {
+        BotRole role;
+        lock (World.Sync)
+        {
+            bool known = World.Roles.TryGetValue(target, out role);
+            x = known ? role.X : World.X;
+            y = known ? role.Y : World.Y;
+        }
+    }
+
+    internal void Attack(uint target, bool shoot)
+    {
+        int x, y;
+        Aim(target, out x, out y);
+        wire.Send(Fight(shoot ? 28 : 2, World.Uid, target, x, y, 0, 0));
+    }
+
+    internal void Skill(int skill, uint target)
+    {
+        int x, y, level;
+        Aim(target, out x, out y);
+        lock (World.Sync) if (!World.Skills.TryGetValue(skill, out level)) throw new InvalidOperationException("The player has no skill " + skill);
+        wire.Send(Fight(24, World.Uid, target, x, y, skill, level));
+    }
+
+    internal void SkillAt(int skill, int x, int y)
+    {
+        int level;
+        lock (World.Sync) if (!World.Skills.TryGetValue(skill, out level)) throw new InvalidOperationException("The player has no skill " + skill);
+        wire.Send(Fight(24, World.Uid, 0, x, y, skill, level));
+    }
+
+    // The ping of the client comes back unchanged, so everything sent before it was handled.
+    internal bool Settle()
+    {
+        int before;
+        lock (World.Sync) before = World.Pings;
+        Thread.Sleep(600); // the server leaves out a ping within half a second of the last one
+        wire.Send(Thing(27, World.Uid, 0, 0));
+        return World.Wait(() => World.Pings > before, 5000);
+    }
+
+    static uint Number(string[] words, int at, uint otherwise)
+    {
+        return words.Length > at ? UInt32.Parse(words[at]) : otherwise;
+    }
+
+    // One line, one action. The answer is what the server showed, or REFUSED.
+    internal string Do(string line)
+    {
+        line = line.Trim();
+        var words = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) return "";
+        int texts = Spoken(), hits;
+        lock (World.Sync) hits = World.Hits.Count;
+        string rest = line.Length > words[0].Length ? line.Substring(words[0].Length).Trim() : "";
+        bool good = true;
+        if (line[0] == '/') { Talk(line); Settle(); }
+        else switch (words[0])
+        {
+            case "state": break;
+            case "walk": good = Walk((int)Number(words, 1, 0), false); break;
+            case "run": good = Walk((int)Number(words, 1, 0), true); break;
+            case "jump": good = Jump((int)Number(words, 1, 0), (int)Number(words, 2, 0)); break;
+            case "say": Talk(rest); Settle(); break;
+            case "whisper": Whisper(words[1], rest.Substring(words[1].Length).Trim()); Settle(); break;
+            case "npc": good = Npc(Number(words, 1, 0)); break;
+            case "answer": good = Answer((int)Number(words, 1, 0), String.Join(" ", words.Skip(2))); break;
+            case "item": Item((int)Number(words, 1, 0), Number(words, 2, 0), Number(words, 3, 0), Number(words, 4, 0)); Settle(); break;
+            case "pickup": good = PickUp(Number(words, 1, 0)); break;
+            case "attack": Attack(Number(words, 1, 0), false); Settle(); break;
+            case "shoot": Attack(Number(words, 1, 0), true); Settle(); break;
+            case "skill": Skill((int)Number(words, 1, 0), Number(words, 2, World.Uid)); Settle(); break;
+            case "skillat": SkillAt((int)Number(words, 1, 0), (int)Number(words, 2, 0), (int)Number(words, 3, 0)); Settle(); break;
+            case "wait": World.Wait(() => false, (int)Number(words, 1, 1000)); break;
+            default: return "UNKNOWN " + words[0];
+        }
+        var answer = new StringBuilder(good ? "" : "REFUSED " + line + "\n");
+        lock (World.Sync)
+        {
+            foreach (var t in World.Texts.Skip(texts)) answer.Append("text " + t.Channel + " " + t.From + ": " + t.Words + "\n");
+            foreach (var h in World.Hits.Skip(hits)) answer.Append("hit " + h.From + " to " + h.To + " action=" + h.Action + " skill=" + h.Skill + " damage=" + h.Damage + "\n");
+            if (words[0] == "npc" || words[0] == "answer")
+            {
+                answer.Append("page " + World.Page.Text.Replace('\n', ' ') + "\n");
+                foreach (var o in World.Page.Options) answer.Append("option " + o.Key + " " + o.Value + "\n");
+            }
+            if (words[0] == "state")
+            {
+                foreach (var i in World.Items.Values) answer.Append("item " + i.Uid + " type=" + i.Type + " place=" + i.Place + " amount=" + i.Amount + " plus=" + i.Plus + "\n");
+                foreach (var r in World.Roles.Values) answer.Append(r.Kind + " " + r.Uid + " " + r.Name + " " + r.X + "," + r.Y + " level=" + r.Level + " life=" + r.Life + (r.Dead ? " dead" : "") + "\n");
+                foreach (var g in World.Ground.Values) answer.Append("ground " + g.Uid + " type=" + g.Type + " " + World.GroundPlace[g.Uid][0] + "," + World.GroundPlace[g.Uid][1] + "\n");
+            }
+            if (World.Closed) answer.Append("disconnected " + World.Failure + "\n");
+        }
+        return answer + World.Describe();
+    }
+
+    public void Dispose()
+    {
+        stream.Dispose();
+        if (socket != null) socket.Close();
+        if (reader != null && reader != Thread.CurrentThread) reader.Join(3000);
+    }
+}

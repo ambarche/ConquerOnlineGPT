@@ -479,24 +479,24 @@ player_pins.write_text('internal static class RuntimePins {\n internal const str
     file_hashes['ApprovedClientManifest']+'";\n}\ninternal static class UpdatePin {\n internal const string PublicKey="'+update_key+'";\n}\n',encoding='utf-8')
 player_extra=['"'+str(x)+'"' for x in (player_pins,update_list,update_client,passage,launcher_road)]
 warn_launcher=compile_program('Launcher',launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$','')],player_extra)
-# Offline only. No launcher sources, database references or player package entries.
+# The test player. No launcher sources, database references or player package entries. The build runs only its check, without network.
 bot_exe=out/'ClassicEvolution.Bot.exe'
 bot_pins=out/'BotPins.Generated.cs'
 bot_pins.write_text('internal static class BotPins { internal const string Game="'+sha(game_exe)+'"; }\n',encoding='ascii')
-bot_sources=[tree/'Bot'/name for name in ('BotLogin.cs','BotCheck.cs','BotPlan.cs')]
+bot_sources=[tree/'Bot'/name for name in ('BotLogin.cs','BotWire.cs','BotWorld.cs','BotPlayer.cs','BotCheck.cs','BotPlan.cs')]
 bot_sources.extend(tree/'Login'/name for name in ('Native5987Frames.cs','Native5987Session.cs','Srp6.cs'))
 bot_refs=[Path(x) for x in re.findall(r'/reference:"([^"]+)"',login_rsp_new)
           if Path(x).name in ('mscorlib.dll','System.dll','System.Core.dll','System.Numerics.dll')]
 if len(bot_refs)!=4:raise RuntimeError('Bot framework reference drift')
-bot_refs.extend([game_exe,out/'BouncyCastle.Cryptography.dll'])
-bot_options=['/nostdlib+','/platform:x86','/target:exe','/deterministic+','/out:"'+str(bot_exe)+'"']
+bot_refs.extend([game_exe,out/'BouncyCastle.Cryptography.dll',out/'Albetros.Core.dll',out/'Albetros.Encryption.dll'])
+bot_options=['/nostdlib+','/unsafe+','/platform:x86','/target:exe','/deterministic+','/out:"'+str(bot_exe)+'"']
 bot_options.extend('/reference:"'+str(x)+'"' for x in bot_refs)
 bot_options.extend('"'+str(x)+'"' for x in bot_sources+[bot_pins])
 bot_rsp=out/'Bot.rsp'
 bot_rsp.write_text('\n'.join(bot_options)+'\n',encoding='utf-8')
 warn_bot=compile_unit('Bot',bot_rsp)
 shutil.copyfile(repo/'tests'/'bot'/'basic.txt',out/'basic.txt')
-subprocess.run([str(bot_exe),'--check'],cwd=out,timeout=30,check=True)
+subprocess.run([str(bot_exe),'--check'],cwd=out,timeout=60,check=True)
 # Last, when nothing else can fail: the client copy gets the two files that the new launcher expects.
 for name,want in patch_gui.items():
     target=staged_client/'ini'/name

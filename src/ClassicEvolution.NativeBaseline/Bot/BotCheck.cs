@@ -1,107 +1,511 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
 using Albetros.Game;
-using Org.BouncyCastle.Crypto.Agreement;
-using Org.BouncyCastle.Crypto.Generators;
-using Org.BouncyCastle.Crypto.Parameters;
-using Org.BouncyCastle.Math;
-using Org.BouncyCastle.Security;
+using Albetros.Game.Packet;
+using Albetros.Login;
 
+// Two ends of one connection in this process.
+internal sealed class BotPipe : Stream
+{
+    sealed class Way { internal readonly Queue<byte> Bytes = new Queue<byte>(); internal bool Closed; }
+    readonly Way input, output;
+
+    BotPipe(Way input, Way output) { this.input = input; this.output = output; }
+
+    internal static BotPipe[] Pair()
+    {
+        Way a = new Way(), b = new Way();
+        return new[] { new BotPipe(a, b), new BotPipe(b, a) };
+    }
+
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        lock (input)
+        {
+            while (input.Bytes.Count == 0)
+            {
+                if (input.Closed) return 0;
+                if (!Monitor.Wait(input, 10000)) throw new TimeoutException();
+            }
+            int n = 0;
+            while (n < count && input.Bytes.Count > 0) buffer[offset + n++] = input.Bytes.Dequeue();
+            return n;
+        }
+    }
+
+    public override void Write(byte[] buffer, int offset, int count)
+    {
+        lock (output)
+        {
+            if (output.Closed) throw new IOException("closed");
+            for (int i = 0; i < count; ++i) output.Bytes.Enqueue(buffer[offset + i]);
+            Monitor.PulseAll(output);
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        foreach (var way in new[] { input, output }) lock (way) { way.Closed = true; Monitor.PulseAll(way); }
+        base.Dispose(disposing);
+    }
+
+    public override bool CanRead { get { return true; } }
+    public override bool CanWrite { get { return true; } }
+    public override bool CanSeek { get { return false; } }
+    public override long Length { get { throw new NotSupportedException(); } }
+    public override long Position { get { throw new NotSupportedException(); } set { throw new NotSupportedException(); } }
+    public override void Flush() { }
+    public override long Seek(long offset, SeekOrigin origin) { throw new NotSupportedException(); }
+    public override void SetLength(long value) { throw new NotSupportedException(); }
+}
+
+// The server side of the check: ciphers, readers and writers of the built Login and Game, without database or network.
 internal static class BotCheck
 {
-    static byte[] ReadField(BinaryReader r, int max)
+    const uint Token = 0x5A17C3E9, Uid = 1000321, Monster = 400123, Shop = 4711, Potion = 70001, Dropped = 171;
+    const BindingFlags Hidden = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+
+    static void Must(bool good, string what)
     {
-        int n = r.ReadInt32();
-        if (n < 1 || n > max) throw new InvalidDataException();
-        var bytes = r.ReadBytes(n);
-        if (bytes.Length != n) throw new EndOfStreamException();
-        return bytes;
+        if (!good) throw new InvalidDataException(what);
     }
 
-    // BlowfishExchange.GeneratePacket, with the group from original Albetros.
-    static byte[] Agree(byte[] hello, out string response, out byte[] incoming, out byte[] outgoing)
+    static object Call(string type, string method, params object[] values)
     {
-        using (var r = new BinaryReader(new MemoryStream(hello)))
+        return typeof(DHKeyExchange).Assembly.GetType("Albetros.Game." + type, true).GetMethod(method, Hidden).Invoke(null, values);
+    }
+
+    static byte[] Encoded(string type, string method, params object[] values)
+    {
+        var frame = (byte[])Call(type, method, values);
+        Must(frame != null, "encoder " + type);
+        return frame;
+    }
+
+    static byte[] Texts(params string[] texts)
+    {
+        var list = new List<byte> { (byte)texts.Length };
+        foreach (var t in texts) { list.Add((byte)t.Length); list.AddRange(Encoding.ASCII.GetBytes(t)); }
+        return list.ToArray();
+    }
+
+    // A message in the layout of the original server, before the encoder for the 5987 client.
+    static byte[] Old(int fixedPart, ushort id, byte[] texts, int padding)
+    {
+        var p = BotBytes.Frame(fixedPart + (texts == null ? 0 : texts.Length) + padding, id);
+        if (texts != null) texts.CopyTo(p, fixedPart);
+        return p;
+    }
+
+    static byte[] Text(int channel, string words)
+    {
+        var p = Old(24, 1004, Texts("SYSTEM", "ALLUSERS", "", words), 3);
+        BotBytes.Put32(p, 8, (uint)channel);
+        return Encoded("Packet.TalkPacket", "EncodeNativeText", p, 1u, 1200u);
+    }
+
+    static byte[] General(uint id, uint data, int action, int x, int y, uint data4)
+    {
+        var p = Old(37, 10010, null, 0);
+        BotBytes.Put32(p, 4, id);
+        BotBytes.Put32(p, 8, data);
+        BotBytes.Put16(p, 20, action);
+        BotBytes.Put16(p, 24, x);
+        BotBytes.Put16(p, 26, y);
+        BotBytes.Put32(p, 28, data4);
+        return Encoded("Packet.DataPacket", "EncodeNativeFixedAction", p);
+    }
+
+    static byte[] Dialog(int option, int action, string text)
+    {
+        var p = Old(12, 2032, text == null ? new byte[1] : Texts(text), 3);
+        p[10] = (byte)option;
+        p[11] = (byte)action;
+        return Encoded("Packet.NpcReply", "EncodeNativeDialog", p, 1u);
+    }
+
+    static byte[] Hero()
+    {
+        var info = new PlayerInfoPacket { Id = Uid, Lookface = 11003, Money = 1234, EMoney = 56, Experience = 789, Mana = 21, Level = 5, Profession = 10, StringPacker = new NetStringPacker() };
+        info.StringPacker.AddString("BotHero");
+        info.StringPacker.AddString(String.Empty);
+        info.StringPacker.AddString("None");
+        return Encoded("Packet.PlayerInfoPacket", "EncodeNative", info, 93u);
+    }
+
+    static IEnumerable<byte[]> Surroundings()
+    {
+        var life = Old(12 + 2 * 20, 10017, null, 0);
+        BotBytes.Put32(life, 4, Uid);
+        BotBytes.Put32(life, 8, 2);
+        BotBytes.Put32(life, 12, BotWorld.MaxHp);
+        BotBytes.Put32(life, 16, 110);
+        BotBytes.Put32(life, 32, BotWorld.Stamina);
+        BotBytes.Put32(life, 36, 100);
+        foreach (var part in (byte[][])Call("Packet.UpdatePacket", "EncodeNativeUpdates", life)) yield return part;
+
+        var item = Old(68, 1008, null, 0);
+        BotBytes.Put32(item, 4, Potion);
+        BotBytes.Put32(item, 8, 1000000);
+        BotBytes.Put16(item, 16, 1);
+        item[33] = 4;
+        BotBytes.Put16(item, 64, 5);
+        yield return Encoded("Packet.ItemInfoPacket", "EncodeNativeItem", item);
+
+        var skill = Old(20, 1103, null, 0);
+        BotBytes.Put16(skill, 8, 1045);
+        BotBytes.Put16(skill, 10, 3);
+        yield return Encoded("Packet.SendSpell", "EncodeNative", skill, 1u);
+
+        var monster = Old(218, 10014, Texts("Pheasant", "", ""), 0);
+        BotBytes.Put32(monster, 4, 104);
+        BotBytes.Put32(monster, 8, Monster);
+        BotBytes.Put16(monster, 80, 33);
+        BotBytes.Put16(monster, 82, 1);
+        BotBytes.Put16(monster, 86, 305);
+        BotBytes.Put16(monster, 88, 280);
+        yield return Encoded("Packet.SpawnPlayerPacket", "EncodeNativeMonster", monster);
+
+        var npc = Old(22, 2030, Texts("Pharmacist"), 1);
+        BotBytes.Put32(npc, 4, Shop);
+        BotBytes.Put16(npc, 12, 301);
+        BotBytes.Put16(npc, 14, 279);
+        yield return Encoded("Packet.SpawnNpc", "EncodeNative", npc);
+
+        yield return Ground(1);
+    }
+
+    static byte[] Ground(int action)
+    {
+        var p = Old(24, 1101, null, 0);
+        BotBytes.Put32(p, 4, Dropped);
+        BotBytes.Put32(p, 8, 1088001);
+        BotBytes.Put16(p, 12, 302);
+        BotBytes.Put16(p, 14, 277);
+        p[18] = (byte)action;
+        return Encoded("Packet.GroundItem", "EncodeNative", p, 1u);
+    }
+
+    static byte[] Password()
+    {
+        return Encoding.ASCII.GetBytes("offline-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+    }
+
+    static void Login(Stream stream, byte[] password)
+    {
+        var cipher = new Albetros.Encryption.LoginCipher();
+        Action<byte[]> send = p => { cipher.Encrypt(p, p.Length); stream.Write(p, 0, p.Length); };
+        Func<int, byte[]> read = n => { var p = BotBytes.Read(stream, n); cipher.Decrypt(p, n); return p; };
+        var seed = new byte[8];
+        BotBytes.Put16(seed, 0, 8);
+        BotBytes.Put16(seed, 2, 1059);
+        send(seed);
+        var session = Native5987Session.Create(read(312), password);
+        Must(session != null && session.AccountName == "testbot1" && session.Realm == "Offline", "1542");
+        send(session.EncodeCandidateChallenge(653));
+        Must(session.ConsumeProof(read(262)), "1214");
+        var ticket = new byte[54];
+        BotBytes.Put16(ticket, 0, 54);
+        BotBytes.Put16(ticket, 2, 1055);
+        BotBytes.Put32(ticket, 4, Token);
+        BotBytes.Put32(ticket, 8, Uid);
+        BotBytes.Put32(ticket, 12, 5816);
+        send(ticket);
+    }
+
+    sealed class Game
+    {
+        readonly Stream stream;
+        readonly BotCast cipher = BotCast.Start();
+        readonly DHKeyExchange.ServerKeyExchange exchange = new DHKeyExchange.ServerKeyExchange();
+        int connects, x = 300, y = 278;
+        internal readonly HashSet<string> Done = new HashSet<string>();
+
+        internal Game(Stream stream) { this.stream = stream; }
+
+        void Send(byte[] frame)
         {
-            r.ReadBytes(11);
-            if (r.ReadInt32() != hello.Length - 11) throw new InvalidDataException();
-            ReadField(r, 12);
-            incoming = ReadField(r, 8);
-            outgoing = ReadField(r, 8);
-            string p = Encoding.ASCII.GetString(ReadField(r, 128));
-            string g = Encoding.ASCII.GetString(ReadField(r, 2));
-            string y = Encoding.ASCII.GetString(ReadField(r, 128));
-            if (p != "E7A69EBDF105F2A6BBDEAD7E798F76A209AD73FB466431E2E7352ED262F8C558F10BEFEA977DE9E21DCEE9B04D245F300ECCBBA03E72630556D011023F9E857F"
-                || g != "05" || Encoding.ASCII.GetString(r.ReadBytes(8)) != "TQServer"
-                || r.BaseStream.Position != hello.Length) throw new InvalidDataException();
-            var group = new DHParameters(new BigInteger(p, 16), new BigInteger(g, 16));
-            var generator = new DHKeyPairGenerator();
-            generator.Init(new DHKeyGenerationParameters(new SecureRandom(), group));
-            var pair = generator.GenerateKeyPair();
-            response = BitConverter.ToString(((DHPublicKeyParameters)pair.Public).Y.ToByteArrayUnsigned()).Replace("-", "");
-            var dh = new DHBasicAgreement();
-            dh.Init(pair.Private);
-            var bytes = dh.CalculateAgreement(new DHPublicKeyParameters(new BigInteger(y, 16), group)).ToByteArrayUnsigned();
-            Array.Resize(ref bytes, (group.P.BitLength + 7) / 8);
-            return bytes;
+            var p = (byte[])frame.Clone();
+            Encoding.ASCII.GetBytes("TQServer").CopyTo(p, p.Length - 8);
+            cipher.Encrypt(p);
+            stream.Write(p, 0, p.Length);
+        }
+
+        byte[] Read(int count)
+        {
+            var p = BotBytes.Read(stream, count);
+            cipher.Decrypt(p);
+            return p;
+        }
+
+        internal void Run()
+        {
+            var hello = exchange.CreateServerKeyPacket();
+            cipher.Encrypt(hello);
+            stream.Write(hello, 0, hello.Length);
+            // As in Player.Receive.
+            var head = Read(11);
+            var reply = Read(BitConverter.ToInt32(head, 7) - 4);
+            int junk = BitConverter.ToInt32(reply, 0), size = BitConverter.ToInt32(reply, 4 + junk);
+            Must(4 + junk + 4 + size + 8 == reply.Length, "key exchange length");
+            exchange.GetType().GetMethod("HandleNativeClientKeyPacket", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(exchange, new[] { Encoding.ASCII.GetString(reply, 8 + junk, size), cipher.Inner });
+            while (true)
+            {
+                byte[] start;
+                try { start = Read(4); }
+                catch (EndOfStreamException) { return; }
+                var frame = start.Concat(Read(BitConverter.ToUInt16(start, 0) + 4)).ToArray();
+                Must(Encoding.ASCII.GetString(frame, frame.Length - 8, 8) == "TQClient", "footer");
+                Handle(BitConverter.ToUInt16(frame, 2), frame);
+            }
+        }
+
+        void Handle(int id, byte[] p)
+        {
+            object[] v;
+            switch (id)
+            {
+                case 1052:
+                    Must(p.Length == 36 && BitConverter.ToUInt32(p, 4) == Token && BitConverter.ToUInt32(p, 8) == Uid, "1052");
+                    if (++connects == 1) { Send(Text(2101, "NEW_ROLE")); return; }
+                    Must(connects == 2 && Done.Contains("create"), "second 1052");
+                    Send(Text(2101, "ANSWER_OK"));
+                    Send(Hero());
+                    return;
+                case 1001:
+                    Must(p.Length == 132 && p[4] == 0 && Encoding.ASCII.GetString(p, 24, 16).TrimEnd('\0') == "BotHero" && BitConverter.ToUInt16(p, 72) == 1003 &&
+                        CreatePlayerPacket.NativeClass(BitConverter.ToUInt16(p, 74)) == 10, "1001");
+                    Done.Add("create");
+                    Send(Text(2100, "ANSWER_OK"));
+                    return;
+                case 10010: General10010(p); return;
+                case 10005:
+                    v = new object[] { p, Uid, null };
+                    Must((bool)Call("Packet.WalkPacket", "TryDecodeNativeWalk", v), "10005");
+                    Must(p[4] == 3, "direction");
+                    --x; --y; // original DeltaX and DeltaY of direction 3
+                    Send(p);
+                    return;
+                case 1004:
+                    v = new object[] { p, null };
+                    Must((bool)Call("Packet.TalkPacket", "TryDecodeNativeGameplayChat", v), "1004");
+                    Done.Add(((TalkPacket)v[1]).Words);
+                    return;
+                case 2031:
+                    v = new object[] { p, null };
+                    Must((bool)Call("Packet.RequestNpc", "TryDecodeNativeOpen", v) && (uint)v[1] == Shop, "2031");
+                    Send(Dialog(255, 1, "What do you "));
+                    Send(Dialog(255, 1, "need?"));
+                    Send(Dialog(1, 2, "A potion"));
+                    Send(Dialog(0, 100, null));
+                    return;
+                case 2032:
+                    v = new object[] { p, null, null };
+                    Must((bool)Call("Packet.NpcReply", "TryDecodeNativeAnswer", v) && (byte)v[1] == 1 && ((string)v[2] == "" || (string)v[2] == "12"), "2032");
+                    Send(Dialog(255, 1, "Input:" + v[2]));
+                    Send(Dialog(0, 100, null));
+                    return;
+                case 1009:
+                    v = new object[] { p, Uid, null };
+                    if ((bool)Call("Packet.ItemPacket", "TryCreateNativePingReply", v)) { Send((byte[])v[2]); return; }
+                    v = new object[] { p, null };
+                    Must((bool)Call("Packet.ItemPacket", "TryDecodeNativeRequest", v) && ((ItemPacket)v[1]).Id == Potion && BitConverter.ToUInt16(p, 16) == 4, "1009");
+                    var gone = Old(84, 1009, null, 0);
+                    BotBytes.Put32(gone, 4, Potion);
+                    BotBytes.Put32(gone, 12, 3);
+                    Send(Encoded("Packet.ItemPacket", "EncodeNativeItemReply", gone, 1u));
+                    return;
+                case 1101:
+                    v = new object[] { p, null };
+                    Must((bool)Call("Packet.GroundItem", "TryDecodeNativePickup", v) && (uint)v[1] == Dropped, "1101");
+                    Send(Ground(2));
+                    return;
+                case 1022:
+                    var fight = Fight(p, Uid);
+                    if (BitConverter.ToUInt16(p, 24) == 2)
+                    {
+                        Must(fight.TargetId == Monster && fight.PositionX == 305 && fight.PositionY == 280, "1022");
+                        var hit = Old(40, 1022, null, 0);
+                        BotBytes.Put32(hit, 8, Uid);
+                        BotBytes.Put32(hit, 12, Monster);
+                        BotBytes.Put32(hit, 20, 14);
+                        BotBytes.Put32(hit, 24, 17);
+                        Send(Encoded("Packet.InteractPacket", "EncodeNative", hit, 1u));
+                        return;
+                    }
+                    Must(fight.MagicType == 1045 && fight.MagicLevel == 3 && fight.TargetId == Monster && fight.PositionX == 305 && fight.PositionY == 280, "skill");
+                    var spell = Old(52 + 32, 1105, null, 0);
+                    BotBytes.Put32(spell, 4, Uid);
+                    BotBytes.Put16(spell, 12, 1045);
+                    BotBytes.Put32(spell, 16, 1);
+                    BotBytes.Put32(spell, 20, Monster);
+                    BotBytes.Put32(spell, 24, 12);
+                    BotBytes.Put32(spell, 28, 1);
+                    Send(Encoded("Packet.UseSpell", "EncodeNative", spell));
+                    return;
+                default: throw new InvalidDataException("unexpected " + id);
+            }
+        }
+
+        void General10010(byte[] p)
+        {
+            int action = BitConverter.ToUInt16(p, 24);
+            if (action == 137)
+            {
+                var v = new object[] { p, Uid, null };
+                Must((bool)Call("Packet.DataPacket", "TryDecodeNativeJump", v), "jump");
+                Must(BitConverter.ToUInt16(p, 28) == x && BitConverter.ToUInt16(p, 30) == y, "place before the jump");
+                int toX = BitConverter.ToUInt16(p, 12), toY = BitConverter.ToUInt16(p, 14);
+                if (toX - x >= 18) { Send(General(Uid, 0, 108, x, y, 1002)); return; }
+                var done = General(Uid, BitConverter.ToUInt32(p, 12), 137, x, y, 0);
+                x = toX;
+                y = toY;
+                Send(done);
+                return;
+            }
+            string reader = action < 79 ? "TryDecodeNativeLogin" : "TryDecodeNativeCompletion";
+            Must((bool)Call("Packet.DataPacket", reader, new object[] { p, Uid, null }), "login action " + action);
+            if (action == 132) { Done.Add("world"); return; }
+            if (action == 75) foreach (var frame in Surroundings()) Send(frame);
+            Send(action == 74 ? General(Uid, 1002, 74, x, y, 1002) : General(Uid, 0, action, 0, 0, 0));
         }
     }
 
-    // Exercise the actual internal Game cipher without changing its public API.
-    static void GameCheck()
+    // Player.Handler: DecodeNative and then the original reader, which takes the scrambling of a skill away.
+    static unsafe InteractPacket Fight(byte[] frame, uint uid)
     {
-        var exchange = new DHKeyExchange.ServerKeyExchange();
-        string reply;
-        byte[] incoming, outgoing;
-        var secret = Agree(exchange.CreateServerKeyPacket(), out reply, out incoming, out outgoing);
-        var cipher = typeof(DHKeyExchange).Assembly.GetType("Albetros.Game.Native5987CastCipher", true);
-        const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
-        var key = (byte[])cipher.GetMethod("DeriveSessionKey", BindingFlags.Static | BindingFlags.NonPublic)
-            .Invoke(null, new object[] { secret });
-        Array.Clear(secret, 0, secret.Length);
-        var client = Activator.CreateInstance(cipher, instance, null, new object[] { key }, null);
-        cipher.GetMethod("Rekey", instance).Invoke(client, new object[] { key, outgoing, incoming });
-        Array.Clear(key, 0, key.Length);
-        var server = Activator.CreateInstance(cipher, instance, null, new object[] { new byte[16] }, null);
-        exchange.GetType().GetMethod("HandleNativeClientKeyPacket", instance)
-            .Invoke(exchange, new object[] { reply, server });
-        foreach (var sender in new[] { client, server })
+        var legacy = (byte[])Call("Packet.InteractPacket", "DecodeNative", frame, uid);
+        Must(legacy != null, "1022");
+        fixed (byte* p = legacy) { InteractPacket packet = p; return packet; }
+    }
+
+    static Exception fault;
+    static Thread Serve(BotPipe end, Action work)
+    {
+        var thread = new Thread(() =>
         {
-            var receiver = sender == client ? server : client;
-            var plain = Encoding.ASCII.GetBytes("Offline CAST round trip");
-            var data = (byte[])plain.Clone();
-            cipher.GetMethod("Encrypt", instance).Invoke(sender, new object[] { data });
-            if (data.SequenceEqual(plain)) throw new InvalidDataException();
-            cipher.GetMethod("Decrypt", instance).Invoke(receiver, new object[] { data });
-            if (!data.SequenceEqual(plain)) throw new InvalidDataException();
+            try { work(); }
+            catch (Exception e) { fault = e.GetBaseException(); }
+            finally { end.Dispose(); }
+        }) { IsBackground = true };
+        thread.Start();
+        return thread;
+    }
+
+    static void Session()
+    {
+        // Every second mask of a skill, for several players.
+        for (uint uid = Uid; uid < Uid + 3000; uid += 7)
+            for (int skill = 1000; skill < 12000; skill += 997)
+            {
+                var f = Fight(BotPlayer.Fight(24, uid, Monster, 305, 280, skill, 4), uid);
+                Must(f.MagicType == skill && f.MagicLevel == 4 && f.TargetId == Monster && f.PositionX == 305 && f.PositionY == 280, "scrambled skill");
+            }
+
+        var password = Password();
+        var login = BotPipe.Pair();
+        var thread = Serve(login[1], () => Login(login[1], password));
+        BotTicket ticket;
+        try { ticket = new BotLoginWire(login[0]).Run("testbot1", "Offline", password); }
+        catch (Exception) { if (fault != null) throw fault; throw; }
+        finally { Array.Clear(password, 0, password.Length); }
+        thread.Join(5000);
+        Must(ticket.Token == Token && ticket.Uid == Uid && ticket.Port == 5816, "ticket");
+
+        var pipe = BotPipe.Pair();
+        var game = new Game(pipe[1]);
+        thread = Serve(pipe[1], game.Run);
+        try
+        {
+            using (var player = new BotPlayer(pipe[0], ticket, null))
+            {
+                player.Start("BotHero", 2);
+                var w = player.World;
+                Must(w.Wait(() => w.Ground.Count == 1, 5000), "surroundings");
+                Must(w.Name == "BotHero" && w.Map == 1002 && w.X == 300 && w.Y == 278 && w.Profession == 10 && w.Value(BotWorld.Hp) == 93 && w.Value(BotWorld.MaxHp) == 110 &&
+                    w.Value(BotWorld.Money) == 1234 && w.Value(BotWorld.Cp) == 56 && w.Value(BotWorld.Stamina) == 100 && w.Value(BotWorld.Level) == 5, "own player");
+                Must(w.Items[Potion].Plus == 4 && w.Items[Potion].Amount == 5 && w.Items[Potion].Place == 0 && w.Skills[1045] == 3, "things");
+                Must(w.Roles[Monster].Name == "Pheasant" && w.Roles[Monster].X == 305 && w.Roles[Monster].Life == 33 && w.Roles[Shop].Kind == "npc" && w.Roles[Shop].Y == 279, "screen");
+                Must(player.Walk(3, false) && w.X == 299 && w.Y == 277, "walk");
+                Must(player.Jump(304, 281) && w.X == 304 && w.Y == 281, "jump");
+                Must(!player.Jump(330, 281) && w.X == 304 && w.Corrections == 1, "jump that is too far");
+                player.Do("say bot check");
+                player.Do("/map 1036");
+                Must(game.Done.Contains("bot check") && game.Done.Contains("/map 1036"), "talk");
+                Must(player.Npc(Shop) && w.Page.Text == "What do you need?" && w.Page.Options[1] == "A potion", "page");
+                Must(player.Answer(1, "12") && w.Page.Text == "Input:12" && w.Page.Options.Count == 0 && player.Answer(1, ""), "answer");
+                player.Item(4, Potion, 0, 0);
+                Must(w.Wait(() => !w.Items.ContainsKey(Potion), 5000), "item");
+                Must(player.PickUp(Dropped), "pick up");
+                player.Skill(1045, Monster);
+                Must(w.Wait(() => w.Hits.Any(h => h.Skill == 1045 && h.Damage == 12 && h.Struck), 5000), "skill");
+                player.Attack(Monster, false);
+                Must(w.Wait(() => w.Roles[Monster].Dead, 5000), "attack");
+                Must(player.Do("state").Contains("BotHero map=1002 x=304 y=281") && player.BadFooters == 0 && game.Done.Contains("world"), "state");
+            }
         }
+        catch (Exception) { if (fault != null) throw fault; throw; }
+        thread.Join(5000);
+        if (fault != null) throw fault;
+    }
+
+    // --play account realm name class: the password is the first line of the standard input, then one action in each line.
+    static int Play(string[] args)
+    {
+        string first = Console.ReadLine();
+        if (String.IsNullOrEmpty(first)) return 2;
+        var password = Encoding.ASCII.GetBytes(first);
+        first = null;
+        BotPlayer player;
+        try { player = BotPlayer.Enter(args[1], args[2], password, args[3], Int32.Parse(args[4])); }
+        finally { Array.Clear(password, 0, password.Length); }
+        using (player)
+        {
+            Console.WriteLine("ENTERED " + player.World.Describe());
+            Console.WriteLine(".");
+            string line;
+            while ((line = Console.ReadLine()) != null && line.Trim() != "logout")
+            {
+                try { Console.WriteLine(player.Do(line)); }
+                catch (Exception e) { Console.WriteLine("FAILED " + line + ": " + e.GetBaseException().Message); }
+                Console.WriteLine("."); // end of the answer to one line
+                if (player.World.Closed) return 1;
+            }
+        }
+        Console.WriteLine("LOGOUT");
+        return 0;
     }
 
     static int Main(string[] args)
     {
-        if (args.Length != 1 || args[0] != "--check") return 2;
-        string stage = "BOT1";
+        bool play = args.Length == 5 && args[0] == "--play";
+        if (!play && (args.Length != 1 || args[0] != "--check")) return 2;
+        string stage = play ? "BOT1_PLAY" : "BOT1_OFFLINE";
         try
         {
             using (var hash = SHA256.Create())
             using (var file = File.OpenRead(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Albetros.Game.exe")))
                 if (BitConverter.ToString(hash.ComputeHash(file)).Replace("-", "") != BotPins.Game)
-                    throw new InvalidDataException();
+                    throw new InvalidDataException("Albetros.Game.exe is of another build");
+            if (play) return Play(args);
             BotLogin.Check();
-            GameCheck();
+            Session();
             Console.WriteLine("BOT1_OFFLINE_PASS");
-            stage = "BOT3";
+            stage = "BOT3_OFFLINE";
             BotPlan.Check(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "basic.txt"));
             Console.WriteLine("BOT3_OFFLINE_PASS");
             return 0;
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine(stage + "_OFFLINE_FAIL " + e.GetBaseException().GetType().Name);
+            Console.Error.WriteLine(stage + "_FAIL " + e.GetBaseException().GetType().Name + " " + e.GetBaseException().Message);
             return 1;
         }
     }
