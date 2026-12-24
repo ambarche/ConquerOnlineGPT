@@ -1294,6 +1294,7 @@ namespace Albetros.Game
         // A line in `bugs`, the journal of the original schema, at most Limit of the same kind since a point in time.
         internal sealed class JournalEntry
         {
+            internal uint Recipient;
             internal readonly string Name, Kind, Text; internal readonly int Limit; internal readonly uint Since;
             internal JournalEntry(string name, string kind, string text, int limit, uint since) { Name = name; Kind = kind; Text = text; Limit = limit; Since = since; }
         }
@@ -1655,7 +1656,7 @@ namespace Albetros.Game
         private static void WriteClassNpcChange(System.Data.IDbCommand c, uint owner, ClassNpcChange change)
         {
             if (change.Rebirth != null) { WriteRebirth(c, owner, change.Rebirth); return; }
-            if (change.Journal != null) { WriteJournal(c, owner, change.Journal); return; }
+            if (change.Journal != null) { WriteJournal(c, change.Journal.Recipient == 0 ? owner : change.Journal.Recipient, change.Journal); return; }
             c.Parameters.Clear();
             BindItemParameter(c,"@owner",owner);
             BindItemParameter(c,"@oldJob",change.OldProfession);
@@ -2781,6 +2782,10 @@ namespace Albetros.Game
             catch (Exception error) { Console.WriteLine("NATIVE_LINE_READ_FAIL " + error.GetType().Name); return null; }
         }
         // When the character came in, in seconds since 1970; accounts.Timestamp is already the present login by then and belongs to the account. 0 for never.
+        internal static long FlowerCount(uint owner, string kind)
+        {
+            return AskAlone("SELECT COALESCE(SUM(CAST(SUBSTRING(bug,{0}) AS UNSIGNED)),0) FROM bugs WHERE user_id={1} AND bug LIKE {2}", kind.Length + 1, owner, kind + "%");
+        }
         internal const string LoginLine = "login: ";
         internal static uint LoginTime(string line)
         { uint time; return line != null && line.StartsWith(LoginLine, StringComparison.Ordinal) && uint.TryParse(line.Substring(LoginLine.Length), out time) ? time : 0; }

@@ -3105,6 +3105,28 @@ namespace Albetros.Game
             });
         }
 
+        internal bool GiveBouquet(Player target, uint uid, out uint type, out uint count)
+        {
+            uint flower = 0, amount = 0;
+            Database.ClassNpcChange change = null;
+            bool done = CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo item;
+                if (Level < 50 || Body / 1000 != 1 || target == this || target.Body / 1000 != 2 ||
+                    !target.FinishedLogin || !target.OwnsSession() || !Inventory.TryGetValue(uid, out item) ||
+                    item.CurrentDura == 0 || item.StaticID < 751999 || item.StaticID > 754999 || item.StaticID % 1000 != 999)
+                    return null;
+                flower = item.StaticID / 1000 - 751;
+                amount = item.CurrentDura;
+                var entry = new Database.JournalEntry(target.Name, "flower:" + flower + ":", amount.ToString(), int.MaxValue, 0) { Recipient = target.UID };
+                change = Database.ClassNpcChange.ForJournal(Profession, Level, entry);
+                return new[] { new Database.InventoryWrite(item, item.Amount, item.Amount > 1 ? (ushort?)(item.Amount - 1) : null) };
+            }, characterPlan: () => change);
+            type = flower;
+            count = amount;
+            return done;
+        }
+
         private bool RemoveNativeInventoryItems(uint type, int amount, Structures.ItemInfo exact)
         {
             if (amount <= 0) return false;

@@ -1451,6 +1451,14 @@ function Light65([bool]$reject) {
 }
 Check 'F65 the old rune goes and the next one comes in one transaction' ((Light65 $false) -eq 'Committed/True/False/DELETE+INSERT')
 Check 'F65 without the next rune the old one stays' ((Light65 $true) -eq 'Rejected/False/True/DELETE+INSERT')
+$flower70 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('BouquetNotice',$all)
+foreach ($kind70 in 0..3) {
+    $gift70 = $flower70.Invoke($null,[object[]]@([uint32]123,[uint32]456,'Sender','Receiver',[uint32]999,[uint32]$kind70))
+    Check "F70 Canyon bouquet kind $kind70" ($gift70.Length -eq 68 -and [BitConverter]::ToUInt16($gift70,0) -eq 60 -and [BitConverter]::ToUInt16($gift70,2) -eq 1150 -and
+        [BitConverter]::ToUInt32($gift70,8) -eq 123 -and [BitConverter]::ToUInt32($gift70,12) -eq 456 -and
+        [Text.Encoding]::ASCII.GetString($gift70,16,6) -eq 'Sender' -and [Text.Encoding]::ASCII.GetString($gift70,32,8) -eq 'Receiver' -and
+        [BitConverter]::ToUInt32($gift70,48) -eq 999 -and [BitConverter]::ToUInt32($gift70,52) -eq $kind70 -and [BitConverter]::ToUInt32($gift70,56) -eq ($kind70 + 1))
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
@@ -1498,5 +1506,13 @@ $release69.Invoke($null,[object[]]@($old69.PSObject.BaseObject,$role69.PSObject.
 Check 'F69 stale exit preserves current match' ($role69.CtfTeam -eq $current69 -and $role69.CaptureFlagOwner.ToString() -eq 'Blue')
 $release69.Invoke($null,[object[]]@($current69.PSObject.BaseObject,$role69.PSObject.BaseObject))
 Check 'F69 exit clears team and flag owner' ($null -eq $role69.CtfTeam -and $role69.CaptureFlagOwner.ToString() -eq 'NONE')
+$flower70 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('BouquetNotice',$all)
+foreach ($kind70 in 0..3) {
+    $gift70 = $flower70.Invoke($null,[object[]]@([uint32]123,[uint32]456,'Sender','Receiver',[uint32]999,[uint32]$kind70))
+    Check "F70 Canyon bouquet kind $kind70" ($gift70.Length -eq 68 -and [BitConverter]::ToUInt16($gift70,0) -eq 60 -and [BitConverter]::ToUInt16($gift70,2) -eq 1150 -and
+        [BitConverter]::ToUInt32($gift70,8) -eq 123 -and [BitConverter]::ToUInt32($gift70,12) -eq 456 -and
+        [Text.Encoding]::ASCII.GetString($gift70,16,6) -eq 'Sender' -and [Text.Encoding]::ASCII.GetString($gift70,32,8) -eq 'Receiver' -and
+        [BitConverter]::ToUInt32($gift70,48) -eq 999 -and [BitConverter]::ToUInt32($gift70,52) -eq $kind70 -and [BitConverter]::ToUInt32($gift70,56) -eq ($kind70 + 1))
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

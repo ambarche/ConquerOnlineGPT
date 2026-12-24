@@ -754,6 +754,41 @@ namespace Albetros.Game
         }
 
 
+        internal static byte[] BouquetNotice(uint recipient, uint item, string from, string to, uint amount, uint kind)
+        {
+            // Canyon MsgFlower.Encode, SendFlower mode.
+            byte[] data = new byte[68];
+            BitConverter.GetBytes((ushort)60).CopyTo(data, 0);
+            BitConverter.GetBytes((ushort)1150).CopyTo(data, 2);
+            BitConverter.GetBytes(recipient).CopyTo(data, 8);
+            BitConverter.GetBytes(item).CopyTo(data, 12);
+            Packets.WriteString(from.Substring(0, Math.Min(16, from.Length)), 16, data);
+            Packets.WriteString(to.Substring(0, Math.Min(16, to.Length)), 32, data);
+            BitConverter.GetBytes(amount).CopyTo(data, 48);
+            BitConverter.GetBytes(kind).CopyTo(data, 52);
+            BitConverter.GetBytes(kind + 1u).CopyTo(data, 56);
+            Packets.WriteString("TQServer", 60, data);
+            return data;
+        }
+
+        private void SendBouquet(uint recipient, uint item)
+        {
+            Player target;
+            uint kind, amount;
+            if (!Kernel.Clients.TryGetValue(recipient, out target) || !user.GiveBouquet(target, item, out kind, out amount))
+            {
+                user.SendSystemMsg("Cannot send flowers. Choose an online female character and a valid bouquet. Sender must be male and level 50 or higher.");
+                return;
+            }
+            string name = new[] { "red roses", "white roses", "orchids", "tulips" }[kind];
+            byte[] notice = BouquetNotice(recipient, item, user.Name, target.Name, amount, kind);
+            target.Send(notice);
+            user.Send((byte[])notice.Clone());
+            long total = Database.FlowerCount(recipient, "flower:" + kind + ":");
+            target.SendSystemMsg(user.Name + " sent you " + amount + " " + name + (total >= amount ? ". Total " + name + ": " + total : "."));
+            user.SendSystemMsg("Sent " + amount + " " + name + " to " + target.Name + ".");
+        }
+
         private bool NativeRegistered()
         {
             Player registered;
@@ -3002,6 +3037,15 @@ namespace Albetros.Game
                                 break;
                             }
                         #endregion
+                        case 1150:
+                            if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered() && packet.Length >= 16 &&
+                                BitConverter.ToUInt16(packet, 0) >= 16 && BitConverter.ToUInt32(packet, 4) == 0)
+                            {
+                                Action give = () => SendBouquet(BitConverter.ToUInt32(packet, 8), BitConverter.ToUInt32(packet, 12));
+                                if (Kernel.ExclusiveItemWorldBoundaryHeld) give();
+                                else Kernel.TryRunExclusiveItemMutation(give);
+                            }
+                            break;
                         case 1038:
                             {
                                 if (!user.UsesNative5987Game || !user.FinishedLogin) break;
