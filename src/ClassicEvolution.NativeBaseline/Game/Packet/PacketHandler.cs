@@ -1980,7 +1980,7 @@ namespace Albetros.Game
                                                 TargetY = Convert.ToUInt16(yy);
                                                 // receive.TargetId = Target;
                                                 Handler.PlayJournal.Write(user, "skill", "id=" + SkillId + " known=" + user.Skills.ContainsKey(SkillId) +
-                                                    " mana=" + user.Mana + " stamina=" + user.Stamina + " target=" + receive.TargetId);
+                                                    " mana=" + user.Mana + " stamina=" + user.Stamina + " target=" + receive.TargetId + " aim=" + TargetX + "," + TargetY);
                                                 receive.MagicType = SkillId;
                                                 receive.PositionX = TargetX;
                                                 receive.PositionY = TargetY;

@@ -1826,5 +1826,51 @@ Check 'P13 GemComposer takes 15 of 16 gems and the price of the window' ((Compos
 Check 'P13 GemComposer refuses without the silver' ((Compose-P13 700011 15 9999) -eq 'no silver' -and (Compose-P13 700012 15 799999) -eq 'no silver' -and (Compose-P13 700072 15 999999) -eq 'no silver')
 $npcP13 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Npc.cs')
 Check 'P13 NPC text names the shared number' ($npcP13 -match 'npcID == 2065 && linkBack == 0\)[\s\S]{0,700}It costs " \+ Player\.NativeGemCount \+ " equal gems')
+# V1: the aim of FastBlade and ScentSword, Golem, Dash and Roar.
+$attackV1 = $game.GetType('Albetros.Game.AttackProcessor', $true)
+$aimV1 = $attackV1.GetMethod('AimAllowed', $all)
+function Aim-V1([uint16]$skill, [int]$distance, [uint16]$x, [uint16]$y) { [bool]$aimV1.Invoke($null, [object[]]@($skill, $distance, 3, [uint16]300, [uint16]300, $x, $y)) }
+Check 'V1 FastBlade and ScentSword aim as far as in Canyon (weapon 3 + row 10 + 1) and no farther' ((Aim-V1 1045 9 310 310) -and (Aim-V1 1046 9 290 310) -and (Aim-V1 1045 9 314 286) -and (Aim-V1 1046 9 314 300) -and -not (Aim-V1 1045 9 315 300) -and -not (Aim-V1 1046 9 300 315))
+Check 'V1 other skills keep the distance of the original' ((Aim-V1 1000 9 309 300) -and -not (Aim-V1 1000 9 310 310))
+$lineV1 = @(1260, 11005, 11000, 10381, 30014 | Where-Object { -not (Aim-V1 $_ 3 303 300) -or (Aim-V1 $_ 3 304 300) -or (Aim-V1 $_ 3 303 303) })
+Check 'V1 ViperFang and the other line skills keep their own distance too' ($lineV1.Count -eq 0)
+$dashV1 = $attackV1.GetMethod('DashData', $all)
+function Dash-V1([int]$direction, [uint32]$damage, [bool]$hit, [bool]$pushed) { '{0:X8}' -f [uint32]$dashV1.Invoke($null, [object[]]@($direction, $damage, $hit, $pushed)) }
+Check 'V1 Dash tells the client step, push and no room' ((Dash-V1 3 0 $false $false) -eq '03000000' -and (Dash-V1 5 1000 $true $true) -eq '050003E8' -and (Dash-V1 5 1000 $true $false) -eq '180003E8')
+$plainV1 = $attackV1.GetMethod('DashPlain', $all)
+function Plain-V1([bool]$pushed, [bool]$npc) { [bool]$plainV1.Invoke($null, [object[]]@($pushed, $npc)) }
+Check 'V1 Dash hits a standing NPC and who is pushed for 80 percent, others with the skill' ((Plain-V1 $true $false) -and (Plain-V1 $false $true) -and -not (Plain-V1 $false $false))
+$wornV1 = $playerType.GetMethod('WornDurability', $all)
+function Worn-V1([uint32]$id, [uint16]$dura) { [int]$wornV1.Invoke($null, [object[]]@($id, $dura, 3)) }
+Check 'V1 Dash wears a shield or weapon by 3 down to 0, never arrows' ((Worn-V1 900309 5000) -eq 4997 -and (Worn-V1 410339 3) -eq 0 -and (Worn-V1 410339 2) -eq 0 -and (Worn-V1 1050000 500) -eq 500)
+$dashCodeV1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Attack/Handler.cs')
+Check 'V1 Dash uses both rules, and no wear on the training map' ($dashCodeV1 -match 'target != null && user\.MapID != 1039 && !user\.TryWearLeftHand\(3\)\) return;' -and $dashCodeV1 -match 'DashPlain\(pushed, target is SOB\)')
+$actionV1 = (Find-Field $fight 'Action').FieldType
+$makeV1 = $fight.GetMethod('Create', $all, $null, [type[]]@($actionV1, [uint32], [uint32], [uint16], [uint16], [uint32]), $null)
+$dashOutV1 = $makeV1.Invoke($null, [object[]]@([Enum]::ToObject($actionV1, [uint32]27), [uint32]1000001, [uint32]0, [uint16]301, [uint16]300, [uint32]0x050003E8))
+$toBytesV1 = $fight.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implicit' -and $_.ReturnType -eq [byte[]] } | Select-Object -First 1
+[byte[]]$oldV1 = $toBytesV1.Invoke($null, [object[]]@($dashOutV1.PSObject.BaseObject))
+[byte[]]$wireV1 = $fight.GetMethod('EncodeNative', $all).Invoke($null, [object[]]@($oldV1, [uint32]99))
+Check 'V1 Dash goes out as action 27 with the tile at 20 and the data at 28' ([BitConverter]::ToUInt16($wireV1, 24) -eq 27 -and [BitConverter]::ToUInt16($wireV1, 20) -eq 301 -and [BitConverter]::ToUInt32($wireV1, 28) -eq 0x050003E8)
+function New-ManV1([uint32]$life) {
+    $whoV1 = New-Raw $playerType
+    Set-Field $whoV1 '_maxLife' 3000; Set-Field $whoV1 '_health' $life; Set-Field $whoV1 '_attackMin' 700; Set-Field $whoV1 '_attackMax' 900; Set-Field $whoV1 '_body' ([uint16]1003)
+    $whoV1
+}
+$golemV1 = [Activator]::CreateInstance((Find-Field $monster11 'BaseMonster').FieldType, [object[]]@([uint32]214, [uint32]50000, [byte]60, 'Robot'))
+$beginV1 = $playerType.GetMethod('BeginShape', $all); $expireV1 = $playerType.GetMethod('ExpireShape', $all); $ownV1 = $playerType.GetProperty('OwnHealth', $all)
+function Begin-V1($who) { [bool]$beginV1.Invoke($who.PSObject.BaseObject, [object[]]@($golemV1.PSObject.BaseObject, 35)) }
+$manV1 = New-ManV1 1500
+$startedV1 = Begin-V1 $manV1
+Check 'V1 Golem has its look, its share of life and its attack' ($startedV1 -and $manV1.Transformation -eq 214 -and $manV1.Mesh -eq 2140001003 -and $manV1.MaxHealth -eq 50000 -and $manV1.Health -eq 25000 -and $manV1.MinimumAttack -eq 10 -and $manV1.MaximumAttack -eq 100)
+$manV1.Health = [uint32]20000
+Check 'V1 a second shape is refused and only the own life is saved' (-not (Begin-V1 $manV1) -and $manV1.Health -eq 20000 -and $ownV1.GetValue($manV1.PSObject.BaseObject, $null) -eq 1500)
+[void]$expireV1.Invoke($manV1.PSObject.BaseObject, [object[]]@([DateTime]::Now.AddSeconds(20))); $keptV1 = $manV1.Transformation -eq 214
+[void]$expireV1.Invoke($manV1.PSObject.BaseObject, [object[]]@([DateTime]::Now.AddSeconds(40)))
+Check 'V1 Golem ends by its time and gives look, life and attack back' ($keptV1 -and $manV1.Transformation -eq 0 -and $manV1.Mesh -eq 1003 -and $manV1.Health -eq 1500 -and $manV1.MaxHealth -eq 3000 -and $manV1.MinimumAttack -eq 700)
+$deadV1 = New-ManV1 1500; [void](Begin-V1 $deadV1); $deadV1.Health = [uint32]0; $deadV1.Transformation = [uint16]0
+Check 'V1 who dies as Golem stays dead' ($deadV1.Health -eq 0 -and -not $deadV1.Alive)
+$codeV1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Attack/Handler.cs')
+Check 'V1 Roar names its caster before it looks for a team' ($codeV1 -match 'case 1040:[\s\S]{0,700}ToSend\.AddTarget\(user\.UID, 0\);\s+var callersTeam')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

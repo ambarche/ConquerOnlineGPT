@@ -418,11 +418,136 @@ namespace Albetros.Game
             return false;
         }
 
+        // Every skill keeps the original limit: its own Distance as the crow flies. Only FastBlade and ScentSword, which the owner saw
+        // refused, take the limit of Canyon (MagicDataProcessing.cs:261-266): steps, up to weapon range + distance of the row + 1.
+        // SpellDatabase takes 1 off the distance of their rows (10), so it is added again. The reach of the hit stays as it was.
+        internal static bool AimAllowed(ushort skill, int distance, int weaponRange, ushort x, ushort y, ushort aimX, ushort aimY)
+        {
+            if (skill == 1045 || skill == 1046)
+                return Calculations.Movement.Distance(x, y, aimX, aimY) <= weaponRange + (distance + 1) + 1;
+            return Calculations.Movement.GetDistance(x, y, aimX, aimY) <= distance;
+        }
+        // Canyon counts only weapons (4xxxxx, 5xxxxx, 6xxxxx), not a shield.
+        private static int WeaponReach(Structures.ItemInfo item)
+        {
+            return item != null && item.ItemtypeData != null && item.StaticID / 100000 >= 4 && item.StaticID / 100000 <= 6
+                ? item.ItemtypeData.Value.AttackRange : 0;
+        }
+        private static int WeaponRange(Player player)
+        {
+            return player == null ? KnifeRange(0, 0) : KnifeRange(WeaponReach(player.Equipment.WeaponR), WeaponReach(player.Equipment.WeaponL));
+        }
+
+        // Message 1022 action 27 as the client reads it (0x76A70B): damage in 24 bits, then 4 bits of direction, then 4 bits
+        // "nobody was pushed". With direction 8 nobody moves, below 8 the client moves the caster and the one who was hit.
+        internal static uint DashData(int direction, uint damage, bool hit, bool pushed)
+        {
+            if (hit && !pushed) return 1u << 28 | 8u << 24 | damage & 0xFFFFFF;
+            return (uint)(direction & 7) << 24 | damage & 0xFFFFFF;
+        }
+        // 80 percent of a plain hit for who is pushed and for a standing NPC (SOB), which never moves; else the power of the skill
+        // (zf5517 MagicData.cs:1349-1362).
+        internal static bool DashPlain(bool pushed, bool standingNpc)
+        {
+            return pushed || standingNpc;
+        }
+        private static bool DashFree(uint mapId, int x, int y)
+        {
+            DMapLoader.DMap map;
+            return Kernel.DmapHandler.Maps.TryGetValue((int)mapId, out map) && map != null &&
+                PacketHandler.IsWalkableSpawn(map.Width, map.Height, x, y, map.Check);
+        }
+        // Dash (1051, sort 12): the client sends the direction as the target. One step forward; who stands there is hit and pushed one
+        // step back for 80 percent, or is hit with the power of the skill if there is no room (see DashPlain; zf5517 MagicData.cs ProcessCollide,
+        // Canyon ProcessCollideFailAsync and COLLIDE_POWER_PERCENT). The original server had no code for it.
+        private static void ProcessDash(Packet.InteractPacket packet, Player user)
+        {
+            if (user == null) return;
+            user.AttackPacket = null;
+            if (packet.TargetId > 7 || !user.Alive || user.Map == null || !user.Skills.ContainsKey(1051)) return;
+            var ranks = SpellTable.SpellInformations[1051];
+            byte rank = (byte)user.Skills[1051].Level;
+            var spell = ranks == null ? null : ranks.ContainsKey(rank) ? ranks[rank] : ranks[0];
+            if (spell == null || !Calculations.Damage.CanUseSkill(spell, user)) return;
+            int direction = (int)packet.TargetId, stepX = Common.DeltaX[direction], stepY = Common.DeltaY[direction];
+            int toX = user.X + stepX, toY = user.Y + stepY;
+            if (!DashFree(user.MapID, toX, toY)) return;
+            var target = user.Map.QueryScreen(user).OfType<Entity>().FirstOrDefault(role =>
+                role.X == toX && role.Y == toY && role.Alive && !role.ContainsFlag1(Effect1.Fly) && ValidTarget(user, role));
+            // A hit wears the left hand by 3, but not on the training map (MagicData.cs:1365). First, so that a refusal takes no stamina.
+            if (target != null && user.MapID != 1039 && !user.TryWearLeftHand(3)) return;
+            if (!Calculations.Damage.TakeCost(spell, user)) return;
+
+            var hurt = target as Player; var beast = target as Monster;
+            bool pushed = false;
+            if ((hurt != null || beast != null && !beast.Boss && !IsGuard(beast)) && DashFree(user.MapID, toX + stepX, toY + stepY))
+            {
+                var back = new Point(toX + stepX, toY + stepY);
+                if (hurt != null)
+                    pushed = hurt.UsesNative5987Game ? hurt.TryTranslateNative(back) : hurt.Map.Translate(hurt, back);
+                else if (Calculations.Movement.MonsterCheck(beast.Map, back))
+                {
+                    beast.Location = back;
+                    beast.NextMove = DateTime.Now.AddMilliseconds(Kernel.RandomNext(700, 850));
+                    pushed = true;
+                }
+            }
+            if ((target == null || pushed) &&
+                !(user.UsesNative5987Game ? user.TryTranslateNative(new Point(toX, toY)) : user.Map.Translate(user, new Point(toX, toY)))) return;
+
+            uint damage = 0; bool critical = false;
+            if (target != null)
+            {
+                bool plain = DashPlain(pushed, target is SOB);
+                double hit = Calculations.Damage.MeleeDamage(user, target, plain ? null : spell);
+                if (plain) hit = hit * 80 / 100;
+                critical = Calculations.Damage.PercentSuccess(user.CriticalChance);
+                if (critical) hit *= 1.5;
+                damage = (uint)Math.Max(1, Math.Min(0xFFFFFF, hit));
+            }
+            if (user.StatusSet.ContainsKey(StatusType.ReviveProtection)) user.DetachStatus(StatusType.ReviveProtection);
+            if (target == null || pushed) user.LastWalk = Native.timeGetTime();
+            user.Action = ConquerAction.None;
+            user.Direction = (byte)direction;
+            user.SendToScreen(new Packet.InteractPacket
+            {
+                Action = InteractAction.Dash,
+                SenderId = user.UID,
+                TargetId = target == null ? 0 : target.UID,
+                PositionX = (ushort)toX,
+                PositionY = (ushort)toY,
+                Effect = DashData(direction, damage, target != null, pushed),
+                ActivationType = critical ? 4u : 0u
+            }, true);
+            user.UpdateBroadcastSet();
+            if (pushed && hurt != null) hurt.UpdateBroadcastSet();
+            user.NextAttack = DateTime.Now.AddMilliseconds(750);
+            if (target == null) return;
+
+            ulong exp = 0;
+            if (beast != null) exp = Calculations.Experience.GiveExp(target, user, damage);
+            else if (target is SOB && target.UID > 10000) exp = Math.Min(target.Health, damage) / (user.Map.ID == 1039 ? 10u : 1u);
+            if (exp > 0)
+            {
+                if (user.Level < 140) user.GainExp(exp);
+                user.SkillExp(1051, (uint)exp);
+            }
+            ApplyHit(packet, user, target, damage, "1051/" + spell.Level, critical, false);
+        }
+
         public static void ProcessMagicAttack(Packet.InteractPacket packet, Entity user)
         {
             try
             {
                 if (RejectSkill(user, packet.MagicType)) return;
+                var caller5987 = user as Player;
+                if (caller5987 != null && caller5987.Shaped) // Canyon CheckConditionAsync: no skill in another shape
+                {
+                    caller5987.AttackPacket = null;
+                    caller5987.SendSystemMsg("You cannot use skills in this shape.");
+                    return;
+                }
+                if (packet.MagicType == 1051) { ProcessDash(packet, caller5987); return; }
                 uint nextSpellDelay = 750;
                 //We set up the total targets BEFORE continuing. This lets us simply assign targets within the spell handler and execute them all at the end.
                 //Makes it far easier to handle things such as exp right at the end. Saves us some legwork of re-writing code.
@@ -475,10 +600,14 @@ namespace Albetros.Game
                         (user as Player).AttackPacket = null;
                     return;
                 }
-                if (Calculations.Movement.GetDistance(user.X, user.Y, packet.PositionX, packet.PositionY) > spell.Distance)
+                if (!AimAllowed(spell.ID, spell.Distance, WeaponRange(caller5987), user.X, user.Y, packet.PositionX, packet.PositionY))
                 {
                     if (user is Player)
+                    {
                         (user as Player).AttackPacket = null;
+                        global::Albetros.Game.Handler.PlayJournal.Write(user as Player, "skill_refused", "id=" + spell.ID + " distance=" + spell.Distance +
+                            " aim=" + packet.PositionX + "," + packet.PositionY);
+                    }
                     return;
                 }
 
@@ -1421,6 +1550,8 @@ namespace Albetros.Game
                             if (caller == null || !user.ContainsFlag1(Effect1.StartXp)) break;
                             user.RemoveFlag1(Effect1.StartXp);
                             caller.XP = 0;
+                            // MagicEffect.ini [10400] has only an effect "OfTarget": with nobody in the list the client showed nothing.
+                            ToSend.AddTarget(user.UID, 0);
                             var callersTeam = caller.Team; if (callersTeam == null) break;
                             foreach (var member in callersTeam.All)
                             {
@@ -1548,6 +1679,29 @@ namespace Albetros.Game
                         }
                     #endregion
                     #endregion
+                    // Golem 1270 and every other change of the shape. The original has the rows, but had no code for them.
+                    default:
+                        {
+                            if (spell.Sort != SpellSort.Specials) break;
+                            var changer = user as Player;
+                            if (changer == null) return;
+                            changer.AttackPacket = null;
+                            Structures.MonsterInfo form;
+                            if (Target != user || !changer.Alive || changer.Transformation != 0 || changer.ContainsFlag1(Effect1.Fly) ||
+                                spell.Duration <= 0 || !Kernel.BaseMonsters.TryGetValue(spell.Power, out form) || !Player.ShapeUsable(form) ||
+                                !Calculations.Damage.CanUseSkill(spell, user) || !Calculations.Damage.TakeCost(spell, user)) return;
+                            if (spell.NeedXP == 1)
+                            {
+                                changer.RemoveFlag1(Effect1.StartXp);
+                                changer.XP = 0;
+                            }
+                            ToSend.AddTarget(changer.UID, 0);
+                            changer.SendToScreen(ToSend, true);
+                            changer.BeginShape(form, spell.Duration);
+                            changer.NextAttack = DateTime.Now.AddMilliseconds(nextSpellDelay);
+                            changer.SkillExp(spellID, 1); // one for each use, as in Canyon (AWARDEXP_BY_TIMES)
+                            return;
+                        }
                 }
                 ulong expGain = 0;
 
@@ -1898,7 +2052,8 @@ namespace Albetros.Game
                     if (Calculations.Movement.Distance(user, targ) > dist)
                     { CombatDiagnostic.Mark("VALIDATE", "out_of_range"); attacker.AttackPacket = null; return; }
                     #region Right
-                    if (attacker.Equipment.WeaponR != null)
+                    // In another shape the weapon does no skill of its own (Canyon AutoSkillAttackAsync).
+                    if (attacker.Equipment.WeaponR != null && !attacker.Shaped)
                     {
                         ushort subtype = (ushort)(attacker.Equipment.WeaponR.StaticID / 1000);
                         wep1Type = subtype;
@@ -1923,7 +2078,7 @@ namespace Albetros.Game
                     }
                     #endregion
                     #region Left
-                    if (attacker.Equipment.WeaponL != null)
+                    if (attacker.Equipment.WeaponL != null && !attacker.Shaped)
                     {
                         ushort subtype = (ushort)(attacker.Equipment.WeaponL.StaticID / 1000);
                         wep2Type = subtype;

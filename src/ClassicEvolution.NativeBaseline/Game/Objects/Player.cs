@@ -311,7 +311,7 @@ namespace Albetros.Game
         { get; set; }
         public ushort Dodge
         {
-            get { return _dodge; }
+            get { var form = shape; return form != null ? (ushort)(form.Info.Dodge * 2) : _dodge; } // LoadMonstertype halves it
             set { _dodge = (ushort)Math.Min(value, (ushort)95); }
         }
         public double BlessedPercentage
@@ -321,15 +321,15 @@ namespace Albetros.Game
         }
         public int MinimumAttack
         {
-            get { return _attackMin; }
+            get { var form = shape; return form != null ? form.Info.MinAtk : _attackMin; }
         }
         public int MaximumAttack
         {
-            get { return _attackMax; }
+            get { var form = shape; return form != null ? form.Info.MaxAtk : _attackMax; }
         }
         public int PhysicalDefense
         {
-            get { return _physicalDefense; }
+            get { var form = shape; return form != null ? form.Info.Defence : _physicalDefense; }
         }
         public double DragonPercentage
         {
@@ -402,11 +402,11 @@ namespace Albetros.Game
         }
         public int MagicAttack
         {
-            get { return _mAtk; }
+            get { var form = shape; return form != null ? form.Info.MaxAtk : _mAtk; }
         }
         public int MagicDefense
         {
-            get { return _mDef; }
+            get { var form = shape; return form != null ? form.Info.MagicDefense : _mDef; }
         }
         public double MagicDefencePercentage
         {
@@ -840,13 +840,15 @@ namespace Albetros.Game
         {
             get
             {
-                return _health;
+                var form = shape;
+                return form != null ? form.Life : _health;
             }
             set
             {
                 if (value > MaxHealth && FinishedLogin)
                     value = MaxHealth;
-                _health = value;
+                var form = shape;
+                if (form != null) form.Life = value; else _health = value;
                 SetUpdate(UpdateType.HP, value, SynchroType.True);
             }
         }
@@ -3380,7 +3382,7 @@ namespace Albetros.Game
                 _physicalDefense += item.ItemtypeData.Value.Defense;
                 _mAtk += item.ItemtypeData.Value.MagicAttack;
                 _mdefPct += item.ItemtypeData.Value.MagicDefense * .01;
-                Dodge += (ushort)item.ItemtypeData.Value.Dodge;
+                Dodge = (ushort)(_dodge + (ushort)item.ItemtypeData.Value.Dodge);
                 BlessedPercentage += item.Bless * .01;
                 bonusHp += (ushort)item.ItemtypeData.Value.Life;
                 bonusHp += item.Enchant;
@@ -3408,7 +3410,7 @@ namespace Albetros.Game
                     _mAtk += item.AdditionData.MagicAttack;
                     _mDef += item.AdditionData.MagicDefense;
                     bonusHp += (ushort) item.AdditionData.Life;
-                    Dodge += (ushort) item.AdditionData.Dodge;
+                    Dodge = (ushort)(_dodge + item.AdditionData.Dodge);
                     //load other stats as they become actually... USED
                 }
                 if (item.RefineryData != null)
@@ -4471,7 +4473,36 @@ namespace Albetros.Game
 
         internal bool TryConsumeNativeArrows(uint count)
         {
-            if (count == 0 || count > ushort.MaxValue) return false;
+            return count != 0 && count <= ushort.MaxValue && TrySpendNativeWeaponL(count, true);
+        }
+
+        // zf5517 Character.cs AddEquipmentDurability: arrows do not wear, everything else stops at 0.
+        internal static ushort WornDurability(uint id, ushort durability, int loss)
+        {
+            return Calculations.Items.IsArrow(id) ? durability : (ushort)Math.Max(0, durability - loss);
+        }
+
+        // True when the left hand took the loss or holds nothing that can wear.
+        internal bool TryWearLeftHand(int loss)
+        {
+            var item = Equipment.WeaponL;
+            if (item == null || WornDurability(item.StaticID, item.CurrentDura, loss) == item.CurrentDura) return true;
+            if (UsesNative5987Game)
+            {
+                if (!TrySpendNativeWeaponL((uint)loss, false)) return false;
+            }
+            else
+            {
+                item.CurrentDura = WornDurability(item.StaticID, item.CurrentDura, loss);
+                Send(ItemInfoPacket.Create(item, 3));
+            }
+            if (item.CurrentDura < 200 && item.CurrentDura % 10 == 0 && item.ItemtypeData.HasValue)
+                SendSystemMsg("Durability of " + item.ItemtypeData.Value.Name + " is too low. Please repair it soon to prevent further damaging.");
+            return true;
+        }
+
+        private bool TrySpendNativeWeaponL(uint count, bool arrows)
+        {
             bool consumed = false, uncertain = false;
             Action execute = () =>
             {
@@ -4480,10 +4511,10 @@ namespace Albetros.Game
                     var item = Equipment.WeaponL;
                     Func<bool> owns = () => Kernel.ExclusiveItemWorldBoundaryHeld && UsesNative5987Game &&
                         FinishedLogin && Alive && Map != null && OwnsSession() && CanAcceptSessionInput() &&
-                        Trade == null && (Shop == null || !Shop.Vending) && item != null &&
+                        (!arrows || (Trade == null && (Shop == null || !Shop.Vending))) && item != null &&
                         item.Location == (ushort)ItemLocation.WeaponL && object.ReferenceEquals(Equipment.WeaponL, item);
-                    if (!owns() || !Calculations.Items.IsArrow(item.StaticID) || item.CurrentDura < count) return;
-                    ushort old = item.CurrentDura, next = (ushort)(old - count);
+                    if (!owns() || Calculations.Items.IsArrow(item.StaticID) != arrows || (arrows && item.CurrentDura < count)) return;
+                    ushort old = item.CurrentDura, next = arrows ? (ushort)(old - count) : WornDurability(item.StaticID, old, (int)count);
                     Database.ItemMoveResult result;
                     try
                     {
@@ -4929,6 +4960,7 @@ namespace Albetros.Game
         }
         public override void Kill(Entity killer)
         {
+            if (Shaped) Transformation = 0;
             RemoveFlag1(Effect1.Fly);
             RemoveFlag1(Effect1.Riding);
             RemoveFlag1(Effect1.StartXp);
@@ -5573,7 +5605,7 @@ namespace Albetros.Game
                 _maxLife = Common.MulDiv(_maxLife, Common.GetTrojanLifeBonus(ProfessionLevel), 100);
             }
             _maxLife += bonusHp;
-            SetUpdate(UpdateType.MaxHitpoints, (ulong)_maxLife, SynchroType.True);
+            SetUpdate(UpdateType.MaxHitpoints, MaxHealth, SynchroType.True);
         }
 
         /// <summary>
@@ -5733,7 +5765,7 @@ namespace Albetros.Game
 
         public override uint MaxHealth
         {
-            get { return (uint)_maxLife; }
+            get { var form = shape; return form != null ? form.Info.MaxHp : (uint)_maxLife; }
         }
         
         public override ushort Mana
@@ -5771,7 +5803,48 @@ namespace Albetros.Game
         public ushort Transformation
         {
             get { return _transformation; }
-            set { _transformation = value; Mesh = (uint)(value * 10000000 + Face * 10000 + Body); }
+            set
+            {
+                var was = shape;
+                if (was != null && value != was.Info.Mesh)
+                {
+                    shape = null; // the own life of before comes back, but who died in the shape stays dead
+                    _health = was.Life == 0 ? 0 : Math.Min(_health, MaxHealth);
+                }
+                _transformation = value; Mesh = (uint)(value * 10000000 + Face * 10000 + Body);
+                if (was != null && shape == null) ShowLife();
+            }
+        }
+        // Skills that change the shape (sort 19, Golem 1270). Their power is a row of monsterinfos: its look, life and fighting
+        // values hold until the time is over (zf5517 Character.cs Transform and Life, Transformation.cs Create; Canyon CharacterBattle.cs).
+        private sealed class ShapeState { internal Structures.MonsterInfo Info; internal uint Life; internal DateTime Ends; }
+        private volatile ShapeState shape;
+        internal bool Shaped { get { return shape != null; } }
+        internal uint OwnHealth { get { return _health; } } // what is saved, never the life of the shape
+        // The look goes out as look * 10000000 in 32 bits, so 428 is the last one that fits.
+        internal static bool ShapeUsable(Structures.MonsterInfo info) { return info.MaxHp > 0 && info.Mesh > 0 && info.Mesh <= 428; }
+        internal static uint ShapeLife(uint life, uint maximum, uint shapeMaximum)
+        {
+            if (life == 0 || maximum == 0) return 0;
+            return (uint)Math.Min(shapeMaximum, Math.Max(1UL, (ulong)life * shapeMaximum / maximum));
+        }
+        internal bool BeginShape(Structures.MonsterInfo info, int seconds)
+        {
+            if (!Alive || shape != null || _transformation != 0 || seconds <= 0 || !ShapeUsable(info)) return false;
+            shape = new ShapeState { Info = info, Life = ShapeLife(Health, MaxHealth, info.MaxHp), Ends = DateTime.Now.AddSeconds(seconds) };
+            Transformation = (ushort)info.Mesh;
+            ShowLife();
+            return true;
+        }
+        internal void ExpireShape(DateTime now)
+        {
+            var form = shape;
+            if (form != null && now >= form.Ends) Transformation = 0;
+        }
+        private void ShowLife()
+        {
+            SetUpdate(UpdateType.MaxHitpoints, MaxHealth, SynchroType.True);
+            SetUpdate(UpdateType.HP, Health, SynchroType.True);
         }
         public DateTime NextOnlineTGExp = DateTime.Now.AddMinutes(10);
         public void LowerPK() { Kernel.RunWorldActivity(LowerPKCore); }
@@ -5795,6 +5868,7 @@ namespace Albetros.Game
             {
                 if (!Client.Connected)
                     return;
+                ExpireShape(DateTime.Now);
                 if (Alive && !ContainsFlag1(Effect1.Fly))
                 {
                     byte toUp = 2;

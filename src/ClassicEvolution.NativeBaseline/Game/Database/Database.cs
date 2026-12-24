@@ -3152,7 +3152,7 @@ namespace Albetros.Game
                             command.Parameters.AddWithValue("@map", map);
                             command.Parameters.AddWithValue("@profession", player.Profession);
                             command.Parameters.AddWithValue("@level", player.Level);
-                            command.Parameters.AddWithValue("@health", player.Health);
+                            command.Parameters.AddWithValue("@health", player.OwnHealth);
                             command.Parameters.AddWithValue("@mana", player.Mana);
                             command.Parameters.AddWithValue("@strength", player.Strength);
                             command.Parameters.AddWithValue("@points", player.StatPoint);
@@ -3235,7 +3235,7 @@ namespace Albetros.Game
                 .Set("Map", player.MapID)
                 .Set("Profession1", player.Profession)
                 .Set("Level", player.Level)
-                .Set("Health", player.Health)
+                .Set("Health", player.OwnHealth)
                 .Set("Mana", player.Mana)
                 .Set("Strength", player.Strength)
                 .Set("StatPoints", player.StatPoint)
