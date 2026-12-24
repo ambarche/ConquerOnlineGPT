@@ -495,6 +495,7 @@ namespace Albetros.Game
                     if (stats == null) return false;
                     user.SetCharacterAttributes(stats[0], stats[2], stats[1], stats[3], (ushort)Math.Min(ushort.MaxValue, user.StatPoint + spent));
                     user.Health = user.MaxHealth; user.Mana = user.MaxMana;
+                    user.ShowNameColour();
                     return true;
                 case "/str": return Set_Str(user, data);
                 case "/agi": return Set_Agi(user, data);

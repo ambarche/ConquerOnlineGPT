@@ -110,7 +110,7 @@ namespace Albetros.Game
                user.Send(Packet.ItemInfoPacket.Create(this, 1));
 
                Database.ModifyItem(Location, "position", UniqueID);
-               Database.ModifyItem(CurrentDura, "Durability", UniqueID);
+               Database.ModifyItem(CurrentDura, "Dura", UniqueID);
 
                if (update)
                    user.Equipment.ShowOthersGear((Core.Enum.ItemLocation)fromLoc);        

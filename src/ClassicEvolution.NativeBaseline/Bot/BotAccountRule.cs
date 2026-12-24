@@ -66,6 +66,21 @@ internal static class BotAnswer
         return Sorted(rows.Where(x=>{ var part=x.Split(' '); return part[2]=="0" || known.Contains(part[0]); }));
     }
 
+    // The answer to "pk" (BotWorld.Names). -1: it is not there.
+    static int Of(string answer,string field)
+    {
+        var m=Regex.Match(answer,@"^pk \d+ .*?\b"+field+@"=(\d+)",RegexOptions.Multiline);
+        return m.Success?Int32.Parse(m.Groups[1].Value):-1;
+    }
+    internal static int Points(string answer) { return Of(answer,"points"); }
+    internal static int Life(string answer) { return Of(answer,"life"); }
+
+    // The name of this player, own or on the screen, has the colour of the points. Null: the own one.
+    internal static bool Coloured(string answer,string uid,int points)
+    {
+        return Regex.IsMatch(answer,(uid==null?@"^pk \d+":"^(pk|sees) "+uid)+@" (points=\d+ )?name="+(points>99?"black":points>29?"red":"white")+@"\b",RegexOptions.Multiline);
+    }
+
     static string Sorted(IEnumerable<string> lines) { return String.Join("\n",lines.OrderBy(x=>x,StringComparer.Ordinal)); }
 
     // The number of a living one of this kind at most so many steps away. Null: there is none.

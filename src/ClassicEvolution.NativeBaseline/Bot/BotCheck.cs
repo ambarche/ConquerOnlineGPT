@@ -463,6 +463,10 @@ internal static class BotCheck
                     BotAnswer.Kept(potion, new[] { Potion + " 1000000 4 5 4" }) != potion && BotAnswer.Kept(potion, new[] { Potion + " 1000000 0 4 4" }) != potion &&
                     BotAnswer.Kept(potion, new[] { potion, "8 410005 0 0 0" }) != potion, "saved things");
                 Must(BotAnswer.Near(seen, "monster", 1) == Monster.ToString() && BotAnswer.Near(seen, "monster", 0) == null && BotAnswer.Near(seen, "stake", 18) == null, "a target in the state");
+                string pkNames = player.Do("pk");
+                Must(BotAnswer.Points(pkNames) == 0 && BotAnswer.Life(pkNames) == 93 && BotAnswer.Coloured(pkNames, Uid.ToString(), 29) && !BotAnswer.Coloured(pkNames, null, 30), "PK points in the answer");
+                Must(BotWorld.Colour(1UL << 14 | 1) == "red" && BotWorld.Colour(1UL << 15) == "black" && BotWorld.Colour(1UL | 1UL << 5) == "white" &&
+                    BotAnswer.Coloured("sees 7 name=red", "7", 30) && !BotAnswer.Coloured("sees 7 name=red", "7", 100) && !BotAnswer.Coloured("sees 7 name=red", "8", 30), "name colours");
                 player.Do("say bot check");
                 player.Do("/map 1036");
                 Must(game.Done.Contains("bot check") && game.Done.Contains("/map 1036"), "talk");

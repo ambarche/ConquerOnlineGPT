@@ -14617,3 +14617,4 @@ combat,SK11B,Albetros ChainBoltActive and spellinfo 1-4 + Canyon cq_magictype 10
 combat,SK11C,Build-Original Attack/Handler.cs:1211 + staged UseSpell.EncodeNative and BotWorld.Apply,1,pending,UNVERIFIED 20 checks reuse SK11B frames for ordered hops and empty traces across both roles and five ranks
 combat,SK11D,Build-Original Attack/Handler.cs:1211 SendToScreen + BotWorld.Apply,1,pending,UNVERIFIED compare caster and observer source target and damage per hop
 combat,SK11E,Build-Original Attack/Handler.cs ProcessMeleeAttack lock-on + Canyon MagicDataProcessing.cs:453 training repeat,1,pending,UNVERIFIED chain repeats as plain attack until target or 30s end and never in another shape
+combat,FX1,Build-Original Player.cs PkPoints and Attack/Handler.cs + Import-Albetros characters.Pk and items.Dura + 5987 Common.ini PkTitle,5,pending,UNVERIFIED death before points and one name colour rule and bot kills to red and black

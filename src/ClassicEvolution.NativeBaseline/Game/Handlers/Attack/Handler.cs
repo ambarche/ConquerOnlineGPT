@@ -2443,6 +2443,7 @@ namespace Albetros.Game
                     }
                     if (attacked is Monster && IsGuard(attacked as Monster))
                         attacker.AddEffect1(Effect1.BlueName, 10000);
+                    short pkPoints = 0; // decided by the names before the death, given after it
                     if (attacker is Player)
                     {
                         Player role = attacker as Player;
@@ -2603,20 +2604,11 @@ namespace Albetros.Game
                             if (role.EventTeam == null && !attacked.ContainsFlag1(Effect1.BlueName) && !attacked.ContainsFlag1(Effect1.BlackName))
                             {
                                 role.AddEffect1(Effect1.BlueName, 20000);
-                                short toAdd = 10;//reduce based on enemies and such
+                                pkPoints = 10;//reduce based on enemies and such
                                 if (attacked.ContainsFlag1(Effect1.RedName))
-                                    toAdd = 3;
+                                    pkPoints = 3;
                                 if (Kernel.FreePk.Contains(attacker.Map.ID))
-                                    toAdd = 0;
-                                role.PkPoints += toAdd;
-                                if (role.PkPoints > 29)
-                                {
-                                    if (!role.ContainsFlag1(Effect1.RedName) && !role.ContainsFlag1(Effect1.BlackName))
-                                        if (role.PkPoints > 99)
-                                            role.AddFlag1(Effect1.BlackName);
-                                        else
-                                            role.AddFlag1(Effect1.RedName);
-                                }
+                                    pkPoints = 0;
                             }
                             if (attacked.ContainsFlag2(Effect2.CaryingFlag))
                             {
@@ -2692,6 +2684,7 @@ namespace Albetros.Game
                     var hunter = attacker as Player;
                     ulong expBefore = hunter == null ? 0 : hunter.Experience; int levelBefore = hunter == null ? 0 : hunter.Level;
                     attacked.Kill(attacker);
+                    if (hunter != null && pkPoints != 0) hunter.PkPoints += pkPoints;
                     global::Albetros.Game.Handler.PlayJournal.Write(hunter ?? attacked as Player, hunter == null ? "died" : "kill",
                         hunter == null ? "damage=" + damage : "target=" + attacked.UID + " damage=" + damage + " exp=" + expBefore + "->" +
                         hunter.Experience + " level=" + levelBefore + "->" + hunter.Level);

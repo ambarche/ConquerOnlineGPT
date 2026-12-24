@@ -250,6 +250,67 @@ partial class Program
         act(0,"back in the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
     }
 
+    // The two test players begin without PK points; those of the last run would hide the first kill.
+    static void ClearBotPk(string databasePassword)
+    {
+        using(var c=new MySqlConnection(Conn(User,databasePassword)))
+        {
+            c.Open(); Tls(c);
+            using(var q=new MySqlCommand("UPDATE characters c JOIN accounts a ON a.UID=c.UID SET c.Pk=0 WHERE a.username IN (@one,@two) AND BINARY a.email=BINARY @mark",c))
+            {
+                q.CommandTimeout=10;
+                q.Parameters.AddWithValue("@one",BotAccounts[0]);
+                q.Parameters.AddWithValue("@two",BotAccounts[1]);
+                q.Parameters.AddWithValue("@mark",BotMark);
+                q.ExecuteNonQuery();
+            }
+        }
+    }
+
+    // FX1: testbot1 kills testbot2 until its name is black. The answer is the points at the end, -1 when it could not begin.
+    static int BotPk(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop)
+    {
+        // The Job Center: neither in Kernel.NoPkMap nor in Kernel.FreePk. 51,70 is the arrival of its portal (Portal.cs).
+        if(!act(0,"PK place","^state .* map=1004 ",new[]{"/map 51 70 1004","/map 50 68 1004","/map 48 66 1004"})) return -1;
+        var at=Regex.Match(players[0].Ask("state",clock,stop),@" map=1004 x=(\d+) y=(\d+) ");
+        if(!act(1,"testbot2 at the PK place","^state .* map=1004 ",new[]{"/map "+at.Groups[1].Value+" "+at.Groups[2].Value+" 1004"})) return -1;
+        string own=players[0].Ask("pk",clock,stop);
+        string killer=Regex.Match(own,@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
+        string victim=Regex.Match(players[1].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
+        int points=BotAnswer.Points(own),kills=0;
+        if(!note(points==0 && victim.Length!=0,"PK begins with no points",own)) return -1;
+        act(0,"PK mode",null,new[]{"pkmode 0"});
+        bool red=false,black=false;
+        while(!black && kills<12)
+        {
+            string hit="",fallen="";
+            players[1].Ask("wait 5500",clock,stop); // 5 seconds of protection after each revival
+            for(int i=0;i<60 && BotAnswer.Life(fallen)!=0;i++) // a hit can miss
+            {
+                hit=players[0].Ask("attack "+victim,clock,stop);
+                fallen=players[1].Ask("pk",clock,stop);
+            }
+            bool dead=BotAnswer.Life(fallen)==0;
+            if(kills==0 || !dead) note(dead,"PK: testbot2 is dead",hit+"\n"+fallen);
+            if(!dead) break;
+            kills++;
+            own=players[0].Ask("pk",clock,stop);
+            string other=players[1].Ask("pk",clock,stop);
+            int now=BotAnswer.Points(own);
+            // Every five minutes one point goes; that can fall between two looks.
+            bool good=(now==points+10 || now==points+9) && BotAnswer.Coloured(own,killer,now) && BotAnswer.Coloured(other,killer,now);
+            bool turnsRed=now>29 && !red;
+            black=now>99;
+            if(kills==1 || turnsRed || black || !good)
+                note(good,"PK kill "+kills+": points and "+(black?"black":now>29?"red":"white")+" name for both",own+"\n"+other);
+            red|=turnsRed; points=now;
+            if(!act(1,"PK revive "+kills,"^state .* life=[1-9]",new[]{"/revive"}) || !good) break;
+        }
+        note(red && black,"PK: red name from 30 and black name from 100 points","kills "+kills+" points "+points);
+        for(int i=0;i<2;i++) act(i,"PK return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+        return points;
+    }
+
     static readonly string[] BotTraining={"/map 473 522 1039","/map 472 523 1039","/map 477 518 1039","/map 476 519 1039","/map 481 514 1039"};
     static string BotWindowProgram { get { return Path.GetFullPath(Path.Combine(Runtime,@"..\ClassicEvolution.BotWindow\ClassicEvolution.BotWindow.exe")); } }
     static BotTalk BotGame; // the real game window of this run
@@ -544,6 +605,7 @@ partial class Program
             SetBotAccounts(databasePassword,passwords,true,ids);
             if(mine)
             {
+                if(!window) ClearBotPk(databasePassword);
                 Log("BOT_TEST_ON 127.0.0.1");
                 if(show!=null) show.Report("Test with bots: starting Login and Game on 127.0.0.1...");
                 StartServerPair(databasePassword,BotRealm,"520",true);
@@ -605,6 +667,7 @@ partial class Program
             }
             else if(enter(0,"login testbot1"))
             {
+                int pk=-1;
                 // The example of /map in Commands.cs is the square of Twin City.
                 act(0,"command /map","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
                 act(0,"walk",null,Enumerable.Range(0,8).Select(d=>"walk "+d).ToArray());
@@ -654,6 +717,7 @@ partial class Program
                     }
                     for(int i=0;i<2;i++)
                         act(i,"Chain Bolt return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+                    pk=BotPk(players,act,note,clock,stop);
                     leave(1,"logout testbot2");
                 }
                 leave(0,"logout testbot1");
@@ -661,6 +725,12 @@ partial class Program
                 Thread.Sleep(5000); // the server first saves the player who left
                 if(enter(0,"testbot1 comes back"))
                 {
+                    if(pk>0)
+                    {
+                        string again=players[0].Ask("pk",clock,stop);
+                        int left=BotAnswer.Points(again);
+                        note((left==pk || left==pk-1) && BotAnswer.Coloured(again,null,left),"PK points and name colour after coming back",again);
+                    }
                     note(last[0]==before,"same place, money and CP after coming back","before "+before+"\nafter  "+last[0]);
                     look(0);
                     note(!String.IsNullOrEmpty(had) && things[0]==had,"same things after coming back","before\n"+had+"\nafter\n"+things[0]);

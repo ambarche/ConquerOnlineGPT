@@ -12,6 +12,7 @@ internal sealed class BotRole
     internal int X, Y, Level;
     internal long Life = -1; // -1: the server did not say it
     internal bool Dead;
+    internal ulong Flags; // original Effect1
 }
 
 internal sealed class BotItem
@@ -43,7 +44,7 @@ internal sealed class BotPage
 // What the client would know: only from messages of the server. Layouts: docs\inventory\client5987-packets.md.
 internal sealed class BotWorld
 {
-    internal const int Hp = 0, MaxHp = 1, Mana = 2, Money = 4, Experience = 5, Stamina = 8, BankMoney = 9, Level = 12, Effects = 25, XpCircle = 27, Cp = 29;
+    internal const int Hp = 0, MaxHp = 1, Mana = 2, Money = 4, Experience = 5, PkPoints = 6, Stamina = 8, BankMoney = 9, Level = 12, Effects = 25, XpCircle = 27, Cp = 29;
     // Original Common.DeltaX and DeltaY; for a horse the table of the 5987 client, 0x958D18 and 0x958CB8.
     static readonly int[] StepX = { 0, -1, -1, -1, 0, 1, 1, 1 }, StepY = { 1, 1, 0, -1, -1, -1, 0, 1 };
     static readonly int[] RideX = { 0, -2, -2, -2, 0, 2, 2, 2, -1, -2, -2, -1, 1, 2, 2, 1, -1, -2, -2, -1, 1, 2, 2, 1 };
@@ -195,6 +196,7 @@ internal sealed class BotWorld
                 Values[Experience] = BitConverter.ToUInt64(p, 28);
                 Values[Hp] = U32(p, 66);
                 Values[Mana] = (ulong)U16(p, 70);
+                Values[PkPoints] = (ulong)U16(p, 72);
                 Values[Level] = p[74];
                 Profession = p[75];
                 var own = Strings(p, 122);
@@ -211,7 +213,7 @@ internal sealed class BotWorld
                 // SpawnPlayerPacket.IsNativeMonsterUid; the two kinds have their level at different places.
                 bool monster = who >= 400000 && who <= 500500;
                 Roles[who] = new BotRole { Uid = who, Look = U32(p, 8), Kind = monster ? "monster" : "player", Name = names.Count == 0 ? "" : names[0],
-                    X = U16(p, 102), Y = U16(p, 104), Level = monster ? U16(p, 100) : U16(p, 117), Life = monster ? U16(p, 94) : -1 };
+                    X = U16(p, 102), Y = U16(p, 104), Level = monster ? U16(p, 100) : U16(p, 117), Life = monster ? U16(p, 94) : -1, Flags = BitConverter.ToUInt64(p, 26) };
                 CheckVisitor(who, monster);
                 break;
             case 2030:
@@ -267,6 +269,7 @@ internal sealed class BotWorld
                 if (kind == 7) Profession = (int)value;
             }
             else if (kind == Hp && Roles.TryGetValue(who, out role)) role.Life = (long)value;
+            else if (kind == Effects && Roles.TryGetValue(who, out role)) role.Flags = value;
         }
     }
 
@@ -339,6 +342,15 @@ internal sealed class BotWorld
         if (Page.Complete) Page = new BotPage();
         if (kind == 1) Page.Text += text;
         else if (kind == 2 || kind == 3) Page.Options[p[14]] = text;
+    }
+
+    // Original Effect1: RedName is bit 14, BlackName bit 15.
+    internal static string Colour(ulong flags) { return (flags & 1UL << 15) != 0 ? "black" : (flags & 1UL << 14) != 0 ? "red" : "white"; }
+
+    internal string Names()
+    {
+        return "pk " + Uid + " points=" + Value(PkPoints) + " name=" + Colour(Value(Effects)) + " life=" + Value(Hp) + "\n" +
+            String.Concat(Roles.Values.Where(r => r.Kind == "player").Select(r => "sees " + r.Uid + " name=" + Colour(r.Flags) + "\n").ToArray());
     }
 
     internal string Describe()

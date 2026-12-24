@@ -4154,6 +4154,7 @@ namespace Albetros.Game
                                                               Id = user.UID
                                                           });
                                             user.FinishedLogin = true;
+                                            user.ShowNameColour();
                                             if (user.UsesNative5987Game) user.ShowCountryTo(user);
 
                                             user.AttachStatus(StatusType.ReviveProtection, 0, 10);

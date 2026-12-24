@@ -526,7 +526,7 @@ namespace Albetros.Game
                 Owner.Inventory.Remove(itm.UniqueID);
                 itm.Location = (ushort)loc;
                 Database.ModifyItem(itm.Location, "Position", itm.UniqueID);
-                Database.ModifyItem(itm.CurrentDura, "Durability", itm.UniqueID);
+                Database.ModifyItem(itm.CurrentDura, "Dura", itm.UniqueID);
                 #region Sets up item location
                 switch (loc)
                 {

@@ -187,6 +187,7 @@ namespace Albetros.Game
             Health = MaxHealth;
             RemoveFlag1(Effect1.Ghost);
             RemoveFlag1(Effect1.Dead);
+            ShowNameColour();
             Transformation = 0;
             RefreshRevivedAppearance();
             var mq = Map.QueryScreen(this);
@@ -423,9 +424,24 @@ namespace Albetros.Game
                 if (FinishedLogin)
                 {
                     Send(Packet.UpdatePacket.Create(UID, UpdateType.PkPt, _pk));
-                    Database.ModifyAccount(value, "Pk", UID); 
+                    ShowNameColour();
+                    // The original wrote to Accounts, which has no such column: the error ended the hit, and nobody died.
+                    try { Database.ModifyCharacter(value, "Pk", UID); }
+                    catch (Exception error) { Console.WriteLine("PK_SAVE_FAIL " + Kernel.Failure(error)); }
                 }
             }
+        }
+        // White below 30 points, red from 30, black from 100.
+        internal static ulong NameColourFlags(ulong current, int points)
+        {
+            current &= ~((ulong)Effect1.RedName | (ulong)Effect1.BlackName);
+            return points > 99 ? current | (ulong)Effect1.BlackName : points > 29 ? current | (ulong)Effect1.RedName : current;
+        }
+        // Straight into the flags: AddFlag1 refuses the dead, and one change is one message to the screen.
+        internal void ShowNameColour()
+        {
+            ulong next = NameColourFlags(StatusEffect1, PkPoints);
+            if (next != StatusEffect1) StatusEffect1 = next;
         }
 
 
@@ -4762,6 +4778,7 @@ namespace Albetros.Game
                 AttackPacket = null;
                 RemoveFlag1(Effect1.Ghost);
                 RemoveFlag1(Effect1.Dead);
+                ShowNameColour();
                 Transformation = 0;
                 Stamina = MaxStamina;
                 Health = NativeCityReviveHealth(MaxHealth);

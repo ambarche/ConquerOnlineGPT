@@ -419,6 +419,8 @@ internal sealed class BotPlayer : IDisposable
             case "answer": good = Answer((int)Number(words, 1, 0), String.Join(" ", words.Skip(2))); break;
             case "item": Item((int)Number(words, 1, 0), Number(words, 2, 0), Number(words, 3, 0), Number(words, 4, 0)); Settle(); break;
             case "pickup": good = PickUp(Number(words, 1, 0)); break;
+            case "pk": good = Settle(); break;
+            case "pkmode": wire.Send(Data(World.Uid, 96, Number(words, 1, 0), 0, 0, 0)); Settle(); break; // original PkMode: 0 everybody, 3 only blue and black names
             case "attack": Attack(Number(words, 1, 0), false); Settle(); break;
             case "shoot": Attack(Number(words, 1, 0), true); Settle(); break;
             case "skill": Skill((int)Number(words, 1, 0), Number(words, 2, World.Uid)); Settle(); break;
@@ -444,6 +446,7 @@ internal sealed class BotPlayer : IDisposable
                     (bolts.Length == 0 ? 0u : bolts[0].To) + " hits=" + bolts.Length + "\n");
                 answer.Append("boltpath " + World.BoltPath() + "\n");
             }
+            if (words[0] == "pk") answer.Append(World.Names());
             if (words[0] == "state")
             {
                 foreach (var i in World.Items.Values) answer.Append("item " + i.Uid + " type=" + i.Type + " place=" + i.Place + " amount=" + i.Amount + " plus=" + i.Plus + "\n");

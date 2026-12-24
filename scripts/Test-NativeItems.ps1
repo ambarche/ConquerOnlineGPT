@@ -2285,5 +2285,19 @@ Check 'SK11E chain goes on as a plain attack on the same target' (
     $typeSK11.GetField('SenderId').GetValue($againSK11) -eq 1000001 -and $typeSK11.GetField('TargetId').GetValue($againSK11) -eq 400001)
 Check 'SK11E only a chain that was sent is repeated' ($codeV1 -match '(?s)user.SendToScreen\(ToSend, true\);.{0,1200}?if \(spellID == 10309 && \(plainAttack \|\| user.Map.ID == 1039\)\)\s*r.AttackPacket = BoltRepeat\(packet\);')
 Check 'SK11E a dead target or another shape throws no chain' ($codeV1 -match '(?s)"target_dead"\);.{0,400}?ContainsFlag2\(Effect2.ChainBoltActive\) && user.Skills.ContainsKey\(10309\) &&\s*!\(\(Player\)user\).Shaped\).{0,200}?ProcessMagicAttack\(packet, user, true\);')
+# FX1: one rule for the name colour, the points are saved with the character, and a failed save cannot stop a death.
+$colourFX1 = $playerType.GetMethod('NameColourFlags', $all)
+foreach ($caseFX1 in @(0,0), @(29,0), @(30,0x4000), @(99,0x4000), @(100,0x8000), @(10000,0x8000)) {
+    foreach ($beforeFX1 in 0x1, 0x4001, 0x8021) {
+        $nextFX1 = $colourFX1.Invoke($null, [object[]]@([uint64]$beforeFX1, [int]$caseFX1[0]))
+        Check "FX1 colour of $($caseFX1[0]) points from $beforeFX1" ($nextFX1 -eq [uint64](($beforeFX1 -band 0x3fff) -bor $caseFX1[1]))
+    }
+}
+$playerFX1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Objects/Player.cs')
+$hitFX1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Attack/Handler.cs')
+$loginFX1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Packet/PacketHandler.cs')
+Check 'FX1 points go to Characters and a failed save is only logged' ($playerFX1 -match 'try \{ Database\.ModifyCharacter\(value, "Pk", UID\); \}\s*catch \(Exception error\)' -and $playerFX1 -notmatch 'ModifyAccount\(')
+Check 'FX1 death comes before the points' ($hitFX1 -match '(?s)attacked\.Health = 0;.{0,900}?attacked\.Kill\(attacker\);\s*if \(hunter != null && pkPoints != 0\) hunter\.PkPoints \+= pkPoints;' -and [regex]::Matches($hitFX1, 'PkPoints \+=').Count -eq 1)
+Check 'FX1 colour is shown at login and after both revivals' ($loginFX1 -match 'FinishedLogin = true;\s*user\.ShowNameColour\(\);' -and [regex]::Matches($playerFX1, 'RemoveFlag1\(Effect1\.Dead\);\s*ShowNameColour\(\);').Count -eq 2)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
