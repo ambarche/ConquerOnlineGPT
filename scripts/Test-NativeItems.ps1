@@ -2216,5 +2216,13 @@ Check 'BOT10 Market requires fresh arrival and rejects stale coordinates' ($LAST
 Check 'BOT10 only fresh local chat from the other bot counts' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_CHAT_PASS')
 Check 'BOT10 Meteor charge, keeper replies and ground identity' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_ITEMS_PASS')
 Check 'BOT10 Market sale requires a single bag Meteor and no visitor' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_SALE_PASS')
+$traceSK11 = $attackV1.GetMethod('EmptyTrace', $all)
+foreach ($idSK11 in 10309,1150,1160,1320,6001,6002,6004,7017,10313,10363,30010) {
+    Check "SK11 trace $idSK11 needs a first target" ($traceSK11.Invoke($null,[object[]]@([uint16]$idSK11,0)) -and
+        -not $traceSK11.Invoke($null,[object[]]@([uint16]$idSK11,1)))
+}
+Check 'SK11 empty FastBlade still animates' (-not $traceSK11.Invoke($null,[object[]]@([uint16]1045,0)))
+Check 'SK11 unsupported cast returns before shape cost' ($codeV1 -match 'if \(spell.Sort != SpellSort.Specials\)\s*\{\s*RefuseEmptySpell\(caller5987\);\s*return;\s*\}\s*var changer')
+Check 'SK11 guard checks final 1105 before screen send' ($codeV1 -match 'if \(EmptyTrace\(ToSend.SpellID, ToSend.TargetCount\)\)\s*\{\s*RefuseEmptySpell\(caller5987\);\s*return;\s*\}\s*user.SendToScreen\(ToSend, true\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

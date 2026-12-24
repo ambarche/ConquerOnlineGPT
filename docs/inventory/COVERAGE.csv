@@ -14612,3 +14612,4 @@ VIP,B3 team travel,Albetros Team and ChangeMap + Canyon MsgVipUserHandle Team Ch
 events,E1,Runtime-Local NPCs/31.npc and 10.npc + Build-Original Player.cs 125-134,1,pending,UNVERIFIED option 1 starts duel and NPC 10 exits
 tooling,RUN1,together-task RUN1 + Relay Test-Unit,1,pending,UNVERIFIED build-next isolated INIs + Gate2 and P12 pins + medium writer effort
 tooling,RUN2,run2-task + RelayRelease.ps1 + Work undo/resume,1,pending,UNVERIFIED idle promotion and rollback fixture passed x86/x64 + window notices + 20 minute review cap
+combat,SK11A,Build-Original Attack/Handler.cs + spellinfo 10309 + NewGeneration MagicEffect.ini TraceEffect and representation 103,1,pending,UNVERIFIED refuse unsupported casts and empty traces before screen broadcast

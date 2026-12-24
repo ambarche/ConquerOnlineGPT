@@ -387,6 +387,29 @@ namespace Albetros.Game
             return map == 1036 || ((skill == 8002 || skill == 8003) && shieldLeft > 0);
         }
 
+        // NewGeneration MagicEffect.ini: ChainBolt (representation 103) and
+        // handled spells with a TraceEffect. Y offsets alone also occur on ground casts.
+        internal static bool EmptyTrace(ushort skill, int targetCount)
+        {
+            if (targetCount != 0) return false;
+            switch (skill)
+            {
+                case 10309:
+                case 1150: case 1160: case 1320:
+                case 6001: case 6002: case 6004: case 7017:
+                case 10313: case 10363: case 30010:
+                    return true;
+                default: return false;
+            }
+        }
+
+        private static void RefuseEmptySpell(Player player)
+        {
+            if (player == null) return;
+            player.AttackPacket = null;
+            player.SendSystemMsg("This skill is not ready yet.");
+        }
+
         private static bool RejectSkill(Entity user, ushort skill)
         {
             var player = user as Player;
@@ -594,7 +617,9 @@ namespace Albetros.Game
                     Target = user.Map.Search<Entity>(packet.TargetId);
                 if (Target == null)
                 {
-                    if (user is Player)
+                    if (EmptyTrace(packet.MagicType, 0))
+                        RefuseEmptySpell(caller5987);
+                    else if (user is Player)
                         (user as Player).AttackPacket = null;
                     return;
                 }
@@ -1184,12 +1209,16 @@ namespace Albetros.Game
                         {
                             ushort fogX = Target == user ? packet.PositionX : Target.X, fogY = Target == user ? packet.PositionY : Target.Y;
                             if (Calculations.Movement.GetDistance(user.X, user.Y, fogX, fogY) > spell.Distance ||
-                                !Calculations.Damage.CanUseSkill(spell, user) || !Calculations.Damage.TakeCost(spell, user)) return;
+                                !Calculations.Damage.CanUseSkill(spell, user)) return;
+                            bool fogPaid = false;
                             foreach (var role in user.Map.QueryScreen(user).OfType<Entity>().ToArray())
                             {
                                 var beast = role as Monster; // a boss would lose half of its life every 3 seconds
                                 if (role is SOB || beast != null && beast.Boss || !ValidTarget(user, role) || role.ContainsFlag1(Effect1.Fly) ||
                                     Calculations.Movement.GetDistance(fogX, fogY, role.X, role.Y) > spell.Range) continue;
+                                if (spell.Power <= 30000 || role.ContainsFlag1(Effect1.Poisoned)) continue;
+                                if (!fogPaid && !Calculations.Damage.TakeCost(spell, user)) return;
+                                fogPaid = true;
                                 uint first = ToxicLoss(role.Health, 10, role.Detoxication);
                                 if (StartToxicFog(role, spell.Power - 30000)) SpellTargets.Add(new Targ(role, (int)first));
                             }
@@ -1220,9 +1249,9 @@ namespace Albetros.Game
                         {
                             if (!Calculations.Damage.CanUseSkill(spell, user))
                                 return;
-                            Calculations.Damage.TakeCost(spell, user);
                             if (!ValidTarget(user, Target))
-                                return;
+                                break;
+                            if (!Calculations.Damage.TakeCost(spell, user)) return;
                             Targ T = new Targ(Target, spell.Level * 100, true);
 
                             if (Calculations.Damage.PercentSuccess(Math.Max(30, Math.Min(90, Math.Max(0, user.Level - Target.Level)))))
@@ -1238,11 +1267,9 @@ namespace Albetros.Game
                     case 6004:
                           if (!Calculations.Damage.CanUseSkill(spell, user))
                                 return;
-                            Calculations.Damage.TakeCost(spell, user);
-                            if (!ValidTarget(user, Target))
-                                return;
-                            if (!Target.ContainsFlag1(Effect1.Fly))
-                                return;
+                            if (!ValidTarget(user, Target) || !Target.ContainsFlag1(Effect1.Fly))
+                                break;
+                            if (!Calculations.Damage.TakeCost(spell, user)) return;
                             if (Calculations.Damage.PercentSuccess(75))
                             {
                                 Target.RemoveFlag1(Effect1.Fly);
@@ -1718,7 +1745,11 @@ namespace Albetros.Game
                     // Golem 1270 and every other change of the shape. The original has the rows, but had no code for them.
                     default:
                         {
-                            if (spell.Sort != SpellSort.Specials) break;
+                            if (spell.Sort != SpellSort.Specials)
+                            {
+                                RefuseEmptySpell(caller5987);
+                                return;
+                            }
                             var changer = user as Player;
                             if (changer == null) return;
                             changer.AttackPacket = null;
@@ -1838,6 +1869,11 @@ namespace Albetros.Game
                         else
                             global::Albetros.Game.Handler.PlayJournal.Hit(user, t.Who, 0, t.Who.Health, spell.ID + "/" + spell.Level, false, false, true);
                     }
+                if (EmptyTrace(ToSend.SpellID, ToSend.TargetCount))
+                {
+                    RefuseEmptySpell(caller5987);
+                    return;
+                }
                 user.SendToScreen(ToSend, true);
                 if (user is Player)
                 {
