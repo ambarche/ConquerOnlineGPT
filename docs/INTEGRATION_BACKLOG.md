@@ -35,3 +35,9 @@ Play parked; execute ordered server QUEUE in STATUS.md independently, using fixt
 Historical 5517 deletion/version and native connection evidence retained in Git history; do not transfer unverified packet layouts to Native5987.
 ## POLISH
 None recorded for current build.
+
+- F72 [UNVERIFIED] Closing a 5987 booth now refreshes the seller's surroundings once. Relay pending.
+- F72 OPEN NPC 31 stops after option 1. Players cannot use later quest choices.
+- F72 OPEN LoveStone 390 stops at the proposal menu. Players cannot use later script choices.
+- F72 OPEN Players cannot start NPC 2005's dialogue.
+- F72 OPEN Players cannot request the original quest list through 1134. Albetros only echoes diagnostic data.

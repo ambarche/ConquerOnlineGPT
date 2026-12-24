@@ -1893,5 +1893,11 @@ function Test-KnifeCastV3([bool]$learned,[uint32]$right,[uint32]$left) {
 }
 Check 'V3 learned skill accepts either knife' ((Test-KnifeCastV3 $true 613013 0) -and (Test-KnifeCastV3 $true 0 613019))
 Check 'V3 rejects bow, empty hands and unlearned skill' (-not (Test-KnifeCastV3 $true 500229 1050000) -and -not (Test-KnifeCastV3 $true 0 0) -and -not (Test-KnifeCastV3 $false 613013 613019))
+$close72 = $game.GetType('Albetros.Game.PacketHandler', $true).GetMethod('CloseNativeBooth', $all)
+$script:views72 = 0
+$refresh72 = [Action]{ if (!$rival11.Vending -and $null -eq $map11.Search($carpet72)) { $script:views72++ } }
+$carpet72 = [uint32]$rival11.ShopID
+foreach ($seller72 in @($rival11,$rival11,$shop11)) { $close72.Invoke($null, [object[]]@($seller72,$refresh72)) }
+Check 'F72 closing a booth refreshes once after carpet removal' ($carpet72 -ne 0 -and $script:views72 -eq 1)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

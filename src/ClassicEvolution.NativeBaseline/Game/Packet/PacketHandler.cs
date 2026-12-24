@@ -816,6 +816,13 @@ namespace Albetros.Game
             user.SendSystemMsg("Sent " + amount + " " + name + " to " + target.Name + ".");
         }
 
+        internal static void CloseNativeBooth(PlayerShop shop, System.Action refresh)
+        {
+            if (shop == null || !shop.Vending) return;
+            shop.StopVending();
+            refresh(); // Rebuild the seller's view without the removed carpet.
+        }
+
         private bool NativeRegistered()
         {
             Player registered;
@@ -3739,7 +3746,12 @@ namespace Albetros.Game
                                     #region Request Surroundings
                                     case DataAction.GetSurroundings:
                                         {
-                                            if(user.FinishedLogin && !user.UsesNative5987Game)
+                                            if (user.UsesNative5987Game)
+                                            {
+                                                CloseNativeBooth(user.Shop, () => user.UpdateBroadcastSet(true));
+                                                break;
+                                            }
+                                            if (user.FinishedLogin)
                                                 user.UpdateBroadcastSet(true);
                                             if (user.Shop != null && user.Shop.Vending)
                                                 user.Shop.StopVending();
