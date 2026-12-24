@@ -92,6 +92,12 @@ internal sealed class BotWorld
     internal readonly Dictionary<uint, int[]> GroundPlace = new Dictionary<uint, int[]>();
     internal readonly List<BotText> Texts = new List<BotText>();
     internal readonly List<BotHit> Hits = new List<BotHit>();
+
+    internal string BoltPath()
+    {
+        return String.Join(",", Hits.Where(h => h.Skill == 10309)
+            .Select(h => h.From + "/" + h.To + "/" + h.Damage).ToArray());
+    }
     internal readonly Dictionary<int, int> Seen = new Dictionary<int, int>(); // message, how often
     internal readonly Dictionary<int, byte[]> Last = new Dictionary<int, byte[]>();
     internal readonly HashSet<int> Answered = new HashSet<int>(); // 10010 actions about the own player

@@ -2256,6 +2256,9 @@ foreach ($rankSK11 in 0..4) {
         }
         Check "SK11 $sideSK11 rank $rankSK11 decodes every hop" ($hitsSK11.Count -eq $nSK11 -and
             ($targetsSK11 -join ',') -eq ((400001..(400000+$nSK11)) -join ','))
+        $expectedPathSK11 = (400001..(400000+$nSK11) | ForEach-Object { "1000001/$_/55" }) -join ','
+        Check "SK11 $sideSK11 rank $rankSK11 reports ordered damage" (
+            $worldSK11.GetMethod('BoltPath',$all).Invoke($receiverSK11,$null) -eq $expectedPathSK11)
         # An empty trace after valid hits must still be visible to boltcheck.
         $emptySK11 = [Client1022]::RankedSpell(10309,$rankSK11,0)
         $badSK11 = $encodeSK11.Invoke($null,[object[]](,$emptySK11))

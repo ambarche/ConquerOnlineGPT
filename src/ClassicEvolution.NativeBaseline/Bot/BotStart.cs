@@ -639,8 +639,18 @@ partial class Program
                     if(note(mob!=null,"Chain Bolt nearby monster",look(0)) && mob!=null)
                     {
                         act(0,"Chain Bolt targeted cast",null,new[]{"skill 10309 "+mob});
+                        string casterPath=null;
                         for(int i=0;i<2;i++)
-                            act(i,"Chain Bolt live trace "+i,"^bolt empty=0 first="+mob+@" hits=[1-4]\r?$",new[]{"boltcheck"});
+                        {
+                            string reply=players[i].Ask("boltcheck",clock,stop);
+                            last[i]=BotPossessions(reply) ?? last[i];
+                            var trace=Regex.Match(reply,"^bolt empty=0 first="+mob+@" hits=([1-4])\r?\nboltpath ([0-9/,]+)\r?$",RegexOptions.Multiline);
+                            string path=trace.Groups[2].Value;
+                            bool valid=BotGood(reply) && trace.Success && path.Split(',').Length.ToString()==trace.Groups[1].Value;
+                            note(valid,"Chain Bolt live trace "+i,reply);
+                            if(i==0 && valid) casterPath=path;
+                            if(i==1) note(valid && path==casterPath,"Chain Bolt identical hits and damage","caster "+casterPath+"\nobserver "+path);
+                        }
                     }
                     for(int i=0;i<2;i++)
                         act(i,"Chain Bolt return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});

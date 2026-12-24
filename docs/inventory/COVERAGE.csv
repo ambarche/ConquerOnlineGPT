@@ -14615,3 +14615,4 @@ tooling,RUN2,run2-task + RelayRelease.ps1 + Work undo/resume,1,pending,UNVERIFIE
 combat,SK11A,Build-Original Attack/Handler.cs + spellinfo 10309 + NewGeneration MagicEffect.ini TraceEffect and representation 103,1,pending,UNVERIFIED refuse unsupported casts and empty traces before screen broadcast
 combat,SK11B,Albetros ChainBoltActive and spellinfo 1-4 + Canyon cq_magictype 10309 and ProcessChainXpAsync + NewGeneration MagicEffect 103090-4 and UseSpell.EncodeNative,1,pending,UNVERIFIED 30s XP and ordered ranked hits pending Relay bots and client
 combat,SK11C,Build-Original Attack/Handler.cs:1211 + staged UseSpell.EncodeNative and BotWorld.Apply,1,pending,UNVERIFIED 20 checks reuse SK11B frames for ordered hops and empty traces across both roles and five ranks
+combat,SK11D,Build-Original Attack/Handler.cs:1211 SendToScreen + BotWorld.Apply,1,pending,UNVERIFIED compare caster and observer source target and damage per hop

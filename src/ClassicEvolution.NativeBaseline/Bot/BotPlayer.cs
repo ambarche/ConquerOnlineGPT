@@ -442,6 +442,7 @@ internal sealed class BotPlayer : IDisposable
                 var bolts = World.Hits.Where(h => h.Skill == 10309).ToArray();
                 answer.Append("bolt empty=" + bolts.Count(h => h.To == 0) + " first=" +
                     (bolts.Length == 0 ? 0u : bolts[0].To) + " hits=" + bolts.Length + "\n");
+                answer.Append("boltpath " + World.BoltPath() + "\n");
             }
             if (words[0] == "state")
             {
