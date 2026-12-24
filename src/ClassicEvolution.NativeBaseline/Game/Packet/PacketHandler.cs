@@ -3625,6 +3625,10 @@ namespace Albetros.Game
                                             user.AttackPacket = null;
                                             if (!user.Alive && DateTime.Now > user.KilledAt.AddSeconds(19))
                                             {
+                                                user.DelayedActions.RemoveAction(DelayedActionType.ToGhost);
+                                                var priorMap = user.Map;
+                                                var priorX = user.X;
+                                                var priorY = user.Y;
                                                 user.Stamina = user.MaxStamina;
                                                 user.Health = user.MaxHealth;
                                                 user.RemoveFlag1(Effect1.Ghost);
@@ -3680,6 +3684,8 @@ namespace Albetros.Game
                                                 }
                                                 else
                                                     Console.WriteLine("No map info loaded for map ID: " + user.Map.ID);
+                                                if (user.Map == priorMap && user.X == priorX && user.Y == priorY)
+                                                    user.RefreshRevivedAppearance();
                                                 user.SendToScreen(tosend, true);
                                             }
                                             break;

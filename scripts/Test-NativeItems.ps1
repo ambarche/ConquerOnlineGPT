@@ -1616,5 +1616,23 @@ $k3Player = New-Raw $playerType
 $alexLoad.Invoke($k3Player,[object[]]@((Alex-Field $k3First Entry)))
 $alexLoad.Invoke($k3Player,[object[]]@((Alex-Field $k3Second Entry) + ';410:12'))
 Check 'login reads both journals and separate weapon ranks' (((Alex-Field $k3Player rebornProfs)[[uint16]410] -eq 12) -and ((Alex-Field $k3Player rebornSkills)[[uint16]6001] -eq 1) -and ((Alex-Field $k3Player rebornSkills)[[uint16]4060] -eq 2))
+$seenE1 = New-Object 'System.Collections.Generic.List[byte[]]'
+$watchE1 = [Action[byte[]]]{ param([byte[]]$frame) $seenE1.Add($frame) }
+$playerType.GetMethod('SendRevivedAppearance', $all).Invoke($null, [object[]]@($box, $watchE1))
+$actionE1 = $game.GetType('Albetros.Game.Packet.DataPacket').GetField('Action', $all).FieldType
+Check 'E1 watcher gets only removal then living appearance' ($seenE1.Count -eq 2 -and
+    [BitConverter]::ToUInt16($seenE1[0],2) -eq 10010 -and [BitConverter]::ToUInt32($seenE1[0],4) -eq 1000002 -and
+    [BitConverter]::ToUInt16($seenE1[0],20) -eq [int][Enum]::Parse($actionE1,'RemoveEntity') -and
+    [BitConverter]::ToUInt16($seenE1[1],2) -eq 10014 -and [BitConverter]::ToUInt32($seenE1[1],8) -eq 1000002 -and
+    [BitConverter]::ToUInt32($seenE1[1],4) -eq 1381003 -and [BitConverter]::ToUInt64($seenE1[1],22) -eq 0)
+function Score-E1([int]$index, [string]$text) {
+    $row = $game.GetType('Albetros.Game.EventScores').GetMethod('Line',$all).Invoke($null,[object[]]@($index,$text))
+    $wire = $writeTalk.Invoke($null,[object[]]@($row,[uint32]1,[uint32]2))
+    $pos = 29
+    foreach ($i in 1..3) { $pos += 1 + $wire[$pos] }
+    "$([BitConverter]::ToUInt16($wire,12))/$([Text.Encoding]::ASCII.GetString($wire,($pos+1),$wire[$pos]))"
+}
+Check 'E1 title resets, scores append and exit clears' ((Score-E1 0 '~~Team Deathmatch~~') -eq '2108/~~Team Deathmatch~~' -and
+    (Score-E1 1 'Red Score: 1') -eq '2109/Red Score: 1' -and (Score-E1 0 '') -eq '2108/')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -587,12 +587,14 @@ namespace Albetros.Game
                                     if (!Calculations.Damage.CanUseSkill(spell, user))
                                         return;
                                     Calculations.Damage.TakeCost(spell, user);
+                                    ((Player)Target).DelayedActions.RemoveAction(DelayedActionType.ToGhost);
                                     (Target as Player).Transformation = 0;
 
                                     (Target as Player).AttachStatus(StatusType.ReviveProtection, 0, 5);
                                     Target.Health = Target.MaxHealth;
                                     Target.RemoveFlag1(Core.Enum.Effect1.Dead);
                                     Target.RemoveFlag1(Core.Enum.Effect1.Ghost);
+                                    ((Player)Target).RefreshRevivedAppearance();
                                     ToSend.AddTarget(Target.UID, 0, true);
 
                                 }

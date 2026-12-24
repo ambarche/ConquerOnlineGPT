@@ -118,7 +118,7 @@ namespace Albetros.Game.Packet
 
         // Native gameplay MsgTalk: pinned 5987 constructor/receiver uses a 28-byte
         // fixed header, seven length-prefixed strings, and three zero padding bytes.
-        private static bool TryReadChatStrings(byte[] frame, int offset, int requiredCount, out byte[][] strings)
+        private static bool TryReadChatStrings(byte[] frame, int offset, int requiredCount, out byte[][] strings, bool allowEmpty = false)
         {
             strings = null;
             if (frame == null || frame.Length < offset + 1 + requiredCount + 3 + 8 ||
@@ -131,7 +131,7 @@ namespace Albetros.Game.Packet
             {
                 if (pos >= end) return false;
                 int length = frame[pos++];
-                if (length > end - pos || (i == 3 && length == 0)) return false;
+                if (length > end - pos || (i == 3 && length == 0 && !allowEmpty)) return false;
                 if ((i == 0 || i == 1 || i == 2 || i == 6) && length > 15) return false;
                 for (int j = 0; j < length; j++) if (frame[pos + j] == 0) return false;
                 values[i] = new byte[length];
@@ -181,7 +181,8 @@ namespace Albetros.Game.Packet
         internal static byte[] EncodeNativeText(byte[] legacy, uint tick, uint clock)
         {
             byte[][] strings;
-            if (!TryReadChatStrings(legacy, 24, 4, out strings)) return null;
+            if (!TryReadChatStrings(legacy, 24, 4, out strings, legacy != null && legacy.Length >= 12 &&
+                System.BitConverter.ToUInt32(legacy, 8) == (uint)ChatType.GuildWarFirst)) return null;
             ChatType type = (ChatType)System.BitConverter.ToUInt32(legacy, 8);
             int size = 28 + 1 + 7 + 3 + 8;
             foreach (var value in strings) size += value.Length;

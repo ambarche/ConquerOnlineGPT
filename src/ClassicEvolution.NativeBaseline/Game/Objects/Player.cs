@@ -160,15 +160,35 @@ namespace Albetros.Game
 
         public GenericActionList<DelayedActionType> DelayedActions = new GenericActionList<DelayedActionType>();
         #region Revive
+        internal static void SendRevivedAppearance(SpawnPlayerPacket appearance, Action<byte[]> send)
+        {
+            send(DataPacket.Create(appearance.Id, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0));
+            send(appearance);
+        }
+
+        internal void RefreshRevivedAppearance()
+        {
+            if (!UsesNative5987Game || !Alive || Map == null) return;
+            foreach (var id in _screenEntity.Values.Distinct())
+            {
+                if (id == UID) continue;
+                var watcher = Map.Search(id) as Player;
+                if (watcher != null && watcher.UsesNative5987Game && watcher._screenEntity.Contains(UID))
+                    SendRevivedAppearance(SpawnPlayerPacket.Create(this), watcher.Send);
+            }
+        }
+
         public void ReviveNOCHECKS()
         {
+            DelayedActions.RemoveAction(DelayedActionType.ToGhost);
             AttachStatus(StatusType.ReviveProtection, 0,5);
             AttackPacket = null;
             Stamina = MaxStamina;
             Health = MaxHealth;
             RemoveFlag1(Effect1.Ghost);
             RemoveFlag1(Effect1.Dead);
-            Transformation = 0; 
+            Transformation = 0;
+            RefreshRevivedAppearance();
             var mq = Map.QueryScreen(this);
             foreach (ILocatableObject o in mq)
             {
@@ -4512,9 +4532,8 @@ namespace Albetros.Game
             {
                 if (!UsesNative5987Game || !FinishedLogin || !OwnsSession() || Health != 0 || Map == null ||
                     Permission != PlayerPermission.GM || System.Threading.Volatile.Read(ref disconnectStarted) != 0) return false;
-                DelayedActions.RemoveAction(DelayedActionType.ToGhost);
                 ReviveNOCHECKS();
-                UpdateBroadcastSet(true);
+                UpdateBroadcastSet(); // Existing watchers already received the replacement spawn.
                 CleanupStep("native_command_revive_save", SaveCore);
                 return true;
             }

@@ -179,10 +179,9 @@ namespace Albetros.Game.Handlers.Events.TDM
         {
             try
             {
-                var clear = new Packet.TalkPacket(ChatType.GuildWarFirst, "");
+                board.Clear();
                 foreach (Player p in AllUsers)
                 {
-                    p.Send(clear);
                     if (!p.Alive)
                         p.ReviveNOCHECKS();
                 }
@@ -211,6 +210,7 @@ namespace Albetros.Game.Handlers.Events.TDM
         }
         public void Destroy()
         {
+            board.Clear();
             try
             {
                 DelayedActions.RemoveAction(DelayedActionType.ArenaMatchTimeout);
@@ -231,22 +231,23 @@ namespace Albetros.Game.Handlers.Events.TDM
             foreach (Player p in AllUsers)
                 p.Send(data);
         }
+        private readonly EventScores board = new EventScores();
         void sendScores()
         {
             if (Red == null)
                 return;
-             var clear = new Packet.TalkPacket(ChatType.GuildWarFirst, "");
-            SendToAll(clear);
-            SendToAll(new Packet.TalkPacket(ChatType.GuildWarNext, "~~Team Deathmatch~~"));
-            SendToAll(new Packet.TalkPacket(ChatType.GuildWarNext, "First team to " + ScoreLimit + " kills wins!"));
+            var rows = new List<string>();
+            rows.Add("~~Team Deathmatch~~");
+            rows.Add("First team to " + ScoreLimit + " kills wins!");
             if(Red != null)
-                SendToAll(new Packet.TalkPacket(ChatType.GuildWarNext, "Red Score: " + Red.Score));
+                rows.Add("Red Score: " + Red.Score);
             if(Blue != null)
-                SendToAll(new Packet.TalkPacket(ChatType.GuildWarNext, "Blue Score: " + Blue.Score));
+                rows.Add("Blue Score: " + Blue.Score);
             if(White != null)
-                SendToAll(new Packet.TalkPacket(ChatType.GuildWarNext, "White Score: " + White.Score));
+                rows.Add("White Score: " + White.Score);
             if(Black != null)
-                SendToAll(new Packet.TalkPacket(ChatType.GuildWarNext, "Black Score: " + Black.Score));  
+                rows.Add("Black Score: " + Black.Score);
+            board.Show(AllUsers, rows);
         }
     }
 }

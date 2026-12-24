@@ -10,6 +10,43 @@ using Albetros.Game.Managers;
 
 namespace Albetros.Game
 {
+    internal sealed class EventScores
+    {
+        private readonly HashSet<Player> viewers = new HashSet<Player>();
+        private bool closed;
+
+        internal static byte[] Line(int index, string text)
+        {
+            return new Packet.TalkPacket(index == 0 ? ChatType.GuildWarFirst : ChatType.GuildWarNext, text);
+        }
+
+        internal void Show(IEnumerable<Player> players, List<string> rows)
+        {
+            lock (viewers)
+            {
+                if (closed) return;
+                foreach (var player in players.Distinct())
+                {
+                    viewers.Add(player);
+                    for (int i = 0; i < rows.Count; i++)
+                        player.Send(Line(i, rows[i]));
+                }
+            }
+        }
+
+        internal void Clear()
+        {
+            lock (viewers)
+            {
+                closed = true;
+                foreach (var player in viewers)
+                    if (player.Client != null && player.Client.Connected)
+                        player.Send(Line(0, ""));
+                viewers.Clear();
+            }
+        }
+    }
+
     public static class GuildWar
     {
         public static Structures.Guild CurrentWinner;
@@ -32,8 +69,10 @@ namespace Albetros.Game
             lock (GuildScores)
                 return GuildScores.OrderByDescending(score => score.Value).Take(6).ToArray();
         }
+        private static volatile EventScores board = new EventScores();
         public static void RoundEnd()
         {
+            board.Clear();
             foreach (var role in Kernel.Clients.Values)
             {
                 if (role.Map.ID == 1038)
@@ -107,27 +146,18 @@ namespace Albetros.Game
             }
 
             lock (GuildScores) GuildScores.Clear();
+            board.Clear();
+            board = new EventScores();
         }
         public static void UpdateScoreTable()
         {
             try
             {
-                var ts = Standings();
-                if (ts.Length > 0)
-                {
-                    int loop = 0;
-                    foreach (Player role in UserManager.Select(u => u != null && u.Map.ID == 1038))
-                    {
-                        role.Send(new Packet.TalkPacket(ChatType.GuildWarFirst, ""));
-                    }
-                    foreach (KeyValuePair<Structures.Guild, ulong> score in ts)
-                    {
-                        loop++;
-                        foreach (Player role in Kernel.Clients.Values)
-                            if (role.Map.ID == 1038)
-                                role.Send(new Packet.TalkPacket(ChatType.GuildWarNext, "N° " + loop + ": " + score.Key.Name + ": " + score.Value));
-                    }  
-                }
+                var current = board;
+                var rows = Standings().Select((score, index) =>
+                    "N° " + (index + 1) + ": " + score.Key.Name + ": " + score.Value).ToList();
+                if (rows.Count > 0)
+                    current.Show(UserManager.Select(u => u != null && u.Map.ID == 1038), rows);
             }
             catch (Exception P) { Console.WriteLine(P); } 
             DelayedActions.RemoveAction(DelayedActionType.UpdateGWScores);
