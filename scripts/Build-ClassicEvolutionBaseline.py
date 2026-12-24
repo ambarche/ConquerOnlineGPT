@@ -498,7 +498,7 @@ subprocess.run([str(bot_window_exe),'--check'],cwd=bot_window_out,timeout=60,che
 bot_start=tree/'Bot'/'BotStart.cs';bot_pin=out/'BotTestPin.Generated.cs'
 bot_pin.write_text('internal static class BotTestPin { internal const string Bot="'+sha(bot_exe)+'",Window="'+sha(bot_window_exe)+'"; }\n',encoding='ascii')
 warn_server=compile_program('Server',server_exe,server_shared,[(r'^/main:Launcher$','/main:ServerWindow')],['"'+str(pins)+'"','"'+str(server_window)+'"',
-    '"'+str(update_list)+'"','"'+str(update_server)+'"','"'+str(passage)+'"','"'+str(server_door)+'"','"'+str(bot_start)+'"','"'+str(tree/'Bot'/'BotAccountRule.cs')+'"','"'+str(bot_pin)+'"',
+    '"'+str(update_list)+'"','"'+str(update_server)+'"','"'+str(passage)+'"','"'+str(server_door)+'"','"'+str(bot_start)+'"','"'+str(tree/'Bot'/'BotPlan.cs')+'"','"'+str(tree/'Bot'/'BotAccountRule.cs')+'"','"'+str(bot_pin)+'"',
     '/reference:"C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Security.dll"'])
 # The public half of the key that signs the updates. The server program makes the key once and keeps it for the owner's Windows account;
 # it refuses when update-key.txt of an earlier build names another key, because then the launchers of the players could not update any more.

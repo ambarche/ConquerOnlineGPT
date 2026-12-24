@@ -55,6 +55,13 @@ internal sealed class BotWorld
     internal uint Map;
     internal int X, Y, Profession, Corrections, Vigour, Pings;
     internal bool Closed;
+    internal bool Shared;
+    internal volatile bool Retreat;
+    internal void CheckVisitor(uint who, bool monster)
+    {
+        // Shared tests run one bot at a time. Latch even a brief sighting.
+        if (Shared && !monster && who != Uid) Retreat = true;
+    }
     internal string Failure;
     internal readonly Dictionary<int, ulong> Values = new Dictionary<int, ulong>(); // the numbers above, original UpdateType
     internal readonly Dictionary<uint, BotItem> Items = new Dictionary<uint, BotItem>(); // place 0 is the bag
@@ -176,6 +183,7 @@ internal sealed class BotWorld
                 uint who = U32(p, 12);
                 // SpawnPlayerPacket.IsNativeMonsterUid; the two kinds have their level at different places.
                 bool monster = who >= 400000 && who <= 500500;
+                CheckVisitor(who, monster);
                 Roles[who] = new BotRole { Uid = who, Look = U32(p, 8), Kind = monster ? "monster" : "player", Name = names.Count == 0 ? "" : names[0],
                     X = U16(p, 102), Y = U16(p, 104), Level = monster ? U16(p, 100) : U16(p, 117), Life = monster ? U16(p, 94) : -1 };
                 break;

@@ -66,6 +66,8 @@ internal sealed class BotPipe : Stream
 }
 
 // The server side of the check: ciphers, readers and writers of the built Login and Game, without database or network.
+internal sealed class BotVisitorException : Exception { }
+
 internal static class BotCheck
 {
     const uint Token = 0x5A17C3E9, Uid = 1000321, Monster = 400123, Shop = 4711, Potion = 70001, Dropped = 171;
@@ -432,6 +434,11 @@ internal static class BotCheck
                 Must(w.Name == "BotHero" && w.Map == 1002 && w.X == 300 && w.Y == 278 && w.Profession == 10 && w.Value(BotWorld.Hp) == 93 && w.Value(BotWorld.MaxHp) == 110 &&
                     w.Value(BotWorld.Money) == 1234 && w.Value(BotWorld.Cp) == 56 && w.Value(BotWorld.Stamina) == 100 && w.Value(BotWorld.Level) == 5, "own player");
                 Must(w.Items[Potion].Plus == 4 && w.Items[Potion].Amount == 5 && w.Items[Potion].Place == 0 && w.Skills[1045] == 3, "things");
+                int homeX = -1, homeY = -1;
+                string own = SharedStep(player, "state", ref homeX, ref homeY);
+                Must(own.Contains("item " + Potion + " ") && !own.Contains("Pheasant") && !own.Contains("Pharmacist"), "shared inventory privacy");
+                foreach (string forbidden in new[] { "attack 1", "trade", "/call TestBot1", "/broadcast hi", "/monsters", "walk\n/goto Owner" })
+                    Must(SharedStep(player, forbidden, ref homeX, ref homeY) == "REFUSED shared test", "shared command refusal");
                 Must(w.Roles[Monster].Name == "Pheasant" && w.Roles[Monster].X == 305 && w.Roles[Monster].Life == 33 && w.Roles[Shop].Kind == "npc" && w.Roles[Shop].Y == 279, "screen");
                 Must(player.Walk(3, false) && w.X == 299 && w.Y == 277, "walk");
                 Must(player.Jump(304, 281) && w.X == 304 && w.Y == 281, "jump");
@@ -477,6 +484,13 @@ internal static class BotCheck
     static void Accounts()
     {
         int mark = BotAccountRule.Mark.Length;
+        var screen = new BotWorld { Shared = true, Uid = Uid };
+        screen.CheckVisitor(Uid, false);
+        screen.CheckVisitor(Monster, true);
+        Must(!screen.Retreat, "self and monsters");
+        screen.CheckVisitor(Uid + 1, false);
+        screen.CheckVisitor(Uid, false);
+        Must(screen.Retreat, "visitor forces retreat even after leaving");
         Must(!BotPlayer.LocalServer("192.0.2.1") && !BotPlayer.LocalServer("localhost") &&
             !BotPlayer.LocalServer("0.0.0.0"), "shared bots refuse external addresses, host names and wildcard binds");
         Must(ObservationOnly("state") && !ObservationOnly("attack 1") && !ObservationOnly("/call TestBot1") &&
@@ -497,6 +511,36 @@ internal static class BotCheck
 
     static bool ObservationOnly(string line) { return line == "state"; }
 
+    static string SharedStep(BotPlayer player, string line, ref int x, ref int y)
+    {
+        var w = player.World;
+        if (w.Retreat) return "RETREAT";
+        if (line == "walk")
+        {
+            lock (w.Sync) { x = w.X; y = w.Y; }
+            bool moved = false;
+            for (int d = 0; d < 8 && !w.Retreat && !w.Closed; d++)
+                if (player.Walk(d, false)) { moved = true; break; }
+            if (!moved) return "REFUSED walk";
+        }
+        else if (line == "jump")
+        {
+            // Return to the tile just vacated.
+            lock (w.Sync) if (x < 0 || (w.X == x && w.Y == y)) return "REFUSED jump";
+            if (!player.Jump(x, y)) return "REFUSED jump";
+            x = -1;
+        }
+        else if (!ObservationOnly(line)) return "REFUSED shared test";
+        lock (w.Sync)
+        {
+            if (w.Closed) return "disconnected";
+            var answer = new StringBuilder(w.Describe());
+            foreach (var i in w.Items.Values)
+                answer.Append("\nitem " + i.Uid + " type=" + i.Type + " place=" + i.Place + " amount=" + i.Amount + " plus=" + i.Plus);
+            return answer.ToString();
+        }
+    }
+
     // --observe replaces the realm argument with the local address and reads the realm after the password.
     static int Play(string[] args)
     {
@@ -507,9 +551,12 @@ internal static class BotCheck
         BotPlayer player;
         bool observe = args[0] == "--observe";
         try { player = BotPlayer.Enter(args[1], observe ? Console.ReadLine() : args[2], password, args[3], Int32.Parse(args[4]), observe ? args[2] : null); }
+        catch (BotVisitorException) { Console.WriteLine("RETREAT"); return 0; }
         finally { Array.Clear(password, 0, password.Length); }
         using (player)
         {
+            int x = -1, y = -1;
+            if (player.World.Retreat) { Console.WriteLine("RETREAT"); return 0; }
             Console.WriteLine("ENTERED " + player.World.Describe());
             Console.WriteLine(".");
             string line;
@@ -518,15 +565,18 @@ internal static class BotCheck
                 try
                 {
                     if (!observe) Console.WriteLine(player.Do(line));
-                    else if (!ObservationOnly(line)) Console.WriteLine("REFUSED shared test");
-                    else Console.WriteLine(player.World.Closed ? "disconnected" : player.World.Describe());
+                    else
+                    {
+                        string answer = SharedStep(player, line, ref x, ref y);
+                        Console.WriteLine(player.World.Retreat ? "RETREAT" : answer);
+                    }
                 }
-                catch (Exception e) { Console.WriteLine("FAILED " + line + ": " + e.GetBaseException().Message); }
+                catch (Exception e) { Console.WriteLine(player.World.Retreat ? "RETREAT" : "FAILED " + line + ": " + e.GetBaseException().Message); }
                 Console.WriteLine("."); // end of the answer to one line
-                if (player.World.Closed) return 1;
+                if (!observe && player.World.Closed) return 1;
             }
         }
-        Console.WriteLine("LOGOUT");
+        Console.WriteLine(player.World.Retreat ? "RETREAT" : "LOGOUT");
         return 0;
     }
 
@@ -547,6 +597,7 @@ internal static class BotCheck
             Console.WriteLine("BOT1_OFFLINE_PASS");
             stage = "BOT2_ACCOUNTS";
             Accounts();
+            Console.WriteLine("BOT10_VISITOR_PASS");
             Console.WriteLine("BOT2_ACCOUNTS_PASS");
             stage = "BOT3_OFFLINE";
             BotPlan.Check(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "basic.txt"));

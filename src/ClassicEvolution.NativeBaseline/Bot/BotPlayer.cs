@@ -63,8 +63,14 @@ internal sealed class BotPlayer : IDisposable
         if (ticket.Port != GamePort) throw new InvalidDataException("Login names port " + ticket.Port);
         var game = Dial(GamePort, address);
         var player = new BotPlayer(game.GetStream(), ticket, game);
+        player.World.Shared = address != null;
         try { player.Start(name, place); return player; }
-        catch { player.Dispose(); throw; }
+        catch
+        {
+            player.Dispose();
+            if (player.World.Retreat) throw new BotVisitorException();
+            throw;
+        }
     }
 
     internal void Start(string name, int place)
@@ -114,7 +120,12 @@ internal sealed class BotPlayer : IDisposable
 
     void ReadAll()
     {
-        try { while (true) World.Apply(wire.Receive()); }
+        try
+        {
+            while (!World.Retreat) World.Apply(wire.Receive());
+            World.Close("nearby player");
+            stream.Dispose();
+        }
         catch (Exception e) { World.Close(e.GetBaseException().Message); }
     }
 

@@ -1,7 +1,7 @@
 # QUEUE (take the first OPEN unit; one unit is one small change)
 - T2 OPEN. Equip slots existed. Final damage, plus and gems pending Relay. Verify display, persistence and refinery.
 - T1 UNVERIFIED. Bot to check GM event invites, duplicate starts, combat and map restrictions, broadcast, named items and titles after login.
-- BOT3/BOT10 OPEN. Shared login checks UNVERIFIED. In BotStart.cs connect tests/bot replay after nearby-player exit and retry guards, verify step IDs and /map list.
+- BOT3/BOT10 OPEN. Shared movement, relog and visitor retry pending Relay. BotStart.cs SharedReplay still needs chat, items and verified /map routes.
 - BOT1/BOT2/BOT7/BOT8 [UNVERIFIED] Relay runs the bots after five saves and at the list end (scripts\Bot.ps1, -SelfTest and first run by Relay pending). Buttons Test with bots and Test with the game (real client, posted words and clicks, pictures; one address, only test accounts log in). The game test never ran live: press it once, fix what bot-window-result.txt shows; real mouse only if messages fail.
 1. P7/V3 A1 [OPEN] Lessons, knife check and Blistering Wave UNVERIFIED. Verify 5987 ranks/timing, implement Blade Flurry and Mortal Wound, then A2/A3 and progression.
 2. W2 [OPEN] 1129, /vip, warehouse, B1 repair, B2 solo and B3 team UNVERIFIED. Check 5987 prompts, timers and arrivals. Next perks and help.

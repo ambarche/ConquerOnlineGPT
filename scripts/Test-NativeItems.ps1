@@ -2209,5 +2209,7 @@ foreach ($caseD1 in @(@(70,2075,11),@(99,2075,11),@(100,2076,9),@(119,2076,9),@(
 }
 Check 'D1 below 70' ($roomD1.Invoke($null,[object[]]@(69,$openD1)) -eq 0)
 Check 'RUN2 staged promotion and rollback' ((& "$PSScriptRoot\Test-RelayRelease.ps1") -eq 'RELAY_RELEASE=PASS')
+$bot10Checks = & "$PSScriptRoot\..\$relayOutput\ClassicEvolution.Native\ClassicEvolution.Bot.exe" --check
+Check 'BOT10 shared visitor retreat and private inventory' ($LASTEXITCODE -eq 0 -and $bot10Checks -contains 'BOT10_VISITOR_PASS')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

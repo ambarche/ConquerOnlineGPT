@@ -312,6 +312,82 @@ partial class Program
         note(steps>0,"the clicks made testbot1 walk","saved "+place);
     }
 
+    // Shared tests never forward arbitrary plan text to the game.
+    static void SharedReplay(int who,string password,List<BotPlan> plan,Stopwatch clock,CancellationToken stop,
+        Func<bool,string,string,bool> note,Action<string,bool> write)
+    {
+        string saved=null,items=null;
+        BotTalk bot=null;
+        int session=0;
+        try
+        {
+            for(int index=0;index<plan.Count;index++)
+            {
+                var step=plan[index];
+                string label=step.Id+" "+BotAccounts[who]+" "+step.Action;
+                string answer="",observed=null;
+                stop.ThrowIfCancellationRequested();
+                if(!IntegratedReady()) throw new InvalidOperationException("Private servers unavailable.");
+                var timer=Stopwatch.StartNew();
+                if(step.Action=="login" && bot==null)
+                {
+                    session=index;
+                    bot=new BotTalk(who,password,true);
+                    answer=bot.Answer(clock,stop);
+                    if(BotGood(answer) && answer.StartsWith("ENTERED state "+BotNames[who]+" ",StringComparison.Ordinal))
+                    {
+                        answer=bot.Ask("state",clock,stop);
+                        if(BotGood(answer) && answer.StartsWith("state "+BotNames[who]+" ",StringComparison.Ordinal))
+                        {
+                            if(saved==null) observed="world-entered";
+                            else if(saved==BotPossessions(answer) && items==BotAnswer.Things(answer))
+                                observed="same-place-money-and-items";
+                        }
+                    }
+                }
+                else if(bot!=null && (step.Action=="walk" || step.Action=="jump"))
+                {
+                    answer=bot.Ask(step.Action,clock,stop);
+                    if(BotGood(answer)) observed=step.Action+"-position-confirmed";
+                }
+                else if(bot!=null && (step.Action=="snapshot and logout" || step.Action=="logout"))
+                {
+                    string state=bot.Ask("state",clock,stop);
+                    answer=state=="RETREAT"?state:bot.Ask("logout",clock,stop);
+                    bot.Dispose(); bot=null;
+                    if(answer=="LOGOUT" && BotGood(state))
+                    {
+                        observed="disconnected";
+                        if(step.Action=="snapshot and logout")
+                        {
+                            saved=BotPossessions(state);
+                            items=BotAnswer.Things(state);
+                        }
+                    }
+                }
+                else
+                {
+                    write("SKIP shared "+label+Environment.NewLine,false);
+                    continue;
+                }
+                if(answer=="RETREAT")
+                {
+                    if(bot!=null) { bot.Dispose(); bot=null; }
+                    write(DateTime.Now.ToString("HH:mm:ss.fff")+" RETRY "+label+" nearby player"+Environment.NewLine,false);
+                    if(clock.ElapsedMilliseconds+15000>=BotLimit) { note(false,label,"area still occupied"); return; }
+                    stop.WaitHandle.WaitOne(15000);
+                    index=session-1; // replay prerequisites such as the walk before a jump
+                    continue;
+                }
+                bool ok=observed==step.Expected && timer.ElapsedMilliseconds<=step.Timeout;
+                if(!note(ok,label,ok?answer:"expected "+step.Expected+" within "+step.Timeout+" ms, saw "+observed+" "+answer)) return;
+                if(bot==null && index+1<plan.Count) stop.WaitHandle.WaitOne(5000);
+            }
+            if(bot!=null) note(false,"shared plan "+BotAccounts[who],"missing logout");
+        }
+        finally { if(bot!=null) bot.Dispose(); }
+    }
+
     // --bot-test and --bot-window: without a window and without a question.
     internal static int BotTestAlone(bool window=false)
     {
@@ -338,7 +414,7 @@ partial class Program
             catch(IOException) { failed++; }
             catch(UnauthorizedAccessException) { failed++; }
         };
-        write((shared?"Shared server login checks, ":"Test with bots, ")+DateTime.Now.ToString("yyyy-MM-dd HH:mm")+Environment.NewLine,true);
+        write((shared?"Shared server checks, ":"Test with bots, ")+DateTime.Now.ToString("yyyy-MM-dd HH:mm")+Environment.NewLine,true);
         long previous=0;
         Func<bool,string,string,bool> note=(good,step,answer)=>
         {
@@ -425,16 +501,9 @@ partial class Program
             };
             if(shared)
             {
-                // One at a time. Leave immediately, without collecting any nearby player's details.
+                var plan=BotPlan.Load(Path.Combine(Runtime,"basic.txt"));
                 for(int i=0;i<players.Length;i++)
-                {
-                    if(!enter(i,"login "+BotAccounts[i])) break;
-                    string state=players[i].Ask("state",clock,stop);
-                    note(BotGood(state) && state.StartsWith("state "+BotNames[i]+" ",StringComparison.Ordinal),"own state "+BotAccounts[i],state);
-                    string answer=players[i].Ask("logout",clock,stop);
-                    players[i].Dispose(); players[i]=null;
-                    if(!note(answer=="LOGOUT","logout "+BotAccounts[i],answer)) break;
-                }
+                    SharedReplay(i,passwords[i],plan,clock,stop,note,write);
                 note(IntegratedReady(),"Login and Game still running",null);
             }
             else if(window)
