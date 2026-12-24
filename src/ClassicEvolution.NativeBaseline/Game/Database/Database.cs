@@ -181,19 +181,75 @@ namespace Albetros.Game
             return true;
         }
 
+        const string DailyArenaOrder = " WHERE WinsToday>0 OR LossesToday>0 ORDER BY ArenaPoints DESC,WinsToday DESC,LossesToday,Uid";
+
+        // Canyon MsgQualifyingRank and CharacterRepository, using Albetros character columns.
+        internal static byte[] ArenaRankPage(ushort kind, ushort page)
+        {
+            int first = ArenaQualifier.PageStart(page, 10);
+            string order = kind == 0 ? DailyArenaOrder :
+                " WHERE TotalHonor>0 ORDER BY TotalHonor DESC,WinsTotal DESC,LossesTotal,Uid";
+            using (var db = OpenGroundConnection())
+            using (var stream = new MemoryStream())
+            using (var writer = new BinaryWriter(stream))
+            {
+                db.Open();
+                using (System.Data.IDbCommand cmd = db.CreateCommand())
+                {
+                    cmd.CommandTimeout = 5;
+                    cmd.CommandText = "SELECT SQL_CALC_FOUND_ROWS Uid,Name,Profession1,Level," +
+                        (kind == 0 ? "ArenaPoints" : "TotalHonor") + " FROM characters" + order +
+                        " LIMIT " + first + ",10";
+                    stream.Position = 16;
+                    int count = 0;
+                    using (var rows = cmd.ExecuteReader())
+                    {
+                        while (first + count < ushort.MaxValue && rows.Read())
+                        {
+                            writer.Write((ushort)(first + ++count));
+                            string name = Convert.ToString(rows[1]);
+                            for (int i = 0; i < 16; i++)
+                                writer.Write(i < name.Length ? (byte)name[i] : (byte)0);
+                            writer.Write((ushort)(kind == 0 ? 0 : 6004));
+                            writer.Write(Convert.ToUInt32(rows[4]));
+                            writer.Write(Convert.ToInt32(rows[2]));
+                            writer.Write(Convert.ToInt32(rows[3]));
+                            writer.Write(Convert.ToUInt32(rows[0]));
+                        }
+                    }
+                    int length = (int)stream.Position;
+                    writer.Write(Encoding.ASCII.GetBytes("TQServer"));
+                    stream.Position = 0;
+                    writer.Write((ushort)length);
+                    writer.Write((ushort)2207);
+                    writer.Write(kind);
+                    writer.Write(page);
+                    cmd.CommandText = "SELECT FOUND_ROWS()";
+                    writer.Write(Convert.ToInt32(cmd.ExecuteScalar()));
+                    writer.Write(count);
+                    return stream.ToArray();
+                }
+            }
+        }
+
         public static uint ArenaRanking(uint UID)
         {
-            MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
-            command.Select("characters").Order("ArenaPoints DESC");
-            var reader = new MySqlReader(command);
-            uint Rank = 1;
-            while (reader.Read())
+            using (var db = OpenGroundConnection())
             {
-                if (reader.ReadUInt32("Uid") == UID)
-                    break;
-                Rank++;
+                db.Open();
+                using (System.Data.IDbCommand cmd = db.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT Uid FROM characters" + DailyArenaOrder;
+                    uint rank = 0;
+                    using (var rows = cmd.ExecuteReader())
+                        while (rows.Read())
+                        {
+                            rank++;
+                            if (Convert.ToUInt32(rows[0]) == UID) return rank;
+                        }
+                    return 0;
+                }
             }
-            return Rank;
         }
         public static void AddNpc(Npc npc)
         {

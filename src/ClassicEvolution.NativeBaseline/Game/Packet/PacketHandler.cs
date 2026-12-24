@@ -3337,6 +3337,8 @@ namespace Albetros.Game
                                             ArenaQualifier.DoSignup(user);
                                             Kernel.WriteLine(user.Name + " joining arena");
                                             user.Send(packet);
+                                            user.Send(user.ArenaStats);
+                                            user.Send(ArenaQualifier.BuildPacket(1));
                                             break;
                                         }
                                     case 1://quit waiting
@@ -3407,7 +3409,12 @@ namespace Albetros.Game
                         #region 2207 Show Rankings Page
                         case 2207:
                             {
-                                Kernel.WriteLine(user.Name + " requesting rankings page");
+                                if (packet.Length >= 8 && BitConverter.ToUInt16(packet, 0) >= 8)
+                                {
+                                    ushort kind = BitConverter.ToUInt16(packet, 4);
+                                    if (kind <= 1)
+                                        user.Send(Database.ArenaRankPage(kind, BitConverter.ToUInt16(packet, 6)));
+                                }
                                 break;
                             }
                         #endregion

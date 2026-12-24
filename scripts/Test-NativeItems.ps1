@@ -1568,6 +1568,13 @@ foreach ($tierW2 in 0..7) {
     $expectedW2 = @('', '1002,1036', '1002,1036,1000', '1002,1036,1000,1020', '1002,1036,1000,1020,1015', '1002,1036,1000,1020,1015,1011', '1002,1036,1000,1020,1015,1011,1213', '')
     Check "W2 remote warehouse cities VIP $tierW2" (($citiesW2 -join ',') -eq $expectedW2[$tierW2])
 }
+$arenaV4 = $game.GetType('Albetros.Game.ArenaQualifier',$true)
+$startV4 = $arenaV4.GetMethod('PageStart',$all)
+Check 'V4 six fights or ten ranks per page' ($startV4.Invoke($null,[object[]]@([uint16]2,6)) -eq 6 -and $startV4.Invoke($null,[object[]]@([uint16]3,10)) -eq 20)
+foreach ($pageV4 in 0,1,65535) {
+    $listV4 = $arenaV4.GetMethod('BuildPacket',$all).Invoke($null,[object[]]@([uint16]$pageV4))
+    Check "V4 empty fight page $pageV4 never underflows" ($listV4.Length -eq 36 -and [BitConverter]::ToUInt16($listV4,2) -eq 2206 -and [BitConverter]::ToUInt32($listV4,24) -eq 0)
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)

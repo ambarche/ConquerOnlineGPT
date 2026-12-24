@@ -130,26 +130,30 @@ namespace Albetros.Game
     }
     public static class ArenaQualifier
     {
+        internal static int PageStart(ushort page, int size)
+        {
+            return Math.Max(0, page - 1) * size;
+        }
+
         public static byte[] BuildPacket(ushort page)
         {
+            QualifierMatch[] groups;
+            lock (Matches) groups = Matches.ToArray();
+            int first = PageStart(page, 6);
+            int rows = Math.Max(0, Math.Min(6, groups.Length - first));
             MemoryStream strm = new MemoryStream();
             BinaryWriter wtr = new BinaryWriter(strm);
             wtr.Write((ushort)0);
             wtr.Write((ushort)2206);
             wtr.Write((uint)page);
             wtr.Write((uint)0x6);
-            wtr.Write((uint)Matches.Count);
+            wtr.Write(groups.Length);
             wtr.Write((uint)PlayersInWaiting.Count);
             wtr.Write((uint)0);
-            page--;
-            wtr.Write((uint)(Matches.Count - page));
-            QualifierMatch[] GroupsList = Matches.ToArray();
-            for (int count = page; count < page + 6; count++)
+            wtr.Write(rows);
+            for (int count = first; count < first + rows; count++)
             {
-                if (count >= Matches.Count)
-                    break;
-
-                QualifierMatch entry = GroupsList[count];
+                QualifierMatch entry = groups[count];
 
                 wtr.Write((uint)entry.Player1.UID);
                 wtr.Write((uint)entry.Player1.Mesh);
@@ -256,8 +260,6 @@ namespace Albetros.Game
                 }
                 else
                 {
-                    user.ArenaStats.Status = ArenaStatistics.NotSignedUp;
-                    user.Send(user.ArenaStats);
                     user.ArenaStats.Status = ArenaStatistics.WaitingForOpponent;
                     user.Send(user.ArenaStats);
                     PairUp(user);
@@ -290,6 +292,7 @@ namespace Albetros.Game
                     opponent.ArenaStats.AcceptBox = false;
                     opponent.ArenaStats.Status = ArenaStatistics.WaitingInactive;
                     opponent.Send(opponent.ArenaStats);
+                    opponent.Send(BuildPacket(1));
 
                     ArenaAction action = new ArenaAction();
                     action.DialogID = ArenaAction.StartCountDown;
