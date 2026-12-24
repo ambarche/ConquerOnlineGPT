@@ -1953,4 +1953,22 @@ Check 'W4 closed tab' (($flagW4.Invoke($null,[object[]]@($queryW4,$false)))[8] -
 $queryW4[4]=7
 Check 'W4 delivery is not a tab query' ($null -eq $flagW4.Invoke($null,[object[]]@($queryW4,$true)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
+$eliteW6 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('IdleElitePkStatus',$all)
+$queryW6 = [byte[]]::new(132)
+$queryW6[0]=124; $queryW6[2]=171; $queryW6[3]=8; $queryW6[4]=4
+$queryW6[16]=3; $queryW6[18]=1; $queryW6[20]=9
+foreach ($groupW6 in 0..3) {
+    $queryW6[14]=$groupW6
+    $replyW6 = $eliteW6.Invoke($null,(,$queryW6))
+    $expectedW6 = [byte[]]::new(132)
+    [Array]::Copy($queryW6,$expectedW6,6)
+    $expectedW6[14]=$groupW6
+    Check "W6 idle Elite PK group $groupW6" ([BitConverter]::ToString($replyW6) -eq [BitConverter]::ToString($expectedW6))
+}
+$queryW6[15]=1
+Check 'W6 invalid group' ($null -eq $eliteW6.Invoke($null,(,$queryW6)))
+$queryW6[15]=0; $queryW6[4]=0
+Check 'W6 main page is separate' ($null -eq $eliteW6.Invoke($null,(,$queryW6)))
+$queryW6[4]=4; $queryW6[0]=24
+Check 'W6 mismatched length' ($null -eq $eliteW6.Invoke($null,(,$queryW6)))
 "NATIVE_ITEMS=$count/$count PASS"

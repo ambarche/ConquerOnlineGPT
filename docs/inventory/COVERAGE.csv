@@ -14589,3 +14589,4 @@ combat,F73,5987 magictype and Canyon cq_action vs Albetros spellinfo,28,pending,
 server,L13,Add-GroundItems.ps1 matches Program.Native5987.cs KnownTables and Add-ClanTables.ps1,42,pending,UNVERIFIED ground setup after clan tables
 Server source file inventory (logic ownership candidates),PacketHandler,Albetros/Albetros.Game/Packet/PacketHandler.cs,14,W4 Canyon MsgWarFlag 11 + 5987 7B8B41/7B8F82 + Build-Original CTF 8589 Test-NativeItems,UNVERIFIED
 Server source file inventory (logic ownership candidates),PacketHandler,Albetros/Albetros.Game/Packet/PacketHandler.cs,14,W5 2245 NewGeneration 7C0A5C/7C1360 Canyon TeamArenaQualifier.GetInitialPoints + Albetros ArenaStatistics honor Test-NativeItems,UNVERIFIED
+Server source file inventory (logic ownership candidates),PacketHandler,Albetros/Albetros.Game/Packet/PacketHandler.cs,14,W6 2219 idle Canyon MsgPkEliteMatchInfo + 5987 748905/748A9A UNVERIFIED pending Relay

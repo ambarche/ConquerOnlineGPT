@@ -732,6 +732,21 @@ namespace Albetros.Game
             }
         }
 
+        // 5987 0x748905 builds 2219, 0x748A9A reads time, stage and group.
+        // Canyon MsgPkEliteMatchInfo.RequestInformation between tournaments.
+        internal static byte[] IdleElitePkStatus(byte[] request)
+        {
+            if (request == null || request.Length != 132 || BitConverter.ToUInt16(request, 0) != 124 ||
+                BitConverter.ToUInt16(request, 2) != 2219 || BitConverter.ToUInt16(request, 4) != 4 ||
+                BitConverter.ToUInt16(request, 14) > 3)
+                return null;
+
+            var reply = new byte[132];
+            Buffer.BlockCopy(request, 0, reply, 0, 6);
+            reply[14] = request[14]; // Top8Ranking (0), no countdown or matches
+            return reply;
+        }
+
         // NewGeneration 0x7C0A54 builds 44 bytes, 0x7C1360 reads honor and points.
         // Canyon TeamArenaQualifier.GetInitialPoints, before the first team match.
         internal static byte[] InitialTeamQualifierStats(byte[] request, int level, uint totalHonor, uint currentHonor)
@@ -3102,6 +3117,13 @@ namespace Albetros.Game
                                 break;
                             }
                         #endregion
+                        case 2219:
+                            if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered())
+                            {
+                                var eliteStatus = IdleElitePkStatus(packet);
+                                if (eliteStatus != null) user.Send(eliteStatus);
+                            }
+                            break;
                         case 2245:
                             if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered() && user.ArenaStats != null)
                             {
