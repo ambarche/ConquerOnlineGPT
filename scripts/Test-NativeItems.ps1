@@ -1470,5 +1470,21 @@ function RemoveProgress67([bool]$prof, [bool]$stale) {
 }
 Check 'F67 remove a spell or boxing proficiency' ((RemoveProgress67 $false $false) -eq 'Committed/True/False/True' -and (RemoveProgress67 $true $false) -eq 'Committed/True/False/True')
 Check 'F67 stale progress rolls back before deletion' ((RemoveProgress67 $true $true) -eq 'Rejected/False/True/False')
+$war68 = $game.GetType('Albetros.Game.GuildWar', $true)
+$record68 = $war68.GetMethod('RecordDamage', $all)
+$table68 = $war68.GetMethod('Standings', $all)
+$scores68 = $war68.GetField('GuildScores').GetValue($null)
+if ($scores68.Count) { throw 'F68 requires empty fixture scores' }
+try {
+    foreach ($i68 in 1..7) {
+        $guild68 = New-Raw $game.GetType('Albetros.Game.Structures+Guild', $true)
+        $record68.Invoke($null, [object[]]@($guild68,[uint32](3*$i68+2),$false))
+    }
+    $rows68 = $table68.Invoke($null,$null)
+    Check 'F68 pole hits truncate thirds and show six leaders' (($rows68.Value -join ',') -eq '7,6,5,4,3,2')
+    $record68.Invoke($null, [object[]]@($guild68,[uint32]11,$true))
+    $rows68 = $table68.Invoke($null,$null)
+    Check 'F68 final hit adds full damage on next refresh' ($rows68[0].Key -eq $guild68 -and $rows68[0].Value -eq 18)
+} finally { $scores68.Clear() }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

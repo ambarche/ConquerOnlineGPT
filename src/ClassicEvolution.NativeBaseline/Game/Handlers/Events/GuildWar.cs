@@ -18,6 +18,20 @@ namespace Albetros.Game
         public static uint LeftGateHp = 10000000;
         public static uint RightGateHp = 10000000;
         public static Dictionary<Structures.Guild, ulong> GuildScores = new Dictionary<Structures.Guild, ulong>();
+        internal static void RecordDamage(Structures.Guild guild, uint damage, bool destroyed)
+        {
+            lock (GuildScores)
+            {
+                ulong prior;
+                GuildScores.TryGetValue(guild, out prior);
+                GuildScores[guild] = prior + (destroyed ? damage : damage / 3);
+            }
+        }
+        internal static KeyValuePair<Structures.Guild, ulong>[] Standings()
+        {
+            lock (GuildScores)
+                return GuildScores.OrderByDescending(score => score.Value).Take(6).ToArray();
+        }
         public static void RoundEnd()
         {
             foreach (var role in Kernel.Clients.Values)
@@ -25,13 +39,13 @@ namespace Albetros.Game
                 if (role.Map.ID == 1038)
                     role.AttackPacket = null;
             }
-            if (!Kernel.AutomaticEventSettlementQualified || GuildScores.Count == 0)
+            var sorted = Standings();
+            if (!Kernel.AutomaticEventSettlementQualified || sorted.Length == 0)
             {
                 Console.WriteLine("GUILD_WAR_SETTLEMENT_WITHHELD_UNQUALIFIED");
                 DelayedActions.AddAction(DelayedActionType.GwRoundStart, StartRound, 10000);
                 return;
             }
-            var sorted = from I in GuildScores orderby I.Value descending select I;
             var winner = sorted.First();
             Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, winner.Key.Name + " has emerged victorious with a score of: " + winner.Value + " Congratulations for their valiant efforts"));
             if (CurrentWinner != null)
@@ -92,16 +106,15 @@ namespace Albetros.Game
                 toUpdate.SendToScreen(Packet.SpawnSob.Create(toUpdate), true);
             }
 
-            GuildScores.Clear();
+            lock (GuildScores) GuildScores.Clear();
         }
         public static void UpdateScoreTable()
         {
             try
             {
-                if (GuildScores.Count > 0)
+                var ts = Standings();
+                if (ts.Length > 0)
                 {
-                    var clear = new Packet.TalkPacket(ChatType.GuildWarFirst, "");
-                    var ts = from I in GuildScores orderby I.Value descending select I;
                     int loop = 0;
                     foreach (Player role in UserManager.Select(u => u != null && u.Map.ID == 1038))
                     {
@@ -109,8 +122,6 @@ namespace Albetros.Game
                     }
                     foreach (KeyValuePair<Structures.Guild, ulong> score in ts)
                     {
-                        if (loop > 5)
-                            return;
                         loop++;
                         foreach (Player role in Kernel.Clients.Values)
                             if (role.Map.ID == 1038)

@@ -2026,13 +2026,11 @@ namespace Albetros.Game
                                 switch (sobatk.UID)
                                 {
                                     case 6700://pole 
-                                        if (!GuildWar.GuildScores.ContainsKey(role.Guild))
-                                            GuildWar.GuildScores.Add(role.Guild, 0);
                                         role.GuildAttribute.BoostDonateMoney(damage / 500);
                                         role.Money += damage / 250;
                                         if (GuildWar.CurrentWinner != null)
                                             GuildWar.CurrentWinner.Money -= damage / 500;
-                                        GuildWar.GuildScores[role.Guild] += damage / 3;
+                                        GuildWar.RecordDamage(role.Guild, damage, false);
                                         break;
                                 }
                             }
@@ -2183,13 +2181,12 @@ namespace Albetros.Game
                             #region GuildWar Sobs
                             if (role.Guild != null && attacker.Map.ID == 1038 && GuildWar.Running)
                             {
-                                if (!GuildWar.GuildScores.ContainsKey(role.Guild))
-                                    GuildWar.GuildScores.Add(role.Guild, 0);
+                                if (sobatk.UID != 6700) GuildWar.RecordDamage(role.Guild, 0, true);
 
                                 switch (sobatk.UID)
                                 {
                                     case 6700://pole
-                                        GuildWar.GuildScores[role.Guild] += damage;
+                                        GuildWar.RecordDamage(role.Guild, damage, true);
                                         GuildWar.RoundEnd();
                                         break;
                                     case 6701://left gate
