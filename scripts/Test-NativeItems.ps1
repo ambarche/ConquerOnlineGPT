@@ -1797,5 +1797,34 @@ Check 'P11 taken flag is refused to another seller' (-not $rival11.StartVending(
 $shop11.StopVending()
 Check 'P11 closing removes only the carpet' (-not $shop11.Vending -and $null -eq $map11.Search([uint32]$carpetUid11) -and (Wire-Npc11 $flag11) -ceq $before11 -and [object]::ReferenceEquals($map11.Search([uint32]174), $flag11))
 Check 'P11 the freed flag opens again' ($rival11.StartVending() -and (Wire-Npc11 $flag11) -ceq $before11)
+# P13: GemComposer 2065 and the Forging window share the plan of 15 gems and its price.
+foreach ($typeP13 in 700001, 700002, 700011, 700012, 700013, 700071, 700072, 700073) { if (-not $types11.ContainsKey([uint32]$typeP13)) { Add-Type11 ([uint32]$typeP13) 0 } }
+$pickP13 = $playerType.GetMethod('NativeGemFor', $all)
+$planP13 = $playerType.GetMethod('PlanNativeGems', $all)
+function Compose-P13([uint32]$gem, [int]$have, [uint32]$silver) {
+    $ownerP13 = New-Raw $playerType
+    $bagP13 = [Activator]::CreateInstance($bagType, [object[]]@(40))
+    (Find-Field $playerType 'Inventory').SetValue($ownerP13, $bagP13)
+    Set-Field $ownerP13 '_money' $silver
+    Set-Field $ownerP13 'nativeCurrencyLoaded' $true
+    foreach ($uidP13 in 1..$have) {
+        $gemP13 = [Activator]::CreateInstance($itemType, [object[]]@($gem))
+        $gemP13.UniqueID = [uint32](6000000 + $uidP13)
+        [void]$bagType.GetMethod('Add', [type[]]@([uint32], $itemType)).Invoke($bagP13, [object[]]@([uint32]$gemP13.UniqueID, $gemP13.PSObject.BaseObject))
+    }
+    $foundP13 = $pickP13.Invoke($ownerP13, [object[]]@([uint32]($gem % 10)))
+    $priceP13 = [object[]]@([uint32]$foundP13, $null)
+    if (-not $rules.GetMethod('TryPlanNativeGems', $all).Invoke($null, $priceP13)) { return 'no gems' }
+    $argsP13 = [object[]]@([uint32]$foundP13, [uint32]$priceP13[1], $null)
+    $writesP13 = $planP13.Invoke($ownerP13, $argsP13)
+    if ($null -eq $writesP13) { return 'no silver' }
+    $madeP13 = @($writesP13 | Where-Object { (Find-Field $writeType 'Insert').GetValue($_) } | ForEach-Object { (Find-Field $writeType 'Item').GetValue($_).StaticID }) -join ','
+    "$($writesP13.Count - 1)>$madeP13 left $((Find-Field $argsP13[2].GetType() 'Money').GetValue($argsP13[2]))"
+}
+Check 'P13 GemComposer refuses 10 and 14 gems' ((Compose-P13 700011 10 5000000) -eq 'no gems' -and (Compose-P13 700011 14 5000000) -eq 'no gems')
+Check 'P13 GemComposer takes 15 of 16 gems and the price of the window' ((Compose-P13 700011 16 10000) -eq '15>700012 left 0' -and (Compose-P13 700012 15 800001) -eq '15>700013 left 1' -and (Compose-P13 700072 15 1000000) -eq '15>700073 left 0')
+Check 'P13 GemComposer refuses without the silver' ((Compose-P13 700011 15 9999) -eq 'no silver' -and (Compose-P13 700012 15 799999) -eq 'no silver' -and (Compose-P13 700072 15 999999) -eq 'no silver')
+$npcP13 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Npc.cs')
+Check 'P13 NPC text names the shared number' ($npcP13 -match 'npcID == 2065 && linkBack == 0\)[\s\S]{0,700}It costs " \+ Player\.NativeGemCount \+ " equal gems')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

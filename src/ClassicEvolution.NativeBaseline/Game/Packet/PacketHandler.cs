@@ -571,7 +571,7 @@ namespace Albetros.Game
         {
             uint price; string text = null; bool done = false;
             if (!user.Alive || !Handler.TryPlanNativeGems(gem, out price)) return;
-            if (!user.HasItem(gem, 15)) text = "You must have 15 gems of the same kind!";
+            if (!user.HasItem(gem, Player.NativeGemCount)) text = "You must have " + Player.NativeGemCount + " gems of the same kind!";
             else if (user.Money < price) text = "You must have " + price + " silver!";
             else if (done = user.TryNativeComposeGems(gem, price)) text = "You have composed a " + Kernel.Itemtypes[gem + 1].Name + "!";
             EndNativeForge((ItemAction)ItemPacket.GemCompose, gem, done, text);

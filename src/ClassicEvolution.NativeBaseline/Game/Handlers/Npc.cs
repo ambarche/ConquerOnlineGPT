@@ -1268,12 +1268,23 @@ namespace Albetros.Game
                         servicePage.AddTextLine(done ? "Skill learned." : "This service could not be completed.");
                         servicePage.AddOption("Thanks", 255); servicePage.SendFinal(); return;
                     }
+                    if (npcID == 2065 && linkBack == 0)
+                    {
+                        // The page of 2065.npc with the rule of the Forging window (TryPlanNativeGems).
+                        var gems = new NpcTalk(user, 43);
+                        gems.AddTextLine("Well, hello! I can compose any of the 8 kinds of Gems for you! It costs " + Player.NativeGemCount + " equal gems to upgrade to the next quality, ");
+                        gems.AddTextLine("and 10,000 silver for a refined gem or 800,000 silver for a super gem (1,000,000 for a Super TortoiseGem).");
+                        gems.AddOption("Compose " + Player.NativeGemCount + " Normal, 1 refined gem.", 1);
+                        gems.AddOption("Compose " + Player.NativeGemCount + " refined, 1 super gem.", 2);
+                        gems.AddOption("I`ll come back later.", 255); gems.SendFinal(); return;
+                    }
                     if (Player.IsNativeNpcRecipeOption(npcID, linkBack))
                     {
                         bool done = user.TryNativeNpcRecipe(npcID, linkBack);
                         if (!user.CanAcceptSessionInput()) return;
                         var page = new NpcTalk(user, npcID == 2065 ? (byte)43 : (byte)7);
                         page.AddTextLine(done ? (npcID == 2071 ? "Please enjoy your new CPs!" : "Exchange completed.") :
+                            npcID == 2065 ? "This exchange could not be completed. You need " + Player.NativeGemCount + " equal gems and the silver." :
                             "This exchange could not be completed. Check your materials and inventory.");
                         page.AddOption("Thanks", 255); page.SendFinal(); return;
                     }

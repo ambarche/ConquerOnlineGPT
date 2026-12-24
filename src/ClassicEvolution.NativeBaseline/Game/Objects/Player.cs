@@ -2322,18 +2322,30 @@ namespace Albetros.Game
             return Kernel.TryRunExclusiveItemMutation(() => done = action()) && done;
         }
 
-        // 15 equal gems and silver for one of the next quality.
+        // 15 equal gems and silver for one of the next quality: the Forging window and GemComposer 2065.
+        internal const int NativeGemCount = 15;
         internal bool TryNativeComposeGems(uint gem, uint price)
         {
             Database.CurrencyWrite currency = null;
-            return CommitNativeInventoryWrites(() =>
-            {
-                var writes = new List<Database.InventoryWrite>();
-                if (!Alive || !nativeCurrencyLoaded || _money < price || !AppendNativeMaterials(writes, gem, 15, 0) ||
-                    !AppendNativeNpcReward(writes, gem + 1)) return null;
-                currency = new Database.CurrencyWrite(_money, _cp, _money - price, _cp);
-                return writes.ToArray();
-            }, () => currency);
+            return CommitNativeInventoryWrites(() => Alive ? PlanNativeGems(gem, price, out currency) : null, () => currency);
+        }
+
+        private Database.InventoryWrite[] PlanNativeGems(uint gem, uint price, out Database.CurrencyWrite currency)
+        {
+            currency = null;
+            var writes = new List<Database.InventoryWrite>();
+            if (!nativeCurrencyLoaded || _money < price || !AppendNativeMaterials(writes, gem, NativeGemCount, 0) ||
+                !AppendNativeNpcReward(writes, gem + 1)) return null;
+            currency = new Database.CurrencyWrite(_money, _cp, _money - price, _cp);
+            return writes.ToArray();
+        }
+
+        // Original elif order of 2065.npc: the first of the eight gem families with enough gems; 0 for none.
+        internal uint NativeGemFor(uint option)
+        {
+            for (uint id = 700000 + option; id <= 700070 + option; id += 10)
+                if (HasItem(id, NativeGemCount)) return id;
+            return 0;
         }
 
         internal bool TryNativeBless(uint uid)
@@ -2645,7 +2657,7 @@ namespace Albetros.Game
             return true;
         }
 
-        // Exact original NPC2065/2071/5004 scripts; no arbitrary material/price/output from the wire.
+        // Original NPC2065/2071/5004 scripts (2065 with 15 gems and the price of the Forging window); no arbitrary material/price/output from the wire.
         internal bool TryNativeNpcRecipe(uint npc, uint option)
         {
             if (!IsNativeNpcRecipeOption(npc, option)) return false;
@@ -2663,14 +2675,9 @@ namespace Albetros.Game
                 }
                 else if (npc == 2065)
                 {
-                    // Original elif order: choose the first of the eight qualifying gem families.
-                    for (uint id = 700000 + option; id <= 700070 + option; id += 10)
-                    {
-                        if (!HasItem(id, 10)) continue;
-                        if (!AppendNativeMaterials(writes, id, 10, 0) ||
-                            !AppendNativeNpcReward(writes, id + 1)) return null;
-                        break;
-                    }
+                    // Owner's decision P13: the number and the price of the Forging window instead of 10 gems for nothing.
+                    uint gem = NativeGemFor(option), price;
+                    return global::Albetros.Game.Handler.TryPlanNativeGems(gem, out price) ? PlanNativeGems(gem, price, out currency) : null;
                 }
                 else if (option < 5)
                 {
@@ -2692,7 +2699,7 @@ namespace Albetros.Game
                     }
                 }
                 return writes.Count == 0 ? null : writes.ToArray();
-            }, npc == 2071 ? (Func<Database.CurrencyWrite>)(() => currency) : null));
+            }, npc == 2071 || npc == 2065 ? (Func<Database.CurrencyWrite>)(() => currency) : null));
         }
 
         // Window 489 asks with action 3 how often the name was changed and how often it still may be; 0 left closes the way (0x44C09A).
