@@ -1603,6 +1603,8 @@ $load73.Invoke($null,$null)
 Check 'F73 Trojan ranks preserve existing records' ([object]::ReferenceEquals($cross73,$r73[[uint16]11980][[byte]0]) -and $r73[[uint16]11960].Count -eq 10 -and $r73[[uint16]11970].Count -eq 1 -and $r73[[uint16]11980].Count -eq 7 -and $r73[[uint16]11990].Count -eq 10)
 Check 'F73 BreathFocus and SuperCyclone' ($r73[[uint16]11960][[byte]9].Power -eq 20 -and $r73[[uint16]11970][[byte]0].Status -eq 150 -and $r73[[uint16]11970][[byte]0].NeedXP -eq 1)
 Check 'F73 FatalCross and MortalStrike' ($cross73.Distance -eq 17 -and $cross73.UseStamina -eq 25 -and $cross73.NeedExperience -eq 300000 -and $r73[[uint16]11990][[byte]9].Percent -eq 42 -and $r73[[uint16]11990][[byte]9].Power -eq 30230)
+$ground13 = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Add-GroundItems.ps1') -Raw
+Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
@@ -1752,6 +1754,8 @@ foreach ($idW1 in 0,1,52,53,65535) {
         Check "W1 location $idW1" ($frameW1.Length -eq 18 -and [BitConverter]::ToString($frameW1,0,8) -eq '0A-00-7E-09-78-56-34-12' -and [BitConverter]::ToUInt16($frameW1,8) -eq $idW1)
     } else { Check "W1 invalid location $idW1" ($null -eq $frameW1) }
 }
+$ground13 = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Add-GroundItems.ps1') -Raw
+Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $vipW2 = $game.GetType('Albetros.Game.Player',$true).GetMethod('VipFrame',$all)
 $flagsW2 = 0,0x680,0xC6A0,0xC6E1,0xEEE3,0xEEEB,0xFFFF
@@ -1760,6 +1764,8 @@ foreach ($levelW2 in 0..6) {
     Check "W2 VIP $levelW2" ($frameW2.Length -eq 16 -and [BitConverter]::ToString($frameW2,0,4) -eq '08-00-69-04' -and [BitConverter]::ToUInt32($frameW2,4) -eq $flagsW2[$levelW2])
     Check "W2 native only $levelW2" ($wireW1.Invoke($null,[object[]]@($frameW2,$true)) -and -not $wireW1.Invoke($null,[object[]]@($frameW2,$false)))
 }
+$ground13 = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Add-GroundItems.ps1') -Raw
+Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $journalM2 = $game.GetType('Albetros.Game.Handler+PlayJournal', $true)
 $toggleM2 = $journalM2.GetMethod('Toggle', $all)
@@ -1927,5 +1933,7 @@ $refresh72 = [Action]{ if (!$rival11.Vending -and $null -eq $map11.Search($carpe
 $carpet72 = [uint32]$rival11.ShopID
 foreach ($seller72 in @($rival11,$rival11,$shop11)) { $close72.Invoke($null, [object[]]@($seller72,$refresh72)) }
 Check 'F72 closing a booth refreshes once after carpet removal' ($carpet72 -ne 0 -and $script:views72 -eq 1)
+$ground13 = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Add-GroundItems.ps1') -Raw
+Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

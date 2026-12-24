@@ -14586,3 +14586,4 @@ combat,P5/P16,Build-Original Threads/Effects.cs and owner play log 02:05,1,pendi
 market,F72,Build-Original PacketHandler.cs 2493-2496 and 5987 Data.cs 287,1,pending,UNVERIFIED action 114 refresh after carpet removal
 launcher,L12,OriginalRepair.cs and NewGeneration RAR ani\brave.ani vs V10 manifest,17,pending,UNVERIFIED local repair with signed update hashes
 combat,F73,5987 magictype and Canyon cq_action vs Albetros spellinfo,28,pending,UNVERIFIED Trojan ranks only see docs/F73.md
+server,L13,Add-GroundItems.ps1 matches Program.Native5987.cs KnownTables and Add-ClanTables.ps1,42,pending,UNVERIFIED ground setup after clan tables
