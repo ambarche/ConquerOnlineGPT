@@ -3202,6 +3202,44 @@ namespace Albetros.Game
             return null;
         }
 
+        private static uint RepairCost(uint price, ushort current, ushort maximum)
+        {
+            return price - (uint)((ulong)current * price / maximum);
+        }
+
+        internal bool TryNativeRepairAll()
+        {
+            Database.CurrencyWrite currency = null;
+            return CommitNativeInventoryWrites(() =>
+            {
+                if (!Kernel.ExclusiveItemWorldBoundaryHeld || VipLevel < 2 || !Alive || !nativeCurrencyLoaded) return null;
+                var writes = new List<Database.InventoryWrite>();
+                uint remaining = _money;
+                int meteors = 0;
+                // Canyon MsgItem EquipmentRepairAll visits the active set only.
+                for (ushort slot = 1; slot <= 19; slot++)
+                {
+                    if (!Database.IsItemEquipmentPosition(slot)) continue;
+                    var item = Equipment.GetItemBySlot((ItemLocation)slot);
+                    if (item == null || item.Location != slot || item == _disguiseGarment ||
+                        !item.ItemtypeData.HasValue || item.Suspicious || Calculations.Items.IsArrow(item.StaticID) ||
+                        Calculations.Items.ItemPosition(item.StaticID) == 0 || item.CurrentDura >= item.MaximumDura) continue;
+                    if (item.CurrentDura == 0) meteors += 5;
+                    else
+                    {
+                        uint cost = RepairCost(item.ItemtypeData.Value.Price, item.CurrentDura, item.MaximumDura);
+                        if (remaining < cost) return null;
+                        remaining -= cost;
+                    }
+                    writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus,
+                        item.Composition, item.SocketProgress, dura: item.MaximumDura)));
+                }
+                if (meteors > 0 && !AppendNativeMaterials(writes, 1088001, meteors, 0)) return null;
+                currency = new Database.CurrencyWrite(_money, _cp, remaining, _cp);
+                return writes.ToArray();
+            }, () => currency);
+        }
+
         internal bool TryNativeRepair(uint uid)
         {
             Database.CurrencyWrite currency = null;
@@ -3222,7 +3260,7 @@ namespace Albetros.Game
                 else
                 {
                     uint price = item.ItemtypeData.Value.Price;
-                    cost = price - (uint)((ulong)item.CurrentDura * price / item.MaximumDura);
+                    cost = RepairCost(price, item.CurrentDura, item.MaximumDura);
                     if (_money < cost) return null;
                 }
                 currency = new Database.CurrencyWrite(_money, _cp, _money - cost, _cp);

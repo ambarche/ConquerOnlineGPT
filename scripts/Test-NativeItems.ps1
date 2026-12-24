@@ -2078,5 +2078,8 @@ $waves = $r73[[uint16]11650]
 $waveHit = $attackV1.GetMethod('WaveHit',$all)
 Check 'A1 Wave ranks and stamina' ($waves[[byte]0].Power -eq 30280 -and $waves[[byte]4].Power -eq 30350 -and $waves[[byte]0].UseStamina -eq 30 -and $waves[[byte]0].Distance -eq 15)
 Check 'A1 Wave fan and reach' ($waveHit.Invoke($null,[object[]]@(1,0,17,0,17)) -and $waveHit.Invoke($null,[object[]]@(1,0,1,-1,17)) -and -not $waveHit.Invoke($null,[object[]]@(1,0,1,2,17)) -and -not $waveHit.Invoke($null,[object[]]@(1,0,18,0,17)))
+$costB1 = $game.GetType('Albetros.Game.Player',$true).GetMethod('RepairCost',$all)
+Check 'B1 Albetros subtracts the rounded-down remaining value per item' ($costB1.Invoke($null,[object[]]@([uint32]101,[uint16]1,[uint16]3)) -eq 68)
+Check 'B1 high price and durability do not overflow' ($costB1.Invoke($null,[object[]]@([uint32]200000,[uint16]30000,[uint16]40000)) -eq 50000)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

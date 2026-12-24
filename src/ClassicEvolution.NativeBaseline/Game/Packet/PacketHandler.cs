@@ -292,6 +292,11 @@ namespace Albetros.Game
             if (Structures.Warehouse.WhToPos(npc) == 0) return false;
             if (nativeDialogNpc != null && nativeDialogNpc.UID == npc &&
                 user.LastNPC == npc && NativeNpcNearby(nativeDialogNpc)) return true;
+            return NativeRemoteAccess() && NativeRemoteWarehouse(npc);
+        }
+
+        private bool NativeRemoteAccess()
+        {
 
             Structures.MapStatus info;
             if (!user.UsesNative5987Game || !NativeRegistered() || !user.CanAcceptSessionInput() ||
@@ -303,6 +308,11 @@ namespace Albetros.Game
                 !Kernel.CQMAP.TryGetValue(user.MapID, out info) || info.ContainsFlag(MapTypeFlags.PrisonMap) ||
                 info.ContainsFlag(MapTypeFlags.GuildMap) || info.ContainsFlag(MapTypeFlags.PkGame)) return false;
 
+            return true;
+        }
+
+        private bool NativeRemoteWarehouse(uint npc)
+        {
             // Canyon MsgPackage checks the keeper's city, independent of the player's location.
             foreach (uint id in warehouseCities)
             {
@@ -443,6 +453,11 @@ namespace Albetros.Game
             if (item.RefineryData != null || item.ArtifactData != null) user.Send(RefineryInfoPacket.Create(item));
         }
 
+        private void RepairWornEquipment()
+        {
+            if (NativeRemoteAccess()) user.TryNativeRepairAll();
+        }
+
         private void RunNativeItem(ItemPacket request, byte[] frame)
         {
             switch (request.Action)
@@ -464,6 +479,10 @@ namespace Albetros.Game
                 case (ItemAction)ItemPacket.ForgeBuy:
                 case ItemAction.Buy: if (user.Alive) Handler.BuyFromShop(request, user); return;
                 case ItemAction.Sell: if (user.Alive) Handler.SellToShop(request, user); return;
+                case ItemAction.RepairAll:
+                    if (Kernel.ExclusiveItemWorldBoundaryHeld) RepairWornEquipment();
+                    else Kernel.TryRunExclusiveItemMutation(RepairWornEquipment);
+                    return;
                 case ItemAction.Repair: user.TryNativeRepair(request.Id); return;
                 case ItemAction.BoothQuery: ShowNativeBooth(request.Id); return;
                 case ItemAction.BoothBuy: // the item and the booth
