@@ -1659,5 +1659,19 @@ $expiryK4 = $game.GetType('Albetros.Game.Player', $true).GetMethod('BlessExpiry'
 $nowK4 = [datetime]'2026-12-24T12:00:00'
 Check 'K4 Bless grants three seconds per second from expired time' ($expiryK4.Invoke($null,[object[]]@($nowK4,$nowK4.AddSeconds(-10),[int]2)) -eq $nowK4.AddSeconds(6))
 Check 'K4 Bless adds to remaining Lucky Time up to two hours' ($expiryK4.Invoke($null,[object[]]@($nowK4,$nowK4.AddSeconds(7199),[int]1)) -eq $nowK4.AddHours(2))
+$wireW1 = $game.GetType('Albetros.Game.Player',$true).GetMethod('ValidWireLength',$all)
+$countryW1 = $game.GetType('Albetros.Game.Player',$true).GetMethod('CountryFrame',$all)
+foreach ($idW1 in 0,1,52,53,65535) {
+    $frameW1 = $countryW1.Invoke($null,[object[]]@([uint32]305419896,[uint16]$idW1))
+    if ($idW1 -in 1,52) {
+        Check "W1 SendWire accepts native country $idW1" ($wireW1.Invoke($null,[object[]]@($frameW1,$true)))
+        Check "W1 legacy rejects short country $idW1" (-not $wireW1.Invoke($null,[object[]]@($frameW1,$false)))
+        Check "W1 rejects truncated country $idW1" (-not $wireW1.Invoke($null,[object[]]@([byte[]]($frameW1[0..16]),$true)))
+        $otherW1 = $frameW1.Clone()
+        $otherW1[2] = 0
+        Check "W1 rejects other short opcode $idW1" (-not $wireW1.Invoke($null,[object[]]@($otherW1,$true)))
+        Check "W1 location $idW1" ($frameW1.Length -eq 18 -and [BitConverter]::ToString($frameW1,0,8) -eq '0A-00-7E-09-78-56-34-12' -and [BitConverter]::ToUInt16($frameW1,8) -eq $idW1)
+    } else { Check "W1 invalid location $idW1" ($null -eq $frameW1) }
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

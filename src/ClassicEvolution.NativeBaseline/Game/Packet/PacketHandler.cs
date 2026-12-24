@@ -2234,6 +2234,7 @@ namespace Albetros.Game
                                 // The original sent 0x4e591dba (2011-08-27) to everybody. The place is not known, so the client is not told that it is another one.
                                 long loginLine;
                                 uint lastLogin = Database.LoginTime(Database.ReadLine(authenticatedUid, Database.LoginLine, out loginLine));
+                                if (user.UsesNative5987Game) user.LoadCountry();
                                 user.Send(Unknown2078Packet.Create(lastLogin, true));
 
                                 // if char loaded than everything is ok 
@@ -3037,6 +3038,16 @@ namespace Albetros.Game
                                 break;
                             }
                         #endregion
+                        case 2430:
+                            if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered() &&
+                                packet.Length >= 10 && BitConverter.ToUInt16(packet, 0) == 10)
+                            {
+                                ushort choice = BitConverter.ToUInt16(packet, 8);
+                                Action saveCountry = () => user.SetCountry(choice);
+                                if (Kernel.ExclusiveItemWorldBoundaryHeld) saveCountry();
+                                else Kernel.TryRunExclusiveItemMutation(saveCountry);
+                            }
+                            break;
                         case 1150:
                             if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered() && packet.Length >= 16 &&
                                 BitConverter.ToUInt16(packet, 0) >= 16 && BitConverter.ToUInt32(packet, 4) == 0)
@@ -3798,6 +3809,7 @@ namespace Albetros.Game
                                                               Id = user.UID
                                                           });
                                             user.FinishedLogin = true;
+                                            if (user.UsesNative5987Game) user.ShowCountryTo(user);
 
                                             user.AttachStatus(StatusType.ReviveProtection, 0, 10);
                                             user.SendMOTD();

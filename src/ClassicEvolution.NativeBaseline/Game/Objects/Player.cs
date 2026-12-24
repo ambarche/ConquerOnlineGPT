@@ -253,6 +253,46 @@ namespace Albetros.Game
         #endregion
         #region Accessors
         public bool UseThreading { get; set; }
+        private const string CountryLine = "country: ";
+        private long countryRow;
+        private volatile ushort country;
+
+        internal void LoadCountry()
+        {
+            string line = Database.ReadLine(UID, CountryLine, out countryRow);
+            ushort value;
+            if (line != null && line.StartsWith(CountryLine, StringComparison.Ordinal) &&
+                ushort.TryParse(line.Substring(CountryLine.Length), out value) && value >= 1 && value <= 52)
+                country = value;
+        }
+
+        // 5987 7BBB1F writes only the choice. 7BBB71 reads the server's UID and choice.
+        internal static byte[] CountryFrame(uint owner, ushort value)
+        {
+            if (value < 1 || value > 52) return null; // Nationality.ini
+            var frame = new byte[10 + 8];
+            BitConverter.GetBytes((ushort)10).CopyTo(frame, 0);
+            BitConverter.GetBytes((ushort)2430).CopyTo(frame, 2);
+            BitConverter.GetBytes(owner).CopyTo(frame, 4);
+            BitConverter.GetBytes(value).CopyTo(frame, 8);
+            return frame;
+        }
+
+        internal void SetCountry(ushort value)
+        {
+            byte[] frame = CountryFrame(UID, value);
+            if (frame == null || !OwnsSession() || !CanAcceptSessionInput()) return;
+            if (country != value && !Database.WriteLine(UID, Name, CountryLine + value, ref countryRow)) return;
+            country = value;
+            SendToScreen(frame, true);
+        }
+
+        internal void ShowCountryTo(Player viewer)
+        {
+            byte[] frame = CountryFrame(UID, country);
+            if (frame != null) viewer.Send(frame);
+        }
+
         public override bool FinishedLogin
         { get; set; }
         public ushort Dodge
@@ -5368,7 +5408,12 @@ namespace Albetros.Game
                     uint seen = packet.Length >= 12 ? BitConverter.ToUInt32(packet, 8) : 0;
                     packet = SpawnPlayerPacket.EncodeNativePlayer(packet);
                     if (packet == null) { TraceNativeEntity("player_encode_rejected", 10014, 0); return; }
-                    SendWire(packet); Clans.Tag(this, seen); return;
+                    if (SendWire(packet))
+                    {
+                        Player other;
+                        if (Kernel.Clients.TryGetValue(seen, out other)) other.ShowCountryTo(this);
+                    }
+                    Clans.Tag(this, seen); return;
                 }
                 if (opcode == 2032)
                 {
@@ -5401,6 +5446,15 @@ namespace Albetros.Game
             SendWire(packet);
         }
 
+        private static bool ValidWireLength(byte[] packet, bool native5987)
+        {
+            if (packet.Length < 12 || packet.Length > 1024) return false;
+            var len = BitConverter.ToUInt16(packet, 0);
+            if (native5987 && len == 10 && packet.Length == 18 && BitConverter.ToUInt16(packet, 2) == 2430)
+                return true;
+            return len >= 12 && len <= 1024;
+        }
+
         private bool SendWire(byte[] packet)
         {
             CombatDiagnostic.Wire(this, packet, "sendwire_entry");
@@ -5415,8 +5469,7 @@ namespace Albetros.Game
                 var len = BitConverter.ToUInt16(packet, 0);
                 if (len + 8 != packet.Length)
                     Console.WriteLine("Mismatch length! Buffer Length: " + packet.Length + " Header Length: " + len);
-                if (len < 12 || len > 1024 || packet.Length < 12 || packet.Length > 1024
-                    )
+                if (!ValidWireLength(packet, UsesNative5987Game))
                 {
                     Kernel.WriteStackTrace();
                     CombatDiagnostic.Wire(this, packet, "sendwire_length_rejected");
