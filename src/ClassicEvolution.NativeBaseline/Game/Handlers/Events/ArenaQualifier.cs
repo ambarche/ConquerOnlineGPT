@@ -55,64 +55,42 @@ namespace Albetros.Game
         }
         #endregion
         #region Destroy Match
+        private int ended;
+
+        public void Forfeit(Player player)
+        {
+            if (player == Player1) Destroy(Player2);
+            else if (player == Player2) Destroy(Player1);
+        }
+
         public void Destroy(Player winner)
         {
             try
             {
-                if (Player1 == null || Player2 == null)
-                    return;
-                Player loser = Player2;
-                if(Player2 == winner)
-                    loser = Player1;
-                ArenaAction send = new ArenaAction();              
+                if (Player1 == null || Player2 == null || (winner != Player1 && winner != Player2) ||
+                    Player1.QualifierMatch != this || Player2.QualifierMatch != this ||
+                    System.Threading.Interlocked.CompareExchange(ref ended, 1, 0) != 0) return;
+                Player loser = winner == Player1 ? Player2 : Player1;
+                bool settle = false;
+                try { settle = Database.RecordQualifier(winner, loser); }
+                catch (Exception ex) { Console.WriteLine("ARENA_RESULT_ERROR " + ex.GetType().Name); }
+                Player1.QualifierMatch = Player2.QualifierMatch = null;
+                Player1.ArenaStats.AcceptBox = Player2.ArenaStats.AcceptBox = false;
+                Player1.ArenaStats.Opponent = Player2.ArenaStats.Opponent = null;
+                Player1.ArenaStats.Status = Player2.ArenaStats.Status = ArenaStatistics.NotSignedUp;
+                lock (ArenaQualifier.Matches) ArenaQualifier.Matches.Remove(this);
+                ArenaAction send = new ArenaAction();
                 send.DialogID = 1;
                 Player1.Send(send);
                 Player2.Send(send);
-
-                bool settle = Kernel.AutomaticEventSettlementQualified && (winner == Player1 || winner == Player2);
                 if (settle)
                 {
-                    if (winner == Player1)
-                    {
-                        int pointChange = (int)(Player2.ArenaStats.ArenaPoints * .03);
-                        //Update ArenaStats
-                        Player1.ArenaStats.ArenaPoints += pointChange;
-                        Player2.ArenaStats.ArenaPoints -= pointChange;
-                        //Show Win/Lose Window
-                        send.DialogID = 10;
-                        Player2.Send(send);
-                        send.OptionID = 1;
-                        Player1.Send(send);
-    
-                        //Update win/loss for character/db
-                        Player2.ArenaStats.LossesTotal++;
-                        Player1.ArenaStats.WinsTotal++;
-                        Database.ModifyCharacter(Player2.ArenaStats.LossesTotal, "LossesTotal", Player2.UID);
-                        Database.ModifyCharacter(Player1.ArenaStats.LossesTotal, "WinsTotal", Player1.UID);
-                    }
-                    else
-                    {
-                        int pointChange = (int)(Player1.ArenaStats.ArenaPoints * .03);
-                        //Update ArenaStats
-                        Player1.ArenaStats.ArenaPoints -= pointChange;
-                        Player2.ArenaStats.ArenaPoints += pointChange;
-                        //Show Win/Lose Window                   
-                        send.DialogID = 10;
-                        Player1.Send(send);
-                        send.OptionID = 1;
-                        Player2.Send(send); 
-                        
-                        //Update win/loss for character/db
-                        Player1.ArenaStats.LossesTotal++;
-                        Player2.ArenaStats.WinsTotal++;
-                        Database.ModifyCharacter(Player1.ArenaStats.LossesTotal, "LossesTotal", Player1.UID);
-                        Database.ModifyCharacter(Player2.ArenaStats.LossesTotal, "WinsTotal", Player2.UID);
-                    }
+                    send.DialogID = 10;
+                    loser.Send(send);
+                    send.OptionID = 1;
+                    winner.Send(send);
                 }
-                else
-                {
-                    Console.WriteLine("ARENA_RANKED_SETTLEMENT_WITHHELD_UNQUALIFIED");
-                }
+                else Console.WriteLine("ARENA_RANKED_SETTLEMENT_WITHHELD_UNQUALIFIED");
                 //Match Control
                 send.DialogID = 6;
                 send.OptionID = uint.MaxValue;
@@ -125,10 +103,6 @@ namespace Albetros.Game
 
                 if (settle)
                 {
-                    //Update Database
-                    Database.ModifyCharacter(Player1.ArenaStats.ArenaPoints, "ArenaPoints", Player1.UID);
-                    Database.ModifyCharacter(Player2.ArenaStats.ArenaPoints, "ArenaPoints", Player2.UID);
-    
                     //Update Rank
                     Player1.ArenaStats.Rank = Database.ArenaRanking(Player1.UID);
                     Player2.ArenaStats.Rank = Database.ArenaRanking(Player2.UID);
@@ -137,11 +111,6 @@ namespace Albetros.Game
                     foreach (Player role in Kernel.Clients.Values)                
                         role.SendMessage("SYSTEM", "", winner.Name + " has defeated " + loser.Name + " in the qualifier and currently ranks " + winner.ArenaStats.Rank, uint.MaxValue, ChatType.Qualifier);
                 }
-                //Set inactive
-                Player1.ArenaStats.Opponent = null;
-                Player2.ArenaStats.Opponent = null;
-                Player1.ArenaStats.Status = ArenaStatistics.NotSignedUp;
-                Player2.ArenaStats.Status = ArenaStatistics.NotSignedUp;
                 Player1.Send(Player1.ArenaStats);
                 Player2.Send(Player2.ArenaStats);
 
@@ -153,14 +122,7 @@ namespace Albetros.Game
                 Player1.RemoveFlag1(Effect1.BlueName);
                 Player2.RemoveFlag1(Effect1.BlueName);
 
-                //Destroy Match
-                if(ArenaQualifier.Matches.Contains(this))
-                    ArenaQualifier.Matches.Remove(this);
-                DelayedActions.RemoveAction(DelayedActionType.UpdateQualifierScores);
-                Player1 = null;
-                Player2 = null;
-                Watchers = null;
-                DelayedActions = null;
+                DelayedActions.RemoveAction(DelayedActionType.ArenaMatchTimeout);
             }
             catch (Exception p) { Console.WriteLine(p.ToString()); }
         }
@@ -271,6 +233,7 @@ namespace Albetros.Game
         {
             try
             {
+                if (user.QualifierMatch != null || user.ArenaStats.Opponent != null) return;
                 if (user.Event != null || user.EventTeam != null)
                 {
                     user.SendMessage("SYSTEM", user.Name, "You are taking part in a server event. Please wait before signing up for arena!", 0xffffff, ChatType.System);
@@ -310,7 +273,7 @@ namespace Albetros.Game
             {
                 var Match =
                                   from I in PlayersInWaiting
-                                  where (Math.Abs(user.Level - I.Level) < 20 && user.UID != I.UID && user.ArenaStats.ArenaPoints > 0)
+                                  where I.ArenaStats.Opponent == null && I.QualifierMatch == null && (Math.Abs(user.Level - I.Level) < 20 && user.UID != I.UID && user.ArenaStats.ArenaPoints > 0)
                                   orderby Math.Abs(user.Level - I.Level) < 20 descending
                                   select I;
                 if (Match.Count() > 0)
@@ -326,7 +289,7 @@ namespace Albetros.Game
                     opponent.ArenaStats.Opponent = user;
                     opponent.ArenaStats.AcceptBox = false;
                     opponent.ArenaStats.Status = ArenaStatistics.WaitingInactive;
-                    opponent.Send(user.ArenaStats);
+                    opponent.Send(opponent.ArenaStats);
 
                     ArenaAction action = new ArenaAction();
                     action.DialogID = ArenaAction.StartCountDown;
@@ -345,13 +308,14 @@ namespace Albetros.Game
         {
             try
             {
+                if (one.QualifierMatch != null || two.QualifierMatch != null || one.ArenaStats.Opponent != two || two.ArenaStats.Opponent != one) return;
                 if (!one.ArenaStats.AcceptBox)
                 {
                     if (!two.ArenaStats.AcceptBox)
                     {
                         two.SendMessage("SYSTEM", two.Name, "You did not accept the challenge in time and were removed from the waiting list!", uint.MaxValue, ChatType.Qualifier);
                         two.ArenaStats.Status = ArenaStatistics.NotSignedUp;
-                        two.Send(one.ArenaStats);
+                        two.Send(two.ArenaStats);
 
                         one.SendMessage("SYSTEM", one.Name, "You did not accept the challenge in time and were removed from the waiting list!", uint.MaxValue, ChatType.Qualifier);
                         one.ArenaStats.Status = ArenaStatistics.NotSignedUp;
@@ -446,6 +410,8 @@ namespace Albetros.Game
         {
             try
             {
+                var active = user.QualifierMatch;
+                if (active != null) { active.Forfeit(user); return; }
                 if (user.Map.DynamicID != 0)
                 {
                     Kernel.WriteLine("Cannot DoGiveUp when on a dynamic map iD");
@@ -493,9 +459,9 @@ namespace Albetros.Game
         }
         public static void DoStart(Player one, Player two)
         {
-        //    if (one.ArenaStats.Opponent == two.ArenaStats.Opponent && one.QualifierMatch == null && two.QualifierMatch == null)
+            lock (Matches)
             {
-                if (one.ArenaStats.AcceptBox && two.ArenaStats.AcceptBox)
+                if (one.QualifierMatch == null && two.QualifierMatch == null && one.ArenaStats.Opponent == two && two.ArenaStats.Opponent == one && one.ArenaStats.AcceptBox && two.ArenaStats.AcceptBox)
                 {
                     QualifierMatch match = new QualifierMatch();
                     match.Player1 = one;

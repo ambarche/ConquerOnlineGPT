@@ -14569,3 +14569,4 @@ events,E2 TDM prize,Build-Original TDM/Handler.cs L193 GainExpBall(300 true) + S
 skills,K4 Bless 9876,Build-Original SpellDatabase + Effects + NewGeneration MagicEffect [98760] + Canyon StatusSet 25 and Character.ChangeLuckyTimerAsync,4,pending,UNVERIFIED
 player,W1 Location Setting,5987 7BBB1F 7BBB71 + Nationality.ini 1-52 + Canyon MsgNationality + Albetros bugs journal + SendWire native 2430 length 10/18,13,pending,UNVERIFIED
 player,W2 VIP level and flags,Albetros PacketHandler:2549 + Canyon Character.VipFlags + MsgVipFunctionValidNotify + 5987 SHA79065DAB file 3CEBED DWORD at +4,13,pending,UNVERIFIED
+arena,W3 Qualifier result,Albetros ArenaQualifier.Destroy and DoQuit with atomic points and daily and lifetime counters,13,pending,UNVERIFIED

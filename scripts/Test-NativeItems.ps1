@@ -1526,6 +1526,8 @@ $expiryK4 = $game.GetType('Albetros.Game.Player', $true).GetMethod('BlessExpiry'
 $nowK4 = [datetime]'2026-12-24T12:00:00'
 Check 'K4 Bless grants three seconds per second from expired time' ($expiryK4.Invoke($null,[object[]]@($nowK4,$nowK4.AddSeconds(-10),[int]2)) -eq $nowK4.AddSeconds(6))
 Check 'K4 Bless adds to remaining Lucky Time up to two hours' ($expiryK4.Invoke($null,[object[]]@($nowK4,$nowK4.AddSeconds(7199),[int]1)) -eq $nowK4.AddHours(2))
+$transferW3 = $game.GetType('Albetros.Game.Database',$true).GetMethod('ArenaTransfer',$all)
+Check 'W3 Albetros three percent of loser points truncates' ($transferW3.Invoke($null,[object[]]@(1500)) -eq 45 -and $transferW3.Invoke($null,[object[]]@(1499)) -eq 44 -and $transferW3.Invoke($null,[object[]]@(33)) -eq 0)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)

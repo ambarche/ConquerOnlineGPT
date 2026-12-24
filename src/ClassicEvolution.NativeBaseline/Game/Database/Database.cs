@@ -130,6 +130,57 @@ namespace Albetros.Game
             }
             return;
         }
+        internal static int ArenaTransfer(int points)
+        {
+            return (int)(points * .03);
+        }
+
+        internal static bool RecordQualifier(Player winner, Player loser)
+        {
+            var w = winner.ArenaStats;
+            var l = loser.ArenaStats;
+            int delta = ArenaTransfer(l.ArenaPoints);
+            if (winner.UID == loser.UID || l.ArenaPoints <= 0 || w.ArenaPoints <= 0 ||
+                w.ArenaPoints > int.MaxValue - delta || w.WinsToday == byte.MaxValue ||
+                l.LossesToday == byte.MaxValue || w.WinsTotal == uint.MaxValue ||
+                l.LossesTotal == uint.MaxValue) return false;
+            using (var db = OpenGroundConnection())
+            {
+                db.Open();
+                using (System.Data.IDbCommand c = db.CreateCommand())
+                {
+                    c.CommandTimeout = 5;
+                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='characters' AND ENGINE='InnoDB'";
+                    if (Convert.ToInt32(c.ExecuteScalar()) != 1) return false;
+                    using (var tx = db.BeginTransaction())
+                    {
+                        c.Transaction = tx;
+                        BindItemParameter(c, "@delta", delta);
+                        BindItemParameter(c, "@winner", winner.UID);
+                        BindItemParameter(c, "@loser", loser.UID);
+                        BindItemParameter(c, "@wp", w.ArenaPoints);
+                        BindItemParameter(c, "@lp", l.ArenaPoints);
+                        BindItemParameter(c, "@wins", w.WinsTotal);
+                        BindItemParameter(c, "@losses", l.LossesTotal);
+                        BindItemParameter(c, "@wt", w.WinsToday);
+                        BindItemParameter(c, "@lt", l.LossesToday);
+                        c.CommandText = "UPDATE characters SET ArenaPoints=ArenaPoints+@delta,WinsTotal=WinsTotal+1,WinsToday=WinsToday+1 WHERE UID=@winner AND ArenaPoints=@wp AND WinsTotal=@wins AND WinsToday=@wt";
+                        if (c.ExecuteNonQuery() != 1) { tx.Rollback(); return false; }
+                        c.CommandText = "UPDATE characters SET ArenaPoints=ArenaPoints-@delta,LossesTotal=LossesTotal+1,LossesToday=LossesToday+1 WHERE UID=@loser AND ArenaPoints=@lp AND LossesTotal=@losses AND LossesToday=@lt";
+                        if (c.ExecuteNonQuery() != 1) { tx.Rollback(); return false; }
+                        tx.Commit();
+                    }
+                }
+            }
+            w.ArenaPoints += delta;
+            l.ArenaPoints -= delta;
+            w.WinsTotal++;
+            w.WinsToday++;
+            l.LossesTotal++;
+            l.LossesToday++;
+            return true;
+        }
+
         public static uint ArenaRanking(uint UID)
         {
             MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);

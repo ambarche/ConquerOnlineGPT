@@ -4751,13 +4751,8 @@ namespace Albetros.Game
                     EventTeam.Members.Remove(this);
                     Event.WinConditions(EventTeam);
                 }
-                if (QualifierMatch != null)
-                {
-                    if (QualifierMatch.Player1 == this)
-                        QualifierMatch.Destroy(QualifierMatch.Player1);
-                    else
-                        QualifierMatch.Destroy(QualifierMatch.Player2);
-                }
+                var activeQualifier = QualifierMatch;
+                if (activeQualifier != null) activeQualifier.Forfeit(this);
                 if (ArenaQualifier.PlayersInWaiting.Contains(this))
                     ArenaQualifier.PlayersInWaiting.Remove(this);
                 if (Duelist != null)

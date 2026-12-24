@@ -2094,9 +2094,11 @@ namespace Albetros.Game
                 }
                 else
                 {
-                    if (attacker is Player && (attacker as Player).QualifierMatch != null)
+                    var qualifier = attacker is Player ? ((Player)attacker).QualifierMatch : null;
+                    if (qualifier != null && ((qualifier.Player1 == attacker && qualifier.Player2 == attacked) ||
+                                              (qualifier.Player2 == attacker && qualifier.Player1 == attacked)))
                     {
-                        (attacker as Player).QualifierMatch.Destroy(attacker as Player);
+                        qualifier.Destroy((Player)attacker);
                         return;
                     }
                     if (attacked is Monster && IsGuard(attacked as Monster))
