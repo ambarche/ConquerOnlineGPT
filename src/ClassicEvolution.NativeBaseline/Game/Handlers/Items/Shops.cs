@@ -73,6 +73,8 @@ namespace Albetros.Game
         internal static string BuyNative(ItemPacket packet, Player user)
         {
             if (!user.Alive) return "You cannot buy anything now.";
+            bool forge = (uint)packet.Action == ItemPacket.ForgeBuy;
+            if (forge && packet.Id != 2888) return "This server does not sell that item.";
             // The mall, shop 2888, has no NPC in the original either. Every other shop needs its NPC nearby.
             if (packet.Id != 2888)
             {
@@ -86,6 +88,7 @@ namespace Albetros.Game
                 !Kernel.Itemtypes.TryGetValue(packet.Data1, out type)) return "This server does not sell that item.";
             if (Structures.ClosedClasses.Item(type.Id) && !Structures.ClosedClasses.Open(user)) return "This item belongs to a class that this server does not have.";
             bool cp = shop.MoneyType == ShopFile.MoneyType.ConquerPoints;
+            if (forge && !cp) return "This server does not sell that item.";
             uint price = cp ? type.EMoneyPrice : type.Price, cost;
             // The mall lists SpeedArrow (1050002) for 0 CP and every NPC buys it for silver.
             if (price == 0) return "This server does not sell that item.";

@@ -168,6 +168,7 @@ namespace Albetros.Game.Packet
         // Requests built by the 5987 client: constructor 0x75A011, and 0x75A08F for the value at 24.
         // Tick 4, id 8, data1 12, 16-bit action 16, zero 18, data2 24: the legacy fields moved by the tick.
         // The Forging window adds the chosen materials (0x759F8B, 0x75A1AE): their number at 24, the items from 88 on.
+        internal const uint ForgeBuy = 55;
         internal const uint GemCompose = 39, BlessItem = 40; // not in the original ItemAction list
         internal static bool TryDecodeNativeRequest(byte[] frame, out ItemPacket request)
         {

@@ -452,6 +452,15 @@ function Buy([uint32]$item, [uint32]$amount) { $buy.Invoke($null, [object[]]@((D
 $health.SetValue($player, [uint32]0); $dead = Buy 1088000 1; $health.SetValue($player, [uint32]100)
 Check 'every refusal has its reason' ($dead -match 'now' -and (Buy 2152153 1) -match 'not sell' -and (Buy 2100105 1) -match 'enough CPs' -and (Buy 1050002 1) -match 'not sell' -and (Buy 1088000 1) -match 'enough CPs' -and (Buy 1088000 41) -match 'room')
 
+function Buy-ForgeMaterial([uint32]$shopId, [uint32]$item, [uint32]$amount) {
+    $buy.Invoke($null, [object[]]@((Decode (Frame $shopId $item 55 $amount)), $player))
+}
+Check 'P3 forging purchases require mall CPs and room for the whole order' (
+    (Buy-ForgeMaterial 2888 1088000 23) -match 'enough CPs' -and
+    (Buy-ForgeMaterial 2888 700073 10) -match 'enough CPs' -and
+    (Buy-ForgeMaterial 2888 1088000 41) -match 'room' -and
+    (Buy-ForgeMaterial 5 1002050 1) -match 'not sell')
+
 # GM commands of the 5987 client.
 $classify = $rules.GetMethod('ClassifyNativeGmCommand', $all); $rank = $classify.GetParameters()[0].ParameterType
 function Ask-Gm([string]$line, [string]$as = 'GM', [bool]$talk = $true) { "$($classify.Invoke($null, [object[]]@([Enum]::Parse($rank, $as), [string[]]$line.Split(' '), $talk)))" }

@@ -1,4 +1,5 @@
 # Classic Evolution integration backlog (Albetros / Native5987)
+P3 [UNVERIFIED] Verify forging orders through mall 2888 with full CP and space checks.
 P1/P4 [UNVERIFIED] Verify silent Market and shield flight refusals before costs, including XP.
 W3 [OPEN] Verify Qualifier points and counters after relogin, then 2205-2211, honor, purchases, reset and logout recovery.
 W2 [OPEN] Verify VIP flags at login and /vip until logout. Next remote warehouse and worn gear repair, then W2b-c and help.

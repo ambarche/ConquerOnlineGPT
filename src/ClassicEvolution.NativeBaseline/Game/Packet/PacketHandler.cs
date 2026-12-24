@@ -435,6 +435,7 @@ namespace Albetros.Game
                 case ItemAction.Enchant: EnchantNativeItem(request.Id, request.Data1); return;
                 case (ItemAction)ItemPacket.GemCompose: ComposeNativeGems(request.Id); return;
                 case (ItemAction)ItemPacket.BlessItem: BlessNativeItem(request.Id, ItemPacket.NativeMaterials(frame)); return;
+                case (ItemAction)ItemPacket.ForgeBuy:
                 case ItemAction.Buy: if (user.Alive) Handler.BuyFromShop(request, user); return;
                 case ItemAction.Sell: if (user.Alive) Handler.SellToShop(request, user); return;
                 case ItemAction.Repair: user.TryNativeRepair(request.Id); return;
