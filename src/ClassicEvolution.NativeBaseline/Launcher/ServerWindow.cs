@@ -36,7 +36,7 @@ internal static class ServerWindow
         return 0;
     }
 
-    // The test with bots runs only while the updates and the door for players are closed, and they stay closed during it.
+    // Keep the door closed throughout. Shared login checks can coexist with updates.
     static bool updatesOn,doorOn,botsRun;
 
     internal static Form Create()
@@ -59,7 +59,7 @@ internal static class ServerWindow
         AddDoor(form);
         var bots=new Button { Text="Test with bots",Location=new Point(24,696),Size=new Size(140,34) };
         var botsText=new Label { Location=new Point(174,696),Size=new Size(442,40),
-            Text="Two test players try the server on this PC alone, at most 20 minutes. Close the game, the launcher, the updates and the door first." };
+            Text="Close the door first. On a running server both bots check login and logout. For the full test close the game, launcher, updates and servers." };
         var botGame=new Button { Text="Test with the game",Location=new Point(24,740),Size=new Size(140,34) };
         var botGameText=new Label { Location=new Point(174,740),Size=new Size(442,40),
             Text="One test player logs in through the real game window, which opens and closes by itself. The game must be set to a window, not full screen." };
@@ -82,8 +82,9 @@ internal static class ServerWindow
             stop.Enabled=!busy && Program.HasIntegratedChildren;
             restart.Enabled=stop.Enabled && !renewed();
             bots.Text=botsRun?"Stop the test":"Test with bots";
-            bots.Enabled=botsRun?!botsStop.IsCancellationRequested:start.Enabled && !updatesOn && !doorOn;
-            botGame.Enabled=!botsRun && bots.Enabled;
+            botGame.Enabled=start.Enabled && !updatesOn && !doorOn;
+            bots.Enabled=botsRun?!botsStop.IsCancellationRequested:botGame.Enabled ||
+                (!busy && !renewed() && !doorOn && Program.IntegratedReady());
             if(busy) return;
             game.Text="Game server: "+Program.ServerState("Game");
             login.Text="Login server: "+Program.ServerState("Login");
@@ -141,30 +142,41 @@ internal static class ServerWindow
         };
         Func<bool,Task> test=async withGame=>
         {
-            if(busy || renewed() || Program.HasIntegratedChildren || updatesOn || doorOn) return;
+            if(busy || renewed() || doorOn) return;
+            bool shared=Program.HasIntegratedChildren;
+            if(shared ? withGame || !Program.IntegratedReady() : updatesOn) return;
             string password,realm,challenge;
             if(!Program.ReadSettings(form,passwordRefused,out password,out realm,out challenge)) return;
+            if(doorOn || busy || renewed() || shared!=Program.HasIntegratedChildren || (!shared && updatesOn)) return;
             using(botsStop=new System.Threading.CancellationTokenSource())
             {
                 busy=true; botsRun=true; refresh();
-                game.Text="Game server: test with bots"; login.Text="Login server: test with bots";
+                if(!shared) { game.Text="Game server: test with bots"; login.Text="Login server: test with bots"; }
                 var show=new Progress<string>(line=>{ if(botsRun && !form.IsDisposed) status.Text=line; });
                 string end;
                 try
                 {
                     bool refused=false;
-                    bool good=await Task.Run(()=>Program.RunBots(password,botsStop.Token,show,out refused,withGame));
+                    bool good=await Task.Run(()=>Program.RunBots(password,botsStop.Token,show,out refused,withGame,shared));
                     passwordRefused=refused;
-                    end=(good?"The test with bots passed.":"The test with bots found something.")+@" See .worker-state\"+(withGame?"bot-window-result.txt and bot-pictures.":"bot-result.txt.");
+                    end=(shared?"Shared login checks":"The test with bots")+(good?" passed.":" found something.")+@" See .worker-state\"+(withGame?"bot-window-result.txt and bot-pictures.":"bot-result.txt.");
                 }
                 catch(Exception error) { end="The test with bots failed: "+Program.StopDiagnostic(error); }
                 finally { password=null; botsRun=false; busy=false; }
                 status.Text=end; refresh();
             }
         };
+        Action confirmStop=delegate
+        {
+            var current=botsStop;
+            if(current.IsCancellationRequested || MessageBox.Show(form,"Stop the test with bots?",
+                "Classic Evolution Server",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+            if(!botsRun || current!=botsStop) return;
+            current.Cancel(); status.Text="Stopping the test with bots..."; refresh();
+        };
         bots.Click+=async delegate
         {
-            if(botsRun) { botsStop.Cancel(); status.Text="Stopping the test with bots..."; refresh(); return; }
+            if(botsRun) { confirmStop(); return; }
             await test(false);
         };
         botGame.Click+=async delegate { await test(true); };
@@ -191,7 +203,7 @@ internal static class ServerWindow
         {
             if(!busy && !Program.HasIntegratedChildren) return;
             e.Cancel=true;
-            if(botsRun) botsStop.Cancel(); // it stops its servers first; then the window can be closed
+            if(botsRun) { confirmStop(); return; }
             if(busy) return;
             busy=true; refresh();
             bool stopped;

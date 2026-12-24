@@ -31,26 +31,37 @@ internal sealed class BotPlayer : IDisposable
         wire = new BotGameWire(stream);
     }
 
-    static TcpClient Dial(int port)
+    internal static bool LocalServer(string address)
     {
+        IPAddress ip;
+        return IPAddress.TryParse(address, out ip) && ip.ToString() == address &&
+            address.StartsWith("169.254.", StringComparison.Ordinal) &&
+            System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().Any(n =>
+                n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up &&
+                n.GetIPProperties().UnicastAddresses.Any(a => ip.Equals(a.Address)));
+    }
+
+    static TcpClient Dial(int port, string address)
+    {
+        if (address != null && !LocalServer(address)) throw new InvalidOperationException("Expected the local private server");
         var client = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
-        try { client.Connect(new IPEndPoint(IPAddress.Loopback, port)); }
+        try { client.Connect(new IPEndPoint(address == null ? IPAddress.Loopback : IPAddress.Parse(address), port)); }
         catch { client.Close(); throw; }
         return client;
     }
 
     // Login, ticket, Game and the character. A new one gets this name and class when the account has none.
-    internal static BotPlayer Enter(string account, string realm, byte[] password, string name, int place)
+    internal static BotPlayer Enter(string account, string realm, byte[] password, string name, int place, string address)
     {
         BotTicket ticket;
-        using (var login = Dial(LoginPort))
+        using (var login = Dial(LoginPort, address))
         using (var stream = login.GetStream())
         {
             stream.ReadTimeout = stream.WriteTimeout = 15000;
             ticket = new BotLoginWire(stream).Run(account, realm, password);
         }
         if (ticket.Port != GamePort) throw new InvalidDataException("Login names port " + ticket.Port);
-        var game = Dial(GamePort);
+        var game = Dial(GamePort, address);
         var player = new BotPlayer(game.GetStream(), ticket, game);
         try { player.Start(name, place); return player; }
         catch { player.Dispose(); throw; }

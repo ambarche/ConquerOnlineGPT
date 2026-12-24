@@ -477,6 +477,10 @@ internal static class BotCheck
     static void Accounts()
     {
         int mark = BotAccountRule.Mark.Length;
+        Must(!BotPlayer.LocalServer("192.0.2.1") && !BotPlayer.LocalServer("localhost") &&
+            !BotPlayer.LocalServer("0.0.0.0"), "shared bots refuse external addresses, host names and wildcard binds");
+        Must(ObservationOnly("state") && !ObservationOnly("attack 1") && !ObservationOnly("/call TestBot1") &&
+            !ObservationOnly("state\n/broadcast hello"), "shared bots only report their own state");
         Must(mark > 0 && mark <= 40, "the mark fits accounts.email");
         Must(AccountStep(0, 0, true) == 1 && AccountStep(1, 1, true) == 2, "a test makes a missing account and changes its own");
         Must(AccountStep(1, 0, true) == -1 && AccountStep(2, 1, true) == -1, "a test refuses an account of somebody else");
@@ -491,7 +495,9 @@ internal static class BotCheck
             BotPlaceRule.Steps("1039 300 278 5 6", 1002, 300, 278) == -1 && BotPlaceRule.Steps(null, 1002, 300, 278) == -1, "steps from a saved place");
     }
 
-    // --play account realm name class: the password is the first line of the standard input, then one action in each line.
+    static bool ObservationOnly(string line) { return line == "state"; }
+
+    // --observe replaces the realm argument with the local address and reads the realm after the password.
     static int Play(string[] args)
     {
         string first = (Console.ReadLine() ?? "").TrimStart('\uFEFF'); // .NET starts a redirected input with this mark when the PC uses UTF-8
@@ -499,7 +505,8 @@ internal static class BotCheck
         var password = Encoding.ASCII.GetBytes(first);
         first = null;
         BotPlayer player;
-        try { player = BotPlayer.Enter(args[1], args[2], password, args[3], Int32.Parse(args[4])); }
+        bool observe = args[0] == "--observe";
+        try { player = BotPlayer.Enter(args[1], observe ? Console.ReadLine() : args[2], password, args[3], Int32.Parse(args[4]), observe ? args[2] : null); }
         finally { Array.Clear(password, 0, password.Length); }
         using (player)
         {
@@ -508,7 +515,12 @@ internal static class BotCheck
             string line;
             while ((line = Console.ReadLine()) != null && line.Trim() != "logout")
             {
-                try { Console.WriteLine(player.Do(line)); }
+                try
+                {
+                    if (!observe) Console.WriteLine(player.Do(line));
+                    else if (!ObservationOnly(line)) Console.WriteLine("REFUSED shared test");
+                    else Console.WriteLine(player.World.Closed ? "disconnected" : player.World.Describe());
+                }
                 catch (Exception e) { Console.WriteLine("FAILED " + line + ": " + e.GetBaseException().Message); }
                 Console.WriteLine("."); // end of the answer to one line
                 if (player.World.Closed) return 1;
@@ -520,7 +532,7 @@ internal static class BotCheck
 
     static int Main(string[] args)
     {
-        bool play = args.Length == 5 && args[0] == "--play";
+        bool play = args.Length == 5 && (args[0] == "--play" || args[0] == "--observe");
         if (!play && (args.Length != 1 || args[0] != "--check")) return 2;
         string stage = play ? "BOT1_PLAY" : "BOT1_OFFLINE";
         try

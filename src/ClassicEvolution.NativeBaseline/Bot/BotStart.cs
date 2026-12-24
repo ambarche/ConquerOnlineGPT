@@ -30,10 +30,11 @@ partial class Program
 
         readonly int limit; // milliseconds for one answer
 
-        internal BotTalk(int who,string password)
-            : this(Path.Combine(Runtime,"ClassicEvolution.Bot.exe"),BotTestPin.Bot,"--play "+BotAccounts[who]+" "+BotRealm+" "+BotNames[who]+" "+BotPlaces[who],120000)
+        internal BotTalk(int who,string password,bool shared)
+            : this(Path.Combine(Runtime,"ClassicEvolution.Bot.exe"),BotTestPin.Bot,(shared?"--observe ":"--play ")+BotAccounts[who]+" "+(shared?BindAddress:BotRealm)+" "+BotNames[who]+" "+BotPlaces[who],120000)
         {
-            Write(password);
+            try { Write(password); if(shared) Write(Realm); }
+            catch { Dispose(); throw; }
         }
 
         // BOT8: the real game window of testbot1. The check of all game files before the start takes minutes.
@@ -322,7 +323,7 @@ partial class Program
 
     // The whole test. The result is in .worker-state\bot-result.txt, with the real game window in bot-window-result.txt.
     // Whatever happens: no GM, new passwords, everything stopped that it started.
-    internal static bool RunBots(string databasePassword,CancellationToken stop,IProgress<string> show,out bool passwordRefused,bool window=false)
+    internal static bool RunBots(string databasePassword,CancellationToken stop,IProgress<string> show,out bool passwordRefused,bool window=false,bool shared=false)
     {
         passwordRefused=false;
         string folder=Path.GetFullPath(Path.Combine(Runtime,@"..\..\.worker-state"));
@@ -337,13 +338,17 @@ partial class Program
             catch(IOException) { failed++; }
             catch(UnauthorizedAccessException) { failed++; }
         };
-        write("Test with bots, "+DateTime.Now.ToString("yyyy-MM-dd HH:mm")+Environment.NewLine,true);
+        write((shared?"Shared server login checks, ":"Test with bots, ")+DateTime.Now.ToString("yyyy-MM-dd HH:mm")+Environment.NewLine,true);
+        long previous=0;
         Func<bool,string,string,bool> note=(good,step,answer)=>
         {
             if(good) passed++; else failed++;
             string line=(good?"PASS ":"FAIL ")+step;
             string more=String.Concat((answer??"").Split('\n').Where(x=>x.Trim().Length!=0).Select(x=>"    "+x.TrimEnd()+Environment.NewLine));
-            write(line+Environment.NewLine+more.Replace(databasePassword,"[redacted]"),false);
+            long now=clock.ElapsedMilliseconds;
+            string time="TIME "+DateTime.Now.ToString("HH:mm:ss.fff")+" +"+(now-previous)+" ms";
+            previous=now;
+            write(time+Environment.NewLine+line+Environment.NewLine+more.Replace(databasePassword,"[redacted]"),false);
             if(show!=null) show.Report("Test with bots: "+line);
             return good;
         };
@@ -353,7 +358,12 @@ partial class Program
         var players=new BotTalk[BotAccounts.Length];
         try
         {
-            RequireNothingOpen();
+            if(shared)
+            {
+                if(window || BotTest || !IntegratedReady() || BindAddress!=PrivateEndpoint.Resolve(RealmAddress))
+                    throw new InvalidOperationException("The private Login and Game servers must both be running.");
+            }
+            else RequireNothingOpen();
             if(window)
             {
                 // Before anything starts. This test never asks for administrator rights.
@@ -361,18 +371,25 @@ partial class Program
                     throw new InvalidOperationException("The address for the game is not set on this PC. Press Start Server and Stop Server once, then start the test again.");
                 RequireHash(BotWindowProgram,BotTestPin.Window);
             }
-            mine=true; BotTest=true;
+            mine=!shared;
+            if(mine) BotTest=true;
             VerifyFiles(); VerifyDatabase(databasePassword);
+            stop.ThrowIfCancellationRequested();
             var passwords=BotPasswords();
             accounts=true; // from here on they are locked again at the end
             SetBotAccounts(databasePassword,passwords,true);
-            Log("BOT_TEST_ON 127.0.0.1");
-            if(show!=null) show.Report("Test with bots: starting Login and Game on 127.0.0.1...");
-            StartServerPair(databasePassword,BotRealm,"520",true);
+            if(mine)
+            {
+                Log("BOT_TEST_ON 127.0.0.1");
+                if(show!=null) show.Report("Test with bots: starting Login and Game on 127.0.0.1...");
+                StartServerPair(databasePassword,BotRealm,"520",true);
+            }
             Func<int,string,bool> enter=(who,step)=>
             {
                 things[who]=null;
-                players[who]=new BotTalk(who,passwords[who]);
+                stop.ThrowIfCancellationRequested();
+                if(shared && !IntegratedReady()) throw new InvalidOperationException("The private servers stopped answering.");
+                players[who]=new BotTalk(who,passwords[who],shared);
                 string answer=players[who].Answer(clock,stop);
                 last[who]=BotPossessions(answer) ?? last[who];
                 return note(BotGood(answer) && answer.Contains("ENTERED "),step,answer);
@@ -406,7 +423,21 @@ partial class Program
                 players[who].Dispose(); players[who]=null;
                 return note(answer=="LOGOUT",step,answer);
             };
-            if(window)
+            if(shared)
+            {
+                // One at a time. Leave immediately, without collecting any nearby player's details.
+                for(int i=0;i<players.Length;i++)
+                {
+                    if(!enter(i,"login "+BotAccounts[i])) break;
+                    string state=players[i].Ask("state",clock,stop);
+                    note(BotGood(state) && state.StartsWith("state "+BotNames[i]+" ",StringComparison.Ordinal),"own state "+BotAccounts[i],state);
+                    string answer=players[i].Ask("logout",clock,stop);
+                    players[i].Dispose(); players[i]=null;
+                    if(!note(answer=="LOGOUT","logout "+BotAccounts[i],answer)) break;
+                }
+                note(IntegratedReady(),"Login and Game still running",null);
+            }
+            else if(window)
             {
                 // First without the game, on 127.0.0.1: the character exists then and stands at another place.
                 if(!enter(0,"login testbot1") || !act(0,"Training Ground","^state .* map=1039 ",BotTraining) || !leave(0,"logout testbot1")) return false;
@@ -470,7 +501,7 @@ partial class Program
                 {
                     SetBotAccounts(databasePassword,BotPasswords(),false);
                     note(true,"no GM and new passwords for the test players",null);
-                    for(int i=0;i<last.Length;i++)
+                    for(int i=0;mine && i<last.Length;i++)
                     {
                         if(last[i]==null) continue;
                         string kept=BotSaved(databasePassword,i);
@@ -482,7 +513,7 @@ partial class Program
                 }
                 catch(Exception error) { note(false,"the accounts of the test players were not locked or checked",StopDiagnostic(error)); }
             }
-            BotTest=false;
+            if(mine) BotTest=false;
             string end="BOT_TEST "+(failed==0 && passed!=0?"PASS ":"FAIL ")+passed+"/"+(passed+failed);
             write(end+Environment.NewLine,false);
             Log(end);
