@@ -438,6 +438,12 @@ internal static class BotCheck
                 Must(!player.Jump(330, 281) && w.X == 304 && w.Corrections == 1, "jump that is too far");
                 string seen = player.Do("state");
                 Must(BotAnswer.Thing(seen, 1000000, 0) == Potion.ToString() && BotAnswer.Thing(seen, 1000000, 4) == null && BotAnswer.Thing(seen, 100000, 0) == null, "a thing in the state");
+                string potion = Potion + " 1000000 0 5 4", things = BotAnswer.Things(seen);
+                Must(things.Split('\n').Contains(potion) && BotAnswer.Things("state BotHero map=1002") == "", "the list of things");
+                Must(BotAnswer.Things(seen.Replace(" amount=5 ", " amount=4 ")) != things, "a smaller stack in the list of things");
+                Must(BotAnswer.Kept(potion, new[] { "8 410005 4 0 0", potion }) == potion && BotAnswer.Kept(potion, new string[0]) == "" &&
+                    BotAnswer.Kept(potion, new[] { Potion + " 1000000 4 5 4" }) != potion && BotAnswer.Kept(potion, new[] { Potion + " 1000000 0 4 4" }) != potion &&
+                    BotAnswer.Kept(potion, new[] { potion, "8 410005 0 0 0" }) != potion, "saved things");
                 Must(BotAnswer.Near(seen, "monster", 1) == Monster.ToString() && BotAnswer.Near(seen, "monster", 0) == null && BotAnswer.Near(seen, "stake", 18) == null, "a target in the state");
                 player.Do("say bot check");
                 player.Do("/map 1036");

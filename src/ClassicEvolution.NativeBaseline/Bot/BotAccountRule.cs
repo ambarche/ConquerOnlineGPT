@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 // Which accounts a test with bots may change. The server program works by it, and the check of the bot program proves it.
@@ -26,6 +28,22 @@ internal static class BotAnswer
         var m=Regex.Match(state,@"^item (\d+) type="+type+" place="+place+" ",RegexOptions.Multiline);
         return m.Success?m.Groups[1].Value:null;
     }
+
+    // Every thing in the state, one line each: number, type, place, amount, plus.
+    internal static string Things(string state)
+    {
+        return Sorted(Regex.Matches(state,@"^item (\d+) type=(\d+) place=(\d+) amount=(\d+) plus=(\d+)",RegexOptions.Multiline).Cast<Match>()
+            .Select(m=>String.Join(" ",Enumerable.Range(1,5).Select(i=>m.Groups[i].Value))));
+    }
+
+    // The saved rows that must equal the seen things: all of the bag and every seen one. The state does not show what lies in a warehouse.
+    internal static string Kept(string seen,IEnumerable<string> rows)
+    {
+        var known=new HashSet<string>(seen.Split('\n').Select(x=>x.Split(' ')[0]));
+        return Sorted(rows.Where(x=>{ var part=x.Split(' '); return part[2]=="0" || known.Contains(part[0]); }));
+    }
+
+    static string Sorted(IEnumerable<string> lines) { return String.Join("\n",lines.OrderBy(x=>x,StringComparer.Ordinal)); }
 
     // The number of a living one of this kind at most so many steps away. Null: there is none.
     internal static string Near(string state,string kind,int reach)

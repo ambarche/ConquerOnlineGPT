@@ -176,6 +176,24 @@ partial class Program
         }
     }
 
+    // The things of the test player in the database, to compare with BotAnswer.Things.
+    static string BotSavedThings(string databasePassword,int who,string seen)
+    {
+        var rows=new List<string>();
+        using(var c=new MySqlConnection(Conn(User,databasePassword)))
+        {
+            c.Open(); Tls(c);
+            using(var q=new MySqlCommand("SELECT i.UID,i.ID,i.Position,i.Amount,i.Plus FROM Items i JOIN accounts a ON a.UID=i.Owner WHERE a.username=@name",c))
+            {
+                q.CommandTimeout=10;
+                q.Parameters.AddWithValue("@name",BotAccounts[who]);
+                using(var r=q.ExecuteReader())
+                    while(r.Read()) rows.Add(String.Join(" ",Enumerable.Range(0,5).Select(i=>Convert.ToString(r.GetValue(i),System.Globalization.CultureInfo.InvariantCulture))));
+            }
+        }
+        return BotAnswer.Kept(seen,rows);
+    }
+
     static bool BotGood(string answer) { return !Regex.IsMatch(answer,"^(REFUSED|FAILED|UNKNOWN|disconnected|BOT1_PLAY_FAIL)",RegexOptions.Multiline) && BotPossessions(answer)!=null; }
 
     // BOT1: a thing is worn and used, a stake is hit by hand and with a skill. It ends in Twin City, where testbot2 looks for testbot1.
@@ -245,6 +263,7 @@ partial class Program
         };
         bool accounts=false,mine=false; // mine: the servers are those of this test, not those of the owner
         var last=new string[BotAccounts.Length];
+        var things=new string[BotAccounts.Length]; // null: not known since the last action
         var players=new BotTalk[BotAccounts.Length];
         try
         {
@@ -259,6 +278,7 @@ partial class Program
             StartServerPair(databasePassword,BotRealm,"520",true);
             Func<int,string,bool> enter=(who,step)=>
             {
+                things[who]=null;
                 players[who]=new BotTalk(who,passwords[who]);
                 string answer=players[who].Answer(clock,stop);
                 last[who]=BotPossessions(answer) ?? last[who];
@@ -268,6 +288,7 @@ partial class Program
             Func<int,string,string,string[],bool> act=(who,step,expected,tries)=>
             {
                 string all="";
+                things[who]=null;
                 foreach(string line in tries)
                 {
                     string answer=players[who].Ask(line,clock,stop);
@@ -282,10 +303,12 @@ partial class Program
             {
                 string answer=players[who].Ask("state",clock,stop);
                 last[who]=BotPossessions(answer) ?? last[who];
+                things[who]=BotGood(answer)?BotAnswer.Things(answer):null;
                 return answer;
             };
             Func<int,string,bool> leave=(who,step)=>
             {
+                look(who); // what must be saved
                 string answer=players[who].Ask("logout",clock,stop);
                 players[who].Dispose(); players[who]=null;
                 return note(answer=="LOGOUT",step,answer);
@@ -308,12 +331,14 @@ partial class Program
                     act(0,"testbot1 sees testbot2","^player \\d+ TestBot2 ",new[]{"state"});
                     leave(1,"logout testbot2");
                 }
-                string before=last[0];
                 leave(0,"logout testbot1");
+                string before=last[0],had=things[0];
                 Thread.Sleep(5000); // the server first saves the player who left
                 if(enter(0,"testbot1 comes back"))
                 {
                     note(last[0]==before,"same place, money and CP after coming back","before "+before+"\nafter  "+last[0]);
+                    look(0);
+                    note(!String.IsNullOrEmpty(had) && things[0]==had,"same things after coming back","before\n"+had+"\nafter\n"+things[0]);
                     leave(0,"logout testbot1 again");
                 }
             }
@@ -342,6 +367,9 @@ partial class Program
                         if(last[i]==null) continue;
                         string kept=BotSaved(databasePassword,i);
                         note(kept==last[i],"saved: "+BotAccounts[i],"seen  "+last[i]+"\nsaved "+kept);
+                        if(things[i]==null) continue;
+                        string stored=BotSavedThings(databasePassword,i,things[i]);
+                        note(stored==things[i],"things saved: "+BotAccounts[i],"seen\n"+things[i]+"\nsaved\n"+stored);
                     }
                 }
                 catch(Exception error) { note(false,"the accounts of the test players were not locked or checked",StopDiagnostic(error)); }
