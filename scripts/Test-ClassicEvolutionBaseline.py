@@ -2,8 +2,10 @@ from pathlib import Path
 import json,hashlib,re,sys,subprocess
 
 repo=Path(r'D:\CQ GPT\ConquerOnlineGPT-CP03')
+import os
+output_root=repo/('build-next' if os.environ.get('CE_RELAY_STAGE')=='1' else 'build')
 src=repo/'src'/'ClassicEvolution.NativeBaseline'
-out=repo/'build'/'ClassicEvolution.Native'
+out=output_root/'ClassicEvolution.Native'
 receipt=out/'Build.Result.json'
 result=json.loads(receipt.read_text(encoding='utf-8'))
 checks=[]
@@ -39,7 +41,7 @@ check('T68 cumulative guild persistence is in the sole Game tree',
 def holds(data,word):return word.encode() in data.lower() or word.encode('utf-16-le') in data.lower()
 # Names of methods stand as plain text in a .NET file. The launcher shows that the search finds them where they are.
 client_code=(b'StartClient',b'StartRecorded',b'RunningClients',b'VerifyOriginal',b'OriginalStartInfo',b'ApplyPatch')
-launcher_out=repo/'build'/'ClassicEvolution.Launcher'
+launcher_out=output_root/'ClassicEvolution.Launcher'
 server_file=(out/'ClassicEvolution.Server.exe').read_bytes()
 launcher_file=(launcher_out/'ClassicEvolution.Launcher.exe').read_bytes()
 # One launcher starts all games the same way. A second launcher or a second way to start a game would miss its checks and its list.

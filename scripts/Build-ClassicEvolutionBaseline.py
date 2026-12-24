@@ -2,12 +2,13 @@ from pathlib import Path
 import hashlib,json,re,shutil,subprocess,os,sys,datetime
 
 repo=Path(r'D:\CQ GPT\ConquerOnlineGPT-CP03')
+output_root=repo/('build-next' if os.environ.get('CE_RELAY_STAGE')=='1' else 'build')
 cp=Path(r'D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03')
 base=Path(r'D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source')
 game_base=base/'Albetros.Game'
 login_base=base/'Albetros.Login'
 tree=repo/'src'/'ClassicEvolution.NativeBaseline'
-out=repo/'build'/'ClassicEvolution.Native'
+out=output_root/'ClassicEvolution.Native'
 g_rsp=cp/'T68-GuildAttr-20261221'/'Game.rsp'
 l_rsp=cp/'Build-v4'/'Login.rsp'
 a_rsp=cp/'Launcher.rsp'
@@ -138,18 +139,18 @@ def rewrite_rsp(text,refs,dest_exe):
 game_exe=out/'Albetros.Game.exe'
 login_exe=out/'Albetros.Login.exe'
 # The launcher has its own folder without any server file. It is the only one: it starts up to ten games itself, so no test build is left.
-launcher_out=repo/'build'/'ClassicEvolution.Launcher';launcher_out.mkdir(parents=True,exist_ok=True)
+launcher_out=output_root/'ClassicEvolution.Launcher';launcher_out.mkdir(parents=True,exist_ok=True)
 launcher_exe=launcher_out/'ClassicEvolution.Launcher.exe'
 old_test_launcher_exe=launcher_out/'ClassicEvolution.Launcher.Test.exe' # the test build with Play second game, before 2026-12-24
 old_launcher_exe=out/'ClassicEvolution.IntegratedLauncher.exe' # the combined program before part S2
 server_exe=out/'ClassicEvolution.Server.exe'
 bot_exe=out/'ClassicEvolution.Bot.exe'
 # The test player with the real game window (BOT8): the launcher's sources with another start, in a folder of its own, never in the player package.
-bot_window_out=repo/'build'/'ClassicEvolution.BotWindow';bot_window_out.mkdir(parents=True,exist_ok=True)
+bot_window_out=output_root/'ClassicEvolution.BotWindow';bot_window_out.mkdir(parents=True,exist_ok=True)
 bot_window_exe=bot_window_out/'ClassicEvolution.BotWindow.exe'
 # Windows lets a running program be renamed. So a build works while the owner's launcher or servers are open, and
 # nobody can start an old launcher beside new server files. If the build fails, the old set comes back.
-replaced=repo/'build'/'replaced';replaced.mkdir(parents=True,exist_ok=True)
+replaced=output_root/'replaced';replaced.mkdir(parents=True,exist_ok=True)
 for kept in replaced.iterdir():
     try:kept.unlink()
     except PermissionError:pass # still running
@@ -504,6 +505,9 @@ warn_server=compile_program('Server',server_exe,server_shared,[(r'^/main:Launche
 asked=subprocess.run([str(server_exe),'--update-key'],timeout=120)
 if asked.returncode:raise RuntimeError('The key of the updates is '+('another one than before' if asked.returncode==2 else 'not available, see launch-native5987.log'))
 update_key=(out/'update-key.txt').read_text(encoding='utf-8-sig').strip()
+live_key=repo/'build'/out.name/'update-key.txt'
+if output_root.name=='build-next' and live_key.exists() and live_key.read_text(encoding='utf-8-sig').strip()!=update_key:
+    raise RuntimeError('Staged update key differs from the installed server')
 if not re.fullmatch(r'[A-Za-z0-9+/]{400,800}={0,2}',update_key):raise RuntimeError('The public key of the updates is invalid')
 # The launcher gets the hash of the list of the client files and this public key; the other pins name the server files.
 player_pins=out/'LauncherPins.Generated.cs'
@@ -511,23 +515,37 @@ player_pins.write_text('internal static class RuntimePins {\n internal const str
     file_hashes['ApprovedClientManifest']+'";\n}\ninternal static class UpdatePin {\n internal const string PublicKey="'+update_key+'";\n}\n',encoding='utf-8')
 player_extra=['"'+str(x)+'"' for x in (player_pins,update_list,update_client,passage,launcher_road)]
 warn_launcher=compile_program('Launcher',launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$','')],player_extra)
-# Last, when nothing else can fail: the client copy gets the two files that the new launcher expects.
-for name,want in patch_gui.items():
-    target=staged_client/'ini'/name
-    if sha(target) in (want,updated.get('ini\\'+name.lower())):continue
-    own=staged_client.parent/'owner-ini'/name;own.parent.mkdir(exist_ok=True)
-    if not own.is_file() or sha(own)!=sha(target): # the target still is his own file; an interrupted copy is made again
-        part=own.with_name(name+'.part');shutil.copy2(target,part);os.replace(part,own)
-    new=staged_client.parent/(name+'.new');shutil.copy2(patch_ini/name,new);os.replace(new,target)
-    if sha(target)!=want:raise RuntimeError('Copy failed: '+name)
-for name,(data,want) in page_files.items():
-    target=staged_client/'ini'/name
-    if sha(target) in (want,updated.get('ini\\'+name.lower())):continue
-    own=staged_client.parent/'owner-ini'/name;own.parent.mkdir(exist_ok=True)
-    if not own.is_file() or (name not in shop_sources and sha(own)!=sha(target)):
-        part=own.with_name(name+'.part');shutil.copy2(target,part);os.replace(part,own)
-    new=staged_client.parent/(name+'.new');new.write_bytes(data);os.replace(new,target)
-    if sha(target)!=want:raise RuntimeError('Copy failed: '+name)
+if output_root.name=='build-next':
+    # Mirror the installed result, including signed overrides, without touching the owner copy.
+    preview=output_root/'Client'/'ini'
+    preview.mkdir(parents=True,exist_ok=True)
+    files={name:((patch_ini/name).read_bytes(),want) for name,want in patch_gui.items()}
+    files.update(page_files)
+    for name,(data,want) in files.items():
+        current=staged_client/'ini'/name
+        signed=updated.get('ini\\'+name.lower())
+        if sha(current)==signed:
+            data,want=current.read_bytes(),signed
+        (preview/name).write_bytes(data)
+        if sha(preview/name)!=want:raise RuntimeError('Staged copy failed: '+name)
+else:
+    # Last, when nothing else can fail: the client copy gets the two files that the new launcher expects.
+    for name,want in patch_gui.items():
+        target=staged_client/'ini'/name
+        if sha(target) in (want,updated.get('ini\\'+name.lower())):continue
+        own=staged_client.parent/'owner-ini'/name;own.parent.mkdir(exist_ok=True)
+        if not own.is_file() or sha(own)!=sha(target): # the target still is his own file; an interrupted copy is made again
+            part=own.with_name(name+'.part');shutil.copy2(target,part);os.replace(part,own)
+        new=staged_client.parent/(name+'.new');shutil.copy2(patch_ini/name,new);os.replace(new,target)
+        if sha(target)!=want:raise RuntimeError('Copy failed: '+name)
+    for name,(data,want) in page_files.items():
+        target=staged_client/'ini'/name
+        if sha(target) in (want,updated.get('ini\\'+name.lower())):continue
+        own=staged_client.parent/'owner-ini'/name;own.parent.mkdir(exist_ok=True)
+        if not own.is_file() or (name not in shop_sources and sha(own)!=sha(target)):
+            part=own.with_name(name+'.part');shutil.copy2(target,part);os.replace(part,own)
+        new=staged_client.parent/(name+'.new');new.write_bytes(data);os.replace(new,target)
+        if sha(target)!=want:raise RuntimeError('Copy failed: '+name)
 print('CLIENT_WINDOWS=PASS GUI.ini of patch 5986, no page of a stranger')
 # What the combined program needed beside the servers; the launcher has its own set in its folder.
 for name in (old_launcher_exe.name+'.config','original-client-manifest.txt','new-generation-local.txt','TestLauncher.rsp','TestLauncher.build.log'):(out/name).unlink(missing_ok=True)

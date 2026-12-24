@@ -57,5 +57,5 @@
 - F units: the original has no such gates. Read its handler, confirm the 5987 layout, connect it, then test the good and the cheating case. Never delete a gate on guessed offsets.
 - The client copy uses GUI.ini and GUI800X600.ini of patch 5986 and about:blank for newgenerationco.com; his files are in owner-ini (after an undo of L18 copy them back).
 - Start Server uses 184.175.115.24, ports 9959 and 9960, until the next restart; 18765 is for updates, 18766 for players.
-- R0: this file and the backlog were shortened on 2026-12-24. Keep both short: at most 200 characters a unit.
+- RUN1 UNVERIFIED. Relay tests isolated client INIs in build-next during play. Next replace idle rebuild with whole-folder promotion and notify both windows.
 - Proof and history: docs/archive/STATUS-20261224.md (grep only).

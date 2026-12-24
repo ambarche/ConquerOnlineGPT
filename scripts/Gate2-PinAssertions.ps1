@@ -3,9 +3,10 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $root='D:\CQ GPT\ConquerOnlineGPT-CP03'
-$build=Join-Path $root 'build\ClassicEvolution.Native'
+$relayOutput = if ($env:CE_RELAY_STAGE -eq '1') { 'build-next' } else { 'build' }
+$build=Join-Path $root "$relayOutput\ClassicEvolution.Native"
 $stage='D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client'
-$players=Join-Path $root 'build\ClassicEvolution.Launcher'
+$players=Join-Path $root "$relayOutput\ClassicEvolution.Launcher"
 $exe=Join-Path $players 'ClassicEvolution.Launcher.exe'
 $hostName=[Security.Principal.WindowsIdentity]::GetCurrent().Name
 if($hostName.EndsWith('\WDAGUtilityAccount',[StringComparison]::OrdinalIgnoreCase)){
@@ -42,13 +43,14 @@ Case 'manifest_names_the_owner_Conquer_once' ($built.Count -eq 1 -and $built[0] 
 # The places of the windows belong to the same patch as Conquer.exe; without [0-634] Forging opens with size 0.
 # A signed update that the owner's launcher installed in this copy counts too; its list has the same "hash|path".
 $lists=@((Join-Path $players 'original-client-manifest.txt'),(Join-Path $stage 'update-state\installed.txt')|Where-Object {Test-Path -LiteralPath $_})
+$iniClient=if ($relayOutput -eq 'build-next') { Join-Path $root 'build-next\Client' } else { $stage }
 $gui=@('GUI.ini','GUI800X600.ini'|Where-Object {
-   $file=Join-Path $stage "ini\$_"; $line=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash+"|ini\$_"
+   $file=Join-Path $iniClient "ini\$_"; $line=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash+"|ini\$_"
    @(Select-String -LiteralPath $lists -SimpleMatch $line).Count -ge 1 -and
    @(Select-String -LiteralPath $file -Pattern '^\[(0-634|634-5179|335-2280)\]').Count -eq 3 })
 Case 'forging_window_has_a_place' ($gui.Count -eq 2)
 $pages=@('OperateWeb.ini','Common.ini','Compatible.ini','Cn_Res.ini','flashLogin.ini'|Where-Object {
-   $file=Join-Path $stage "ini\$_"; $line=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash+"|ini\$_"
+   $file=Join-Path $iniClient "ini\$_"; $line=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash+"|ini\$_"
    @(Select-String -LiteralPath $lists -SimpleMatch $line).Count -ge 1 -and -not (Select-String -LiteralPath $file -SimpleMatch 'newgenerationco.com') })
 Case 'no_page_of_a_stranger' ($pages.Count -eq 5)
 Case 'NdSafeDll_official6090' (Allowed $expired (Join-Path $stage 'NdSafeDll.dll') 'NdSafeDll.dll')

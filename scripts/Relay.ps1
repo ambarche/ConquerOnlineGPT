@@ -53,7 +53,8 @@ function Ask([string]$agent, [string]$text, [switch]$Write) {
     if ($agent -eq 'codex') {
         $env:FRENEMY_DRIVER = 'relay'; $env:CODEX_TIMEOUT = '1800'; $env:CODEX_WRITE = "$([int][bool]$Write)"
         $bin = Join-Path $env:LOCALAPPDATA 'Programs\OpenAI\Codex\bin'; if ($env:Path -notlike "*$bin*") { $env:Path = "$bin;$env:Path" }
-        $answer = ($text | & node.exe (Join-Path $tools 'ask-codex-wrapper.mjs') 2>$errors | Out-String).Trim(); $code = $LASTEXITCODE; $ok = $code -eq 0
+        $wrapper = if ($Write) { Join-Path $PSScriptRoot 'RelayWriter.mjs' } else { Join-Path $tools 'ask-codex-wrapper.mjs' }
+        $answer = ($text | & node.exe $wrapper 2>$errors | Out-String).Trim(); $code = $LASTEXITCODE; $ok = $code -eq 0
     } else {
         # Frenemy gives Claude no way to read outside this folder while it writes, so it is started here: it reads D:\CQ GPT, writes only here.
         $read = 'Read(//' + $root.Substring(0, 1).ToLower() + $root.Substring(2).Replace('\', '/') + '/**)'
@@ -69,8 +70,20 @@ function Ask([string]$agent, [string]$text, [switch]$Write) {
 }
 function Get-LastLine([string]$text) { $lines = @($text -split "`r?`n" | Where-Object { $_.Trim() }); if ($lines) { $lines[-1].Trim().Trim('*', '`', ' ') } }
 function Test-Unit {
-    if (Get-Process -Name 'ClassicEvolution.IntegratedLauncher', 'ClassicEvolution.Launcher', 'ClassicEvolution.Launcher.Test', 'ClassicEvolution.Server', 'Albetros.Game', 'Albetros.Login' -ErrorAction SilentlyContinue) { Say 'The launcher or the server runs. The build waits until the owner closes them.' }
-    while (Get-Process -Name 'ClassicEvolution.IntegratedLauncher', 'ClassicEvolution.Launcher', 'ClassicEvolution.Launcher.Test', 'ClassicEvolution.Server', 'Albetros.Game', 'Albetros.Login' -ErrorAction SilentlyContinue) { Wait-Until (Get-Date).AddSeconds(30) }
+    if (Get-Process -Name 'ClassicEvolution.IntegratedLauncher', 'ClassicEvolution.Launcher', 'ClassicEvolution.Launcher.Test', 'ClassicEvolution.Server', 'Albetros.Game', 'Albetros.Login' -ErrorAction SilentlyContinue) {
+        Say 'Playing now. Building and testing in build-next.'
+        try {
+            $env:CE_RELAY_STAGE = '1'
+            $failure = Test-Outputs
+        } finally { $env:CE_RELAY_STAGE = $null }
+        if ($failure) { return $failure }
+        Say 'Staged tests passed. Waiting for programs to close before rebuilding in build.'
+        while (Get-Process -Name 'ClassicEvolution.IntegratedLauncher', 'ClassicEvolution.Launcher', 'ClassicEvolution.Launcher.Test', 'ClassicEvolution.Server', 'Albetros.Game', 'Albetros.Login' -ErrorAction SilentlyContinue) { Wait-Until (Get-Date).AddSeconds(30) }
+    }
+    $env:CE_RELAY_STAGE = $null
+    Test-Outputs
+}
+function Test-Outputs {
     $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Build-ClassicEvolutionBaseline.ps1 2>&1 | Out-String -Width 400
     if ($LASTEXITCODE -or $out -notmatch 'BUILD_EXIT=0' -or $out -notmatch 'BUILD_OUTPUT_MATCHES_GENERATED_PINS=PASS') { return "The build failed:`n" + (($out -split "`r?`n" | Select-Object -Last 25) -join "`n") }
     $tests = @{ 'Gate2-PinAssertions.ps1' = 'PIN_ASSERTIONS=(\d+)/\1 '; 'Test-NativeItems.ps1' = 'NATIVE_ITEMS=(\d+)/\1 PASS' }

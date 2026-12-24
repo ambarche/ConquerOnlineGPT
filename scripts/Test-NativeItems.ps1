@@ -1,7 +1,8 @@
 # Checks the 1009 item requests of the 5987 client against the built Game server. Starts no server, client or database.
 # Run with 32-bit PowerShell: C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Test-NativeItems.ps1
 $ErrorActionPreference = 'Stop'
-$game = [Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot '..\build\ClassicEvolution.Native\Albetros.Game.exe' | Resolve-Path).Path)
+$relayOutput = if ($env:CE_RELAY_STAGE -eq '1') { 'build-next' } else { 'build' }
+$game = [Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot "..\$relayOutput\ClassicEvolution.Native\Albetros.Game.exe" | Resolve-Path).Path)
 $all = [Reflection.BindingFlags]'Static,Instance,Public,NonPublic'
 $failed = 0; $count = 0
 function Check([string]$name, [bool]$ok) { $script:count++; if (-not $ok) { $script:failed++; "FAIL $name" } }
@@ -1176,7 +1177,7 @@ $paid63 = $dbType.GetMethod('ExecuteWithPayment', $all).Invoke($null, [object[]]
 Check 'F63 the silver and the donation are one transaction' ("$paid63" -eq 'Committed' -and $db63.Done -and @($db63.Log | Where-Object { $_ -like 'UPDATE Characters SET Donation=* AND Donation=*' }).Count -eq 1 -and @($db63.Log | Where-Object { $_ -like 'UPDATE Characters SET*Money=*' }).Count -eq 1)
 # S1: the server program for the owner. The window is made but not shown, and nothing is started.
 Add-Type -AssemblyName System.Windows.Forms
-$server1 = [Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot '..\build\ClassicEvolution.Native\ClassicEvolution.Server.exe' | Resolve-Path).Path)
+$server1 = [Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot "..\$relayOutput\ClassicEvolution.Native\ClassicEvolution.Server.exe" | Resolve-Path).Path)
 $program1 = $server1.GetType('Program', $true); $window1 = $server1.GetType('ServerWindow', $true).GetMethod('Create', $all).Invoke($null, @())
 try { $buttons1 = @($window1.Controls | Where-Object { $_ -is [Windows.Forms.Button] } | ForEach-Object { $_.Text }); $on1 = @($window1.Controls | Where-Object { $_ -is [Windows.Forms.Button] -and $_.Enabled } | ForEach-Object { $_.Text }) } finally { $window1.Dispose() }
 Check 'S1 the server window has Start, Stop, Restart and the log, and no Play' (($buttons1 -join ',') -eq 'Start Server,Stop Server,Restart Server,Open log,Open update folder,Make update,Give out updates,Let players in,Test with bots,Test with the game' -and -not $server1.GetType('Launcher'))
@@ -1186,7 +1187,7 @@ Check 'S1 Login and Game are shown as stopped' ($state1.Invoke($null, [object[]]
 Check 'S1 the reason of a failed start never shows the password' ($reason1.Invoke($null, [object[]]@((New-Object InvalidOperationException 'no abc123 here').PSObject.BaseObject, 'abc123', $false)) -eq 'no [redacted] here')
 # S2: the launcher for the players. The window is made but not shown; no game is started and no server is asked.
 function Read-Launcher([string]$name) {
-    $dll = [Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot "..\build\ClassicEvolution.Launcher\$name" | Resolve-Path).Path)
+    $dll = [Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot "..\$relayOutput\ClassicEvolution.Launcher\$name" | Resolve-Path).Path)
     $form = $dll.GetType('Launcher', $true).GetMethod('CreateWindow', $all).Invoke($null, @())
     try { $buttons = @($form.Controls | Where-Object { $_ -is [Windows.Forms.Button] }); $names = @($buttons | ForEach-Object { $_.Text }); $play = @($buttons | Where-Object { $_.Text -like 'Play*' -and $_.Enabled }).Count } finally { $form.Dispose() }
     [pscustomobject]@{ Dll = $dll; Buttons = ($names | Sort-Object) -join ','; PlayOn = $play }
@@ -1423,7 +1424,7 @@ $root6 = [string](Join-Path ([IO.Path]::GetTempPath()) ('ce-package-' + [Guid]::
 try {
     & {
         . (Join-Path $PSScriptRoot 'New-PlayerPackage.ps1') -OnlyFunctions
-        $server6 = (Join-Path $PSScriptRoot '..\build\ClassicEvolution.Native' | Resolve-Path).Path; $players6 = (Join-Path $PSScriptRoot '..\build\ClassicEvolution.Launcher' | Resolve-Path).Path
+        $server6 = (Join-Path $PSScriptRoot "..\$relayOutput\ClassicEvolution.Native" | Resolve-Path).Path; $players6 = (Join-Path $PSScriptRoot "..\$relayOutput\ClassicEvolution.Launcher" | Resolve-Path).Path
         $rule6 = [regex]::Match([IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\ClassicEvolution.NativeBaseline\Launcher\Updates.cs' | Resolve-Path).Path), '@"(\\A\(ini\\\\\(GameSetup[^"]+\\z)"').Groups[1].Value
         $game6 = "$root6\game"; $from6 = "$root6\launcher"; [void][IO.Directory]::CreateDirectory($from6)
         foreach ($name in 'ClassicEvolution.Launcher.exe', 'ClassicEvolution.Launcher.exe.config') { [IO.File]::Copy("$players6\$name", "$from6\$name") }
@@ -1643,6 +1644,10 @@ Check 'Bird Island opens the verified Albetros dialogue only' (
     $denyE3.Invoke($null,[object[]]@([uint32]2005,[uint32]1)) -and
     $denyE3.Invoke($null,[object[]]@([uint32]2005,[uint32]2)) -and
     [Text.Encoding]::ASCII.GetString($birdE3) -match '(?s)Option == 0.*Bird Island.*Face\(57\)\s+Finish\(\)')
+$expectedRoot = if ($env:CE_RELAY_STAGE -eq '1') { 'build-next' } else { 'build' }
+foreach ($loaded in @($game,$server1)) {
+    Check "RUN1 $($loaded.GetName().Name) loaded from $expectedRoot" ((Get-Item -LiteralPath $loaded.Location).Directory.Parent.Name -eq $expectedRoot)
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
@@ -1836,6 +1841,16 @@ foreach ($hitM2 in @(@(72,$true,30,$false),@(72,$true,10,$false),@(72,$true,0,$t
 $resultM2 = $toggleM2.Invoke($null,$ownerM2)
 Check 'M2 duel counts only the first opponent and averages landed hits' ($resultM2[0] -like 'UID 71 hits=2 misses=1 avg=20.0 high=30 DPS=*' -and $resultM2[1] -like 'UID 72 hits=1 misses=0 avg=50.0 high=50 DPS=*')
 $iniP12 = 'D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client\ini'
+if ($relayOutput -eq 'build-next') {
+    $iniP12 = Join-Path $PSScriptRoot '..\build-next\Client\ini'
+    $listsP12 = @(Join-Path $PSScriptRoot '..\build-next\ClassicEvolution.Launcher\original-client-manifest.txt')
+    $installedP12 = 'D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client\update-state\installed.txt'
+    if (Test-Path -LiteralPath $installedP12) { $listsP12 += $installedP12 }
+    foreach ($shopP12 in 'Shop.dat','emoneyshopv2.ini') {
+        $hashP12 = (Get-FileHash -LiteralPath "$iniP12\$shopP12" -Algorithm SHA256).Hash
+        Check "RUN1 staged $shopP12 matches a pin" (@(Select-String -LiteralPath $listsP12 -Pattern ("(^|\|)" + $hashP12 + '\|ini\\' + [regex]::Escape($shopP12) + '$')).Count -gt 0)
+    }
+}
 foreach ($fileP12 in 'Shop.dat','emoneyshopv2.ini') {
     $idsP12 = [regex]::Matches([IO.File]::ReadAllText("$iniP12\$fileP12"), '(?m)^[ \t]*(?:Item\d+\s*=\s*)?(\d{5,8})\b')
     $badP12 = @($idsP12 | Where-Object { Closed 'Item' ([uint32]$_.Groups[1].Value) })
