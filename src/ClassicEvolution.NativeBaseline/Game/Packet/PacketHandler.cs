@@ -1118,8 +1118,7 @@ namespace Albetros.Game
             ushort x = player.X, y = player.Y;
             if (info.ContainsFlag(MapTypeFlags.RecordDisable))
             {
-                if (!Kernel.CQMAP.TryGetValue(player.PreviousMap, out info) || info.ContainsFlag(MapTypeFlags.RecordDisable)) return false;
-                mapId = info.MapID; x = info.StartX; y = info.StartY;
+                mapId = Handlers.WayBack.Find(player.PreviousMap, out x, out y);
             }
             DMapLoader.DMap map;
             if (mapId > Int32.MaxValue || !Kernel.DmapHandler.Maps.TryGetValue((int)mapId, out map) || map == null ||

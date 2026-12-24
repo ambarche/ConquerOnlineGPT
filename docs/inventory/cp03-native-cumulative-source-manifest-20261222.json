@@ -83,7 +83,7 @@
       "group": "Game",
       "file": "Game/Database/Database.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Combat5517-GuildMagicDef\\Database.cs",
-      "sha256": "674966A0B1012C4F12B3CDBF72EFA09A6E809416FF8E884C2AA6D76A2B68CD0A"
+      "sha256": "396DC8B51DE1AABB2BACC0B50E56AE9B7A314494DA331A3AFD4F169C8E59386B"
     },
     {
       "group": "Game",
@@ -119,7 +119,7 @@
       "group": "Game",
       "file": "Game/Handlers/Events/Freeze War/Team.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Events\\Freeze War\\Team.cs",
-      "sha256": "5108D03A2633CCBADEDDEEAA3C0F15ADD777FDAA7B43C19548A75BC2DCB6178B"
+      "sha256": "4166C415B872C8EA7243CF2E1F24008F86A12291D39263918BA128AE1E2C7136"
     },
     {
       "group": "Game",
@@ -143,7 +143,7 @@
       "group": "Game",
       "file": "Game/Handlers/Events/Infection/Team.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Events\\Infection\\Team.cs",
-      "sha256": "EC78D798ED7B3AECEA5D650252D8C7CF4A31DFE5D6DF7AB364DACE01FEB7506E"
+      "sha256": "7A62108E0665FE32D0BF602D455806874F63F91940A0F662834FCE2FBCBB7CCB"
     },
     {
       "group": "Game",
@@ -173,7 +173,7 @@
       "group": "Game",
       "file": "Game/Handlers/Events/Capture The Flag/Handler.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Events\\Capture The Flag\\Handler.cs",
-      "sha256": "E95A28640F8D5F71848AC6B89CB6929C255FBD43F446CCD9C9BED1D457926476"
+      "sha256": "829CEA1CFDFC85643046356C37494945379F4767B0D7237C6A65FDD28211070C"
     },
     {
       "group": "Game",
@@ -197,7 +197,7 @@
       "group": "Game",
       "file": "Game/Handlers/Events/TDM/Team.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Events\\TDM\\Team.cs",
-      "sha256": "BF8E02884B63904FFE8744629548C06247E2FC814FD272EA92058FF24888B4F1"
+      "sha256": "9656AFB3CC033BF9A278F2FDD342F552E5873A1403FFF3E6DDB442E9224EFD61"
     },
     {
       "group": "Game",
@@ -215,13 +215,13 @@
       "group": "Game",
       "file": "Game/Handlers/Npc.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Npc.cs",
-      "sha256": "D82DB09BF784D15D238D6A45462EBA4E17B711810A56B97CD38C11FEBFE2C3F8"
+      "sha256": "CAEAD70C3E9C3568216245E09C41662D2C0301DD7B542E665AA9D60232095F43"
     },
     {
       "group": "Game",
       "file": "Game/Handlers/Portal.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Portal.cs",
-      "sha256": "9A115C0534EDF54726F70B487061207C96D81725C32682327535C2CB9067C387"
+      "sha256": "0BBAC29C0BF691D136100BA17F265F4AEAC7E6F71BD99FE620821373D8DACC38"
     },
     {
       "group": "Game",
@@ -683,7 +683,7 @@
       "group": "Game",
       "file": "Game/Packet/PacketHandler.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Combat5517-Portal5517\\PacketHandler.cs",
-      "sha256": "4776A6A783F529B06B8C8CE88C825B6DEB3EDE61879054A70C444793A3982A8C"
+      "sha256": "9D97A229FEA7DD09E40180DFB8EC16AEC7ACCB69A4AA52B6480F28E81CBEB5C2"
     },
     {
       "group": "Game",
@@ -695,7 +695,7 @@
       "group": "Game",
       "file": "Game/Objects/Player.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Player.cs",
-      "sha256": "5A1C8BD7C7DF349F8A98A319C35033245C0298F029B4F875DCDBD382B1B9539E"
+      "sha256": "F4BAAF7874A5EABCECAD33AEDCD1622E7C4553AE3C0E84FC3B118F5F5F1F7ABF"
     },
     {
       "group": "Game",

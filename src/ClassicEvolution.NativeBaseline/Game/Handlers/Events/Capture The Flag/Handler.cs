@@ -186,7 +186,7 @@ namespace Albetros.Game.Capture_The_Flag
                     // Albetros heals Blue before the transfer and the other teams afterwards.
                     if (team == Blue && role.Alive) role.Health = role.MaxHealth;
                     role.SetDisguiseGarment(0);
-                    role.ChangeMap(role.PreviousX, role.PreviousY, role.PreviousMapUSEINTOURNIES);
+                    role.LeaveEvent();
                     if (team != Blue && role.Alive) role.Health = role.MaxHealth;
                 }
                 catch (Exception error)

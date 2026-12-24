@@ -80,7 +80,7 @@ namespace Albetros.Game.Handlers.Events.Infection
                         p.Health = p.MaxHealth;
 
                     //p.ChangeMap(439, 383, 1002);
-                    p.ChangeMap(p.PreviousX, p.PreviousY, p.PreviousMapUSEINTOURNIES);
+                    p.LeaveEvent();
 
                     p.Event = null;
                     p.EventTeam = null;

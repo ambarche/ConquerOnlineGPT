@@ -2332,5 +2332,34 @@ Check 'FX2 more vitality and spirit raise the maximum and leave life and mana' (
 Check 'FX2 less vitality and spirit cut life and mana' ((Most-FX2 5 5) -eq '135/135 25/25')
 Check 'FX2 commands and message 1024 recalculate, cut and save once' ([regex]::Matches($playerFX1, '(?m)^\s+ShowAttributes\(\);').Count -eq 2 -and
     $playerFX1 -match 'SendAttributes\(\);\s*Recalculate\(\);\s*CutToMaximum\(\);\s*Save\(\);')
+# FX12: one rule for the way back, with the rows of cq_map (type, portal0) from Import-Albetros.sql.
+$wayFX12 = $game.GetType('Albetros.Game.Handlers.WayBack', $true); $rowFX12 = $game.GetType('Albetros.Game.Structures+MapStatus', $true)
+$mapsFX12 = $kernel.GetField('CQMAP', $all).GetValue($null); $keptFX12 = @($mapsFX12.Values); $mapsFX12.Clear()
+$activeFX12 = $city.GetField('Active', $all); $wasFX12 = $activeFX12.GetValue($null); $activeFX12.SetValue($null, $true) # the new Twin City is loaded, as on the running server
+foreach ($r in @(1002,8,300,278), @(1011,24576,193,266), @(1005,1,51,50), @(1028,10242,0,0), @(1036,30,303,237), @(1038,65666,0,0), @(1039,65550,29,72), @(6000,35138,29,72), @(6001,32835,30,76)) {
+    $s = [Activator]::CreateInstance($rowFX12)
+    foreach ($v in @('MapID', [uint32]$r[0]), @('DocID', [uint32]$r[0]), @('Type', [uint32]$r[1]), @('StartX', [uint16]$r[2]), @('StartY', [uint16]$r[3])) { $rowFX12.GetField($v[0], $all).SetValue($s, $v[1]) }
+    $mapsFX12.Add([uint32]$r[0], $s.PSObject.BaseObject)
+}
+function Find-FX12([uint32]$previous) { $a = [object[]]@($previous, [uint16]0, [uint16]0); $to = $wayFX12.GetMethod('Find', $all).Invoke($null, $a); "$to $($a[1]) $($a[2])" }
+function Next-FX12([uint32]$previous, [uint32]$from, [uint32]$to) { $wayFX12.GetMethod('Next', $all).Invoke($null, [object[]]@($previous, $from, $to)) }
+foreach ($id in 0, 4242, 1002, 1005, 1028, 1036, 1038, 1039, 6000, 6001) { Check "FX12 from $id the way out leads to Twin City" ((Find-FX12 $id) -eq '1002 300 278') }
+$castleFX12 = (Find-FX12 1011) -split ' '
+Check "FX12 Phoenix Castle leads back to its own start point ($castleFX12)" ($castleFX12[0] -eq '1011' -and (Free-On 1011 $castleFX12[1] $castleFX12[2]) -and
+    [Math]::Max([Math]::Abs([int]$castleFX12[1] - 193), [Math]::Abs([int]$castleFX12[2] - 266)) -le 10)
+Check 'FX12 the Guild War map is not kept as the place before' ((Next-FX12 1011 1011 1038) -eq 1002 -and (Next-FX12 1011 1038 1036) -eq 1002 -and (Next-FX12 1038 1036 1039) -eq 1002)
+Check 'FX12 a city is kept, also from the Market to the Training Ground' ((Next-FX12 1002 1011 1036) -eq 1011 -and (Next-FX12 1011 1036 1039) -eq 1011 -and (Next-FX12 1002 1036 1011) -eq 1011 -and (Next-FX12 1011 0 1036) -eq 1011)
+foreach ($npc in 45, 600075) {
+    $s = $service.GetMethod('PreviousMapFor', $all).Invoke($null, [object[]]@([uint32]$npc, [uint32]1, [uint32]1038))
+    Check "FX12 NPC $npc leads out after the Guild War map" ($s -and (@('Map', 'X', 'Y' | ForEach-Object { $service.GetField($_, $all).GetValue($s) }) -join ' ') -eq '1002 300 278')
+}
+$mapsFX12.Clear(); foreach ($s in $keptFX12) { $mapsFX12.Add($s.MapID, $s) }; $activeFX12.SetValue($null, $wasFX12)
+$stateFX12 = $playerType.GetMethod('NpcStateRefusal', $all)
+function State-FX12([bool]$alive, [bool]$trading, [bool]$vending, [bool]$near) { $stateFX12.Invoke($null, [object[]]@($alive, $trading, $vending, $near)) }
+Check 'FX12 dead, trading, selling and far away each have their own line' ($null -eq (State-FX12 $true $false $false $true) -and
+    @((State-FX12 $false $false $false $true), (State-FX12 $true $true $false $true), (State-FX12 $true $false $true $true), (State-FX12 $true $false $false $false) | Where-Object { $_ } | Select-Object -Unique).Count -eq 4)
+$npcFX12 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Npc.cs')
+Check 'FX12 the pages say the reason' ([regex]::Matches($npcFX12, 'user\.NpcRefusal').Count -eq 5 -and $loginFX1 -match 'mapId = Handlers\.WayBack\.Find\(player\.PreviousMap')
+Check 'FX12 every journey keeps the place before by the one rule' ([regex]::Matches($playerFX1, 'WayBack\.Next\(').Count -eq 6 -and $playerFX1 -notmatch 'previous = MapID')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

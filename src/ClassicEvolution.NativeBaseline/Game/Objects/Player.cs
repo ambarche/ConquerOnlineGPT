@@ -2143,10 +2143,7 @@ namespace Albetros.Game
             {
                 if (!player.UsesNative5987Game) return player.ChangeMap(x,y,map);
                 if (!Kernel.CQMAP.ContainsKey(map)) return false;
-                uint previous = player.PreviousMap;
-                if (!Kernel.CQMAP[map].ContainsFlag(MapTypeFlags.RecordDisable)) previous = map;
-                else if (Kernel.CQMAP.ContainsKey(player.MapID) && !Kernel.CQMAP[player.MapID].ContainsFlag(MapTypeFlags.RecordDisable))
-                    previous = player.MapID;
+                uint previous = global::Albetros.Game.Handlers.WayBack.Next(player.PreviousMap, player.MapID, map);
                 destination = Database.PaidNpcService.Scroll(map,x,y,previous,type);
                 if (!Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
                     !Kernel.DmapHandler.Maps[(int)map].Check(destination.X,destination.Y)) return false;
@@ -2564,21 +2561,34 @@ namespace Albetros.Game
             return RunNativeNpcItemMutation(npc, () =>
             {
                 if(Map.ID!=1038 || Map.DynamicID!=1038 || Guild==null ||
-                    Guild!=GuildWar.CurrentWinner || GuildRank<=GuildRank.TulipSupervisor) return false;
-                return npc==6701 ? GuildWar.ToggleLeftGate() : GuildWar.ToggleRightGate();
+                    Guild!=GuildWar.CurrentWinner) return RefuseNpc(GateRefusal);
+                if(GuildRank<=GuildRank.TulipSupervisor) return RefuseNpc("Your rank in the guild is too low to move the gate.");
+                return (npc==6701 ? GuildWar.ToggleLeftGate() : GuildWar.ToggleRightGate()) || RefuseNpc("The gate cannot be moved now.");
             });
+        }
+
+        internal const string GateRefusal = "Only the guild that holds the castle may use this gate.";
+        // Why the last service of an NPC was refused; the page of the NPC says it.
+        internal string NpcRefusal;
+        private bool RefuseNpc(string why) { NpcRefusal = why; return false; }
+        internal static string NpcStateRefusal(bool alive, bool trading, bool vending, bool near)
+        {
+            return !alive ? "You are dead. Revive first." : trading ? "Finish your trade first." :
+                vending ? "Close your booth first." : !near ? "You are too far away. Please come closer." : null;
         }
 
         private bool RunNativeNpcItemMutation(uint npc, Func<bool> action)
         {
             bool done = false;
+            NpcRefusal = "I cannot do that now. Please try again in a moment.";
             Action execute = () =>
             {
-                if (!UsesNative5987Game || !FinishedLogin || !Alive || !CanAcceptSessionInput() ||
-                    Trade != null || (Shop != null && Shop.Vending) || LastNPC != npc || Map == null) return;
+                if (!UsesNative5987Game || !FinishedLogin || !CanAcceptSessionInput() || LastNPC != npc || Map == null) return;
                 var role = Map.Search(npc);
-                if (!NativeDialogRole(role) || !object.ReferenceEquals(Map, role.Map) ||
-                    Calculations.Movement.Distance(X, Y, (ushort)role.Location.X, (ushort)role.Location.Y) > 18) return;
+                string state = NpcStateRefusal(Alive, Trade != null, Shop != null && Shop.Vending,
+                    NativeDialogRole(role) && object.ReferenceEquals(Map, role.Map) &&
+                    Calculations.Movement.Distance(X, Y, (ushort)role.Location.X, (ushort)role.Location.Y) <= 18);
+                if (state != null) { NpcRefusal = state; return; }
                 done = action();
             };
             if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
@@ -2645,33 +2655,25 @@ namespace Albetros.Game
             {
                 lock(persistenceGate)
                 {
+                    const string closed="This place cannot be reached now.";
                     if(!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld ||
-                        Map==null || MapID!=Map.ID || !object.ReferenceEquals(Map.Search(UID),this) ||
-                        !Database.PaidNpcService.FreeTravelSource(npc,Map.ID,Map.DynamicID,UID)) return false;
-                    if(npc==1152 && Level<70) return false;
-                    if((npc==6701 || npc==6702) && (Guild==null || Guild!=GuildWar.CurrentWinner)) return false;
-                    var service=Database.PaidNpcService.FreeTravelFor(npc,option);
-                    if(npc==45 || npc==600075)
-                    {
-                        if(!Kernel.CQMAP.ContainsKey(PreviousMap)) return false;
-                        var old=Kernel.CQMAP[PreviousMap];
-                        if(old.ContainsFlag(MapTypeFlags.RecordDisable)) return false;
-                        service=Database.PaidNpcService.PreviousMapFor(npc,option,PreviousMap,old.StartX,old.StartY);
-                    }
+                        Map==null || MapID!=Map.ID || !object.ReferenceEquals(Map.Search(UID),this)) return false;
+                    if(!Database.PaidNpcService.FreeTravelSource(npc,Map.ID,Map.DynamicID,UID)) return RefuseNpc("This way is not open from here.");
+                    if(npc==1152 && Level<70) return RefuseNpc("You must reach level 70 first.");
+                    if((npc==6701 || npc==6702) && (Guild==null || Guild!=GuildWar.CurrentWinner)) return RefuseNpc(GateRefusal);
+                    var service=npc==45 || npc==600075 ? Database.PaidNpcService.PreviousMapFor(npc,option,PreviousMap) :
+                        Database.PaidNpcService.FreeTravelFor(npc,option);
                     if(service==null || !Kernel.CQMAP.ContainsKey(service.Map) ||
-                        !Kernel.DmapHandler.Maps.ContainsKey((int)service.Map)) return false;
+                        !Kernel.DmapHandler.Maps.ContainsKey((int)service.Map)) return RefuseNpc(closed);
                     // Reject invalid original map coordinates before any durable write.
-                    try { if(!Kernel.DmapHandler.Maps[(int)service.Map].Check(service.X,service.Y)) return false; }
-                    catch(ArgumentOutOfRangeException) { return false; }
-                    catch(IndexOutOfRangeException) { return false; }
+                    try { if(!Kernel.DmapHandler.Maps[(int)service.Map].Check(service.X,service.Y)) return RefuseNpc(closed); }
+                    catch(ArgumentOutOfRangeException) { return RefuseNpc(closed); }
+                    catch(IndexOutOfRangeException) { return RefuseNpc(closed); }
                     if(service.ClearDuelist && Duelist!=null &&
-                        (!object.ReferenceEquals(Duelist.Dueler,this) || !object.ReferenceEquals(Duelist.Map,Map))) return false;
-                    uint previous=PreviousMap;
-                    if(!Kernel.CQMAP[service.Map].ContainsFlag(MapTypeFlags.RecordDisable)) previous=service.Map;
-                    else if(Map.DynamicID==Map.ID && Kernel.CQMAP.ContainsKey(MapID) &&
-                        !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable)) previous=MapID;
-                    service=service.WithPreviousMap(previous);
-                    return CommitNativeCurrency(_money,_cp,service)==Database.ItemMoveResult.Committed;
+                        (!object.ReferenceEquals(Duelist.Dueler,this) || !object.ReferenceEquals(Duelist.Map,Map))) return RefuseNpc("Your duel has not ended yet.");
+                    service=service.WithPreviousMap(global::Albetros.Game.Handlers.WayBack.Next(PreviousMap,Map.DynamicID==Map.ID?MapID:0,service.Map));
+                    return CommitNativeCurrency(_money,_cp,service)==Database.ItemMoveResult.Committed ||
+                        RefuseNpc("This could not be saved. Please try again.");
                 }
             });
         }
@@ -2690,26 +2692,25 @@ namespace Albetros.Game
                 {
                     if (!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
                     var service = Database.PaidNpcService.For(npc, option, PkPoints);
-                    if (service == null || !service.CanAfford(_money)) return false;
+                    if (service == null) return RefuseNpc("With " + PkPoints + " PK points I cannot let you out. Wait until they go down.");
+                    if (!service.CanAfford(_money)) return RefuseNpc(service.Price);
                     if (service.Skill != 0)
                     {
-                        if (Skills.ContainsKey(service.Skill) || !SpellTable.SpellInformations.ContainsKey(service.Skill) ||
-                            !SpellTable.SpellInformations[service.Skill].ContainsKey(0)) return false;
+                        if (Skills.ContainsKey(service.Skill)) return RefuseNpc("You have already learned this skill.");
+                        if (!SpellTable.SpellInformations.ContainsKey(service.Skill) ||
+                            !SpellTable.SpellInformations[service.Skill].ContainsKey(0)) return RefuseNpc("This skill cannot be taught now.");
                     }
                     else
                     {
                         uint map = service.Map;
-                        if (Map == null || Map.DynamicID != Map.ID ||
-                            !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
+                        if (Map == null || Map.DynamicID != Map.ID) return RefuseNpc("This way is not open from here.");
+                        if (!Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
                             !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
-                            return false;
-                        uint previous = PreviousMap;
-                        if (!Kernel.CQMAP[map].ContainsFlag(MapTypeFlags.RecordDisable)) previous = map;
-                        else if (Kernel.CQMAP.ContainsKey(MapID) && !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable))
-                            previous = MapID;
-                        service = service.WithPreviousMap(previous);
+                            return RefuseNpc("This place cannot be reached now.");
+                        service = service.WithPreviousMap(global::Albetros.Game.Handlers.WayBack.Next(PreviousMap, MapID, map));
                     }
-                    return CommitNativeCurrency(_money - service.Cost, _cp, service) == Database.ItemMoveResult.Committed;
+                    return CommitNativeCurrency(_money - service.Cost, _cp, service) == Database.ItemMoveResult.Committed ||
+                        RefuseNpc("This could not be saved. Please try again.");
                 }
             });
         }
@@ -2733,11 +2734,7 @@ namespace Albetros.Game
                         !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
                         !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
                         return false;
-                    uint previous = PreviousMap;
-                    if (!Kernel.CQMAP[map].ContainsFlag(MapTypeFlags.RecordDisable)) previous = map;
-                    else if (Kernel.CQMAP.ContainsKey(MapID) && !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable))
-                        previous = MapID;
-                    service = service.WithPreviousMap(previous);
+                    service = service.WithPreviousMap(global::Albetros.Game.Handlers.WayBack.Next(PreviousMap, MapID, map));
                     return CommitNativeInventoryWrites(() =>
                     {
                         if (Inventory.Count >= 40 || Inventory.Values.Any(i => i.StaticID == service.GrantType) ||
@@ -2772,11 +2769,7 @@ namespace Albetros.Game
                         !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
                         !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
                         return false;
-                    uint previous = PreviousMap;
-                    if (!Kernel.CQMAP[map].ContainsFlag(MapTypeFlags.RecordDisable)) previous = map;
-                    else if (Kernel.CQMAP.ContainsKey(MapID) && !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable))
-                        previous = MapID;
-                    service = service.WithPreviousMap(previous);
+                    service = service.WithPreviousMap(global::Albetros.Game.Handlers.WayBack.Next(PreviousMap, MapID, map));
                     return CommitNativeInventoryWrites(() =>
                     {
                         var writes = new List<Database.InventoryWrite>();
@@ -6306,6 +6299,14 @@ namespace Albetros.Game
         public bool ChangeMap (ushort x, ushort y, uint map)
         { global::Albetros.Game.Handlers.NewTwinCity.Arrive(map, ref x, ref y); return ChangeMapCore(x, y, map, false); }
 
+        // Every event sends back to the place it was entered from; a place that is closed or gone never keeps the player inside.
+        internal void LeaveEvent()
+        {
+            if (!global::Albetros.Game.Handler.NativeMeetMapClosed(PreviousMapUSEINTOURNIES) && ChangeMap(PreviousX, PreviousY, PreviousMapUSEINTOURNIES)) return;
+            ushort x, y; uint map = global::Albetros.Game.Handlers.WayBack.Find(PreviousMap, out x, out y);
+            ChangeMap(x, y, map);
+        }
+
         // Paid service publication must not repeat the committed position write.
         private bool ChangeMapCore(ushort x, ushort y, uint map, bool positionCommitted)
         {
@@ -6320,19 +6321,11 @@ namespace Albetros.Game
                 {
                     if (!positionCommitted && Kernel.CQMAP.ContainsKey(map))
                     {
-                        var toSend = Kernel.CQMAP[map];
-                        if (toSend.ContainsFlag(MapTypeFlags.RecordDisable))    //NEW map != save 
+                        uint previous = global::Albetros.Game.Handlers.WayBack.Next(PreviousMap, MapID, map);
+                        if (previous != PreviousMap)
                         {
-                            if (Kernel.CQMAP.ContainsKey(MapID) && !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable))//current map == save
-                            {
-                                Database.ModifyCharacter(MapID, "PreviousMap", this.UID);
-                                PreviousMap = MapID;
-                            }
-                        }
-                        else//new map == save
-                        {
-                            PreviousMap = map;
-                            Database.ModifyCharacter(map, "PreviousMap", this.UID);
+                            Database.ModifyCharacter(previous, "PreviousMap", this.UID);
+                            PreviousMap = previous;
                         }
                     }
 

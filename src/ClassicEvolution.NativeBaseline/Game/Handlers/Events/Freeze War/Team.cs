@@ -87,7 +87,7 @@ namespace Albetros.Game.Handlers.Events.Freeze_War
                 p.SetDisguiseGarment(0);
                 if (p.Alive)
                     p.Health = p.MaxHealth;
-                p.ChangeMap(p.PreviousX, p.PreviousY, p.PreviousMapUSEINTOURNIES);
+                p.LeaveEvent();
                 if (Kernel.AutomaticEventSettlementQualified)
                     p.GainExpBall(300, true);//half exp ball for all.
 

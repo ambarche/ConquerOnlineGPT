@@ -250,6 +250,25 @@ partial class Program
         act(0,"back in the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
     }
 
+    // FX12: the Market and the Training Ground lead back to Phoenix Castle, and to Twin City after the Guild War map.
+    static void BotWayBack(BotTalk[] players,Func<int,string,string,string[],bool> act,Stopwatch clock,CancellationToken stop)
+    {
+        foreach(uint npc in new uint[]{45,600075})
+            foreach(bool war in new[]{true,false})
+            {
+                string step="way back by NPC "+npc+(war?" after Guild War":" after Phoenix Castle");
+                if(!act(0,step+": the place before",war?"^state .* map=1038 ":"^state .* map=1011 ",
+                    war?new[]{"/map 350 339 1038","/map 162 199 1038","/map 209 177 1038"}:new[]{"/map 11 376 1011","/map 193 266 1011"})) continue;
+                // NPC 45 stands at 215,220 and 600075 at 222,220; both answer up to 18 steps away.
+                if(!act(0,step+": beside the NPC",npc==45?"^state .* map=1036 ":"^state .* map=1039 ",
+                    npc==45?new[]{"/map 213 216 1036","/map 211 212 1036","/map 215 214 1036","/map 211 204 1036"}:new[]{"/map 217 215 1039"})) continue;
+                if(!act(0,step+": page","^option 1 ",new[]{"npc "+npc})) continue;
+                players[0].Ask("answer 1",clock,stop); // no page comes after a journey, only the new place
+                act(0,step,war?"^state .* map=1002 x=300 y=278 ":"^state .* map=1011 ",new[]{"state"});
+            }
+        act(0,"way back: the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+    }
+
     // FX2: points in vitality and spirit raise life and mana, potions fill up to the new maximum, a forged sum changes nothing.
     static void BotAttributes(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop)
     {
@@ -728,6 +747,7 @@ partial class Program
                 act(0,"NPC page","^page .*\\S",Regex.Matches(seen,@"^npc (\d+) ",RegexOptions.Multiline).Cast<Match>().Take(8).Select(m=>"npc "+m.Groups[1].Value).ToArray());
                 BotFight(act,look,note);
                 BotAttributes(players,act,look,note,clock,stop);
+                BotWayBack(players,act,clock,stop);
                 if(enter(1,"login testbot2"))
                 {
                     act(1,"testbot2 goes to testbot1",@"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});

@@ -128,6 +128,41 @@ namespace Albetros.Game.Handlers
         }
     }
 
+    // The one rule for the way out of the Market, the Training Ground, an event and a login on a map that is not saved.
+    // It leads to the start point of the place before, or to Twin City when that place cannot be a way back.
+    internal static class WayBack
+    {
+        private static bool Saved(uint map)
+        {
+            Structures.MapStatus info;
+            return Kernel.CQMAP.TryGetValue(map, out info) && !info.ContainsFlag(Albetros.Core.Enum.MapTypeFlags.RecordDisable);
+        }
+        // Not an event, arena, Guild War or jail (6001 has no prison flag in cq_map), and a start point on free ground.
+        private static bool Start(uint map, out ushort x, out ushort y)
+        {
+            x = y = 0;
+            if (!Saved(map) || map == 6001 || Kernel.FreePk.Contains(map) || Handler.NativeMeetMapClosed(map) ||
+                map > int.MaxValue || !Kernel.DmapHandler.Maps.ContainsKey((int)map)) return false;
+            var info = Kernel.CQMAP[map];
+            if (info.StartX == 0 || info.StartY == 0) return false;
+            x = info.StartX; y = info.StartY;
+            NewTwinCity.Nearest(map, ref x, ref y, 10); // the start points are older than the maps of the client
+            return NewTwinCity.Free(map, x, y);
+        }
+        internal static uint Find(uint previous, out ushort x, out ushort y)
+        {
+            if (Start(previous, out x, out y)) return previous;
+            x = 430; y = 378; NewTwinCity.Arrive(NewTwinCity.MapId, ref x, ref y);
+            return NewTwinCity.MapId;
+        }
+        // What is kept as PreviousMap on the way from one map to another; from is 0 in an own copy of a map.
+        internal static uint Next(uint previous, uint from, uint to)
+        {
+            ushort x, y;
+            return Find(Saved(to) ? to : Saved(from) ? from : previous, out x, out y);
+        }
+    }
+
    public class Portal
     {
        // The server decides from its own position of the player; the request only says that a portal was entered.

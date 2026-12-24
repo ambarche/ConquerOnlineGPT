@@ -1209,11 +1209,13 @@ namespace Albetros.Game
                     default: return null;
                 }
             }
-            internal static PaidNpcService PreviousMapFor(uint npc,uint option,uint previous,ushort x,ushort y)
+            internal static PaidNpcService PreviousMapFor(uint npc,uint option,uint previous)
             {
-                return (npc==45 || npc==600075) && option==1 && previous!=0 && x!=0 && y!=0 ?
-                    new PaidNpcService(previous,x,y,previous,0,true) : null;
+                if((npc!=45 && npc!=600075) || option!=1) return null;
+                ushort x,y; uint map=Handlers.WayBack.Find(previous,out x,out y);
+                return new PaidNpcService(map,x,y,map,0,true);
             }
+            internal string Price { get { return "You need " + (allowExactBalance ? "" : "more than ") + Cost.ToString("n0", System.Globalization.CultureInfo.InvariantCulture) + " silver."; } }
             internal static PaidNpcService NovicePackFor(uint npc, uint option)
             {
                 return npc == 10010 && option == 1 ? new PaidNpcService(1002,402,391,0,0,false,0,727026) : null;

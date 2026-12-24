@@ -559,7 +559,7 @@ namespace Albetros.Game
             else if (option == 1) Page(user, 116, "You may enjoy the bright moon and twinkle stars on Moon Platform. I can teleport you there for a fee of 300 silver.",
                 "Teleport me there.", 2, "I changed my mind.", 255);
             else if (option == 2 && !user.TryNativePaidNpcService(Moon, 2) && user.CanAcceptSessionInput())
-                Page(user, 116, user.Money < 300 ? "Sorry, you do not have 300 silver." : "I cannot teleport you now.", "I see.", 255);
+                Page(user, 116, user.Money < 300 ? "Sorry, you do not have 300 silver." : user.NpcRefusal, "I see.", 255);
         }
 
         private static void Ask(Player user, byte face, string text, string label, byte option)
@@ -677,7 +677,7 @@ namespace Albetros.Game
                 " CPs, and you can open " + Lottery.Daily + " boxes a day.", "Let`s try my luck!", 1, "May I know the rules first?", 2, "Nice to see you.", 255);
             else if (option == 2) Page(user, face, "Enter the Lottery Center for free and choose a LuckyBox. You pay " + Lottery.Price + " CPs only when you open it, and one item goes straight into your inventory, " +
                 "so keep one place free. Each player can open " + Lottery.Daily + " boxes a day. The man beside the boxes brings you back to the Market.", "Let`s try my luck!", 1, "Okay, I see.", 255);
-            else if (option == 1 && !user.TryNativePaidNpcService(LadyLuck, 1) && user.CanAcceptSessionInput()) Page(user, face, "I cannot let you in now.", "I see.", 255);
+            else if (option == 1 && !user.TryNativePaidNpcService(LadyLuck, 1) && user.CanAcceptSessionInput()) Page(user, face, user.NpcRefusal, "I see.", 255);
         }
 
         private static void TalkLuckyBox(Player user, uint npc, uint option)
@@ -1184,8 +1184,17 @@ namespace Albetros.Game
                         if(linkBack==255) return;
                         if((npcID==6701 || npcID==6702) && linkBack==2)
                         {
-                            user.TryNativeGate(npcID);
-                            return;
+                            if(user.TryNativeGate(npcID) || !user.CanAcceptSessionInput()) return;
+                            var gatePage=new NpcTalk(user,7);
+                            gatePage.AddTextLine(user.NpcRefusal);
+                            gatePage.AddOption("Thanks",255); gatePage.SendFinal(); return;
+                        }
+                        // Both scripts say nothing at all to anybody else.
+                        if((npcID==6701 || npcID==6702) && linkBack==0 && (user.Guild==null || user.Guild!=GuildWar.CurrentWinner))
+                        {
+                            var shutPage=new NpcTalk(user,7);
+                            shutPage.AddTextLine(Player.GateRefusal);
+                            shutPage.AddOption("Thanks",255); shutPage.SendFinal(); return;
                         }
                         if(npcID==1152 && linkBack==8 && user.Level<70)
                         {
@@ -1198,7 +1207,7 @@ namespace Albetros.Game
                             bool done=user.TryNativeFreeTravel(npcID,linkBack);
                             if(!user.CanAcceptSessionInput() || done) return;
                             var freePage=new NpcTalk(user,7);
-                            freePage.AddTextLine("This travel service is not currently available.");
+                            freePage.AddTextLine(user.NpcRefusal);
                             freePage.AddOption("Thanks",255); freePage.SendFinal(); return;
                         }
                         if(!NativeTravelReadOnly(npcID,linkBack)) return;
@@ -1312,7 +1321,7 @@ namespace Albetros.Game
                         bool done = user.TryNativePaidNpcService(npcID, linkBack);
                         if (!user.CanAcceptSessionInput() || (done && npcID != 5600)) return;
                         var servicePage = new NpcTalk(user, npcID == 5600 ? (byte)203 : (byte)20);
-                        servicePage.AddTextLine(done ? "Skill learned." : "This service could not be completed.");
+                        servicePage.AddTextLine(done ? "Skill learned." : user.NpcRefusal);
                         servicePage.AddOption("Thanks", 255); servicePage.SendFinal(); return;
                     }
                     if (npcID == 2065 && linkBack == 0)
@@ -2243,10 +2252,10 @@ namespace Albetros.Game
                     }));
                     scope.SetVariable("PreviousMap", new Func<int>(delegate()
                     {
-                        if(Kernel.CQMAP.ContainsKey(user.PreviousMap))
+                        if(!user.UsesNative5987Game)
                         {
-                            var oldMap = Kernel.CQMAP[user.PreviousMap];
-                            if(!user.UsesNative5987Game) user.ChangeMap(oldMap.StartX, oldMap.StartY, user.PreviousMap);
+                            ushort backX, backY; uint back = Handlers.WayBack.Find(user.PreviousMap, out backX, out backY);
+                            user.ChangeMap(backX, backY, back);
                         }
                         return 0;
                     })); 
