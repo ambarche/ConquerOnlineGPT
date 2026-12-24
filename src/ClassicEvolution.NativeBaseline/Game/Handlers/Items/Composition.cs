@@ -13,23 +13,7 @@ namespace Albetros.Game
             byte mode, out Database.ItemAttributeChange change)
         {
             change = null;
-            if (main == null || minor == null || main.UniqueID == minor.UniqueID ||
-                (main.Location != 0 && !Database.IsItemEquipmentPosition(main.Location)) || minor.Location != 0 || !main.ItemtypeData.HasValue || !minor.ItemtypeData.HasValue ||
-                main.Suspicious || minor.Free || minor.Locked || minor.Suspicious ||
-                main.Plus >= 9 || minor.Plus == 0 || minor.Plus > 9) return false;
-            bool stone = minor.StaticID >= 730001 && minor.StaticID <= 730009 &&
-                minor.Plus == minor.StaticID % 10;
-            if (mode == 3)
-            {
-                if (main.StaticID != 300000 || minor.StaticID != 300000) return false;
-            }
-            else if (mode == 0 || mode == 2)
-            {
-                if (Calculations.Items.ItemPosition(main.StaticID) == 0 || main.StaticID == 300000 ||
-                    (!stone && (Calculations.Items.TypeOfItem(main.StaticID) != Calculations.Items.TypeOfItem(minor.StaticID) ||
-                    Calculations.Items.ItemPosition(main.StaticID) != Calculations.Items.ItemPosition(minor.StaticID)))) return false;
-            }
-            else return false;
+            if (NativeCompositionRefusal(main, minor, mode) != null) return false;
             ulong progress = (ulong)main.Composition + CompositionPoints(minor.Plus);
             if (progress > uint.MaxValue) return false;
             byte plus = main.Plus;
@@ -49,6 +33,31 @@ namespace Albetros.Game
             }
             change = new Database.ItemAttributeChange(main, plus, (uint)progress, socket);
             return change.Valid(main);
+        }
+
+        // Why a composition is refused, for the log and the GM; null when the rules allow it.
+        internal static string NativeCompositionRefusal(Structures.ItemInfo main, Structures.ItemInfo minor, byte mode)
+        {
+            if (main == null) return "item not in the bag and not worn, or suspicious";
+            if (minor == null) return "material not in the bag";
+            if (main.UniqueID == minor.UniqueID) return "item and material are the same";
+            if (main.Location != 0 && !Database.IsItemEquipmentPosition(main.Location)) return "item is in the wrong place";
+            if (minor.Location != 0) return "material is not in the bag";
+            if (!main.ItemtypeData.HasValue || !minor.ItemtypeData.HasValue) return "no itemtype row";
+            if (main.Suspicious) return "item is suspicious";
+            if (minor.Free) return "material is bound";
+            if (minor.Locked) return "material is locked";
+            if (minor.Suspicious) return "material is suspicious";
+            if (main.Plus >= 9) return "item is already +" + main.Plus;
+            if (minor.Plus == 0 || minor.Plus > 9) return "material is +" + minor.Plus;
+            bool stone = minor.StaticID >= 730001 && minor.StaticID <= 730009 &&
+                minor.Plus == minor.StaticID % 10;
+            if (mode == 3) return main.StaticID != 300000 || minor.StaticID != 300000 ? "both must be mounts" : null;
+            if (mode != 0 && mode != 2) return "unknown mode " + mode;
+            if (Calculations.Items.ItemPosition(main.StaticID) == 0 || main.StaticID == 300000) return "item is no equipment";
+            if (!stone && (Calculations.Items.TypeOfItem(main.StaticID) != Calculations.Items.TypeOfItem(minor.StaticID) ||
+                Calculations.Items.ItemPosition(main.StaticID) != Calculations.Items.ItemPosition(minor.StaticID))) return "material is no stone and of another kind";
+            return null;
         }
 
         // Forging window of the 5987 client. The numbers of its own checks (0x47D74B: 12 DragonBalls, 1 ToughDrill, 7 StarDrills)
@@ -100,17 +109,54 @@ namespace Albetros.Game
         }
 
         // 5987 builders 0x76DD7D and 0x76DE0B: mode 4, count 5, main item 8, then the items that are used up.
+        // Modes 6 (0x741934) and 7 (0x7418DB) have a number at 12 (callers 0x48335B, 0x4833AA, 0x53D3D5: ten times one
+        // counter plus another). It is no item; their materials, at most 40, begin at 16.
         internal static bool TryDecodeNativeComposition(byte[] frame, out byte mode, out uint[] items)
         {
+            string fault = NativeCompositionFault(frame);
             mode = 0; items = null;
-            if (frame == null || frame.Length < 24 || BitConverter.ToUInt16(frame, 2) != 2036) return false;
-            int count = frame[5];
-            if (count < 2 || count > 40 || frame.Length != 16 + 4 * count ||
-                BitConverter.ToUInt16(frame, 0) != 8 + 4 * count) return false;
+            if (fault != null) return false;
             mode = frame[4];
-            items = new uint[count];
-            Buffer.BlockCopy(frame, 8, items, 0, 4 * count);
-            return items.All(i => i != 0) && items.Distinct().Count() == count;
+            items = NativeCompositionItems(frame);
+            return true;
+        }
+
+        private static uint[] NativeCompositionItems(byte[] frame)
+        {
+            var sent = new uint[frame[5]];
+            Buffer.BlockCopy(frame, 8, sent, 0, 4 * sent.Length);
+            return frame[4] == 6 || frame[4] == 7 ? sent.Where((id, place) => place != 1).ToArray() : sent;
+        }
+
+        // What is wrong with the layout of a message 2036; null when it can be read.
+        internal static string NativeCompositionFault(byte[] frame)
+        {
+            if (frame == null || frame.Length < 24 || BitConverter.ToUInt16(frame, 2) != 2036) return "not a complete message 2036";
+            int count = frame[5]; bool upgrade = frame[4] == 6 || frame[4] == 7;
+            if (count < (upgrade ? 3 : 2) || count > (upgrade ? 42 : 40)) return "wrong count " + count;
+            if (frame.Length != 16 + 4 * count || BitConverter.ToUInt16(frame, 0) != 8 + 4 * count) return "size does not fit count " + count;
+            uint[] items = NativeCompositionItems(frame);
+            return items.Any(i => i == 0) ? "an item number is zero" : items.Distinct().Count() != items.Length ? "the same item twice" : null;
+        }
+
+        // One refused message 2036: numbers only, no names.
+        internal static string NativeCompositionReport(byte mode, uint[] items, string reason, Func<uint, Structures.ItemInfo> find)
+        {
+            Func<uint, string> show = uid =>
+            {
+                Structures.ItemInfo item = find(uid);
+                return item == null ? uid + ":-" : uid + ":" + item.StaticID + "+" + item.Plus;
+            };
+            return "refused mode=" + mode + " reason=" + reason + " item=" + show(items[0]) + " materials=" + String.Join(",", items.Skip(1).Select(show));
+        }
+
+        private static void TellCompositionRefusal(Player user, string text)
+        {
+            PlayJournal.Write(user, "compose", text);
+            // Sent directly: SendMessage drops a second line within half a second.
+            if (user.Permission == Core.Enum.PlayerPermission.GM && user.CanAcceptSessionInput())
+                user.Send(new Packet.TalkPacket("SYSTEM", user.Name, text.Length > 200 ? text.Substring(0, 200) + ".." : text,
+                    string.Empty, 0x00ff0000u, Core.Enum.ChatType.Talk));
         }
 
         public static void CompositionHandler(byte[] packet, Player user)
@@ -118,16 +164,28 @@ namespace Albetros.Game
             if (user.UsesNative5987Game)
             {
                 byte mode; uint[] items;
-                if (!TryDecodeNativeComposition(packet, out mode, out items) || !user.FinishedLogin || !user.CanAcceptSessionInput()) return;
+                if (!TryDecodeNativeComposition(packet, out mode, out items))
+                {
+                    TellCompositionRefusal(user, "refused reason=" + NativeCompositionFault(packet) + " frame=" + PlayJournal.WithoutText(packet));
+                    return;
+                }
+                if (!user.FinishedLogin || !user.CanAcceptSessionInput())
+                {
+                    TellCompositionRefusal(user, NativeCompositionReport(mode, items, "the session is not open", uid => null));
+                    return;
+                }
+                user.ForgeRefusal = null;
                 if (mode == 6 || mode == 7)
                 {
                     // Level (6) and quality (7) upgrade: one original attempt per material, until one succeeds.
                     for (int i = 1; i < items.Length; i++)
-                        if (!user.Handler.UpgradeNativeItem(items[0], items[i], mode == 7)) return;
+                        if (!user.Handler.UpgradeNativeItem(items[0], items[i], mode == 7)) break;
+                    if (user.ForgeRefusal != null) TellCompositionRefusal(user, NativeCompositionReport(mode, items, user.ForgeRefusal, user.NativeForgeItem));
                     return;
                 }
                 for (int i = 1; i < items.Length; i++)
                     if (!user.TryNativeComposition(items[0], items[i], mode)) break;
+                if (user.ForgeRefusal != null) TellCompositionRefusal(user, NativeCompositionReport(mode, items, user.ForgeRefusal, user.NativeForgeItem));
                 if (!user.CanAcceptSessionInput()) user.Disconnect(false);
                 return;
             }

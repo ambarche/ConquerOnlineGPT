@@ -1,5 +1,6 @@
 # Classic Evolution integration backlog (Albetros / Native5987)
 P9 [UNVERIFIED] Check island steps and jumps on 1100 and 1010, wall and height parity still open.
+P2 [UNVERIFIED] Play-test level and quality in the forging window (2036 modes 6, 7). Open: scrolls as material, DragonBall in mode 6, answer 1009 19/20.
 P3 [UNVERIFIED] Verify forging orders through mall 2888 with full CP and space checks.
 P1/P4 [UNVERIFIED] Verify silent Market and shield flight refusals before costs, including XP.
 W3 [OPEN] Verify signup, 2206 and 2207 daily/honor pages and relogin. Pending yesterday, honor awards, watching, purchases, reset and logout recovery.

@@ -2039,6 +2039,31 @@ $queryW10[14]=7; $queryW10[18]=9
 Check 'W10 Cross-Server CTF has an empty reward list' ([BitConverter]::ToString($rewardW10.Invoke($null,(,$queryW10))) -eq $expectedW10)
 $queryW10[6]=1
 Check 'W10 the rewards of another event are not answered as empty' ($null -eq $rewardW10.Invoke($null,(,$queryW10)))
+# P2: modes 6 and 7 of 2036 have a number at 12 that is no item (client 0x741934, 0x7418DB); their materials begin at 16.
+Check 'P2 level and quality read the materials behind the number' ((Compose 6 @(7001, 5, 7002, 7003)) -eq '6:7001,7002,7003' -and (Compose 7 @(7001, 0, 7002)) -eq '7:7001,7002' -and (Compose 7 @(7001, 7002, 7002)) -eq '7:7001,7002')
+Check 'P2 all 40 materials of the window are read' ((Compose 6 ([uint32[]](@(7001, 40) + (8001..8040)))) -eq ('6:7001,' + ((8001..8040) -join ',')) -and (Compose 6 ([uint32[]](@(7001, 41) + (8001..8041)))) -eq 'refused')
+Check 'P2 an upgrade without a material, with an empty or a double one is refused' ((Compose 6 @(7001, 5)) -eq 'refused' -and (Compose 7 @(7001, 1, 0)) -eq 'refused' -and (Compose 6 @(7001, 2, 7002, 7002)) -eq 'refused' -and (Compose 6 @(7001, 1, 7001)) -eq 'refused')
+foreach ($rowP2 in @(601075, 70), @(601076, 70), @(601085, 80), @(1088000, 0), @(1088001, 0), @(720028, 0)) { if (-not $types11.ContainsKey([uint32]$rowP2[0])) { Add-Type11 ([uint32]$rowP2[0]) ([byte]$rowP2[1]) } }
+function New-P2([uint32]$uid, [uint32]$type) {
+    $madeP2 = [Activator]::CreateInstance($itemType, [object[]]@($type))
+    $madeP2.UniqueID = $uid; $madeP2.MaximumDura = [uint16]100; $madeP2.CurrentDura = [uint16]100
+    $madeP2
+}
+$refuseP2 = $playerType.GetMethod('NativeUpgradeRefusal', $all)
+function Refuse-P2($gearP2, $materialP2, [bool]$quality) {
+    $argsP2 = [object[]]::new(6)
+    if ($null -ne $gearP2) { $argsP2[0] = $gearP2.PSObject.BaseObject }
+    if ($null -ne $materialP2) { $argsP2[1] = $materialP2.PSObject.BaseObject }
+    $argsP2[2] = $quality
+    $whyP2 = $refuseP2.Invoke($null, $argsP2)
+    if ($null -eq $whyP2) { "next $($argsP2[4])" } else { $whyP2 }
+}
+$swordP2 = New-P2 7001 601075; $ballP2 = New-P2 7002 1088000; $meteorP2 = New-P2 7003 1088001
+Check 'P2 a Meteor raises the level and a DragonBall the quality' ((Refuse-P2 $swordP2 $meteorP2 $false) -eq 'next 601085' -and (Refuse-P2 $swordP2 $ballP2 $true) -eq 'next 601076')
+Check 'P2 every refusal has its reason' ((Refuse-P2 $swordP2 $null $true) -eq 'material not in the bag' -and (Refuse-P2 $swordP2 $meteorP2 $true) -eq 'wrong material 1088001 for quality' -and
+    (Refuse-P2 $swordP2 (New-P2 7004 720028) $true) -eq 'a scroll must be opened first' -and (Refuse-P2 $null $ballP2 $true) -like 'item not in the bag*')
+$sourceP2 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Items/Composition.cs')
+Check 'P2 a refused message goes to the log and to a GM' ($sourceP2 -match 'PlayJournal\.Write\(user, "compose", text\);' -and $sourceP2 -match 'PlayerPermission\.GM && user\.CanAcceptSessionInput' -and [regex]::Matches($sourceP2, 'TellCompositionRefusal\(user, ').Count -eq 4)
 # W8 static evidence only. Check the client writes, never execute the client.
 $clientW8='D:\CQ GPT\ClientCandidates\5987-ReadOnlyQualification\Conquer.exe'
 if (Test-Path -LiteralPath $clientW8) {

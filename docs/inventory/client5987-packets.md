@@ -33,7 +33,7 @@ npc u32 @4, action u8 @8 (1 put in, 2 take out), type u8 @9, u16 @10 zero, item 
 tick u32 @4, player u32 @8, item uid u32 @12, gem uid u32 @16, socket u16 @20 (1 or 2), action u16 @22 (0 insert, 1 remove with gem uid 0).
 
 ## 2036 composition, 8 + 4 x count bytes, client sends
-mode u8 @4, count u8 @5 (includes the main item), main uid u32 @8, first minor u32 @12, more minors from @16. Builder 76DD7D: mode 0, two items. Builder 76DE0B: modes 0, 2, 6, 7.
+mode u8 @4, count u8 @5 (includes the main item), main uid u32 @8, first minor u32 @12, more minors from @16. Builder 76DD7D: mode 0, two items. Builder 76DE0B: modes 0, 2, 6, 7. In modes 6 (741934) and 7 (7418DB) @12 is a number, ten times one counter plus another (48335B, 4833AA, 53D3D5), not an item; the materials start at @16, at most 40.
 
 ## 10010 general data, 42 bytes, client sends (750910 and 750C27). The present decoder in [10010] Data.cs reads id @4 and action @20, which does not fit.
 | tick | uid | data1 | timestamp | action | direction | x | y | data4 | data5 |
@@ -88,7 +88,7 @@ uid u32 @4, action u8 @8, online u8 @9, name @20 (16 bytes). Reads actions 10 to
 Unproven and left at zero: life, away, title, nobility, quiz points, profession. Uids 100001 to 199999 and from 1000000 are classed differently (753AE5).
 
 ## More about 1009 and 10010
-- All 38 calls of the two 1009 builders were listed. The client never sends 19 (quality) or 20 (level). It sends 2036 instead: **mode 6 is the level upgrade** (Meteor 1088001, MeteorTear 1088002, DragonBall 1088000), **mode 7 the quality upgrade** (DragonBall); main item first, then one or more materials (48335B, 4833AA, 53D3D5). It reads no 2036 answer. Action 43 sends the item uid and a yes/no value. Action 28 sends two item uids.
+- All 38 calls of the two 1009 builders were listed. The client never sends 19 (quality) or 20 (level). It sends 2036 instead: **mode 6 is the level upgrade** (Meteor 1088001, MeteorTear 1088002, DragonBall 1088000), **mode 7 the quality upgrade** (DragonBall); main item first, then a number, then one or more materials (48335B, 4833AA, 53D3D5). It reads no 2036 answer. Action 43 sends the item uid and a yes/no value. Action 28 sends two item uids.
 - Portal: one caller sends the portal tile in data1, two send 0 there. The server uses its own position of the player. Emote numbers are those of ConquerAction (sit 250).
 
 ## 1022 fight and interaction, 44 bytes, both ways (builders 76A185, 76A293, 76A324, 76A3CF, 76A486; receiver 76A52D)

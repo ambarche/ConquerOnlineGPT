@@ -537,9 +537,14 @@ namespace Albetros.Game
         internal bool UpgradeNativeItem(uint uid, uint material, bool quality)
         {
             var item = user.NativeForgeItem(uid);
-            if (!user.Alive || item == null) return false;
+            if (!user.Alive || item == null)
+            {
+                user.ForgeRefusal = item == null ? "item not in the bag and not worn, or suspicious" : "the player is dead";
+                return false;
+            }
             if (!quality && item.ItemtypeData.Value.Requirements.Level >= 120)
             {
+                user.ForgeRefusal = "item is of level 120 or more";
                 user.SendMessage("SYSTEM", user.Name, "Cannot upgrade past level 120.", uint.MaxValue, ChatType.System);
                 return false;
             }
@@ -549,6 +554,7 @@ namespace Albetros.Game
             {
                 if (!user.CanAcceptSessionInput()) user.Disconnect(false);
                 else user.SendSystemMsg(quality && before % 10 == 9 ? "This item already has the best quality." :
+                    user.ForgeRefusal == Player.ScrollRefusal ? "Please open the scroll first and use what is in it." :
                     item.Location != 0 && !quality ? "You are not strong enough to wear the next level. Take the item off first." : "This item cannot be upgraded with that.");
                 return false;
             }

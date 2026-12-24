@@ -2274,19 +2274,73 @@ namespace Albetros.Game
         // Candidate domain writer only. Native2036 wire admission remains disabled.
         internal bool TryNativeComposition(uint mainUid, uint minorUid, byte mode)
         {
-            return RunNativeForge(mainUid, () => CommitNativeInventoryWrites(() =>
+            ForgeRefusal = null;
+            return ForgeResult(RunNativeForge(mainUid, () => CommitNativeInventoryWrites(() =>
             {
                 Structures.ItemInfo main = NativeForgeItem(mainUid), minor;
-                if (!Alive || mainUid == minorUid || main == null ||
-                    !Inventory.TryGetValue(minorUid, out minor)) return null;
+                Inventory.TryGetValue(minorUid, out minor);
+                ForgeRefusal = !Alive ? "the player is dead" : global::Albetros.Game.Handler.NativeCompositionRefusal(main, minor, mode);
+                if (ForgeRefusal != null) return null;
                 Database.ItemAttributeChange change;
-                if (!global::Albetros.Game.Handler.TryPlanNativeComposition(main, minor, mode, out change)) return null;
+                if (!global::Albetros.Game.Handler.TryPlanNativeComposition(main, minor, mode, out change))
+                {
+                    ForgeRefusal = "the change is not valid";
+                    return null;
+                }
                 return new[] {
                     AttributeWrite(main, change),
                     new Database.InventoryWrite(minor, minor.Amount,
                         minor.Amount > 1 ? (ushort?)(minor.Amount - 1) : null)
                 };
-            }));
+            })));
+        }
+
+        // Why the last composition or upgrade was refused; null after a success or an attempt that failed by chance.
+        internal string ForgeRefusal;
+        private bool ForgeResult(bool saved)
+        {
+            if (saved) ForgeRefusal = null;
+            else if (ForgeRefusal == null) ForgeRefusal = "not saved: trade, booth, closing session or the database refused";
+            return saved;
+        }
+
+        internal const string ScrollRefusal = "a scroll must be opened first";
+        // The rules of an upgrade in one place; the wearer counts only for an item that is worn.
+        internal static string NativeUpgradeRefusal(Structures.ItemInfo item, Structures.ItemInfo material, bool quality, Player wearer,
+            out uint next, out Structures.Itemtype newType)
+        {
+            next = 0; newType = default(Structures.Itemtype);
+            if (item == null) return "item not in the bag and not worn, or suspicious";
+            if (material == null) return "material not in the bag";
+            if (item.UniqueID == material.UniqueID) return "item and material are the same";
+            if (!NativeMaterialEligible(material)) return "material is locked, suspicious or without itemtype row";
+            if (item.CurrentDura == 0) return "item is broken";
+            if (Calculations.Items.ItemPosition(item.StaticID) == 0) return "item is no equipment";
+            if (material.StaticID == 720027 || material.StaticID == 720028) return ScrollRefusal;
+            if (quality ? material.StaticID != 1088000 : (material.StaticID != 1088001 && material.StaticID != 1088002))
+                return "wrong material " + material.StaticID + " for " + (quality ? "quality" : "level");
+            next = item.StaticID;
+            if (quality)
+            {
+                if (next % 10 == 9) return "item has the best quality";
+                if (next % 10 < 5) next += 5 - next % 10;
+                next++;
+            }
+            else
+            {
+                if (item.ItemtypeData.Value.Requirements.Level >= 120 || next > uint.MaxValue - 50) return "item is of level 120 or more";
+                next += 10;
+                for (int n = 0; n < 4 && !Kernel.Itemtypes.ContainsKey(next); n++) next += 10;
+            }
+            if (!Kernel.Itemtypes.TryGetValue(next, out newType)) return "no itemtype row " + next;
+            if (Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID) ||
+                Calculations.Items.ItemPosition(next) != Calculations.Items.ItemPosition(item.StaticID) ||
+                (quality && Calculations.Items.LevelOfItem(next) != Calculations.Items.LevelOfItem(item.StaticID))) return "next type " + next + " is another kind";
+            if (!quality && newType.Requirements.Level > 120) return "next type " + next + " is above level 120";
+            // What is worn must stay wearable, as at the NPCs.
+            if (item.Location != 0 && !quality && (newType.Requirements.Level > wearer.Level ||
+                !Calculations.Items.CanEquip(wearer, new Structures.ItemInfo { StaticID = next, ItemtypeData = newType }))) return "next type " + next + " cannot be worn";
+            return null;
         }
 
         private static bool NativeAttributeEligible(Structures.ItemInfo item)
@@ -2318,7 +2372,11 @@ namespace Albetros.Game
         private bool RunNativeForge(uint uid, Func<bool> action)
         {
             if (Inventory.ContainsKey(uid)) return action();
-            if (NativeForgeItem(uid) == null || Trade != null || (Shop != null && Shop.Vending)) return false;
+            if (NativeForgeItem(uid) == null || Trade != null || (Shop != null && Shop.Vending))
+            {
+                ForgeRefusal = NativeForgeItem(uid) == null ? "item not in the bag and not worn, or suspicious" : "a trade or a booth is open";
+                return false;
+            }
             bool done = false;
             if (Kernel.ExclusiveItemWorldBoundaryHeld) return action();
             return Kernel.TryRunExclusiveItemMutation(() => done = action()) && done;
@@ -2973,37 +3031,15 @@ namespace Albetros.Game
 
         internal bool TryNativeUpgrade(uint uid, uint materialUid, bool quality)
         {
-            return RunNativeForge(uid, () => CommitNativeInventoryWrites(() =>
+            ForgeRefusal = null;
+            return ForgeResult(RunNativeForge(uid, () => CommitNativeInventoryWrites(() =>
             {
                 Structures.ItemInfo item = NativeForgeItem(uid), material;
-                if (!Alive || uid == materialUid || item == null ||
-                    !Inventory.TryGetValue(materialUid, out material) ||
-                    !NativeMaterialEligible(material) || item.CurrentDura == 0 ||
-                    Calculations.Items.ItemPosition(item.StaticID) == 0) return null;
-                if (quality ? material.StaticID != 1088000 :
-                    (material.StaticID != 1088001 && material.StaticID != 1088002)) return null;
-                uint next = item.StaticID;
-                if (quality)
-                {
-                    if (next % 10 == 9) return null;
-                    if (next % 10 < 5) next += 5 - next % 10;
-                    next++;
-                }
-                else
-                {
-                    if (item.ItemtypeData.Value.Requirements.Level >= 120 || next > uint.MaxValue - 50) return null;
-                    next += 10;
-                    for (int n = 0; n < 4 && !Kernel.Itemtypes.ContainsKey(next); n++) next += 10;
-                }
-                Structures.Itemtype newType;
-                if (!Kernel.Itemtypes.TryGetValue(next, out newType) ||
-                    Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID) ||
-                    Calculations.Items.ItemPosition(next) != Calculations.Items.ItemPosition(item.StaticID) ||
-                    (quality && Calculations.Items.LevelOfItem(next) != Calculations.Items.LevelOfItem(item.StaticID)) ||
-                    (!quality && newType.Requirements.Level > 120)) return null;
-                // What is worn must stay wearable, as at the NPCs.
-                if (item.Location != 0 && !quality && (newType.Requirements.Level > Level ||
-                    !Calculations.Items.CanEquip(this, new Structures.ItemInfo { StaticID = next, ItemtypeData = newType }))) return null;
+                Inventory.TryGetValue(materialUid, out material);
+                uint next; Structures.Itemtype newType;
+                ForgeRefusal = NativeUpgradeRefusal(item, material, quality, this, out next, out newType);
+                if (!Alive) ForgeRefusal = "the player is dead";
+                if (ForgeRefusal != null) return null;
                 bool success = Calculations.Damage.PercentSuccess(quality ? Calculations.Items.QualityChance(item.StaticID) :
                     Calculations.Items.Chance(item.StaticID));
                 byte g1 = item.Gem1, g2 = item.Gem2;
@@ -3020,7 +3056,7 @@ namespace Albetros.Game
                     maxDura: success && !quality ? newType.AmountLimit : item.MaximumDura);
                 return new[] { AttributeWrite(item, change), new Database.InventoryWrite(material, material.Amount,
                     material.Amount > 1 ? (ushort?)(material.Amount - 1) : null) };
-            }));
+            })));
         }
 
         // Looked at every five seconds: when the time of a refinery or an artifact on a worn item is over, the numbers of the player follow.
