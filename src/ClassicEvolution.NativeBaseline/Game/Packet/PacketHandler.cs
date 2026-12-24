@@ -732,6 +732,24 @@ namespace Albetros.Game
             }
         }
 
+        // NewGeneration 0x7C0A54 builds 44 bytes, 0x7C1360 reads honor and points.
+        // Canyon TeamArenaQualifier.GetInitialPoints, before the first team match.
+        internal static byte[] InitialTeamQualifierStats(byte[] request, int level, uint totalHonor, uint currentHonor)
+        {
+            if (request == null || request.Length != 52 || BitConverter.ToUInt16(request, 0) != 44 ||
+                BitConverter.ToUInt16(request, 2) != 2245)
+                return null;
+            int points = level < 70 ? 0 : level < 90 ? 1500 : level < 100 ? 2200 :
+                         level < 110 ? 2700 : level < 120 ? 3200 : 4000;
+            var reply = new byte[52];
+            Buffer.BlockCopy(request, 0, reply, 0, 4);
+            // Unranked, not signed up. Only honor is shared with solo arena.
+            BitConverter.GetBytes(totalHonor).CopyTo(reply, 28);
+            BitConverter.GetBytes(currentHonor).CopyTo(reply, 32);
+            BitConverter.GetBytes(points).CopyTo(reply, 36);
+            return reply;
+        }
+
         // 5987 0x7310D8 sends action 11 via 0x7B8B41. Branch 0x7B8F82 reads one byte.
         internal static byte[] NativeFlagStatus(byte[] request, bool active)
         {
@@ -3084,6 +3102,14 @@ namespace Albetros.Game
                                 break;
                             }
                         #endregion
+                        case 2245:
+                            if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered() && user.ArenaStats != null)
+                            {
+                                var stats = InitialTeamQualifierStats(packet, user.Level,
+                                    user.ArenaStats.TotalHonor, user.ArenaStats.CurrentHonor);
+                                if (stats != null) user.Send(stats);
+                            }
+                            break;
                         case 2224:
                             if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered())
                             {

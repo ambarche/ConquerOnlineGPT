@@ -1605,6 +1605,15 @@ Check 'F73 BreathFocus and SuperCyclone' ($r73[[uint16]11960][[byte]9].Power -eq
 Check 'F73 FatalCross and MortalStrike' ($cross73.Distance -eq 17 -and $cross73.UseStamina -eq 25 -and $cross73.NeedExperience -eq 300000 -and $r73[[uint16]11990][[byte]9].Percent -eq 42 -and $r73[[uint16]11990][[byte]9].Power -eq 30230)
 $ground13 = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Add-GroundItems.ps1') -Raw
 Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
+$teamW5 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('InitialTeamQualifierStats',$all)
+$queryW5 = [byte[]]::new(52)
+$queryW5[0]=44; $queryW5[2]=197; $queryW5[3]=8; $queryW5[8]=3; $queryW5[20]=99
+foreach ($tierW5 in @(@(69,0),@(70,1500),@(90,2200),@(100,2700),@(110,3200),@(120,4000))) {
+    $replyW5 = $teamW5.Invoke($null,[object[]]@($queryW5,$tierW5[0],[uint32]83000,[uint32]70000))
+    Check "W5 initial team stats level $($tierW5[0])" ($replyW5.Length -eq 52 -and [BitConverter]::ToUInt16($replyW5,2) -eq 2245 -and $replyW5[8] -eq 0 -and $replyW5[20] -eq 0 -and [BitConverter]::ToUInt32($replyW5,28) -eq 83000 -and [BitConverter]::ToUInt32($replyW5,32) -eq 70000 -and [BitConverter]::ToUInt32($replyW5,36) -eq $tierW5[1])
+}
+$queryW5[0]=48
+Check 'W5 rejects mismatched length' ($null -eq $teamW5.Invoke($null,[object[]]@($queryW5,120,[uint32]0,[uint32]0)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
