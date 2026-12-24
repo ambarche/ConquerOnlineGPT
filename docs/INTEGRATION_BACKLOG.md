@@ -1,4 +1,5 @@
 # Classic Evolution integration backlog (Albetros / Native5987)
+- BOT3 OPEN. Basic plan reader and timed results pending Relay, owner plan mapping and live adapter.
 - BOT1 OPEN. Offline Bot --check for Login and Game pending Relay. Ticket, world entry, observations and actions remain.
 Albetros handlers are the base; provenance goes to docs/inventory/COVERAGE.csv (grep only). 5517/G evidence is parked, not a current PASS.
 R0: shortened on 2026-12-24, one short line for each unit.

@@ -84,6 +84,7 @@ internal static class BotCheck
     static int Main(string[] args)
     {
         if (args.Length != 1 || args[0] != "--check") return 2;
+        string stage = "BOT1";
         try
         {
             using (var hash = SHA256.Create())
@@ -93,11 +94,14 @@ internal static class BotCheck
             BotLogin.Check();
             GameCheck();
             Console.WriteLine("BOT1_OFFLINE_PASS");
+            stage = "BOT3";
+            BotPlan.Check(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "basic.txt"));
+            Console.WriteLine("BOT3_OFFLINE_PASS");
             return 0;
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine("BOT1_OFFLINE_FAIL " + e.GetBaseException().GetType().Name);
+            Console.Error.WriteLine(stage + "_OFFLINE_FAIL " + e.GetBaseException().GetType().Name);
             return 1;
         }
     }

@@ -483,7 +483,7 @@ warn_launcher=compile_program('Launcher',launcher_exe,player_sources,no_database
 bot_exe=out/'ClassicEvolution.Bot.exe'
 bot_pins=out/'BotPins.Generated.cs'
 bot_pins.write_text('internal static class BotPins { internal const string Game="'+sha(game_exe)+'"; }\n',encoding='ascii')
-bot_sources=[tree/'Bot'/name for name in ('BotLogin.cs','BotCheck.cs')]
+bot_sources=[tree/'Bot'/name for name in ('BotLogin.cs','BotCheck.cs','BotPlan.cs')]
 bot_sources.extend(tree/'Login'/name for name in ('Native5987Frames.cs','Native5987Session.cs','Srp6.cs'))
 bot_refs=[Path(x) for x in re.findall(r'/reference:"([^"]+)"',login_rsp_new)
           if Path(x).name in ('mscorlib.dll','System.dll','System.Core.dll','System.Numerics.dll')]
@@ -495,6 +495,7 @@ bot_options.extend('"'+str(x)+'"' for x in bot_sources+[bot_pins])
 bot_rsp=out/'Bot.rsp'
 bot_rsp.write_text('\n'.join(bot_options)+'\n',encoding='utf-8')
 warn_bot=compile_unit('Bot',bot_rsp)
+shutil.copyfile(repo/'tests'/'bot'/'basic.txt',out/'basic.txt')
 subprocess.run([str(bot_exe),'--check'],cwd=out,timeout=30,check=True)
 # Last, when nothing else can fail: the client copy gets the two files that the new launcher expects.
 for name,want in patch_gui.items():
