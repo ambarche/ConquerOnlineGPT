@@ -163,6 +163,7 @@ Put 'Effect3' 131072
 Check 'AS1 another player is sent with status 145 and nothing else moves' ($newAS1.Length -eq $n.Length -and [BitConverter]::ToUInt64($newAS1, 42) -eq 131072 -and [BitConverter]::ToUInt64($n, 42) -eq 0 -and
     ($newAS1[50..($n.Length - 9)] -join ',') -eq ($n[50..($n.Length - 9)] -join ',') -and ($newAS1[8..41] -join ',') -eq ($n[8..41] -join ','))
 Put 'Effect3' 0
+$plainAS1 = $n
 Check 'the name is the first string and the length fits' ($n[257] -eq 3 -and $n[258] -eq 6 -and [Text.Encoding]::ASCII.GetString($n, 259, 6) -eq 'Tester' -and (U2 0) -eq $n.Length - 8)
 
 # General actions (10010, builders 0x750910 and 0x750C27).
@@ -3152,5 +3153,20 @@ $playerAS1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/Clas
 Check 'AS1 the form ends at death, without the right knife and in another class' ($playerAS1 -match '(?s)override void Kill\(Entity killer\).{0,400}?EndPathOfShadow\(\);' -and
     $playerAS1 -match '(?s)void Recalculate\(\).{0,300}?StaticID / 1000 != 613\)\) EndPathOfShadow\(\);' -and $playerAS1 -match 'if \(otherClass\) EndPathOfShadow\(\);' -and
     $playerAS1 -match 'RemoveFlag3\(Effect3.PathOfShadow \| Effect3.BladeFlurry \| Effect3.KineticSpark\)')
+# AS1: the bot reads the third status value where the server writes it.
+function Forms-AS1([uint32]$uid, [object[]]$frames) {
+    $w = [Activator]::CreateInstance($worldSK11, $true)
+    $worldSK11.GetField('Uid', $all).SetValue($w, $uid)
+    foreach ($f in $frames) { [void]$worldSK11.GetMethod('Apply', $all).Invoke($w, [object[]](, [byte[]]$f)) }
+    $worldSK11.GetMethod('Forms', $all).Invoke($w, $null)
+}
+[byte[]]$seenOnAS1 = $onAS1.Clone(); [byte[]]$seenOffAS1 = $offAS1.Clone()
+[BitConverter]::GetBytes([uint32]1000002).CopyTo($seenOnAS1, 8); [BitConverter]::GetBytes([uint32]1000002).CopyTo($seenOffAS1, 8)
+Check 'AS1 bot: the caster sees the form on and off' ((Forms-AS1 10000048 @(, $onAS1)) -eq "form 10000048 third=131072`n" -and
+    (Forms-AS1 10000048 @($onAS1, $offAS1)) -eq "form 10000048 third=0`n")
+Check 'AS1 bot: a later arrival sees the form' ((Forms-AS1 1000001 @(, $newAS1)) -eq "form 1000001 third=0`nsees 1000002 third=131072`n" -and
+    (Forms-AS1 1000001 @(, $plainAS1)) -eq "form 1000001 third=0`nsees 1000002 third=0`n")
+Check 'AS1 bot: who stands there sees it change' ((Forms-AS1 1000001 @($plainAS1, $seenOnAS1)) -like '*sees 1000002 third=131072*' -and
+    (Forms-AS1 1000001 @($newAS1, $seenOffAS1)) -like '*sees 1000002 third=0*')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

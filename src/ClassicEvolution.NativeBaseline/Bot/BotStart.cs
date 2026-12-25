@@ -433,6 +433,82 @@ partial class Program
         return points;
     }
 
+    // AS1: an Archer with two knives turns PathOfShadow on and off. testbot2 arrives while it is on (10014) and stays for the changes (10017).
+    // The Training Ground asks for no arrows. Afterwards testbot1 has its class, its attributes and its blade again.
+    static void BotKnives(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop)
+    {
+        const uint blade=410005,knife=613019,bow=500003; // the knives of the owner; BambooBow
+        const string on="131072",off="0"; // Effect3.PathOfShadow
+        string start=look(0),worn=BotAnswer.Thing(start,blade,4);
+        string job=Regex.Match(start,@" class=(\d+) ").Groups[1].Value;
+        string own=Regex.Match(players[0].Ask("form",clock,stop),@"^form (\d+) ",RegexOptions.Multiline).Groups[1].Value;
+        var first=BotAnswer.Stats(players[0].Ask("stats",clock,stop));
+        if(!note(worn!=null && job.Length!=0 && own.Length!=0 && first!=null,"AS1 testbot1 before the knives",start)) return;
+        Func<string,string[]> cast=line=>{ players[0].Ask("wait 1000",clock,stop); return new[]{line}; }; // 750 ms between two casts
+        Action<string,string> shown=(step,value)=>
+        {
+            act(0,step+", testbot1","^form "+own+" third="+value+@"\r?$",new[]{"form"});
+            act(1,step+", testbot2","^sees "+own+" third="+value+@"\r?$",new[]{"form"});
+        };
+        Func<string,uint,int,bool> wear=(step,type,place)=>
+        {
+            string mine=BotAnswer.Thing(look(0),type,0);
+            act(0,step,null,mine==null?new string[0]:new[]{"item 4 "+mine+" "+place});
+            string now=look(0);
+            return note(mine!=null && BotAnswer.Thing(now,type,place)==mine,step+": it is there",now);
+        };
+        Func<string,uint,int,bool> takeOff=(step,type,place)=>
+        {
+            string mine=BotAnswer.Thing(look(0),type,place);
+            act(0,step,null,mine==null?new string[0]:new[]{"item 6 "+mine+" "+place});
+            string now=look(0);
+            return note(mine!=null && BotAnswer.Thing(now,type,place)==null && Regex.IsMatch(now,"^item "+mine+" type="+type+" place=0 ",RegexOptions.Multiline),
+                step+": it is in the bag",now);
+        };
+        if(act(0,"AS1 Training Ground","^state .* map=1039 ",BotTraining) &&
+            act(0,"AS1 Archer","^state .* class=45 ",new[]{"/job 45"}) &&
+            act(0,"AS1 learn PathOfShadow",null,new[]{"/skill 11620 0"}) &&
+            act(0,"AS1 learn Scatter",null,new[]{"/skill 8001 0"}))
+        {
+            string there=look(0),stake=BotAnswer.Near(there,"stake",1);
+            var at=Regex.Match(there,@"^state .* map=1039 x=(\d+) y=(\d+) ",RegexOptions.Multiline);
+            string spot=at.Groups[1].Value+" "+at.Groups[2].Value;
+            note(stake!=null,"AS1 a stake beside testbot1",there);
+            const string sentence=@"^text 2005 SYSTEM: Put a Throwing Knife in your right hand first\.\r?$";
+            act(0,"AS1 the sentence without a knife",sentence,cast("skill 11620"));
+            act(0,"AS1 no form without a knife","^form "+own+" third="+off+@"\r?$",new[]{"form"});
+            for(int i=1;i<=2;i++) act(0,"AS1 knife "+i,null,new[]{"/itemid "+knife});
+            if(wear("AS1 knife in the right hand",knife,4) && wear("AS1 knife in the left hand",knife,5))
+            {
+                string begins="^hit "+own+" to "+own+@" action=24 skill=11620 damage=1\r?$",ends="^hit "+own+@" to 0 action=24 skill=11620 damage=0\r?$";
+                act(0,"AS1 PathOfShadow on",begins,cast("skill 11620"));
+                act(1,"AS1 testbot2 arrives later","^state .* map=1039 x="+spot.Replace(" "," y=")+" ",new[]{"/map "+spot+" 1039"});
+                shown("AS1 the form is seen on arrival",on);
+                act(0,"AS1 no bow skill in the form",@"^text 2005 SYSTEM: You cannot use bow skills in this form\.",cast("skill 8001 "+(stake??own)));
+                act(0,"AS1 PathOfShadow off",ends,cast("skill 11620"));
+                shown("AS1 the form is over",off);
+                act(0,"AS1 PathOfShadow on again",begins,cast("skill 11620"));
+                shown("AS1 the form is seen by who stands there",on);
+                takeOff("AS1 right knife off",knife,4);
+                shown("AS1 the form ends with the right knife",off);
+                act(0,"AS1 the sentence with only the left knife",sentence,cast("skill 11620"));
+                if(takeOff("AS1 left knife off",knife,5) && act(0,"AS1 bow",null,new[]{"/itemid "+bow}) && wear("AS1 bow in the right hand",bow,4) && stake!=null)
+                    act(0,"AS1 a bow skill after the form","^hit "+own+" to "+stake+" action=24 skill=8001 damage=[1-9]",cast("skill 8001 "+stake));
+            }
+        }
+        // Whatever failed above: everything back.
+        string left=BotAnswer.Thing(look(0),knife,5);
+        if(left!=null) act(0,"AS1 back: left hand empty",null,new[]{"item 6 "+left+" 5"});
+        act(0,"AS1 back: class","^state .* class="+job+" ",new[]{"/job "+job});
+        string[] names={"/str ","/agi ","/vit ","/spi ","/stat "};
+        for(int i=0;i<names.Length;i++) act(0,"AS1 back: "+names[i].Trim(),null,new[]{names[i]+first[i]});
+        if(BotAnswer.Thing(look(0),blade,4)!=worn) act(0,"AS1 back: blade",null,new[]{"item 4 "+worn+" 4"});
+        string end=look(0);
+        if(note(BotAnswer.Thing(end,blade,4)==worn,"AS1 back: the blade is in the right hand",end))
+            act(0,"AS1 back: empty bag","^state .* bag=0 ",new[]{"/clearinventory"});
+        for(int i=0;i<2;i++) act(i,"AS1 return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+    }
+
     static readonly string[] BotTraining={"/map 473 522 1039","/map 472 523 1039","/map 477 518 1039","/map 476 519 1039","/map 481 514 1039"};
     static string BotWindowProgram { get { return Path.GetFullPath(Path.Combine(Runtime,@"..\ClassicEvolution.BotWindow\ClassicEvolution.BotWindow.exe")); } }
     static BotTalk BotGame; // the real game window of this run
@@ -904,6 +980,7 @@ partial class Program
                     }
                     for(int i=0;i<2;i++)
                         act(i,"Chain Bolt return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+                    BotKnives(players,act,look,note,clock,stop);
                     pk=BotPk(players,act,note,clock,stop);
                     trader=Regex.Match(players[0].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
                     partner=Regex.Match(players[1].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;

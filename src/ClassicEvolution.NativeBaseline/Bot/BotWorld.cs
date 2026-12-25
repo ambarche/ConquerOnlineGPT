@@ -13,6 +13,7 @@ internal sealed class BotRole
     internal long Life = -1; // -1: the server did not say it
     internal bool Dead;
     internal ulong Flags; // original Effect1
+    internal ulong Third; // Game Effect3, the status bits 128 to 191
 }
 
 internal sealed class BotItem
@@ -88,6 +89,7 @@ internal sealed class BotWorld
         if (Shared && !monster && who != Uid && (who != PeerUid || !PeerVisible())) Retreat = true;
     }
     internal string Failure;
+    internal ulong Third; // the same bits of the own player
     internal readonly Dictionary<int, ulong> Values = new Dictionary<int, ulong>(); // the numbers above, original UpdateType
     internal readonly Dictionary<uint, BotItem> Items = new Dictionary<uint, BotItem>(); // place 0 is the bag
     internal readonly Dictionary<int, int> Skills = new Dictionary<int, int>(), Weapons = new Dictionary<int, int>();
@@ -216,7 +218,8 @@ internal sealed class BotWorld
                 // SpawnPlayerPacket.IsNativeMonsterUid; the two kinds have their level at different places.
                 bool monster = who >= 400000 && who <= 500500;
                 Roles[who] = new BotRole { Uid = who, Look = U32(p, 8), Kind = monster ? "monster" : "player", Name = names.Count == 0 ? "" : names[0],
-                    X = U16(p, 102), Y = U16(p, 104), Level = monster ? U16(p, 100) : U16(p, 117), Life = monster ? U16(p, 94) : -1, Flags = BitConverter.ToUInt64(p, 26) };
+                    X = U16(p, 102), Y = U16(p, 104), Level = monster ? U16(p, 100) : U16(p, 117), Life = monster ? U16(p, 94) : -1, Flags = BitConverter.ToUInt64(p, 26),
+                    Third = BitConverter.ToUInt64(p, 42) };
                 CheckVisitor(who, monster);
                 break;
             case 2030:
@@ -277,9 +280,14 @@ internal sealed class BotWorld
             {
                 Values[kind] = value;
                 if (kind == 7) Profession = (int)value;
+                if (kind == Effects) Third = BitConverter.ToUInt64(p, at + 20);
             }
             else if (kind == Hp && Roles.TryGetValue(who, out role)) role.Life = (long)value;
-            else if (kind == Effects && Roles.TryGetValue(who, out role)) role.Flags = value;
+            else if (kind == Effects && Roles.TryGetValue(who, out role))
+            {
+                role.Flags = value;
+                role.Third = BitConverter.ToUInt64(p, at + 20);
+            }
         }
     }
 
@@ -368,6 +376,13 @@ internal sealed class BotWorld
     {
         return "pk " + Uid + " points=" + Value(PkPoints) + " name=" + Colour(Value(Effects)) + " life=" + Value(Hp) + "\n" +
             String.Concat(Roles.Values.Where(r => r.Kind == "player").Select(r => "sees " + r.Uid + " name=" + Colour(r.Flags) + "\n").ToArray());
+    }
+
+    // The third status value of the own player and of every player on the screen. PathOfShadow is 131072.
+    internal string Forms()
+    {
+        return "form " + Uid + " third=" + Third + "\n" +
+            String.Concat(Roles.Values.Where(r => r.Kind == "player").Select(r => "sees " + r.Uid + " third=" + r.Third + "\n").ToArray());
     }
 
     // Original UpdateType: 15 strength, 16 agility, 14 vitality, 13 spirit, 10 the free points, 3 the most mana.
