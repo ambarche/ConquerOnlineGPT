@@ -6162,7 +6162,10 @@ namespace Albetros.Game
         internal void EndPathOfShadow()
         {
             RemoveFlag3(Effect3.PathOfShadow | Effect3.BladeFlurry | Effect3.KineticSpark);
-            InterruptFocus();
+            // The form is required to finish charging, not to spend INTENSIFY (Canyon 713-719).
+            object gate = System.Threading.Volatile.Read(ref focusGate);
+            if (gate != null)
+                lock (gate) CancelFocus();
         }
 
         // SpiritFocus: Status=28 in MagicEffect.ini 116700, Canyon StatusSet INTENSIFY. It is charged for the intone time of the
@@ -6231,7 +6234,7 @@ namespace Albetros.Game
                 object gate = System.Threading.Volatile.Read(ref focusGate);
                 if (gate == null) return 0;
                 lock (gate)
-                    return currentAttack != null && focusOwner == currentAttack && ContainsFlag3(Effect3.PathOfShadow) &&
+                    return currentAttack != null && focusOwner == currentAttack &&
                         HasLiveFocus() && FocusPlace ? focusPower : 0;
             }
         }

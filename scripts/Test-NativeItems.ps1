@@ -3247,9 +3247,29 @@ foreach ($axisAS2 in 'X','Y','MapID','Location','form') {
     Check "AS2 attack cancels charge before $axisAS2" ($readyAS2.GetValue($archerAS2) -eq 0)
     $beginAS2.Invoke($archerAS2,[object[]]@(5000))
     if ($axisAS2 -eq 'form') {
+        $archerAS2.Equipment.WeaponR = Item 7001 613019 0 $false $false $false
         $playerType.GetMethod('EndPathOfShadow',$all).Invoke($archerAS2,$null)
-        Check 'AS2 form flag removed' ($archerAS2._stateff3 -eq 0)
+        Check 'AS2 form exit cancels only the unfinished charge' ($archerAS2._stateff3 -eq 0 -and
+            $readyAS2.GetValue($archerAS2) -eq 0 -and $archerAS2._stateff1 -ne 0)
+        $archerAS2.Equipment.WeaponR = Item 7002 500229 0 $false $false $false
+        # Canyon cq_magictype 8000 RapidFire. Albetros stake base 100 * .5, Canyon 713-719 adds 250 - 100.
+        $bowAS2 = New-Raw ($woundRowAS2[[byte]0].GetType())
+        $bowAS2.ID = 8000
+        $bowAS2.Sort = 1
+        $bowAS2.GetType().GetMethod('SetDatabasePower',$all).Invoke($bowAS2,[object[]]@(30150))
+        $shotAS2 = $damageAS2.GetMethod('ArcherDamage',[type[]]@($bowAS2.GetType(),$playerType,$game.GetType('Albetros.Game.SOB',$true)))
+        foreach ($expectedAS2 in 150,75) {
+            $claimAS2 = $playerType.GetMethod('ClaimFocus',$all).Invoke($archerAS2,$null)
+            try {
+                $hitAS2 = $shotAS2.Invoke($null,[object[]]@($bowAS2.PSObject.BaseObject,$archerAS2.PSObject.BaseObject,$null))
+                Check "AS2 bow hit after form exit deals $expectedAS2" ($hitAS2 -eq $expectedAS2)
+                $playerType.GetMethod('ConsumeFocus',$all).Invoke($archerAS2,$null)
+                Check "AS2 focus spent after $expectedAS2" ($archerAS2._stateff1 -eq 0)
+            } finally { $claimAS2.Dispose() }
+        }
+        $archerAS2.Equipment.WeaponR = $null
         $archerAS2._stateff3 = 131072
+        continue
     } elseif ($axisAS2 -eq 'Location') {
         $pointAS2 = $archerAS2.Location
         $archerAS2.Location = [Activator]::CreateInstance($pointAS2.GetType(),[object[]]@(1,2))
