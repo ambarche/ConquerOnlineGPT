@@ -47,7 +47,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - K1 Stop, restart and close save. K2 NPC 10003 and relogin on the test schema. K4 kneeling 9876, Lucky Time (luck, not training), cancel by moving, relogin.
 - K3 Ninja 6000, Fire and Warrior ranks at both rebirths, Ninja-Warrior-Trojan relogin; class of 1085, 11970/80/90, 12070/90/12110 unproven.
 - FX2 UNVERIFIED. 1024 raises life and mana, potions fill up to it. Read the builder of 1024 in the 5987 client, or "PLAY attributes" in the log after a real click.
-- PT1 UNVERIFIED. Five tiles for all portals. Relay to check HW1 recipient state and storage before history and moves after commit, TR1 state suffix, SV1 bounded lock, FX1 colour and JL1 jail.
+- PT1 UNVERIFIED. Exact named portals within five tiles. Relay to check HW1 history rollback with gear, SV1 consent deadline and elevated script lock, TR1 state suffix, FX1 colour and JL1 jail.
 - FX12 UNVERIFIED. One way back (WayBack in Portal.cs) for Market, Training Ground, scrolls, events and login; bots go from 1038 and 1011 through NPC 45 and 600075.
 - JL1 UNVERIFIED. From the jail to the Training Ground and back, every other way out refused except Warden and GM. 6001 now has the walls of 6000 (same prison map, was not loaded). Bots check scroll, VIP, login and five cities. JL2 and JL3 OPEN.
 - JM1 UNVERIFIED. Scenes placed as the client does (native_maps.py). Cell list in STATUS. Bot ways on 1012, 1010, 1100 and over the bridges of 1002 and 1011 written, first run pending. OPEN: heights. Lead from 5517 only (OpenConquerServer native-jumping.md, client 0x658965; GameMapTerrainElevation.cs): highest cell on the line at most 200 above the start; prove it in the 5987 Conquer.exe first.

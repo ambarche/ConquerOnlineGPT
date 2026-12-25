@@ -201,9 +201,10 @@ namespace Albetros.Game.Handlers
        internal const int Reach = 5;
        internal static bool FindRequested(uint map, ushort x, ushort y, ushort namedX, ushort namedY, out ushort portalX, out ushort portalY)
        {
-           if (FindNearby(map, namedX, namedY, out portalX, out portalY) &&
-               Math.Max(Math.Abs(portalX - x), Math.Abs(portalY - y)) <= Reach) return true;
-           return FindWithin(map, x, y, Reach, out portalX, out portalY);
+           if (namedX == 0 && namedY == 0)
+               return FindWithin(map, x, y, Reach, out portalX, out portalY);
+           return FindWithin(map, namedX, namedY, 0, out portalX, out portalY) &&
+               Math.Max(Math.Abs(portalX - x), Math.Abs(portalY - y)) <= Reach;
        }
 
        private static bool FindWithin(uint map, ushort x, ushort y, int far, out ushort portalX, out ushort portalY)

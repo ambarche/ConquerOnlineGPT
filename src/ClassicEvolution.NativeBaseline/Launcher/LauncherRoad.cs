@@ -120,11 +120,17 @@ internal static partial class Launcher
         string system=Environment.SystemDirectory;
         var info=new ProcessStartInfo(Path.Combine(system,"cmd.exe"),AddressCommand(Path.Combine(system,"netsh.exe"),missing)) {
             UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=system };
-        const int limit=30000; // counted from the Yes; Windows closes its question itself after 2 minutes
-        Process process;
-        try { process=Process.Start(info); }
-        catch(System.ComponentModel.Win32Exception error) { Note("ROAD_ADDRESS "+error.NativeErrorCode); throw new InvalidDataException(refused); }
-        var ended=process==null?Task.FromResult(true):Task.Run(()=>{ using(process) process.WaitForExit(limit); return true; });
+        const int limit=30000;
+        // Shell execution can block on the consent dialog itself.
+        var ended=Task.Run(()=>
+        {
+            try
+            {
+                using(var process=Process.Start(info))
+                    return process==null || (process.WaitForExit(limit) && process.ExitCode==0);
+            }
+            catch(System.ComponentModel.Win32Exception) { return false; }
+        });
         Require(Passage.AwaitAddresses(()=>missing.All(Passage.IsAddressOfThisPc),ended,limit,CancellationToken.None),refused);
         Note("ROAD_ADDRESS PASS");
     }

@@ -86,7 +86,8 @@ partial class Program
         string windows=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         string system=System.IO.Path.Combine(windows,System.IO.Directory.Exists(System.IO.Path.Combine(windows,"Sysnative"))?"Sysnative":"System32");
         var info=new ProcessStartInfo(System.IO.Path.Combine(system,@"WindowsPowerShell\v1.0\powershell.exe"),
-            "-NoProfile -ExecutionPolicy Bypass -File \""+script+"\" on -NoPrompt") { UseShellExecute=false,CreateNoWindow=true };
+            "-NoProfile -ExecutionPolicy Bypass -File \""+script+"\" on -NoPrompt -Silent") {
+                UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=system };
         // Windows closes its question itself after 2 minutes, so 130 seconds are longer than any answer.
         if(!AskWindows(info,script,RuntimePins.ClientAddressps1,()=>PrivateEndpoint.IsAddressOfThisPc(address),130000,stop))
             throw new InvalidOperationException("Windows did not give "+address+" to this PC. Press Start Server again and answer Yes.");
@@ -98,27 +99,33 @@ partial class Program
     {
         // Held open: nobody can replace the checked script before Windows runs it as administrator.
         var held=new System.IO.FileStream(script,System.IO.FileMode.Open,System.IO.FileAccess.Read,System.IO.FileShare.Read);
-        Process process;
-        try { RequireHash(script,hash); process=Process.Start(info); }
+        try { RequireHash(script,hash); }
         catch { held.Dispose(); throw; }
         var ended=new TaskCompletionSource<bool>();
-        // Keep the verified file pinned during consent, with a bounded grace period for the helper to exit.
-        new Thread(()=>
+        // Own the elevated process directly. The caller can leave during consent or execution.
+        var worker=new Thread(()=>
         {
             try
             {
-                if(!process.WaitForExit(limit) && !process.WaitForExit(5000))
+                using(var process=Process.Start(info))
                 {
-                    ended.TrySetResult(false);
-                    process.Kill();
-                    process.WaitForExit(1000);
-                    return;
+                    if(process==null) { ended.TrySetResult(false); return; }
+                    if(!process.WaitForExit(limit) && !process.WaitForExit(5000))
+                    {
+                        ended.TrySetResult(false);
+                        try { process.Kill(); }
+                        catch(System.ComponentModel.Win32Exception) { /* elevation can deny termination */ }
+                        catch(InvalidOperationException) { /* already exited */ }
+                        process.WaitForExit();
+                    }
+                    ended.TrySetResult(process.ExitCode==0);
                 }
-                ended.TrySetResult(process.ExitCode==0);
             }
-            catch(Exception) { ended.TrySetResult(true); /* only the address counts then */ }
-            finally { process.Dispose(); held.Dispose(); }
-        }) { IsBackground=false }.Start();
+            catch(Exception) { ended.TrySetResult(false); }
+            finally { held.Dispose(); }
+        }) { IsBackground=false };
+        try { worker.Start(); }
+        catch { held.Dispose(); throw; }
         return Passage.AwaitAddresses(there,ended.Task,limit,stop);
     }
 

@@ -535,7 +535,56 @@ namespace Albetros.Game
                 return required <= 0 || Owner.Warehouses.FreePosition(required) != 0;
             }
 
-            // Validate both sets on login and after a history change removes Perseverance.
+            internal bool PlanHistoryHands(Database.ClassNpcChange change)
+            {
+                if (!CanSeparateWithoutPerseverance()) return false;
+                var moves = new System.Collections.Generic.List<Database.ItemPositionMove>();
+                foreach (var slot in new[] { ItemLocation.WeaponL, ItemLocation.ALTWeaponL })
+                {
+                    var left = GetItemBySlot(slot);
+                    var right = GetItemBySlot((ItemLocation)((ushort)slot - 1));
+                    if (left == null || right == null || HandsFit(right.StaticID, left.StaticID, false)) continue;
+                    if (left.Location != (ushort)slot || Owner.Inventory.ContainsKey(left.UniqueID)) return false;
+                    int required = Owner.Inventory.Count + moves.Count + 1 - 40;
+                    ushort storage = required > 0 ? Owner.Warehouses.FreePosition(required) : (ushort)0;
+                    if (required > 0 && storage == 0) return false;
+                    moves.Add(new Database.ItemPositionMove(left.UniqueID, (ushort)slot, storage, left.CurrentDura));
+                }
+                change.HandMoves = moves.ToArray();
+                return true;
+            }
+
+            internal void PublishHistoryHands(Database.ItemPositionMove[] moves)
+            {
+                if (moves.Length == 0) return;
+                foreach (var move in moves)
+                {
+                    var slot = (ItemLocation)move.From;
+                    var left = GetItemBySlot(slot);
+                    if (left == null || left.UniqueID != move.Uid || left.Location != move.From)
+                        throw new InvalidOperationException("History equipment changed before publication");
+                    SetSlot(null, slot);
+                    left.Location = move.To;
+                    if (move.To == 0) Owner.Inventory.Add(move.Uid, left);
+                    else Owner.Warehouses.LoadItem(left, Warehouse.PosToWH(move.To));
+                    Owner.Send(new Packet.ItemPacket { Id = move.Uid, Action = ItemAction.Unequip, Data1Low = move.From });
+                    if (move.To == 0) Owner.Send(Packet.ItemInfoPacket.Create(left, 1));
+                    else Owner.Send(new Packet.ItemPacket { Id = move.Uid, Action = ItemAction.Remove });
+                    NotifyHandMove(left);
+                }
+                Owner.Recalculate();
+                foreach (var move in moves) ShowOthersGear((ItemLocation)move.From);
+                DisplayGears();
+            }
+
+            private void NotifyHandMove(ItemInfo left)
+            {
+                string place = left.Location == 0 ? "your bag" : "warehouse NPC " + Warehouse.PosToWH(left.Location);
+                Owner.Send(new Packet.TalkPacket("SYSTEM", Owner.Name, "Your left-hand item does not fit your weapon. It is in " +
+                    place + ".", string.Empty, uint.MaxValue, ChatType.System));
+            }
+
+            // Validate both sets on login.
             internal bool SeparateNativeHands(bool losingPerseverance = false)
             {
                 if (!losingPerseverance && NativeHandsFit(WeaponR, WeaponL) && NativeHandsFit(ALTWeaponR, ALTWeaponL)) return true;
@@ -563,9 +612,7 @@ namespace Albetros.Game
                             continue;
                         }
                         if (!MoveNativeEquipment(left, slot, false, true, true)) { fits = false; return; }
-                        string place = left.Location == 0 ? "your bag" : "warehouse NPC " + Warehouse.PosToWH(left.Location);
-                        Owner.Send(new Packet.TalkPacket("SYSTEM", Owner.Name, "Your left-hand item does not fit your weapon. It is in " +
-                            place + ".", string.Empty, uint.MaxValue, ChatType.System));
+                        NotifyHandMove(left);
                     }
                 };
                 if (Kernel.ExclusiveItemWorldBoundaryHeld) check();

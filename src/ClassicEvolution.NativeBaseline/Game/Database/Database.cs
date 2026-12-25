@@ -834,53 +834,7 @@ namespace Albetros.Game
                     var existing = command.ExecuteScalar();
                     if (existing == null || existing == DBNull.Value || Convert.ToUInt32(existing) != owner)
                         throw new InvalidOperationException("Missing item owner");
-                    command.CommandText = "SELECT UID,Position FROM Items WHERE Owner=@owner ORDER BY UID FOR UPDATE";
-                    var rows = new Dictionary<uint, ushort>();
-                    using (var reader = command.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            if (rows.Count >= 488) throw new InvalidOperationException("Item owner capacity exceeded");
-                            rows.Add(Convert.ToUInt32(reader.GetValue(0)), Convert.ToUInt16(reader.GetValue(1)));
-                        }
-                    }
-                    if (!ownsSession() || !ValidItemPositionPlan(rows, moves))
-                        throw new InvalidOperationException("Item position precondition failed");
-                    foreach (var move in moves.OrderBy(m => m.Uid))
-                    {
-                        command.Parameters.Clear();
-                        BindItemParameter(command, "@owner", owner);
-                        BindItemParameter(command, "@uid", move.Uid);
-                        BindItemParameter(command, "@from", move.From);
-                        BindItemParameter(command, "@to", move.To);
-                        if (move.Durability.HasValue)
-                            BindItemParameter(command, "@dura", move.Durability.Value);
-                        if (move.Delete)
-                        {
-                            BindItemParameter(command, "@type", move.Type);
-                            BindItemParameter(command, "@amount", move.Amount);
-                            command.CommandText = (ground == null ? "DELETE FROM Items" : "UPDATE Items SET Owner=0,Position=0") +
-                                " WHERE Owner=@owner AND UID=@uid AND Position=@from" +
-                                " AND ID=@type AND Amount=@amount AND Dura=@dura AND Free=0 AND Locked=0 AND Suspicious=0" +
-                                (ground == null ? "" : " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0");
-                        }
-                        else command.CommandText = move.Durability.HasValue
-                            ? "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from AND Dura=@dura"
-                            : "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from";
-                        if (command.ExecuteNonQuery() != 1)
-                            throw new InvalidOperationException("Item position write conflict");
-                        command.CommandText = move.Delete ? "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid" :
-                            "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid AND Position=@to" +
-                            (move.Durability.HasValue ? " AND Dura=@dura" : "");
-                        if (Convert.ToInt64(command.ExecuteScalar()) != (move.Delete ? 0L : 1L))
-                            throw new InvalidOperationException("Item position readback conflict");
-                        if (ground != null)
-                        {
-                            command.CommandText = "SELECT COUNT(*) FROM Items WHERE UID=@uid AND Owner=0 AND Position=0 AND ID=@type AND Amount=@amount AND Dura=@dura";
-                            if (Convert.ToInt64(command.ExecuteScalar()) != 1) throw new InvalidOperationException("Ground item readback conflict");
-                            InsertGroundReceipt(command, ground);
-                        }
-                    }
+                    WriteItemPositions(command, owner, moves, ownsSession, ground);
                 }
                 if (!ownsSession()) throw new InvalidOperationException("Item session changed");
                 commitAttempted = true;
@@ -907,6 +861,58 @@ namespace Albetros.Game
             }
         }
 
+
+        private static void WriteItemPositions(System.Data.IDbCommand command, uint owner, ItemPositionMove[] moves,
+            Func<bool> ownsSession, GroundEscrow ground)
+        {
+            command.CommandText = "SELECT UID,Position FROM Items WHERE Owner=@owner ORDER BY UID FOR UPDATE";
+            var rows = new Dictionary<uint, ushort>();
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    if (rows.Count >= 488) throw new InvalidOperationException("Item owner capacity exceeded");
+                    rows.Add(Convert.ToUInt32(reader.GetValue(0)), Convert.ToUInt16(reader.GetValue(1)));
+                }
+            }
+            if (!ownsSession() || !ValidItemPositionPlan(rows, moves))
+                throw new InvalidOperationException("Item position precondition failed");
+            foreach (var move in moves.OrderBy(m => m.Uid))
+            {
+                command.Parameters.Clear();
+                BindItemParameter(command, "@owner", owner);
+                BindItemParameter(command, "@uid", move.Uid);
+                BindItemParameter(command, "@from", move.From);
+                BindItemParameter(command, "@to", move.To);
+                if (move.Durability.HasValue)
+                    BindItemParameter(command, "@dura", move.Durability.Value);
+                if (move.Delete)
+                {
+                    BindItemParameter(command, "@type", move.Type);
+                    BindItemParameter(command, "@amount", move.Amount);
+                    command.CommandText = (ground == null ? "DELETE FROM Items" : "UPDATE Items SET Owner=0,Position=0") +
+                        " WHERE Owner=@owner AND UID=@uid AND Position=@from" +
+                        " AND ID=@type AND Amount=@amount AND Dura=@dura AND Free=0 AND Locked=0 AND Suspicious=0" +
+                        (ground == null ? "" : " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0");
+                }
+                else command.CommandText = move.Durability.HasValue
+                    ? "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from AND Dura=@dura"
+                    : "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from";
+                if (command.ExecuteNonQuery() != 1)
+                    throw new InvalidOperationException("Item position write conflict");
+                command.CommandText = move.Delete ? "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid" :
+                    "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid AND Position=@to" +
+                    (move.Durability.HasValue ? " AND Dura=@dura" : "");
+                if (Convert.ToInt64(command.ExecuteScalar()) != (move.Delete ? 0L : 1L))
+                    throw new InvalidOperationException("Item position readback conflict");
+                if (ground != null)
+                {
+                    command.CommandText = "SELECT COUNT(*) FROM Items WHERE UID=@uid AND Owner=0 AND Position=0 AND ID=@type AND Amount=@amount AND Dura=@dura";
+                    if (Convert.ToInt64(command.ExecuteScalar()) != 1) throw new InvalidOperationException("Ground item readback conflict");
+                    InsertGroundReceipt(command, ground);
+                }
+            }
+        }
 
         internal static bool ValidNativeCurrency(uint money, uint cp)
         {
@@ -1535,6 +1541,7 @@ namespace Albetros.Game
 
         internal sealed class ClassNpcChange
         {
+            internal ItemPositionMove[] HandMoves = new ItemPositionMove[0];
             internal readonly byte OldProfession, NewProfession, Level;
             internal readonly ushort[] Skills;
             internal readonly ushort SkillLevel;
@@ -2047,9 +2054,15 @@ namespace Albetros.Game
                         (classChange.Skills.Length != 0 || (classChange.NextProgress.HasValue && !classChange.IsProficiency)));
                     bool proficiency = classChange != null && classChange.NextProgress.HasValue && classChange.IsProficiency;
                     bool history = classChange != null && classChange.PastJobs != null;
+                    bool hands = history && classChange.HandMoves.Length != 0;
+                    if (hands && (classChange.HandMoves.Length > 2 ||
+                        !classChange.InvalidPureSkills().Contains(Structures.Equipment.Perseverance) ||
+                        classChange.HandMoves.Any(m => m.Delete || !m.Durability.HasValue ||
+                            (m.From != 5 && m.From != 25) || (m.To != 0 && (m.To < 5000 || m.To > 5006)))))
+                        return ItemMoveResult.Rejected;
                     c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) " +
-                        (history ? "IN ('characters','bugs','skills')" : skill ? "IN ('characters','skills')" : proficiency ? "IN ('characters','proficiency')" : "='characters'") + " AND ENGINE='InnoDB'";
-                    if (Convert.ToInt64(c.ExecuteScalar()) != (history ? 3 : skill || proficiency ? 2 : 1)) return ItemMoveResult.Rejected;
+                        (hands ? "IN ('characters','bugs','skills','items')" : history ? "IN ('characters','bugs','skills')" : skill ? "IN ('characters','skills')" : proficiency ? "IN ('characters','proficiency')" : "='characters'") + " AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != (hands ? 4 : history ? 3 : skill || proficiency ? 2 : 1)) return ItemMoveResult.Rejected;
                     tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
                     c.Transaction = tx;
                     BindItemParameter(c, "@owner", owner);
@@ -2059,6 +2072,14 @@ namespace Albetros.Game
                     WriteCurrencySnapshot(c, change);
                     if (service != null) WritePaidNpcService(c, owner, service);
                     if (classChange != null) WriteClassNpcChange(c,owner,classChange);
+                    // Recheck capacity after each move, including the last bag slot, within this transaction.
+                    if (hands)
+                        foreach (var move in classChange.HandMoves)
+                        {
+                            c.Parameters.Clear();
+                            BindItemParameter(c, "@owner", owner);
+                            WriteItemPositions(c, owner, new[] { move }, owns, null);
+                        }
                     if (oldSaved.HasValue)
                     {
                         BindItemParameter(c, "@oldSaved", oldSaved.Value);

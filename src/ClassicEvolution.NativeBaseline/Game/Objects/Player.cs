@@ -623,9 +623,7 @@ namespace Albetros.Game
                     Skills.Remove(id);
                     Send(new DataPacket { Action = DataAction.DropMagic, Id = UID, Data1 = id });
                 }
-                if (classChange.InvalidPureSkills().Contains(Structures.Equipment.Perseverance) &&
-                    !Equipment.SeparateNativeHands(true))
-                    throw new InvalidOperationException("Hand repair requires reconciliation after history change");
+                Equipment.PublishHistoryHands(classChange.HandMoves);
                 return;
             }
             if (Profession!=classChange.OldProfession || Level!=classChange.Level)
@@ -2773,7 +2771,7 @@ namespace Albetros.Game
                 if (!Kernel.ExclusiveItemWorldBoundaryHeld || Reborn != 2 || !OwnsSession()) return false;
                 var change = Database.ClassNpcChange.ForHistory(Profession,Level,Name,first,previous);
                 if (change.InvalidPureSkills().Contains(Structures.Equipment.Perseverance) &&
-                    !Equipment.CanSeparateWithoutPerseverance()) return false;
+                    !Equipment.PlanHistoryHands(change)) return false;
                 return CommitNativeCurrency(_money,_cp,null,change) == Database.ItemMoveResult.Committed;
             }
         }

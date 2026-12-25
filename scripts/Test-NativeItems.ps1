@@ -331,9 +331,12 @@ Add-Type -ReferencedAssemblies 'System.Data', 'System.Xml' -TypeDefinition @"
 using System; using System.Collections; using System.Collections.Generic; using System.Data;
 public class FakeDb : IDbConnection, IDbTransaction {
     public int MarriageRows;
+    public int HandWrites, FailHand;
     // PU1: rebirth entries by their number, and the skill rows that are already there.
     public string[] Entries; public int Reborns = 2; public int KnownSkill; public List<ushort> DeletedPure = new List<ushort>();
     public object Pure(string q) {
+        if (q.Contains("IN ('characters','bugs','skills','items') AND ENGINE='InnoDB'")) return 4L;
+        if (q.StartsWith("SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid AND Position=@to AND Dura=@dura")) return 1L;
         if (q.Contains("IN ('characters','bugs','skills') AND ENGINE='InnoDB'")) return 3L;
         if (q.StartsWith("SELECT Reborns")) return Reborns;
         if (q.StartsWith("SELECT bug FROM bugs")) return Entries[q.Contains("rebirth: 1;") ? 1 : 2];
@@ -371,9 +374,11 @@ public class FakeCommand : IDbCommand {
     public IDataParameterCollection Parameters { get { return list; } } public void Cancel() {} public IDbDataParameter CreateParameter() { return new FakeParameter(); } public void Prepare() {} public void Dispose() {}
     public int ExecuteNonQuery() { db.Log.Add(CommandText); if (db.Entries != null && CommandText.StartsWith("INSERT INTO bugs")) foreach (FakeParameter p in list) if (p.ParameterName == "@entry") { string line = (string)p.Value; db.Entries[line.StartsWith("rebirth: 1;") ? 1 : 2] = line; }
         if (db.Entries != null && CommandText == "DELETE FROM skills WHERE Owner=@owner AND ID=@skill") foreach (FakeParameter p in list) if (p.ParameterName == "@skill") db.DeletedPure.Add(Convert.ToUInt16(p.Value));
+        if (CommandText.StartsWith("UPDATE Items SET Position=@to") && ++db.HandWrites == db.FailHand) return 0;
         if (CommandText.StartsWith("UPDATE Characters SET Spouse=CASE")) return db.MarriageRows; return db.RejectVirtue && CommandText.StartsWith("UPDATE Characters SET VirtuePoints") ? 0 : 1; } public object ExecuteScalar() { db.Log.Add(CommandText); return db.Entries != null ? db.Pure(CommandText) : db.Scalar(CommandText); }
     public IDataReader ExecuteReader(CommandBehavior b) { return ExecuteReader(); }
-    public IDataReader ExecuteReader() { db.Log.Add(CommandText); var t = new DataTable(); t.Columns.Add("UID", typeof(int)); t.Columns.Add("Amount", typeof(int)); if (CommandText.StartsWith("SELECT Money,CP")) t.Rows.Add(500, 1000); if (CommandText.Contains("FROM Accounts")) t.Rows.Add(10000043, 0); if (CommandText.StartsWith("SELECT UID,Amount FROM Items") && db.ItemRow != 0) t.Rows.Add(db.ItemRow, db.StackAmount); return t.CreateDataReader(); }
+    public IDataReader ExecuteReader() { db.Log.Add(CommandText); var t = new DataTable(); t.Columns.Add("UID", typeof(int)); t.Columns.Add("Amount", typeof(int)); if (CommandText.StartsWith("SELECT Money,CP")) t.Rows.Add(500, 1000); if (CommandText.Contains("FROM Accounts")) t.Rows.Add(10000043, 0); if (CommandText.StartsWith("SELECT UID,Amount FROM Items") && db.ItemRow != 0) t.Rows.Add(db.ItemRow, db.StackAmount); if (CommandText.StartsWith("SELECT UID,Position FROM Items")) { t.Rows.Add(2, db.HandWrites == 0 ? 5 : 0); t.Rows.Add(3, 25); }
+        return t.CreateDataReader(); }
 }
 "@
 $dbType = $game.GetType('Albetros.Game.Database', $true); $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true); $writeType = $game.GetType('Albetros.Game.Database+InventoryWrite', $true)
@@ -2631,7 +2636,7 @@ $wayPT1 = [object[]]@([uint32]1015, [uint16]1018, [uint16]710, [uint32]0, [uint1
 Check 'PT1 the portal of Bird Island leads to Twin City 523,330' ($portal.GetMethod('FindPortal', $all).Invoke($null, $wayPT1) -and
     $wayPT1[3] -eq 1002 -and $wayPT1[4] -eq 523 -and $wayPT1[5] -eq 330 -and (Free-On 1002 523 330) -and (Free-On 1015 1014 707))
 Check 'PT1 he goes through from 1014,707, with and without a named place' ((Ask-PT1 1015 1014 707 1018 710) -eq '1018,710' -and
-    (Ask-PT1 1015 1014 707 0 0) -eq '1018,710' -and (Ask-PT1 1015 1014 707 1017 709) -eq '1018,710')
+    (Ask-PT1 1015 1014 707 0 0) -eq '1018,710' -and (Ask-PT1 1015 1014 707 1017 709) -eq 'refused')
 Check 'PT1 named and unnamed portals both require five tiles' ((Ask-PT1 1015 1001 710 1018 710) -eq 'refused' -and
     (Ask-PT1 1015 1012 710 1018 710) -eq 'refused' -and (Ask-PT1 1015 1013 710 1018 710) -eq '1018,710' -and
     (Ask-PT1 1015 1000 710 1018 710) -eq 'refused' -and (Ask-PT1 1015 1013 710 0 0) -eq '1018,710' -and (Ask-PT1 1015 1012 710 0 0) -eq 'refused')
@@ -3191,8 +3196,8 @@ foreach ($rowPU in @(@(10022,3,15,10315),@(10001,3,25,10311),@(400,3,45,10313),@
 }
 Check 'PU1 Water and Fire are different classes' ((Pure-No 4 2 145 135 135) -and (Pure-No 5 2 145 135 145) -and
     $pureAt.Invoke($null,[object[]]@([uint32]8314,[uint32]3,[byte]65)) -eq -1)
-function Pure-Save($change,[string[]]$entries = @('','',''),[int]$reborns = 2,[int]$knownSkill = 0) {
-    $script:dbPU = New-Object FakeDb; $dbPU.Entries = $entries; $dbPU.Reborns = $reborns; $dbPU.KnownSkill = $knownSkill
+function Pure-Save($change,[string[]]$entries = @('','',''),[int]$reborns = 2,[int]$knownSkill = 0,[int]$failHand = 0) {
+    $script:dbPU = New-Object FakeDb; $dbPU.Entries = $entries; $dbPU.Reborns = $reborns; $dbPU.KnownSkill = $knownSkill; $dbPU.FailHand = $failHand
     $a = New-Object object[] 11; $a[0] = $dbPU.PSObject.BaseObject; $a[1] = [uint32]10000043
     $a[2] = [uint32]500; $a[3] = [uint32]1000; $a[4] = [uint32]500; $a[5] = [uint32]1000
     $a[6] = [Func[bool]]{ $true }; $a[8] = $change.PSObject.BaseObject; $a[10] = [uint32]0
@@ -3614,9 +3619,9 @@ function Plan-HW1([string]$moves, [int]$others = 0, [bool]$right = $true, [bool]
 Check 'HW1 only a full bag allows direct left-hand storage' ((Plan-HW1 '2:5:5000' 39) -and
     -not (Plan-HW1 '2:5:5000' 38) -and -not (Plan-HW1 '1:4:5000' 39) -and -not (Plan-HW1 '2:5:5007' 39))
 Check 'HW1 past jobs check space without moving gear before commit' (
-    $playerAS1 -match '(?s)internal bool RestorePastJobs.{1,500}?InvalidPureSkills\(\).Contains\(Structures.Equipment.Perseverance\)\s+&&\s+!Equipment.CanSeparateWithoutPerseverance\(\)\) return false;\s+return CommitNativeCurrency' -and
-    $playerAS1 -match '(?s)private void PublishClassChange.{1,800}?Skills.Remove\(id\);.{1,300}?!Equipment.SeparateNativeHands\(true\)\)\s+throw' -and
-    [regex]::Matches($playerAS1,'Equipment\.SeparateNativeHands\(true\)').Count -eq 1)
+    $playerAS1 -match '(?s)internal bool RestorePastJobs.{1,500}?InvalidPureSkills\(\).Contains\(Structures.Equipment.Perseverance\)\s+&&\s+!Equipment.PlanHistoryHands\(change\)\) return false;\s+return CommitNativeCurrency' -and
+    $playerAS1 -match '(?s)private void PublishClassChange.{1,800}?Skills.Remove\(id\);.{1,300}?Equipment.PublishHistoryHands\(classChange.HandMoves\);' -and
+    [regex]::Matches($playerAS1,'Equipment\.SeparateNativeHands\(true\)').Count -eq 0)
 Check 'HW1 one transaction takes both one-handers off' ((Plan-HW1 '3:0:4 1:4:0 2:5:0') -and (Plan-HW1 '3:0:4 1:4:0 2:5:0' 38) -and (Plan-HW1 '3:0:4 2:5:0' 0 $false))
 Check 'HW1 a full bag and a half plan are refused' (-not (Plan-HW1 '3:0:4 1:4:0 2:5:0' 39) -and -not (Plan-HW1 '3:0:4 2:5:0') -and -not (Plan-HW1 '3:0:5 2:5:0 1:4:0') -and (Plan-HW1 '3:0:4 1:4:0' 39))
 # AS3: KineticSpark, BladeFlurry and DaggerStorm. Canyon MagicDataProcessing 1090, 1967, 4234-4390, MapTrap.cs, cq_traptype 1058.
@@ -3777,4 +3782,18 @@ Check 'HW1 dead recipient' (-not $stateHW1.Invoke($null, [object[]]@($false,$tru
 Check 'HW1 recipient off map' (-not $stateHW1.Invoke($null, [object[]]@($true,$false,$false,$false)))
 Check 'HW1 trading recipient' (-not $stateHW1.Invoke($null, [object[]]@($true,$true,$true,$false)))
 Check 'HW1 vending recipient' (-not $stateHW1.Invoke($null, [object[]]@($true,$true,$false,$true)))
+Check 'PT1 naming an invalid tile cannot select a nearby portal' ((Ask-PT1 1015 1014 707 300 278) -eq 'refused' -and
+    (Ask-PT1 1015 1014 707 0 710) -eq 'refused')
+$handsHW1 = [Array]::CreateInstance($moveHW1, 2)
+$handsHW1.SetValue($makeHW1.Invoke([object[]]@([uint32]2,[uint16]5,[uint16]0,[uint16]100)),0)
+$handsHW1.SetValue($makeHW1.Invoke([object[]]@([uint32]3,[uint16]25,[uint16]0,[uint16]100)),1)
+$historyPU.GetType().GetField('HandMoves',$all).SetValue($historyPU.PSObject.BaseObject,$handsHW1.PSObject.BaseObject)
+Check 'HW1 second hand conflict rolls back both moves, history and skill deletion' (
+    (Pure-Save $historyPU -failHand 2) -eq 'Rejected/False/True' -and $dbPU.HandWrites -eq 2 -and $dbPU.DeletedPure.Contains([uint16]10311))
+Check 'HW1 both hands commit with the corrected history' ((Pure-Save $historyPU) -eq 'Committed/True/False' -and $dbPU.HandWrites -eq 2)
+$roadSV1 = Get-Content -Raw -LiteralPath "$sourceSV1/LauncherRoad.cs"
+$lifeSV1 = Get-Content -Raw -LiteralPath "$sourceSV1/IntegratedAlbetrosLifecycle.cs"
+Check 'SV1 consent runs inside the Play deadline' ($roadSV1 -match '(?s)var ended=Task.Run\(.{1,150}Process.Start\(info\).{1,400}Passage.AwaitAddresses')
+Check 'SV1 pin follows the elevated script through exit' ($lifeSV1 -match '(?s)on -NoPrompt -Silent.{1,100}Verb="runas"' -and
+    $lifeSV1 -match '(?s)var worker=new Thread\(.{1,150}Process.Start\(info\).{1,500}process.Kill\(\).{1,400}process.WaitForExit\(\);.{1,350}finally \{ held.Dispose\(\);')
 "NATIVE_ITEMS=$count/$count PASS"
