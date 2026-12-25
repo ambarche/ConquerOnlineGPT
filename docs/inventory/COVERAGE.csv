@@ -14641,3 +14641,4 @@ Game,EV1d,Build-Original ArenaQualifier.cs DoSignup + DoStart + Destroy and EX1 
 Game,EV1f,Build-Original Freeze War Team.cs:90 + Handler.cs:183 and Infection Handler.cs:193 + E2,14,Save Freeze 600/300 and Infection 300 once per online UID on victory only,UNVERIFIED
 Game,EV1g,Build-Original Freeze War Team.cs:90 + DemonQuest.SaveTogether,14,Journal eliminated player credit on victory and consume with XP at login,UNVERIFIED
 Game,EV1h,Build-Original PacketHandler Popup + Canyon MsgTaskDialog 89-100 + 5987 flag tab 2224,14,Consume invitation answers once per signup and suppress repeat CTF prompts,UNVERIFIED
+Game,EV1i,Build-Original PacketHandler.cs 1820-1825 + EV1 named stop,14,Serialize popup entry with stop and announce generic signup and CTF cancellations,UNVERIFIED

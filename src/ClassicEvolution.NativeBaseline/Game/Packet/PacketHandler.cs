@@ -1022,10 +1022,13 @@ namespace Albetros.Game
                 {
                     // Only the invitation to an event is open here; its script (8589) checks that one is about to start.
                     Handler.PlayJournal.Write(user, "invitation", "npc=" + user.LastNPC + " option=" + option + " event=" + Kernel.EventInProgress);
-                    if (!Handler.AnswerMatchInvitation(user, option) || !user.Alive || !user.FinishedLogin || user.MapID == 1616) return;
-                    nativeNpcOptions.Clear(); nativeNpcReady = false; nativeDialogNpc = null;
-                    Handler.Npc(user, Handler.EventInvitation, option);
-                    user.LastNPC = 0; // one answer to one invitation: a second OK would take the waiting room for the way back
+                    Handler.DispatchMatchInvitation(user, option, () =>
+                    {
+                        if (!user.Alive || !user.FinishedLogin || user.MapID == 1616) return;
+                        nativeNpcOptions.Clear(); nativeNpcReady = false; nativeDialogNpc = null;
+                        try { Handler.Npc(user, Handler.EventInvitation, option); }
+                        finally { user.LastNPC = 0; }
+                    });
                     return;
                 }
                 uint task;

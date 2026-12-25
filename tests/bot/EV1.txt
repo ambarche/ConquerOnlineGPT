@@ -23,3 +23,4 @@
 # Repeat with four teams. Stop after the first elimination, send a late hit, relog and verify no XP change for any UID and all players returned.
 # Freeze four teams again. Disconnect an eliminated player before victory, finish, restart and log in twice. Expect 300 units once with a full bag. Repeat with GM stop for zero.
 # /event ctf start, decline, refresh flag tab twice and replay OK. Expect no popup or move. Stop and restart, accept once and verify 1616 then stop and verify return.
+# Race OK against /event stop on each signup. Expect nobody left in 1616 and one named cancellation for all. Stop a sole live CTF the same way and check one no-winner notice.

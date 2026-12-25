@@ -3016,6 +3016,17 @@ try {
     Check 'EV1 closed signup rejects late OK' (!$answerEV.Invoke($null,@($guestEV.PSObject.BaseObject,[byte]1)) -and !$guestEV.LastNPC)
     $guestEV.LastNPC = 4452
     Check 'EV1 stale cancellation preserves FlameTaoist' (!$answerEV.Invoke($null,@($guestEV.PSObject.BaseObject,[byte]255)) -and $guestEV.LastNPC -eq 4452)
+    $dispatchEV = $rules.GetMethod('DispatchMatchInvitation',$all)
+    $gateEV = $rules.GetField('eventStart',$all).GetValue($null)
+    $movesEV = New-Object 'System.Collections.Generic.List[bool]'
+    $enterEV = [Action]{ $movesEV.Add([Threading.Monitor]::IsEntered($gateEV)) }
+    foreach ($openEV in @($false,$true,$true)) {
+        $signupEX1.SetValue($null,$openEV)
+        $guestEV.LastNPC = 8589
+        $dispatchEV.Invoke($null,[object[]]@($guestEV.PSObject.BaseObject,[byte]1,$enterEV))
+        if (!$openEV) { Check 'EV1 expired popup cannot enter' ($movesEV.Count -eq 0) }
+    }
+    Check 'EV1 one move under the same lock as stop and timeout' ($movesEV.Count -eq 1 -and $movesEV[0])
 } finally {
     $clearEV.Invoke($null,$null)
     $signupEX1.SetValue($null,$beforeSignupEV)

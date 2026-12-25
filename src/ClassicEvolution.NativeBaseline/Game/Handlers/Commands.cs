@@ -354,27 +354,20 @@ namespace Albetros.Game
             {
                 string state = MatchState(name);
                 if (state == "waiting") return name + " is not running.";
-                if (state == "signup")
-                {
-                    string refusal = StopNativeEvent();
-                    if (refusal != null) return refusal;
-                    Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, name + " signup cancelled."));
-                }
-                else if (name == "ctf")
-                {
-                    var flags = Kernel.CaptureTheFlag;
-                    if (flags == null || flags.Red == null) return "CTF has ended.";
-                    if (!flags.Destroy()) return "CTF has ended.";
-                    Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Capture the Flag ended without a winner."));
-                }
-                else
-                {
-                    var match = Kernel.Clients.Values.Select(p => p.Event).FirstOrDefault(e => MatchName(e) == name);
-                    if (match == null) return name + " has ended.";
-                    match.EndEvent(null);
-                }
+                if (state == "signup") return StopNativeEvent();
+                if (name == "ctf") return StopFlagMatch(Kernel.CaptureTheFlag);
+                var match = Kernel.Clients.Values.Select(p => p.Event).FirstOrDefault(e => MatchName(e) == name);
+                if (match == null) return name + " has ended.";
+                match.EndEvent(null);
                 return null;
             }
+        }
+
+        private static string StopFlagMatch(Capture_The_Flag.Handler flags)
+        {
+            if (flags == null || flags.Red == null || !flags.Destroy()) return "CTF has ended.";
+            Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Capture the Flag ended without a winner."));
+            return null;
         }
 
         // A cancelled timer may already be queued when a new signup opens.
@@ -404,6 +397,15 @@ namespace Albetros.Game
                 if (player.LastNPC != EventInvitation) return false;
                 player.LastNPC = 0;
                 return Kernel.EventInProgress && answeredInvitations.Add(player.UID) && option == 1;
+            }
+        }
+
+        // The timer and GM stop must see a completed move before they collect waiting players.
+        internal static void DispatchMatchInvitation(Player player, byte option, Action enter)
+        {
+            lock (eventStart)
+            {
+                if (AnswerMatchInvitation(player, option)) enter();
             }
         }
 
@@ -445,6 +447,7 @@ namespace Albetros.Game
                     closeSignup = null;
                     ClearMatchInvitations();
                     ReturnWaitingPlayers();
+                    Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, MatchTitle(signupName) + " signup cancelled."));
                     return null;
                 }
                 var flags = Kernel.CaptureTheFlag;
@@ -452,8 +455,8 @@ namespace Albetros.Game
                 int count = matches.Length + (flags != null && flags.Red != null ? 1 : 0);
                 if (count == 0) return "No event is running.";
                 if (count > 1) return "Several events are running. Wait until only one remains.";
-                if (matches.Length == 1) matches[0].EndEvent(null);
-                else if (!flags.Destroy()) return "CTF has ended.";
+                if (matches.Length == 0) return StopFlagMatch(flags);
+                matches[0].EndEvent(null);
                 return null;
             }
         }
