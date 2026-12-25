@@ -1309,14 +1309,11 @@ namespace Albetros.Game
                         !IsNativeRecoveryTile(user.MapID, (ushort)back.X, (ushort)back.Y) ||
                         Handlers.Portal.FindNearby(user.MapID, (ushort)back.X, (ushort)back.Y, out px, out py) ||
                         !user.TryTranslateNative(back)) continue;
-                    portalTrail.Clear();
-                    user.SendToScreen(DataPacket.CreateNativePositionCorrection(user.UID, user.MapID, user.X, user.Y, user.Direction), true);
-                    user.UpdateBroadcastSet();
-                    return true;
+                    break;
                 }
             }
-            CorrectNativePosition("portal_no_trail");
-            return false;
+            portalTrail.Clear();
+            return user.ReloadNativePlace(); // with or without a way back, the client shows its loading screen
         }
 
         internal static bool CanReadCreationFrame(byte[] packet)
@@ -4082,6 +4079,7 @@ namespace Albetros.Game
                                 if (BitConverter.ToUInt16(packet, 0) < 37) return;
                                 DataPacket receive;
                                 bool knownNativePortal = false;
+                                ushort namedX = 0, namedY = 0;
                                 if (user.UsesNative5987Game)
                                 {
                                     Player registered;
@@ -4117,9 +4115,19 @@ namespace Albetros.Game
                                         DataPacket.TryDecodeNativeWorldAction(packet, user.UID, out receive))
                                     {
                                         // The original handler expects the portal's own tile here.
-                                        if (receive.Action == DataAction.ChangeMap &&
-                                            Handlers.Portal.FindNearby((uint)user.Map.ID, user.X, user.Y, out portalX, out portalY))
-                                        { receive.Data1Low = portalX; receive.Data1High = portalY; knownNativePortal = true; }
+                                        if (receive.Action == DataAction.ChangeMap)
+                                        {
+                                            namedX = receive.Data1Low; namedY = receive.Data1High;
+                                            Handler.PlayJournal.Write(user, "portal", "named=" + namedX + "," + namedY + " extra=" + receive.Data3);
+                                            if (Handlers.Portal.FindRequested((uint)user.Map.ID, user.X, user.Y, namedX, namedY, out portalX, out portalY))
+                                            { receive.Data1Low = portalX; receive.Data1High = portalY; knownNativePortal = true; }
+                                        }
+                                    }
+                                    else if (user.FinishedLogin && packet.Length >= 26 && BitConverter.ToUInt16(packet, 24) == (ushort)DataAction.ChangeMap)
+                                    {
+                                        Console.WriteLine("PORTAL_REQUEST_REJECTED shape len={0} map={1} x={2} y={3}", packet.Length, user.MapID, user.X, user.Y);
+                                        user.ReloadNativePlace();
+                                        return;
                                     }
                                     else if (!DataPacket.TryDecodeNativeLogin(packet, user.UID, out receive))
                                     {
@@ -4485,8 +4493,9 @@ namespace Albetros.Game
                                             bool accepted = false;
                                             bool nativePortal = user.UsesNative5987Game;
                                             bool unlisted = nativePortal && !knownNativePortal;
-                                            if (IsQualifiedPortalRequest(user, unlisted ? user.X : receive.Data1Low,
-                                                unlisted ? user.Y : receive.Data1High))
+                                            // For the native client FindRequested has measured the way to the portal.
+                                            if (IsQualifiedPortalRequest(user, nativePortal ? user.X : receive.Data1Low,
+                                                nativePortal ? user.Y : receive.Data1High))
                                             {
                                                 uint destinationMap;
                                                 ushort destinationX, destinationY;
@@ -4503,7 +4512,10 @@ namespace Albetros.Game
                                                 if (accepted) portalTrail.Clear();
                                             }
                                             if (!accepted)
+                                            {
                                                 Console.WriteLine("PORTAL_REQUEST_REJECTED map={0} x={1} y={2}", user.MapID, user.X, user.Y);
+                                                if (nativePortal) user.ReloadNativePlace();
+                                            }
                                             break;
                                         }
                                     #endregion

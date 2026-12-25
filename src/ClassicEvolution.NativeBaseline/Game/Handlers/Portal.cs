@@ -192,6 +192,21 @@ namespace Albetros.Game.Handlers
     {
        // The server decides from its own position of the player; the request only says that a portal was entered.
        internal static bool FindNearby(uint map, ushort x, ushort y, out ushort portalX, out ushort portalY)
+       { return FindWithin(map, x, y, 2, out portalX, out portalY); }
+
+       // PT1: the 5987 client asks before the server has him on the tile of the portal: on 25 Dec at 1014,707 for 1018,710,
+       // with no refused move in the log before it. The original (PacketHandler 2662) allows five tiles to the portal.
+       // A place named by the client counts up to one jump away (NativeJumpAllowed: 17), because a last jump that came too
+       // early leaves the server that far behind; it must be a listed portal, and the server chooses where it leads.
+       internal const int Reach = 5, Jump = 17;
+       internal static bool FindRequested(uint map, ushort x, ushort y, ushort namedX, ushort namedY, out ushort portalX, out ushort portalY)
+       {
+           if (FindNearby(map, namedX, namedY, out portalX, out portalY) &&
+               Math.Max(Math.Abs(portalX - x), Math.Abs(portalY - y)) <= Jump) return true;
+           return FindWithin(map, x, y, Reach, out portalX, out portalY);
+       }
+
+       private static bool FindWithin(uint map, ushort x, ushort y, int far, out ushort portalX, out ushort portalY)
        {
            portalX = portalY = 0;
            int best = int.MaxValue;
@@ -200,9 +215,9 @@ namespace Albetros.Game.Handlers
                foreach (var p in NewTwinCity.Portals)
                {
                    int away = Math.Max(Math.Abs(p[0] - x), Math.Abs(p[1] - y));
-                   if (away <= 2 && away < best) { best = away; portalX = p[0]; portalY = p[1]; }
+                   if (away <= far && away < best) { best = away; portalX = p[0]; portalY = p[1]; }
                }
-               return best <= 2;
+               return best <= far;
            }
            string section = map.ToString();
            short count = Kernel.Portals.ReadInt16(section, "Count", 0);
@@ -212,10 +227,10 @@ namespace Albetros.Game.Handlers
                ushort px, py;
                if (enter.Length != 3 || enter[0] != section || !ushort.TryParse(enter[1], out px) || !ushort.TryParse(enter[2], out py)) continue;
                int distance = Math.Max(Math.Abs(px - x), Math.Abs(py - y));
-               if (distance > 2 || distance >= best) continue;
+               if (distance > far || distance >= best) continue;
                best = distance; portalX = px; portalY = py;
            }
-           return best <= 2;
+           return best <= far;
        }
 
        public static bool FindPortal(uint MapID, ushort X, ushort Y, out uint DestMapID, out ushort DestX, out ushort DestY)

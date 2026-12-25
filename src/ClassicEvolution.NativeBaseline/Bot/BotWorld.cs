@@ -56,7 +56,7 @@ internal sealed class BotWorld
     internal uint Uid, Look;
     internal string Name;
     internal uint Map;
-    internal int X, Y, Profession, Reborns, Corrections, Vigour, Pings;
+    internal int X, Y, Profession, Reborns, Corrections, Loads, Vigour, Pings;
     internal int UpgradeReplies, UpgradeAction;
     internal readonly Queue<Tuple<byte[], BotItem>> EmbedReplies = new Queue<Tuple<byte[], BotItem>>();
     internal uint UpgradeUid, UpgradeResult;
@@ -306,7 +306,7 @@ internal sealed class BotWorld
                 break;
             case 85:
             case 86:
-                if (who == Uid) { NewMap(U32(p, 12)); Move(who, x, y); }
+                if (who == Uid) { NewMap(U32(p, 12)); Move(who, x, y); if (action == 85) ++Loads; }
                 break;
             case 108:
                 if (who == Uid) ++Corrections;

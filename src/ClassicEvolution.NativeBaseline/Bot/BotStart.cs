@@ -260,6 +260,38 @@ partial class Program
         act(0,"back in the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
     }
 
+    // PT1: the way of the owner on 25 Dec, a portal of each city, and a refused one that ends the loading screen too.
+    static void BotPortals(BotTalk[] players,Func<int,string,string,string[],bool> act,Stopwatch clock,CancellationToken stop)
+    {
+        const string square="^state .* map=1002 x=300 y=278 ",island="^state .* map=1015 x=1010 y=710 ";
+        act(0,"PT1 silver for Conductress",null,new[]{"/set Money 5000"});
+        // Named and four tiles away as in his log, then without a name.
+        foreach(string ask in new[]{"portal 1018 710","portal"})
+        {
+            bool there=false;
+            if(ask!="portal")
+            {
+                if(act(0,"PT1 beside Conductress","^npc 10056 ",new[]{"/map 791 568 1015"}) &&
+                    act(0,"PT1 page of Conductress","^option 1 ",new[]{"npc 10056"}))
+                {
+                    players[0].Ask("answer 1",clock,stop); // no page comes after a journey, only the new place
+                    there=act(0,"PT1 Conductress leads to the portal",island,new[]{"state"});
+                }
+            }
+            else there=act(0,"PT1 back on Bird Island",island,new[]{"/map 1010 710 1015"});
+            if(there && act(0,"PT1 jump before "+ask,"^state .* map=1015 x=1014 y=707 ",new[]{"jump 1014 707"}))
+                act(0,"PT1 Bird Island by "+ask,"^state .* map=1002 x=523 y=330 ",new[]{ask});
+        }
+        // The arrival beside the portal, the portal itself (Misc\Portals.ini) and its arrival in Twin City (NewTwinCity.Arrivals).
+        foreach(string[] way in new[]{new[]{"11 376 1011","5 376","805 y=523"},new[]{"381 21 1020","376 8","523 y=806"},new[]{"971 666 1000","977 668","72 y=350"}})
+            if(act(0,"PT1 before the portal of map "+way[0].Substring(way[0].Length-4),"^state .* map="+way[0].Substring(way[0].Length-4)+" ",new[]{"/map "+way[0]}))
+                act(0,"PT1 portal of map "+way[0].Substring(way[0].Length-4),"^state .* map=1002 x="+way[2]+" ",new[]{"portal "+way[1]});
+        act(0,"PT1 the square",square,new[]{"/map 300 278 1002"});
+        act(0,"PT1 a portal from far away is refused and the screen ends",square,new[]{"portal 528 328"});
+        act(0,"PT1 he can walk on","^state .* map=1002 x=300 y=279 ",new[]{"walk 0"});
+        act(0,"PT1 the square again",square,new[]{"/map 300 278 1002"});
+    }
+
     // FX12: the Market and the Training Ground lead back to Phoenix Castle, and to Twin City after the Guild War map.
     static void BotWayBack(BotTalk[] players,Func<int,string,string,string[],bool> act,Stopwatch clock,CancellationToken stop)
     {
@@ -1477,6 +1509,7 @@ partial class Program
                     }
                     Thread.Sleep(200);
                 }
+                BotPortals(players,act,clock,stop);
                 act(0,"walk",null,Enumerable.Range(0,8).Select(d=>"walk "+d).ToArray());
                 act(0,"run",null,Enumerable.Range(0,8).Select(d=>"run "+d).ToArray());
                 act(0,"jump",null,new[]{"jump 304 282","jump 296 274","jump 304 274","jump 296 282"});

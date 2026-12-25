@@ -2598,6 +2598,37 @@ foreach ($yP1 in 278..281) {
     Check "P1 bot retreat path 300,$yP1 is free and outside known portals" ((Free-On 1002 300 $yP1) -and
         -not $portal.GetMethod('FindNearby', $all).Invoke($null, $nearP1))
 }
+# PT1: map, place of the server, place the client names; the portal that is taken or 'refused'.
+function Ask-PT1([uint32]$map, [int]$x, [int]$y, [int]$namedX, [int]$namedY) {
+    $a = [object[]]@($map, [uint16]$x, [uint16]$y, [uint16]$namedX, [uint16]$namedY, [uint16]0, [uint16]0)
+    if ($portal.GetMethod('FindRequested', $all).Invoke($null, $a)) { "$($a[5]),$($a[6])" } else { 'refused' }
+}
+# The new Twin City is loaded, as on the running server; without it the old arrival 232,190 and the old portals count.
+$activePT1 = $city.GetField('Active', $all); $wasPT1 = $activePT1.GetValue($null); $activePT1.SetValue($null, $true)
+$wayPT1 = [object[]]@([uint32]1015, [uint16]1018, [uint16]710, [uint32]0, [uint16]0, [uint16]0)
+Check 'PT1 the portal of Bird Island leads to Twin City 523,330' ($portal.GetMethod('FindPortal', $all).Invoke($null, $wayPT1) -and
+    $wayPT1[3] -eq 1002 -and $wayPT1[4] -eq 523 -and $wayPT1[5] -eq 330 -and (Free-On 1002 523 330) -and (Free-On 1015 1014 707))
+Check 'PT1 he goes through from 1014,707, with and without a named place' ((Ask-PT1 1015 1014 707 1018 710) -eq '1018,710' -and
+    (Ask-PT1 1015 1014 707 0 0) -eq '1018,710' -and (Ask-PT1 1015 1014 707 1017 709) -eq '1018,710')
+Check 'PT1 a named portal counts up to one jump away, an unnamed one up to five tiles' ((Ask-PT1 1015 1001 710 1018 710) -eq '1018,710' -and
+    (Ask-PT1 1015 1000 710 1018 710) -eq 'refused' -and (Ask-PT1 1015 1013 710 0 0) -eq '1018,710' -and (Ask-PT1 1015 1012 710 0 0) -eq 'refused')
+Check 'PT1 nobody chooses a portal far away or one that is not listed' ((Ask-PT1 1002 300 278 528 328) -eq 'refused' -and
+    (Ask-PT1 1002 300 278 301 279) -eq 'refused' -and (Ask-PT1 1002 520 328 528 328) -eq '528,328')
+$activePT1.SetValue($null, $wasPT1)
+$sourcePT1 = Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game'
+$handlerPT1 = Get-Content -Raw -LiteralPath "$sourcePT1/Packet/PacketHandler.cs"
+Check 'PT1 every refused portal request ends the loading screen' ($handlerPT1 -match 'if \(nativePortal\) user\.ReloadNativePlace\(\);' -and
+    $handlerPT1 -match 'portalTrail\.Clear\(\);\s+return user\.ReloadNativePlace\(\);' -and $handlerPT1 -notmatch 'portal_no_trail' -and
+    $handlerPT1 -match 'PORTAL_REQUEST_REJECTED shape[^\r\n]+\s+user\.ReloadNativePlace\(\);')
+Check 'PT1 the answer is the pair 86 and 85 with his own map and place' ((Get-Content -Raw -LiteralPath "$sourcePT1/Objects/Player.cs") -match
+    '(?s)bool ReloadNativePlace\(\).{0,700}DataAction\.Teleport, DataAction\.ChangeMap \}.{0,200}Data1 = MapID,.{0,200}Data3Low = X,\s+Data3High = Y')
+foreach ($caseSetPT1 in @(108, 0), @(86, 0), @(85, 1)) {
+    $worldPT1 = [Activator]::CreateInstance($worldSK11, $true); $worldSK11.GetField('Uid', $all).SetValue($worldPT1, [uint32]1000001)
+    [byte[]]$framePT1 = New-Object byte[] 50; $framePT1[0] = 42; [BitConverter]::GetBytes([uint16]10010).CopyTo($framePT1, 2)
+    [BitConverter]::GetBytes([uint32]1000001).CopyTo($framePT1, 8); [BitConverter]::GetBytes([uint32]1015).CopyTo($framePT1, 12); [BitConverter]::GetBytes([uint16]$caseSetPT1[0]).CopyTo($framePT1, 24)
+    [void]$worldSK11.GetMethod('Apply', $all).Invoke($worldPT1, [object[]](, $framePT1))
+    Check "PT1 the bot counts message $($caseSetPT1[0]) as $($caseSetPT1[1]) ended loading screens" ($worldSK11.GetField('Loads', $all).GetValue($worldPT1) -eq $caseSetPT1[1])
+}
 $replyP1 = $botSK11.GetType('BotPlayer',$true).GetMethod('AcceptInvitation',$all).Invoke($null,$null)
 $argsP1 = [object[]]@($replyP1,[byte]0)
 Check 'P1 event bot sends native popup OK to NPC 8589' ($invited.Invoke($null,$argsP1) -and $argsP1[1] -eq 1)

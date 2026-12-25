@@ -6820,6 +6820,44 @@ namespace Albetros.Game
                 }
             return false;
         }
+        // PT1: after a portal request the 5987 client waits for a change of the map; a correction of the place (108) left it on
+        // its loading screen (log of 25 Dec 16:18). These are the messages of ChangeMapCore with his own map and place, as in a
+        // portal or journey inside one map. The Map object stays, so nobody falls out of an own copy of a map.
+        internal bool ReloadNativePlace()
+        {
+            lock (persistenceGate)
+            {
+                if (!UsesNative5987Game || !FinishedLogin || !OwnsSession() || Map == null ||
+                    System.Threading.Volatile.Read(ref disconnectStarted) != 0) return false;
+                if (Shop != null && Shop.Vending) Shop.StopVending();
+                RemoveFlag1(Effect1.Riding);
+                AttackPacket = null;
+                foreach (var part in new[] { DataAction.Teleport, DataAction.ChangeMap })
+                    Send(new DataPacket
+                    {
+                        Id = UID,
+                        Data1 = MapID,
+                        Timestamp = Albetros.Core.SystemTime.Now,
+                        Action = part,
+                        Data3Low = X,
+                        Data3High = Y,
+                    });
+                var here = Map;
+                here.Remove(this, true);
+                DetachNativeMonsterTracking();
+                _screenNpc.Clear();
+                Action = ConquerAction.None;
+                here.Insert(this);
+                if (Kernel.CQMAP.ContainsKey(here.ID))
+                {
+                    var info = Kernel.CQMAP[here.ID];
+                    Send(Packet.MapInfoPacket.Create(info.MapID, info.DocID, info.Type));
+                }
+                else Send(Packet.MapInfoPacket.Create(MapID, Kernel.CQMAP.ContainsKey(MapID) ? Kernel.CQMAP[MapID].DocID : MapID, 0));
+                UpdateBroadcastSet(true);
+                return true;
+            }
+        }
         internal volatile uint EliteWaitingRoom;
         internal DateTime EliteOpeningTime;
         internal ushort EliteReturnX, EliteReturnY;

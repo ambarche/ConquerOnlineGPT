@@ -319,14 +319,14 @@ internal sealed class BotPlayer : IDisposable
         return World.Wait(() => World.Map == 1616 && World.X == 54 && World.Y == 65, 5000);
     }
 
-    bool Portal()
+    // PT1: DataAction.ChangeMap. A client in a portal stays on its loading screen until 85 comes back, also when the portal
+    // is refused; a correction (108) alone is a failure. Without a place the server looks around its own tile.
+    bool Portal(int x, int y)
     {
-        uint map;
-        int corrections;
-        lock (World.Sync) { map = World.Map; corrections = World.Corrections; }
-        // DataAction.ChangeMap. The native handler resolves the portal from the server tile.
-        wire.Send(Data(World.Uid, 85, 0, 0, 0, 0));
-        return World.Wait(() => World.Map != map || World.Corrections > corrections, 5000);
+        int loads;
+        lock (World.Sync) loads = World.Loads;
+        wire.Send(Data(World.Uid, 85, (uint)(x & 0xffff | y << 16), 0, 0, 0));
+        return World.Wait(() => World.Loads > loads, 5000);
     }
 
     internal bool Walk(int direction, bool run)
@@ -619,7 +619,7 @@ internal sealed class BotPlayer : IDisposable
                         "Your account has just logged in from another place. If that was not you, change your password.")
                         ? "NOTICE AND CLOSED" : "FAILED missing logout notice";
             case "loginnotice": good = Settle(); break;
-            case "portal": good = Portal(); break;
+            case "portal": good = Portal((int)Number(words, 1, 0), (int)Number(words, 2, 0)); break;
             case "vip": // PacketHandler.PersonalVipPoint: mode 0, the place, no name
             {
                 var travel = BotBytes.Frame(17, 1128);
