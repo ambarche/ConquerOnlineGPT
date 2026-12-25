@@ -58,4 +58,4 @@
 - F units: the original has no such gates. Read its handler, confirm the 5987 layout, connect it, then test the good and the cheating case. Never delete a gate on guessed offsets.
 - The client copy uses GUI.ini and GUI800X600.ini of patch 5986 and about:blank for newgenerationco.com; his files are in owner-ini (after an undo of L18 copy them back).
 - Start Server uses 184.175.115.24, ports 9959 and 9960, until the next restart; 18765 is for updates, 18766 for players.
-- RUN2 UNVERIFIED. Relay saves during play, promotes on idle and retries refused work from stash after 20 minutes. Test-RelayRelease passed. FX8 UNVERIFIED. Guild War skill and weapon XP, training at 1/10. Next Bot.ps1, rank checks and table. History in docs/archive/STATUS-20261224.md (grep only).
+- RL2 UNVERIFIED. Codex first, Claude reserve and batch repair fixture passed. RUN2 UNVERIFIED. Relay saves during play, promotes on idle and retries refused work from stash after 20 minutes. Test-RelayRelease passed. FX8 UNVERIFIED. Guild War skill and weapon XP, training at 1/10. Next Bot.ps1, rank checks and table. History in docs/archive/STATUS-20261224.md (grep only).

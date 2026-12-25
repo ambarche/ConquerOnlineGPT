@@ -15,7 +15,7 @@ param([int]$Units = 5, [string]$Unit, [ValidateSet('codex', 'claude')][string]$F
 . (Join-Path $PSScriptRoot 'RelayRelease.ps1')
 $repo = Split-Path -Parent $PSScriptRoot; $root = Split-Path -Parent $repo; $state = Join-Path $repo '.worker-state'
 $tools = Join-Path $env:USERPROFILE '.local\share\frenemy\2.0.0\tools'; $ps32 = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
-$usedUp = 'usage limit|session limit|weekly limit|hit your limit|limit reached'
+$usedUp = 'usage limit|session limit|weekly limit|hit your limit|limit reached|used up'
 $list = Join-Path $state 'units.txt'
 $stopped = @{} # agents that stopped with a used up limit, and until when
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; $OutputEncoding = New-Object Text.UTF8Encoding $false
@@ -40,16 +40,24 @@ function Get-Room {
     $usage
 }
 # The next writer. Waits when both are used up. Nothing: stop.
-function Get-Writer([string]$last) {
+function Get-Writer([string]$last,[switch]$BeforeUnit) {
     while ($true) {
+        . (Join-Path $PSScriptRoot 'Quota.ps1')
+        if ($BeforeUnit) { Invoke-PendingReviews }
         $usage = @(Get-Room); Show-Usage $usage $last | ForEach-Object { Say $_ }
         $writer = Select-Writer $usage $last; if ($writer) { return $writer }
-        $at = Get-NextReset $usage; if ($NoWait -or -not $at) { return }
+        $at = Get-NextReset $usage
+        if (Get-Reserve) {
+            $poll = (Get-Date).AddMinutes(4)
+            if (!$at -or $at -gt $poll) { $at = $poll }
+        }
+        if ($NoWait -or -not $at) { return }
         Say "Waiting until $at."; Wait-Until $at.AddMinutes(1)
     }
 }
 # One question or one piece of work. Out: its limit is used up, so somebody else has to go on.
 function Ask([string]$agent, [string]$text, [switch]$Write) {
+    $ErrorActionPreference = 'Continue' # Windows PowerShell treats redirected native stderr as errors.
     $errors = Join-Path $state 'relay-error.txt'; $ok = $false
     if ($agent -eq 'codex') {
         $env:FRENEMY_DRIVER = 'relay'; $env:CODEX_TIMEOUT = '1800'; $env:CODEX_WRITE = "$([int][bool]$Write)"
@@ -65,9 +73,9 @@ function Ask([string]$agent, [string]$text, [switch]$Write) {
         try { $json = $answer | ConvertFrom-Json; $answer = "$($json.result)".Trim(); $ok = $code -eq 0 -and -not $json.is_error } catch { }
     }
     $why = "exit $code " + $(if (Test-Path -LiteralPath $errors) { [IO.File]::ReadAllText($errors) })
-    $out = -not $ok -and "$why $answer" -match $usedUp
+    $out = (!$ok -and "$why $answer" -match $usedUp) -or ($answer -match '^\s*used up[.!]?\s*$')
     if ($out) { $five = (Get-Usage | Where-Object { $_.Agent -eq $agent }).FiveReset; $stopped[$agent] = if ($five) { $five } else { (Get-Date).AddHours(1) } }
-    [pscustomobject]@{ Text = $answer; Ok = $ok -and $answer; Out = $out; Why = $why.Trim() }
+    [pscustomobject]@{ Text = $answer; Ok = $ok -and $answer -and !$out; Out = $out; Why = $why.Trim() }
 }
 function Get-LastLine([string]$text) { $lines = @($text -split "`r?`n" | Where-Object { $_.Trim() }); if ($lines) { $lines[-1].Trim().Trim('*', '`', ' ') } }
 function Test-Unit {
@@ -90,6 +98,58 @@ function Test-Outputs {
     }
     $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Bot.ps1 -SelfTest 2>&1 | Out-String -Width 300 # starts no server
     if ($LASTEXITCODE -or $out -notmatch 'BOT_SCRIPT=PASS') { return "Bot.ps1 -SelfTest failed:`n" + (($out -split "`r?`n" | Where-Object { $_ -notmatch '^PASS' } | Select-Object -First 25) -join "`n") }
+}
+$reviewAttempts = @{}
+function Add-ReviewRepair($author) {
+    $task = "Repair pending $author batch"
+    Edit-BotLines $list {
+        param($lines)
+        if (!($lines -like "$task*")) { $task }
+        $lines
+    }
+}
+function Invoke-PendingReviews {
+    $ErrorActionPreference = 'Stop'
+    foreach ($author in 'codex','claude') {
+        $batch = Get-PendingRelease $repo
+        if (!$batch) { return }
+        $items = @($batch.Items | Where-Object { $_.Writer -eq $author })
+        if ($items[0].Refusal) { Add-ReviewRepair $author; continue }
+        $commits = @($items | ForEach-Object { $_.Commit })
+        if (!$commits) { continue }
+        $key = $batch.Commit
+        if ($reviewAttempts[$author] -eq $key) { continue }
+        $other = Get-Other $author
+        if (!(Test-ReviewRoom (Get-Room | Where-Object { $_.Agent -eq $other }))) { continue }
+        $file = "$state\pending-$other.diff"
+        $diff = foreach ($id in $commits) {
+            & git.exe -C $repo show --no-color --format=short $id -- . ':(exclude)docs/inventory/cp03-native-cumulative-source-manifest-*.json'
+            if ($LASTEXITCODE) { throw "Cannot read pending change $id" }
+        }
+        [IO.File]::WriteAllText($file,($diff -join "`n"))
+        $reviewAttempts[$author] = $key
+        $check = Ask $other "Read only. Review all $($commits.Count) tested changes together. Read only $file and the original lines touched in $root\Albetros-Validation\Build-Original or the cited sources. Apply AGENTS.md rules. Report all problems briefly. End with exactly APPROVE or REJECT."
+        $verdict = Get-LastLine $check.Text
+        if (!$check.Ok -or $verdict -cnotin 'APPROVE','REJECT') {
+            Say "Still pending ($commits): $($check.Text)"
+            continue
+        }
+        $guard = Open-ReleaseLock $repo
+        try {
+            $current = Get-PendingRelease $repo
+            if ($current.Commit -ne $batch.Commit) { throw 'Pending release changed during review' }
+            if ($verdict -ceq 'REJECT') {
+                $firstItem = $current.Items | Where-Object { $_.Writer -eq $author } | Select-Object -First 1
+                $firstItem | Add-Member NoteProperty Refusal $check.Text -Force
+                Write-PendingRelease $repo $current
+                Add-ReviewRepair $author
+                Say "$other rejected $commits. Repair queued."
+                continue
+            }
+            Approve-PendingRelease $repo $current $author
+            Say "$other approved $commits"
+        } finally { $guard.Dispose() }
+    }
 }
 # The change as text, new files included, for an agent that may not run git. Without the generated list of hashes.
 function Save-Diff {
@@ -132,7 +192,8 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
     if (Test-Path -LiteralPath "$state\stop") { [IO.File]::Delete("$state\stop"); Say 'Stopped on request (.worker-state\stop).'; break }
     $planned = if (-not $Unit -and (Test-Path -LiteralPath $list)) { Get-Content -LiteralPath $list -Encoding UTF8 | Where-Object { $_.Trim() } | Select-Object -First 1 }
     $script:unitWish = if ($planned -match '^@(codex|claude) ') { $Matches[1] }
-    $writer = Get-Writer $(if ($n -eq 1 -and $First) { $First } else { Get-LastWriter $repo })
+    . (Join-Path $PSScriptRoot 'Quota.ps1')
+    $writer = Get-Writer $(if ($n -eq 1 -and $First) { $First } else { Get-LastWriter $repo }) -BeforeUnit
     if (-not $writer) { Say 'Both are used up. Stopped.'; break }
     if (& git.exe -C $repo status --porcelain) { Say 'Somebody left unfinished changes. Finish or undo them first (Work.ps1 status).'; break }
     $planned = if (-not $Unit -and (Test-Path -LiteralPath $list)) { Get-Content -LiteralPath $list -Encoding UTF8 | Where-Object { $_.Trim() } | Select-Object -First 1 } # again: it may have waited for hours
@@ -143,6 +204,15 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
     }
     $what = if ($Unit -or $planned) { $name } else { 'Take the first unit of the QUEUE in docs\STATUS.md that is OPEN and needs neither the owner nor a play-test. Do one finished part of it that a player notices: something that does not work now and works after it. More checks for what already works are not a unit; then take the next one.' }
     if ($skipped -and -not $Unit -and -not $planned) { $what += ' Not these, they were tried just now: ' + ($skipped -join ' | ') }
+    $repair = 'none'
+    if ($name -match '^Repair pending (codex|claude) batch') {
+        $author = $Matches[1]
+        $pending = @((Get-PendingRelease $repo).Items | Where-Object { $_.Writer -eq $author })
+        if ($pending[0].Refusal) {
+            $repair = $author
+            $what += ". Fix the saved changes $($pending.Commit) in place. Reviewer feedback:`n$($pending[0].Refusal)"
+        }
+    }
     $answer = Invoke-Work begin -Agent $writer -Text $name
     if ($answer -notmatch '(?m)^STARTED') { Say $answer; break }
     $driver = $writer; $refused = $false
@@ -155,6 +225,10 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
     }
     $ask = "$rules`n`nThe work: $what"; $done = 'one part of a unit'; $saved = $false; $end = 'no agreement after all rounds'; $changes = 0; $again = 0; $left = $null
     for ($round = 1; $round -le $Rounds; $round++) {
+        if ($round -gt 1 -and $writer -eq 'claude' -and (Get-Reserve) -and !(Test-ReviewRoom (Get-Room | Where-Object { $_.Agent -eq 'claude' }))) {
+            $writer = Get-Writer 'codex'
+            if (!$writer) { $end = 'No room for another round'; break }
+        }
         Say "round $round, $writer writes"; $answer = Ask $writer $ask -Write
         # No answer is mostly a limit that was reached a moment before its reset: that must not end the run.
         if (($answer.Out -or -not $answer.Ok) -and $changes++ -lt 6) {
@@ -184,20 +258,20 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         $reviewer = Get-Other $writer; $review = 'pending'
         $deadline = (Get-Date).AddMinutes(20)
         while ($true) {
-            $usage = @(Get-Room | Where-Object { $_.Agent -eq $reviewer }); $room = $usage[0].Known -and $usage[0].Five -lt $empty -and $usage[0].Week -lt $empty
+            $usage = @(Get-Room | Where-Object { $_.Agent -eq $reviewer }); $room = Test-ReviewRoom $usage[0]
             $at = Get-NextReset $usage; if ($room -or -not $refused -or $NoWait -or -not $at) { break }
             if ((Get-Date) -ge $deadline) { break }
             Say "$reviewer has no quota. Waiting until $deadline at most."
             Wait-Until (Get-Date).AddSeconds(30)
         }
         if ($room) {
-            $check = Ask $reviewer "Read only, change nothing. Short answer; the last line must be exactly APPROVE or REJECT.`nCheck the change of the other agent. The whole change is in $(Save-Diff); the files are in $repo. The work was: $what`nThe writer says: $done`nBuild and all tests passed, do not repeat them. $thrift`nCompare what it touches with the original source in $root\Albetros-Validation\Build-Original; for things the original does not have, with what the change names as its source. The rules: original behavior wins; no guessed packets, offsets or formulas (uncertain ones are marked UNVERIFIED); nothing is removed, stubbed or switched off for the NewGeneration client; money and items change in one transaction; no credentials or game files in the repo; docs\STATUS.md, docs\INTEGRATION_BACKLOG.md and docs\inventory\COVERAGE.csv have a line about it. Name everything at once. Reject only for something that a player can really meet and that does real harm, or that breaks one of these rules."
+            $check = Ask $reviewer "Read only, change nothing. Short answer; the last line must be exactly APPROVE or REJECT.`nCheck the change of the other agent. Read only the diff in $(Save-Diff) and the original lines it touches. The work was: $what`nThe writer says: $done`nBuild and all tests passed, do not repeat them. $thrift`nCompare what it touches with the original source in $root\Albetros-Validation\Build-Original; for things the original does not have, with what the change names as its source. The rules: original behavior wins; no guessed packets, offsets or formulas (uncertain ones are marked UNVERIFIED); nothing is removed, stubbed or switched off for the NewGeneration client; money and items change in one transaction; no credentials or game files in the repo; docs\STATUS.md, docs\INTEGRATION_BACKLOG.md and docs\inventory\COVERAGE.csv have a line about it. Name everything at once. Reject only for something that a player can really meet and that does real harm, or that breaks one of these rules."
             if ($check.Ok -and (Get-LastLine $check.Text) -ceq 'APPROVE') { $review = $reviewer }
             elseif ($check.Ok) { $refused = $true; $reason = ($check.Text -replace '\s+',' ').Trim(); $end = "$reviewer refused it"; Say "$reviewer`: $($check.Text)"; $ask = "$rules`n`nThe work: $what`n`nThe change is in this folder (git diff). The other agent refused it:`n$($check.Text)`n`nPut it right, or say with file and line why a point is wrong."; continue }
         }
         if ($refused -and $review -eq 'pending') { $end = "$reviewer refused the version before and could not check this one"; break }
         Say "Checked by: $review"
-        $answer = Invoke-Work finish -Agent $driver -Text $done -Writer $writer -Review $review -RelayTested $script:testedPins
+        $answer = Invoke-Work finish -Agent $driver -Text $done -Writer $writer -Review $review -RelayTested $script:testedPins -RepairAuthor $repair
         Say $answer
         $saved = $answer -match '(?m)^SAVED'; if (-not $saved) { $end = 'Nothing was saved.'; $go = $answer -match '(?m)^RELEASED' }
         break
@@ -239,7 +313,7 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
     if ($saved) {
         Update-IdleBuild
         Invoke-BotTurn $state ([bool]($planned -and $at -ge 0 -and @($rest).Count -eq 0)) -busy {
-            if ($review -eq 'pending' -or (Test-Path -LiteralPath "$state\release.txt")) { 'Release pending' } else { Get-BotBusy }
+            if ($review -eq 'pending' -or (Test-Path -LiteralPath "$state\reviews.json") -or (Test-Path -LiteralPath "$state\release.txt")) { 'Release pending' } else { Get-BotBusy }
         }
     }
     if ($Unit) { break }

@@ -19,7 +19,8 @@ param(
     [ValidateSet('codex', 'claude', 'gemini', 'pending')][string]$Review,
     [ValidateSet('codex', 'claude', 'gemini')][string]$Writer,
     [switch]$TakeOver,
-    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$RelayTested
+    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$RelayTested,
+    [ValidateSet('none','codex','claude')][string]$RepairAuthor = 'none'
 )
 $repo = Split-Path -Parent $PSScriptRoot
 $state = Join-Path $repo '.worker-state'
@@ -127,11 +128,11 @@ switch ($Action) {
         if ($banned) { $banned; Stop-Work 'Programs, game files and files over 5 MB do not go to GitHub. Move them out of the repo.' }
         Invoke-Git add --all
         Save-Commit "$Text`n`nTeam: driver=$Agent write=$Writer review=$Review`n"
-        if ($RelayTested -and $Review -ne 'pending') {
+        if ($RelayTested) {
             # Publish the exact local commit before releasing the driver or waiting for the backup.
             . (Join-Path $PSScriptRoot 'RelayRelease.ps1')
             $guard = Open-ReleaseLock $repo
-            try { Save-Release $repo (Invoke-Git rev-parse HEAD) }
+            try { Save-TestedUnit $repo (Invoke-Git rev-parse HEAD) $Writer $Review $RelayTested $RepairAuthor }
             finally { $guard.Dispose() }
         }
         Remove-Item -LiteralPath $lock

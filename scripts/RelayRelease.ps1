@@ -37,13 +37,61 @@ function Copy-TestedRelease($root) {
     [IO.File]::WriteAllText("$to\pins.json",($pins | ConvertTo-Json -Compress))
     Get-ReleaseHash "$to\pins.json"
 }
-function Save-Release($root,[ValidatePattern('^[a-f0-9]{40}$')]$commit) {
+function Get-PendingRelease($root) {
+    $file = "$root\.worker-state\reviews.json"
+    if ([IO.File]::Exists($file)) {
+        $batch = [IO.File]::ReadAllText($file) | ConvertFrom-Json -ErrorAction Stop
+        if ($batch.Commit -notmatch '^[a-f0-9]{40}$' -or !$batch.Items) { throw 'Invalid pending release' }
+        foreach ($item in $batch.Items) {
+            if ($item.Commit -notmatch '^[a-f0-9]{40}$' -or $item.Writer -notin 'codex','claude') { throw 'Invalid pending review' }
+        }
+        return $batch
+    }
+}
+function Write-PendingRelease($root,$batch) {
+    $file = "$root\.worker-state\reviews.json"
+    [IO.File]::WriteAllText("$file.tmp",($batch | ConvertTo-Json -Depth 4))
+    if ([IO.File]::Exists($file)) { [IO.File]::Replace("$file.tmp",$file,"$file.bak") }
+    else { [IO.File]::Move("$file.tmp",$file) }
+}
+# Called under the release lock. Later tested builds include every earlier pending change.
+function Save-TestedUnit($root,[ValidatePattern('^[a-f0-9]{40}$')]$commit,$writer,$review,$pins,$repairAuthor='none') {
+    $ErrorActionPreference = 'Stop'
+    $previous = Get-PendingRelease $root
+    if (!$previous -and $review -ne 'pending') { Save-Release $root $commit; return }
+    $dir = "$root\.worker-state"
+    $items = @()
+    if ($previous) { $items += $previous.Items }
+    if ($repairAuthor -ne 'none') {
+        $firstItem = $items | Where-Object { $_.Writer -eq $repairAuthor } | Select-Object -First 1
+        if (!$firstItem.Refusal) { throw 'No rejected batch for this repair' }
+        $firstItem.PSObject.Properties.Remove('Refusal')
+        # Include the fix as context even if already reviewed. A different writer still needs independent review below.
+        if ($review -ne 'pending' -or $writer -ne $repairAuthor) {
+            $items += @{ Commit=$commit; Writer=$repairAuthor }
+        }
+    }
+    if ($review -eq 'pending') { $items += @{ Commit=$commit; Writer=$writer } }
+    [IO.Directory]::Move("$dir\release-tested","$dir\release-$commit")
+    Write-PendingRelease $root @{ Commit=$commit; Pins=$pins; Items=$items }
+    if ($previous) { Remove-ReleaseFolder $root "$dir\release-$($previous.Commit)" }
+}
+function Approve-PendingRelease($root,$batch,$writer) {
+    $ErrorActionPreference = 'Stop'
+    $batch.Items = @($batch.Items | Where-Object { $_.Writer -ne $writer })
+    if ($batch.Items.Count) { Write-PendingRelease $root $batch; return }
+    $dir = "$root\.worker-state"
+    if ((Get-ReleaseHash "$dir\release-$($batch.Commit)\pins.json") -ne $batch.Pins) { throw 'Changed pending release receipt' }
+    Save-Release $root $batch.Commit -Staged
+    [IO.File]::Delete("$dir\reviews.json")
+}
+function Save-Release($root,[ValidatePattern('^[a-f0-9]{40}$')]$commit,[switch]$Staged) {
     $ErrorActionPreference = 'Stop'
     $dir = "$root\.worker-state"
     $marker = "$dir\release.txt"
     $previous = if ([IO.File]::Exists($marker)) { [IO.File]::ReadAllText($marker) }
     if ($previous -eq $commit) { return }
-    [IO.Directory]::Move("$dir\release-tested","$dir\release-$commit")
+    if (!$Staged) { [IO.Directory]::Move("$dir\release-tested","$dir\release-$commit") }
     [IO.File]::WriteAllText("$marker.tmp",$commit)
     if ($previous) {
         [IO.File]::Replace("$marker.tmp",$marker,"$marker.bak")
