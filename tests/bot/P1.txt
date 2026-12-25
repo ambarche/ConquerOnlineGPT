@@ -1,3 +1,4 @@
+# Relay reports P1 PASS 27/27 only for a finished run with all required steps present and no P1 failures.
 # P1 headless BotStart prepares existing living testbot1 (1011) and testbot2 (1616) before Game starts.
 # On fresh accounts run twice. Require both ENTERED destinations and the startup row count matching the test DB.
 # BotStart checks one SYSTEM notice addressed to each bot with its exact landing, then saves and reconnects.

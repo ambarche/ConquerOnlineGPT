@@ -1,5 +1,5 @@
 category,item,evidence,package,pass,status
-login,Recover login and portal exits,Build-Original PacketHandler 2666/2711 + DataAction 22 + WayBack + ChatType.System 2005 + TDM Handler 168-169 + Npc 948-950,P1,FX12 and BotStart reconnects + fallback + retreat + NPC 8589 exact return pending Relay,UNVERIFIED
+login,Recover login and portal exits,Build-Original PacketHandler 2666/2711 + DataAction 22 + WayBack + ChatType.System 2005 + TDM Handler 168-169 + Npc 948-950,P1,Bot.ps1 SelfTest PASS / FX12 + 27 BotStart checks pending Relay,UNVERIFIED
 test,BOT10 shared replay and visitor retreat,Build-Original SpawnPlayer.cs entity UID + BotWorld 10014 + BotStart SharedReplay,BOT10,BOT10_VISITOR_PASS pending Relay,UNVERIFIED
 test,BOT10 shared Market arrival,Build-Original Commands.cs Command_ChangeMap + Database.cs NPC 6298 option 1 + Player.ChangeMapCore,BOT10,BOT10_MARKET_PASS pending Relay,UNVERIFIED
 test,BOT10 two-bot local chat,Build-Original PacketHandler.cs ChatType.Talk SendToScreen false + BotWorld 1004,BOT10,BOT10_CHAT_PASS pending Relay,UNVERIFIED

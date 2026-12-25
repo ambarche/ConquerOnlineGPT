@@ -83,6 +83,37 @@ function Start-BotTest([string]$folder) {
     $process = Start-Process -FilePath (Join-Path $native 'ClassicEvolution.Server.exe') -ArgumentList '--bot-test' -WorkingDirectory $native -WindowStyle Hidden -PassThru -ErrorAction Stop
     if ($process.WaitForExit($botMinutes * 60000)) { 'ended' } else { 'running' }
 }
+function Get-P1Steps {
+    'P1 both living bots saved at 1616'
+    'P1 every saved place resolves'
+    'P1 saved place of 12345'
+    foreach ($bot in 'testbot1','testbot2') {
+        foreach ($label in 'waiting room login','one correct notice','save recovery','reconnect','saved landing','no repeated notice') {
+            "P1 $label $bot"
+        }
+    }
+    'P1 waiting room without event origin'
+    'P1 waiting room portal to Twin City'
+    279..281 | ForEach-Object { "P1 approach $_" }
+    'P1 unlisted portal retraces three steps'
+    'P1 unlisted portal location'
+    'P1 event origin in Phoenix Castle'
+    'P1 snapshot before invitation'
+    'P1 enter via event NPC 8589'
+    'P1 portal to exact event origin'
+    'P1 return after event check'
+}
+
+function Get-P1Report($result) {
+    $required = @(Get-P1Steps)
+    $names = @($result.Steps | ForEach-Object { $_.Name })
+    $missing = @($required | Where-Object { $_ -cnotin $names })
+    $failed = @($result.Steps | Where-Object { !$_.Good -and $_.Name -clike 'P1 *' } | ForEach-Object { $_.Name })
+    if ($failed) { return "P1 FAIL ($($failed -join ', ')), missing $($missing.Count)" }
+    if (!$result.End -or $missing) { return "P1 INCOMPLETE missing $($missing.Count) ($($missing -join ', '))" }
+    "P1 PASS $($required.Count)/$($required.Count)"
+}
+
 # One test. Out: whether it ran.
 function Invoke-BotTest([string]$folder, [scriptblock]$start = { param($at) Start-BotTest $at }, [scriptblock]$busy = { Get-BotBusy }) {
     $open = @(& $busy)
@@ -94,6 +125,7 @@ function Invoke-BotTest([string]$folder, [scriptblock]$start = { param($at) Star
     if (-not (Test-Path -LiteralPath $file) -or (Get-Item -LiteralPath $file).LastWriteTimeUtc -le $before) { Say 'The test with bots did not start: no new bot-result.txt. The log of the server program says why.'; return $false }
     $result = Read-BotResult $file
     if ($result.NotRun) { Say "The test with bots could not run: $($result.NotRun)"; return $false }
+    Say (Get-P1Report $result)
     $count = Save-BotFailures $folder $result
     Say "$(if ($result.End) { $result.End } else { 'BOT_TEST broke off' }), new failures: $($count.New), known ones: $($count.Known)"
     $true
@@ -115,6 +147,14 @@ function Test-BotScript {
     function Check([string]$what, [bool]$good) { if (-not $good) { $script:bad++ }; Write-Host "$(if ($good) { 'PASS' } else { 'FAIL' }) $what" }
     $at = Join-Path ([IO.Path]::GetTempPath()) ('bot-' + [Guid]::NewGuid().ToString('N')); $null = New-Item -ItemType Directory -Path $at
     try {
+        $sample = Join-Path $at 'p1.txt'
+        $rows = @(Get-P1Steps | ForEach-Object { "PASS $_" })
+        [IO.File]::WriteAllLines($sample, [string[]]($rows + 'BOT_TEST PASS 27/27'))
+        Check 'P1 complete' ((Get-P1Report (Read-BotResult $sample)) -ceq 'P1 PASS 27/27')
+        [IO.File]::WriteAllLines($sample, [string[]](($rows -cne 'PASS P1 reconnect testbot2') + 'BOT_TEST PASS 26/26'))
+        Check 'P1 needs both reconnects even on a green run' ((Get-P1Report (Read-BotResult $sample)) -clike 'P1 INCOMPLETE*reconnect testbot2*')
+        [IO.File]::WriteAllLines($sample, [string[]]($rows + 'FAIL P1 portal to exact event origin' + 'BOT_TEST FAIL 27/28'))
+        Check 'P1 cannot hide a failed portal behind a pass' ((Get-P1Report (Read-BotResult $sample)) -clike 'P1 FAIL*portal*')
         $units = Join-Path $at 'units.txt'; $script:text = ''
         $free = { }; $run = { param($folder) $script:runs++; Start-Sleep -Milliseconds 30; [IO.File]::WriteAllText((Join-Path $folder 'bot-result.txt'), $script:text); 'ended' }
         [IO.File]::WriteAllText($units, "A1: first`r`n@codex A2: second`r`n")
