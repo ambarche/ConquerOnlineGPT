@@ -814,6 +814,7 @@ partial class Program
             else if(checkRecovery(0))
             {
                 int pk=-1;
+                string trader=null,partner=null;
                 // Direct entry at the event arrival leaves the tournament origin unset.
                 const string square="^state .* map=1002 x=300 y=278 ";
                 if(act(0,"P1 waiting room without event origin","^state .* map=1616 x=54 y=65 ",new[]{"/map 54 65 1616"}))
@@ -886,7 +887,13 @@ partial class Program
                     for(int i=0;i<2;i++)
                         act(i,"Chain Bolt return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
                     pk=BotPk(players,act,note,clock,stop);
-                    leave(1,"logout testbot2");
+                    trader=Regex.Match(players[0].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
+                    partner=Regex.Match(players[1].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
+                    act(0,"LG1 invite testbot2",null,new[]{"traderequest "+partner});
+                    act(1,"LG1 invitation received",null,new[]{"tradewait "+trader+" 1"});
+                    act(1,"LG1 accept invitation",null,new[]{"traderequest "+trader});
+                    act(0,"LG1 first table open",null,new[]{"tradewait "+partner+" 3"});
+                    act(1,"LG1 partner table open",null,new[]{"tradewait "+trader+" 3"});
                 }
                 // Isolated servers only. Preserve the ordinary logout and reconnect checks below.
                 string wrong=(passwords[0][0]=='0'?"1":"0")+passwords[0].Substring(1);
@@ -895,6 +902,11 @@ partial class Program
                     string refusal=attempt.Answer(clock,stop);
                     note(refusal.Contains("Login refused, reason ") && BotGood(look(0)),
                         "LG1 wrong password leaves first player online",refusal);
+                }
+                if(trader!=null)
+                {
+                    act(0,"LG1 wrong password keeps trade open",null,new[]{"tradewait "+partner+" 3"});
+                    look(0);
                 }
                 string prior=last[0],itemsBeforeKick=things[0];
                 using(var attempt=new BotTalk(0,passwords[0],false))
@@ -906,6 +918,11 @@ partial class Program
                 string closed=players[0].Ask("secondlogin",clock,stop);
                 note(closed=="NOTICE AND CLOSED","LG1 first player notified and disconnected",closed);
                 players[0].Dispose(); players[0]=null;
+                if(trader!=null)
+                {
+                    act(1,"LG1 partner table closed on disconnect",null,new[]{"tradewait "+trader+" 5"});
+                    leave(1,"logout testbot2");
+                }
                 if(!enter(0,"LG1 next login succeeds")) return false;
                 string restored=look(0);
                 note(BotGood(restored) && prior==last[0] && !String.IsNullOrEmpty(itemsBeforeKick) && itemsBeforeKick==things[0],

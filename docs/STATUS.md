@@ -1,4 +1,4 @@
-# QUEUE (take the first OPEN unit) | LG1 UNVERIFIED. Login fence and notices pass 8/8 in isolation. Open-trade bot pending native trade.
+# QUEUE (take the first OPEN unit) | LG1 UNVERIFIED. Duplicate-login bot and trade closure before death drops pending Relay.
 - T2 OPEN. Equip slots existed. Final damage, plus and gems pending Relay. Verify display, persistence and refinery.
 - T1 UNVERIFIED. Bot to check GM event invites, duplicate starts, combat and map restrictions, broadcast, named items and titles after login.
 - BOT3/BOT10 OPEN. Gate2 isolates closed-server checks during play. SharedReplay sale after reconnect awaits Relay, owner and storage/drop recovery.

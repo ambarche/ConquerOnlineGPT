@@ -2773,6 +2773,13 @@ namespace Albetros.Game
                         #region 1056: Trade request
                         case 1056:
                             {
+                                if (user.UsesNative5987Game)
+                                {
+                                    int action = TradePacket.NativeAction(packet);
+                                    if (action >= 0 && NativeRegistered() && user.FinishedLogin)
+                                        user.NativeTradeWindow(BitConverter.ToUInt32(packet, 4), action);
+                                    break;
+                                }
                                 TradePacket receive = ptr;
                                 if (user.Trade == null)
                                 {

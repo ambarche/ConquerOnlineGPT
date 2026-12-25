@@ -448,6 +448,31 @@ internal sealed class BotPlayer : IDisposable
         else switch (words[0])
         {
             case "state": break;
+            case "traderequest":
+            case "tradewait":
+            {
+                if (!TestAccount || World.Shared) return "REFUSED";
+                uint peer = Number(words, 1, 0);
+                if (peer == 0 || peer == World.Uid) return "REFUSED";
+                if (words[0] == "traderequest")
+                {
+                    var frame = BotBytes.Frame(12, 1056);
+                    BotBytes.Put32(frame, 4, peer);
+                    BotBytes.Put16(frame, 8, 1);
+                    wire.Send(frame);
+                    good = Settle();
+                }
+                else
+                {
+                    uint action = Number(words, 2, 0);
+                    good = Settle() && World.Wait(() => {
+                        byte[] frame;
+                        return World.Last.TryGetValue(1056, out frame) && frame.Length == 20 &&
+                            BitConverter.ToUInt32(frame, 4) == peer && BitConverter.ToUInt16(frame, 8) == action;
+                    }, 5000);
+                }
+                break;
+            }
             case "secondlogin":
                 if (!TestAccount || World.Shared) return "REFUSED";
                 if (!World.Wait(() => World.Closed, 5000)) return "FAILED still connected";

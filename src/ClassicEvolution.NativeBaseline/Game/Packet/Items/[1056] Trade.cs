@@ -17,6 +17,13 @@ namespace Albetros.Game.Packet
         /// 8
         /// </summary>
         public TradeType Subtype;
+        // client5987-packets.md: the action is 16 bits. The footer starts at 12.
+        internal static int NativeAction(byte[] frame)
+        {
+            if (frame == null || frame.Length != 20 || BitConverter.ToUInt16(frame, 0) != 12 ||
+                BitConverter.ToUInt16(frame, 2) != 1056) return -1;
+            return BitConverter.ToUInt16(frame, 8);
+        }
         /// <summary>
         /// 12
         /// </summary>

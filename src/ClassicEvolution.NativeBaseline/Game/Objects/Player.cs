@@ -1030,6 +1030,52 @@ namespace Albetros.Game
         public uint PokerSeat = 0;
         public Table Table = null;
         public Handler.TradeSequence Trade = null;
+        // A pending invitation reserves neither inventory. Only matching sessions
+        // can turn it into the shared sequence consumed by disconnect cleanup.
+        private object tradeSent, tradeReceived;
+        internal void NativeTradeWindow(uint uid, int action)
+        {
+            if (action != (int)TradeType.Request)
+            {
+                // Offers must never reach the asynchronous legacy transfer path.
+                lock (persistenceGate)
+                {
+                    var current = Trade;
+                    tradeSent = tradeReceived = null;
+                    if (current == null || !current.WindowOpen) return;
+                    var other = current.Owner == this ? current.Target : current.Owner;
+                    if (System.Threading.Interlocked.CompareExchange(ref Trade, null, current) != current) return;
+                    if (System.Threading.Interlocked.CompareExchange(ref other.Trade, null, current) == current)
+                        other.Send(new TradePacket { Subtype = TradeType.HideTable, Target = UID });
+                    Send(new TradePacket { Subtype = TradeType.HideTable, Target = other.UID });
+                }
+                if (action != (int)TradeType.Close) SendSystemMsg("Trade offers are temporarily unavailable.");
+                return;
+            }
+            Player peer;
+            if (uid == UID || !Kernel.Clients.TryGetValue(uid, out peer)) return;
+            // Same lock order and eligibility as CommitNativeExchange.
+            lock ((UID < uid ? this : peer).persistenceGate)
+            lock ((UID < uid ? peer : this).persistenceGate)
+            {
+                Func<Player, bool> ready = p => p.UsesNative5987Game && p.FinishedLogin && p.Alive &&
+                    p.OwnsSession() && p.CanAcceptSessionInput() && p.Client != null && p.Client.Connected &&
+                    p.Trade == null && (p.Shop == null || !p.Shop.Vending);
+                if (!ready(this) || !ready(peer) || Map == null || !object.ReferenceEquals(Map, peer.Map) ||
+                    Math.Abs((long)X - peer.X) > 18 || Math.Abs((long)Y - peer.Y) > 18) return;
+                if (tradeReceived == null || tradeReceived != peer.tradeSent)
+                {
+                    tradeReceived = null;
+                    peer.tradeReceived = tradeSent = new object();
+                    peer.Send(new TradePacket { Subtype = TradeType.Request, Target = UID });
+                    return;
+                }
+                tradeReceived = tradeSent = peer.tradeReceived = peer.tradeSent = null;
+                Trade = peer.Trade = new Handler.TradeSequence { Owner = peer, Target = this, WindowOpen = true };
+                peer.Send(new TradePacket { Subtype = TradeType.ShowTable, Target = UID });
+                Send(new TradePacket { Subtype = TradeType.ShowTable, Target = uid });
+            }
+        }
         public TeamClass Team = null;
         public override int AttackRange
         {
@@ -5271,7 +5317,11 @@ namespace Albetros.Game
             if (UsesNative5987Game && Handler != null) Handler.SetNativeAway(false);
             // AddFlag1 refuses further flags once Dead is set.
             if (UsesNative5987Game)
+            {
                 StatusEffect1 = NativeDeathFlags(StatusEffect1);
+                // Once dead, no new trade can open while death drops commit.
+                NativeTradeWindow(0, (int)TradeType.Close);
+            }
             else AddFlag1(Effect1.Dead);
             if (!UsesNative5987Game) AddFlag1(Effect1.Ghost);
 

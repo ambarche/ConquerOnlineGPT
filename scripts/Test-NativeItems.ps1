@@ -2607,5 +2607,41 @@ foreach ($meshEX1 in 98,99) {
         Check "LG1 entrance text kick=$kick" ((U16 $frame 12) -eq 2101 -and [Text.Encoding]::ASCII.GetString($frame,47,$frame[46]) -ceq $expected)
     }
 }
+& {
+    $trade = $game.GetType('Albetros.Game.Packet.TradePacket',$true)
+    $read = $trade.GetMethod('NativeAction',$all)
+    $write = $trade.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implicit' -and $_.ReturnType -eq [byte[]] }
+    $kind = $trade.GetField('Subtype').FieldType
+    foreach ($name in 'Request','ShowTable','HideTable') {
+        $packet = [Activator]::CreateInstance($trade)
+        $trade.GetField('Target').SetValue($packet,[uint32]10000042)
+        $trade.GetField('Subtype').SetValue($packet,[Enum]::Parse($kind,$name))
+        $bytes = $write.Invoke($null,(,$packet))
+        $expected = @{Request=1; ShowTable=3; HideTable=5}
+        Check "LG1 trade $name" ((U32 $bytes 4) -eq 10000042 -and $read.Invoke($null,(,$bytes)) -eq $expected[$name])
+    }
+    $bad = Login-Frame 11 1056
+    Check 'LG1 trade rejects short body' ($read.Invoke($null,(,$bad)) -eq -1)
+    $bytes[9] = 1
+    Check 'LG1 trade action keeps high byte' ($read.Invoke($null,(,$bytes)) -eq 261)
+    Check 'LG1 death closes trade before rolling native loot' ($playerFX1 -match '(?s)void Kill\(Entity killer\).*?StatusEffect1 = NativeDeathFlags\(StatusEffect1\);\s*(?://[^\r\n]*\s*)?NativeTradeWindow\(0, \(int\)TradeType.Close\);.*?if \(!InEventFight\) DropItems\(killer\);' -and
+        $playerFX1 -match 'PercentSuccess\(15\)\) TryNativeGroundDrop\(item, lootOwner, true\)')
+    $victim = New-Raw $playerType
+    $partner = New-Raw $playerType
+    $table = New-Raw (Find-Field $playerType 'Trade').FieldType
+    $table.Owner = $partner
+    $table.Target = $victim
+    $table.WindowOpen = $true
+    $socket = [Net.Sockets.Socket]::new('InterNetwork','Stream','Tcp')
+    try {
+        foreach ($side in $victim,$partner) {
+            Set-Field $side 'persistenceGate' (New-Object object)
+            Set-Field $side '<Client>k__BackingField' $socket
+            Set-Field $side 'Trade' $table
+        }
+        $playerType.GetMethod('NativeTradeWindow',$all).Invoke($victim,@([uint32]0,[int][Enum]::Parse($kind,'Close')))
+        Check 'LG1 death clears the trade guard on both inventories' ($null -eq $victim.Trade -and $null -eq $partner.Trade)
+    } finally { $socket.Dispose() }
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
