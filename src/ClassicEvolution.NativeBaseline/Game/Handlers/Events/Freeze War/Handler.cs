@@ -20,7 +20,7 @@ namespace Albetros.Game.Handlers.Events.Freeze_War
         public EventLocation Map;
         protected override ITeam[] Teams { get { return new ITeam[] { Red, Blue, White, Black }; } }
         protected override string EventName { get { return "freeze"; } }
-        protected override int Participation { get { return 300; } }
+        protected override int Participation { get { return FreezeParticipation; } }
         protected override bool Eliminated(ITeam team) { return ((Team)team).AllFrozen(); }
         protected override void ApplyHit(Player attacker, Player target)
         {

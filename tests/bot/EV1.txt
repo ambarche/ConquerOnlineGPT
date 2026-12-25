@@ -21,3 +21,4 @@
 # /event arena start twice, check /event and rejoin with the same pair. Old countdown and fight timeout must not end the new match.
 # With full bags below cap, finish Freeze War and Infection. Relog and verify Freeze winners 600, eliminated 300, Infection final team (including converts) 300 XP-ball units once.
 # Repeat with four teams. Stop after the first elimination, send a late hit, relog and verify no XP change for any UID and all players returned.
+# Freeze four teams again. Disconnect an eliminated player before victory, finish, restart and log in twice. Expect 300 units once with a full bag. Repeat with GM stop for zero.

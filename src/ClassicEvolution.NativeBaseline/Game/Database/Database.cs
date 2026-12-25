@@ -3012,6 +3012,20 @@ namespace Albetros.Game
                 catch (Exception error) { Console.WriteLine("NATIVE_FLOWER_RANK_FAIL " + Albetros.Game.Kernel.Failure(error)); return null; }
             }
         }
+        // Player reports always carry the character name. Only server credits have an empty sender.
+        internal const string FreezeCredit = "freeze: participation";
+        private const string FreezeFilter = "user_id={0} AND LENGTH(user_name)=0 AND bug={1}";
+        internal static long NextFreezeCredit(uint owner)
+        {
+            return AskAlone("SELECT MIN(id) FROM bugs WHERE " + FreezeFilter, owner, FreezeCredit);
+        }
+        internal static void ConsumeFreezeCredit(System.Data.IDbCommand c, uint owner, long line)
+        {
+            if (Convert.ToInt64(Ask(c, "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('characters','bugs') AND ENGINE='InnoDB'")) != 2)
+                throw new InvalidOperationException("Freeze participation requires transactional storage");
+            if (Run(c, "DELETE FROM bugs WHERE " + FreezeFilter + " AND id={2}", owner, FreezeCredit, line) != 1)
+                throw new InvalidOperationException("Freeze participation conflict");
+        }
         internal const string LoginLine = "login: ";
         internal static uint LoginTime(string line)
         { uint time; return line != null && line.StartsWith(LoginLine, StringComparison.Ordinal) && uint.TryParse(line.Substring(LoginLine.Length), out time) ? time : 0; }

@@ -2985,5 +2985,13 @@ foreach ($modeEV in 'Freeze_War','Infection') {
     Check "EV1 $modeEV cancellation clears deferred awards and rejects late wins" (
         !$pendingEV.Count -and !$roundEV.DelayedActions -and !$roundEV.WinConditions($null))
 }
+$creditDbEV = New-Object FakeDb
+$creditCmdEV = $creditDbEV.CreateCommand()
+[void]$dbType.GetMethod('ConsumeFreezeCredit',$all).Invoke($null,[object[]]@($creditCmdEV,[uint32]77,[long]31))
+Check 'EV1 Freeze consumes only one server credit for the returning UID' (
+    $creditDbEV.Log.Count -eq 2 -and $creditDbEV.Log[0].Contains("ENGINE='InnoDB'") -and
+    $creditCmdEV.CommandText -eq 'DELETE FROM bugs WHERE user_id=@w0 AND LENGTH(user_name)=0 AND bug=@w1 AND id=@w2' -and
+    $creditCmdEV.Parameters[0].Value -eq 77 -and $creditCmdEV.Parameters[1].Value -eq 'freeze: participation' -and
+    $creditCmdEV.Parameters[2].Value -eq 31)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

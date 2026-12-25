@@ -85,6 +85,35 @@ namespace Albetros.Game.Handlers.Events
             return paid.Add(uid) ? Participation + (winner ? 300 : 0) : 0;
         }
 
+        internal const int FreezeParticipation = 300;
+        private static void RecordParticipation(uint uid, int amount)
+        {
+            Player role;
+            if (Kernel.Clients.TryGetValue(uid, out role) && !role.UsesNative5987Game)
+            {
+                role.AwardMatchExperience(amount);
+                return;
+            }
+            // Commit before looking up the session again. Login and settlement can race.
+            long line = 0;
+            if (amount != FreezeParticipation || !Database.WriteLine(uid, "", Database.FreezeCredit, ref line))
+                throw new InvalidOperationException("Freeze participation write failed");
+            if (Kernel.Clients.TryGetValue(uid, out role)) ClaimParticipation(role);
+        }
+
+        internal static void ClaimParticipation(Player role)
+        {
+            // Read under the same persistence gate as the XP change. A failed snapshot
+            // retains its delete callback and prevents another claim until saved.
+            long line = 0;
+            while (role.SaveTogether(() =>
+            {
+                line = Database.NextFreezeCredit(role.UID);
+                return line > 0 && (role.Level >= 140 || role.GainExpBall(FreezeParticipation, true));
+            }, c => Database.ConsumeFreezeCredit(c, role.UID, line)))
+                if (role.SavePending) break;
+        }
+
         public void EndEvent(ITeam winner) { Finish(winner, true); }
         public void Destroy() { Finish(null, false); }
 
@@ -109,10 +138,9 @@ namespace Albetros.Game.Handlers.Events
                         }
                         foreach (var uid in eliminated)
                         {
-                            Player role;
-                            if (!Kernel.Clients.TryGetValue(uid, out role)) continue;
                             int amount = AwardOnce(paid, uid, false);
-                            if (amount > 0) Player.CleanupStep("participation_save", () => role.AwardMatchExperience(amount));
+                            uint recipient = uid;
+                            if (amount > 0) Player.CleanupStep("participation_save", () => RecordParticipation(recipient, amount));
                         }
                     }
                     if (announce)

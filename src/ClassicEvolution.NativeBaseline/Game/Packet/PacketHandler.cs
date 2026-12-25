@@ -4369,6 +4369,7 @@ namespace Albetros.Game
                                             user.Recalculate();
                                             if (user.UsesNative5987Game)
                                             {
+                                                Player.CleanupStep("freeze_claim", () => Handlers.Events.EliminationMatch.ClaimParticipation(user));
                                                 var hud = UpdatePacket.Create(user.UID);
                                                 hud.AddUpdate(UpdateType.MaxHitpoints, (ulong)user.MaxHealth);
                                                 hud.AddUpdate(UpdateType.HP, (ulong)user.Health);
