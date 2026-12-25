@@ -339,7 +339,7 @@ namespace Albetros.Game.Packet
             System.Buffer.BlockCopy(System.BitConverter.GetBytes(System.Environment.TickCount), 0, frame, 4, 4);
             for (int i = 0; i < NativePlayerFields.GetLength(0); i++)
                 System.Buffer.BlockCopy(legacy, NativePlayerFields[i, 0], frame, NativePlayerFields[i, 1], NativePlayerFields[i, 2]);
-            // Third flag word (Canyon MsgPlayer +42). PathOfShadow display on 5987 remains UNVERIFIED.
+            // 5987 0x7C5501 copies 24 bytes from +26, including +42. Display remains UNVERIFIED.
             if (legacy.Length - 8 - (218 + strings) >= 8)
                 System.Buffer.BlockCopy(legacy, legacy.Length - 16, frame, 42, 8);
             System.Buffer.BlockCopy(legacy, 218, frame, 257, strings);

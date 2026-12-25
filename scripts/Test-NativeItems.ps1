@@ -3354,8 +3354,25 @@ try {
     Check 'AS2 ending focus revokes ownership before dispatch returns' ($null -eq $ownerAS2.GetValue($archerAS2) -and $archerAS2._stateff1 -eq 0)
 } finally { $claimAS2.Dispose() }
 $startAS2.Invoke($archerAS2,[object[]]@(250,-1))
+$claimAS2 = $playerType.GetMethod('ClaimFocus',$all).Invoke($archerAS2,$null)
+try {
+    Check 'AS2 expired flag cannot be reserved before timer cleanup' ($archerAS2._stateff1 -ne 0 -and $null -eq $ownerAS2.GetValue($archerAS2))
+} finally { $claimAS2.Dispose() }
+Check 'AS2 expired flag gives base damage before timer cleanup' ((Wound-AS2) -eq 400)
 $expireAS2.Invoke($archerAS2,$null)
 Check 'AS2 expired focus is removed' ($archerAS2._stateff1 -eq 0 -and (Wound-AS2) -eq 400)
+$startAS2.Invoke($archerAS2,[object[]]@(250,60))
+$claimAS2 = $playerType.GetMethod('ClaimFocus',$all).Invoke($archerAS2,$null)
+try {
+    $timersAS2 = (Find-Field $playerType 'ActiveStat1').GetValue($archerAS2)
+    $flagAS2 = $playerType.GetField('SpiritFocus',$all).GetValue($null)
+    $timerAS2 = $timersAS2[$flagAS2]
+    $timerAS2.RemoveAt = [DateTime]::Now.AddSeconds(-1)
+    $timersAS2[$flagAS2] = $timerAS2
+    Check 'AS2 deadline between reservation and hit cancels damage bonus' (
+        [object]::ReferenceEquals($ownerAS2.GetValue($archerAS2),$claimAS2) -and
+        $strikeAS2.Invoke($null,[object[]]@($archerAS2.PSObject.BaseObject,$null,$woundRowAS2[[byte]0])) -eq 400)
+} finally { $claimAS2.Dispose(); $expireAS2.Invoke($archerAS2,$null) }
 $existingAS2 = $focusRowAS2[[byte]3]
 $intoneAS2 = Find-Field $existingAS2.GetType() 'NativeIntone'
 $weaponAS2 = Find-Field $existingAS2.GetType() 'NativeWeaponSubtype'
@@ -3367,5 +3384,29 @@ Check 'AS2 loaded ranks receive native timing and weapon without replacing the r
     [object]::ReferenceEquals($existingAS2,$focusRowAS2[[byte]3]) -and
     $intoneAS2.GetValue($existingAS2) -eq 5000 -and $weaponAS2.GetValue($existingAS2) -eq 613 -and
     $weaponAS2.GetValue($woundRowAS2[[byte]1]) -eq 613 -and $existingAS2.Duration -eq 120)
+# Static NewGeneration reader evidence. This checks layout, not the rendered effect.
+$stageAS = 'D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client'
+$exeAS = Join-Path $stageAS 'Conquer.exe'
+Check 'AS pinned NewGeneration client' ((Get-FileHash -LiteralPath $exeAS -Algorithm SHA256).Hash -eq '2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916')
+$imageAS = [IO.File]::ReadAllBytes($exeAS)
+# Pinned .text VA 401000, raw 400. Both calls pass a byte count and source to 7C535C.
+function StatusReader-AS([int]$va,[int]$offset) {
+    $p = $va - 0x400C00
+    $imageAS[$p+1] -eq 24 -and $imageAS[$p+4] -eq $offset -and
+        ($va + 14 + [BitConverter]::ToInt32($imageAS,($p+10))) -eq 0x7C535C
+}
+Check 'AS 10014 reads 24 flag bytes at 26' (StatusReader-AS 0x7C5501 26)
+# 7C6B8F multiplies the index by 28, then dispatches on the type at +16.
+Check 'AS 10017 type 25 reads 24 flag bytes at 20' (
+    $imageAS[0x7C6B91-0x400C00] -eq 28 -and $imageAS[0x7C6B96-0x400C00] -eq 16 -and
+    [BitConverter]::ToInt32($imageAS,(0x7C94AC-0x400C00+25*4)) -eq 0x7C71DF -and (StatusReader-AS 0x7C71E9 20))
+# 7D3A60 indexes the target ID, 7D3E43 reads count and advances the cursor.
+Check 'AS 1105 count byte and target stride plus conditional word reads' (
+    $imageAS[0x7D3E46-0x400C00] -eq 19 -and $imageAS[0x7D3A63-0x400C00] -eq 20 -and
+    $imageAS[0x7D3E4C-0x400C00] -eq 32 -and $imageAS[0x7D3D9F-0x400C00] -eq 44 -and $imageAS[0x7D3DA3-0x400C00] -eq 40)
+$magicAS = Get-Content -Raw -LiteralPath (Join-Path $stageAS 'ini\MagicEffect.ini')
+Check 'AS NewGeneration PathOfShadow and SpiritFocus status IDs' (
+    $magicAS -match '(?m)^\[116200\]\s+(?:[^\[\r\n]*\r?\n)*?Status=145\r?$' -and
+    $magicAS -match '(?m)^\[116700\]\s+(?:[^\[\r\n]*\r?\n)*?Status=28\r?$')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

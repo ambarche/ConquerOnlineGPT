@@ -501,7 +501,11 @@ partial class Program
                     {
                         if(before.TryGetValue(id,out prior))
                         {
-                            q.CommandText="UPDATE Skills SET Level=@level,Exp=@exp"+where;
+                            // An unchanged UPDATE can report zero even when the row exists.
+                            q.CommandText="SELECT COUNT(*) FROM Skills"+where;
+                            q.CommandText=Convert.ToInt32(q.ExecuteScalar())==0
+                                ? "INSERT INTO Skills (Owner,ID,Level,Exp) VALUES (@owner,@id,@level,@exp)"
+                                : "UPDATE Skills SET Level=@level,Exp=@exp"+where;
                             q.Parameters.AddWithValue("@level",prior.Item1);
                             q.Parameters.AddWithValue("@exp",prior.Item2);
                         }

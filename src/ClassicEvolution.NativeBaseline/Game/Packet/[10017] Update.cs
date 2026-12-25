@@ -148,7 +148,7 @@ namespace Albetros.Game.Packet
         }
 
         // Pinned 5987 receiver 0x7C6AAD / 0x7C6B8F: identity +8, count +12,
-        // 28-byte entries at +16. Canyon MsgUserAttrib's third status word is UNVERIFIED on 5987.
+        // 28-byte entries at +16. Type 25 at 0x7C71E9 copies all 24 status bytes from +20.
         // The third values stand behind the old 20-byte entries, and only when one of them is set.
         internal static byte[][] EncodeNativeUpdates(byte[] legacy)
         {

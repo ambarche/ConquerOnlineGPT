@@ -71,7 +71,7 @@ namespace Albetros.Game.Packet
                     Offset += 4;
                     *((uint*)(ptr + Offset)) = t.ActivationType; Offset += 4;
                     *((uint*)(ptr + Offset)) = t.ActivationValue; 
-                    // Canyon MsgMagicEffect.Encode writes X/Y at +20/+24 per target. UNVERIFIED on 5987.
+                    // Canyon writes X/Y here. 5987 0x7D3D9C reads the low words conditionally. Display UNVERIFIED.
                     // Its extra int Unknown after Count is absent from the Albetros/5987 header.
                     *((int*)(ptr + Offset + 4)) = t.X;
                     *((int*)(ptr + Offset + 8)) = t.Y;

@@ -6211,9 +6211,17 @@ namespace Albetros.Game
                 // Cancel and reserve in one turn, even when completion just released the gate.
                 CancelFocus();
                 var attack = new FocusAttack(this);
-                if (focusOwner == null && ContainsFlag1(SpiritFocus)) focusOwner = attack;
+                if (focusOwner == null && HasLiveFocus()) focusOwner = attack;
                 return attack;
             }
+        }
+
+        // Under focusGate, check the actual deadline even between effects ticks.
+        private bool HasLiveFocus()
+        {
+            Stat1 effect;
+            return ContainsFlag1(SpiritFocus) && ActiveStat1.TryGetValue(SpiritFocus, out effect) &&
+                effect.Remove && DateTime.Now < effect.RemoveAt;
         }
 
         internal int FocusPower
@@ -6224,7 +6232,7 @@ namespace Albetros.Game
                 if (gate == null) return 0;
                 lock (gate)
                     return currentAttack != null && focusOwner == currentAttack && ContainsFlag3(Effect3.PathOfShadow) &&
-                        ContainsFlag1(SpiritFocus) && FocusPlace ? focusPower : 0;
+                        HasLiveFocus() && FocusPlace ? focusPower : 0;
             }
         }
 
@@ -6295,8 +6303,7 @@ namespace Albetros.Game
             lock (gate)
             {
                 // The timer may have selected an older charge before a refresh.
-                if (ActiveStat1.Values.Any(effect => effect.flag == SpiritFocus &&
-                    effect.Remove && DateTime.Now > effect.RemoveAt)) EndFocus();
+                if (!HasLiveFocus()) EndFocus();
             }
         }
 
