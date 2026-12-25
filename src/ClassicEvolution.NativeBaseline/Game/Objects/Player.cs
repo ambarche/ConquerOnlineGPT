@@ -3143,32 +3143,55 @@ namespace Albetros.Game
         }
 
         // Domain candidates: no native packet decoder/route is enabled here.
+        // Canyon MsgGemEmbed: fill the first vacancy and close a gap on removal.
+        internal static string PlanNativeEmbed(uint equipment, uint stone, byte socket, bool remove, ref byte first, ref byte second)
+        {
+            var position = Calculations.Items.ItemPosition(equipment);
+            if (position == 0 || (socket != 1 && socket != 2)) return "Select your equipment and socket again.";
+            if (first == 0) return "This item has no sockets.";
+            if (socket == 2 && second == 0) return "This item has no second socket.";
+            if (!remove && first == 255) socket = 1;
+            byte old = socket == 1 ? first : second;
+            if (remove)
+            {
+                if (old == 255) return "This socket is already empty.";
+                if (socket == 1) first = second == 0 ? (byte)255 : second;
+                if (second != 0) second = 255;
+                return null;
+            }
+            if (old != 255) return "This socket is already filled.";
+            if (stone == 0) return "Select an available gem from your inventory.";
+            if (stone < 700001 || stone > 700123) return "Select a gem.";
+            byte gem = (byte)(stone % 1000);
+            if (position == ItemLocation.Fan || position == ItemLocation.Tower
+                    ? TalismanGem(gem, position == ItemLocation.Fan) == 0
+                    : gem > 73 || gem % 10 < 1 || gem % 10 > 3)
+                return "This gem does not fit this equipment.";
+            if (socket == 1) first = gem;
+            else second = gem;
+            return null;
+        }
+
         internal bool TryNativeSocketGem(uint uid, uint gemUid, byte socket, bool remove)
         {
+            ForgeRefusal = null;
             return RunNativeForge(uid, () => CommitNativeInventoryWrites(() =>
             {
-                Structures.ItemInfo item = NativeForgeItem(uid), gem;
-                if (!Alive || (socket != 1 && socket != 2) || item == null ||
-                    Calculations.Items.ItemPosition(item.StaticID) == 0) return null;
-                byte old = socket == 1 ? item.Gem1 : item.Gem2;
-                byte next = 255;
+                Structures.ItemInfo item = NativeForgeItem(uid), gem = null;
+                if (!Alive || item == null) return null;
+                byte first = item.Gem1, second = item.Gem2;
+                if (!remove && uid != gemUid) Inventory.TryGetValue(gemUid, out gem);
+                uint stone = gem != null && NativeMaterialEligible(gem) ? gem.StaticID : 0u;
+                ForgeRefusal = PlanNativeEmbed(item.StaticID, stone, socket, remove, ref first, ref second);
+                if (ForgeRefusal != null) return null;
                 var writes = new List<Database.InventoryWrite>();
-                if (remove)
+                if (!remove)
                 {
-                    if (old == 0 || old == 255) return null;
-                }
-                else
-                {
-                    if (old != 255 || uid == gemUid || !Inventory.TryGetValue(gemUid, out gem) ||
-                        !NativeMaterialEligible(gem) || gem.StaticID < 700001 || gem.StaticID > 700073 ||
-                        gem.StaticID % 10 < 1 || gem.StaticID % 10 > 3) return null;
-                    next = (byte)(gem.StaticID % 1000);
                     writes.Add(new Database.InventoryWrite(gem, gem.Amount,
                         gem.Amount > 1 ? (ushort?)(gem.Amount - 1) : null));
                 }
                 writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus,
-                    item.Composition, item.SocketProgress, gem1: socket == 1 ? next : item.Gem1,
-                    gem2: socket == 2 ? next : item.Gem2)));
+                    item.Composition, item.SocketProgress, gem1: first, gem2: second)));
                 return writes.ToArray();
             }));
         }

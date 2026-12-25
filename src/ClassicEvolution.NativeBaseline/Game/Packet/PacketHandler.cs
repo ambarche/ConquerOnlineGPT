@@ -650,6 +650,7 @@ namespace Albetros.Game
             gem = BitConverter.ToUInt32(frame, 16);
             socket = (byte)slot;
             remove = action == 1;
+            // 5987 removal at 745365 pushes EBX (zero at 745309) as the minor UID.
             return item != 0 && remove == (gem == 0);
         }
 
@@ -2493,8 +2494,21 @@ namespace Albetros.Game
                                 if (user.UsesNative5987Game)
                                 {
                                     uint equipment, stone; byte slot; bool remove;
-                                    if (NativeRegistered() && TryDecodeNativeGem(packet, user.UID, out equipment, out stone, out slot, out remove))
-                                        Handler.PlayJournal.Item(user, "gem remove=" + remove, () => user.TryNativeSocketGem(equipment, stone, slot, remove));
+                                    if (!NativeRegistered() || !TryDecodeNativeGem(packet, user.UID, out equipment, out stone, out slot, out remove))
+                                        Handler.PlayJournal.Write(user, "gem", "refused 1027 bytes=" + BitConverter.ToString(packet));
+                                    else if (user.TryNativeSocketGem(equipment, stone, slot, remove))
+                                    {
+                                        // Canyon MsgGemEmbed: acknowledge after ItemInfo Update. 5987's
+                                        // 959EB0 vtable ends in 7FCC4C (ret 4), so retain the item refresh.
+                                        user.Send(packet);
+                                        Handler.PlayJournal.Write(user, "gem remove=" + remove, "done 1027 item=" + equipment + " slot=" + slot);
+                                    }
+                                    else
+                                    {
+                                        string reason = user.ForgeRefusal ?? "Unable to change this socket now.";
+                                        Handler.PlayJournal.Write(user, "gem", "refused 1027 bytes=" + BitConverter.ToString(packet) + " " + reason);
+                                        user.SendSystemMsg(reason);
+                                    }
                                     if (!user.CanAcceptSessionInput()) user.Disconnect(false);
                                     return;
                                 }

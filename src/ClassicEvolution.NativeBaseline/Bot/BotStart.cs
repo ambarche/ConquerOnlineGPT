@@ -227,9 +227,15 @@ partial class Program
         act(0,"empty bag","^state .* bag=0 ",new[]{"/clearinventory"});
         act(0,"command /itemid","^state .* bag=1 ",new[]{"/itemid "+blade});
         string mine=BotAnswer.Thing(look(0),blade,0);
+        act(0,"EM1 six DragonBalls",null,new[]{"/items 1088000 6"});
+        act(0,"EM1 bag gems",null,new[]{"/items 700011 2"});
+        act(0,"EM1 repeat one socket in bag","^state .* bag=6 ",new[]{"embedbag"});
         act(0,"item: wear the blade",null,mine==null?new string[0]:new[]{"item 4 "+mine+" 4"}); // original ItemAction.Use, right hand
         string worn=look(0);
         note(mine!=null && BotAnswer.Thing(worn,blade,4)==mine,"the blade is in the right hand",worn);
+        act(0,"EM1 worn Dragon Gems",null,new[]{"/items 700011 2"});
+        act(0,"EM1 worn Phoenix Gems",null,new[]{"/items 700001 2"});
+        act(0,"EM1 repeat two sockets worn","^state .* bag=0 ",new[]{"embedworn"});
         // The first row of stakes: 472,522 and every four steps to the north east (NewTwinCity.PlaceStake).
         act(0,"Training Ground","^state .* map=1039 ",BotTraining);
         string there=look(0),stake=BotAnswer.Near(there,"stake",1);

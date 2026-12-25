@@ -56,6 +56,7 @@ internal sealed class BotWorld
     internal uint Map;
     internal int X, Y, Profession, Corrections, Vigour, Pings;
     internal int UpgradeReplies, UpgradeAction;
+    internal readonly Queue<Tuple<byte[], BotItem>> EmbedReplies = new Queue<Tuple<byte[], BotItem>>();
     internal uint UpgradeUid, UpgradeResult;
     internal bool Closed;
     internal bool Shared;
@@ -233,6 +234,13 @@ internal sealed class BotWorld
                     Gem1 = p[24], Gem2 = p[25], Plus = p[33], Bless = p[34], Enchant = p[36], Amount = U16(p, 68) };
                 break;
             case 1009: ItemAnswer(p); break;
+            case 1027:
+                BotItem embedded;
+                if (p.Length < 24 || !Items.TryGetValue(U32(p, 12), out embedded))
+                    throw new InvalidDataException("Gem reply without equipment");
+                // Each 1008 replaces the BotItem. Keep the version visible at this reply.
+                EmbedReplies.Enqueue(Tuple.Create(p, embedded));
+                break;
             case 1101: OnGround(p); break;
             case 1103: Skills[U16(p, 12)] = U16(p, 16); break;
             case 1025: Weapons[(int)U32(p, 4)] = U16(p, 8); break;

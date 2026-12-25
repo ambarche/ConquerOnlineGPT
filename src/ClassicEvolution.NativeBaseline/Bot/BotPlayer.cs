@@ -434,6 +434,64 @@ internal sealed class BotPlayer : IDisposable
         return words.Length > at ? UInt32.Parse(words[at]) : otherwise;
     }
 
+    // EM1. Send both inserts before waiting, as the Embed button does.
+    bool EmbedStep(uint blade, int place, int slot, params uint[] stones)
+    {
+        var requests = new List<byte[]>();
+        foreach (uint stone in stones)
+        {
+            var p = BotBytes.Frame(24, 1027);
+            BotBytes.Put32(p, 4, Tick);
+            BotBytes.Put32(p, 8, World.Uid);
+            BotBytes.Put32(p, 12, blade);
+            BotBytes.Put32(p, 16, stone);
+            BotBytes.Put16(p, 20, slot++);
+            BotBytes.Put16(p, 22, stone == 0 ? 1 : 0);
+            requests.Add(p);
+            wire.Send(p);
+        }
+        if (!Settle()) return false;
+        lock (World.Sync)
+        {
+            if (World.EmbedReplies.Count != requests.Count) return false;
+            foreach (var request in requests)
+            {
+                var reply = World.EmbedReplies.Dequeue();
+                var item = reply.Item2;
+                int first = request[22] == 1 && request[20] == 1 ? 255 : 11;
+                int second = place == 0 ? 0 : request[20] == 2 && request[22] == 0 ? 1 : 255;
+                if (!request.Take(24).SequenceEqual(reply.Item1.Take(24)) || item.Place != place ||
+                    item.Gem1 != first || item.Gem2 != second) return false;
+            }
+            return stones.All(id => id == 0 || !World.Items.ContainsKey(id));
+        }
+    }
+
+    bool RepeatEmbed(int place)
+    {
+        if (!TestAccount || World.Shared) return false;
+        uint blade;
+        uint[] dragons, phoenix;
+        lock (World.Sync)
+        {
+            var items = World.Items.Values;
+            var target = items.FirstOrDefault(i => i.Type == 410005 && i.Place == place);
+            if (target == null || target.Gem1 != (place == 0 ? 0 : 255) || target.Gem2 != 0) return false;
+            blade = target.Uid;
+            dragons = items.Where(i => i.Place == 0 && i.Type == 700011).Select(i => i.Uid).ToArray();
+            phoenix = items.Where(i => i.Place == 0 && i.Type == 700001).Select(i => i.Uid).ToArray();
+        }
+        Item(43, blade, 0, 0);
+        if (!Settle() || dragons.Length != 2) return false;
+        if (place == 0)
+            return dragons.All(id => EmbedStep(blade, place, 1, id) && EmbedStep(blade, place, 1, 0));
+        return phoenix.Length == 2 &&
+            EmbedStep(blade, place, 1, dragons[0], phoenix[0]) &&
+            EmbedStep(blade, place, 2, 0) && EmbedStep(blade, place, 1, 0) &&
+            EmbedStep(blade, place, 1, dragons[1], phoenix[1]) &&
+            EmbedStep(blade, place, 2, 0) && EmbedStep(blade, place, 1, 0);
+    }
+
     // UP1. Import-Albetros blade rows, Canyon costs. One bag and one session throughout.
     bool UpgradeBlade(bool quality, uint before, int spend, uint stale, bool chance)
     {
@@ -520,6 +578,8 @@ internal sealed class BotPlayer : IDisposable
         {
             case "state": break;
             case "upgrades": good = RepeatUpgrades(); break;
+            case "embedbag": good = RepeatEmbed(0); break;
+            case "embedworn": good = RepeatEmbed(4); break;
             case "traderequest":
             case "tradewait":
             {

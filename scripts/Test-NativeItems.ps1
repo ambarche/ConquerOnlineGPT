@@ -1650,6 +1650,26 @@ $expectedRoot = if ($env:CE_RELAY_STAGE -eq '1') { 'build-next' } else { 'build'
 foreach ($loaded in @($game,$server1)) {
     Check "RUN1 $($loaded.GetName().Name) loaded from $expectedRoot" ((Get-Item -LiteralPath $loaded.Location).Directory.Parent.Name -eq $expectedRoot)
 }
+$embedEM1 = $playerType.GetMethod('PlanNativeEmbed', $all)
+function Embed-EM1([uint32]$gear, [uint32]$stone, [byte]$slot, [byte]$one, [byte]$two, [bool]$remove = $false) {
+    $argsEM1 = [object[]]@($gear, $stone, $slot, $remove, $one, $two)
+    $reasonEM1 = $embedEM1.Invoke($null, $argsEM1)
+    if ($reasonEM1) { return $reasonEM1 }
+    $argsEM1[4..5] -join '/'
+}
+Check 'EM1 removing the first gem slides the second into its place' ((Embed-EM1 410005 0 1 11 1 $true) -eq '1/255')
+Check 'EM1 removing the second preserves the first and both sockets' ((Embed-EM1 410005 0 2 11 1 $true) -eq '11/255')
+Check 'EM1 one socket stays one' ((Embed-EM1 410005 0 1 11 0 $true) -eq '255/0' -and (Embed-EM1 410005 700011 2 11 0) -match 'no second')
+Check 'EM1 fill in order without replacing a gem' ((Embed-EM1 410005 700011 2 255 255) -eq '11/255' -and (Embed-EM1 410005 700001 2 11 255) -eq '11/1' -and (Embed-EM1 410005 700001 1 11 255) -match 'filled')
+Check 'EM1 missing or invalid gem' ((Embed-EM1 410005 0 1 255 0) -match 'inventory' -and (Embed-EM1 410005 700004 1 255 0) -match 'does not fit')
+foreach ($tierEM1 in 1..3) {
+    $thunderEM1 = 700100 + $tierEM1
+    $gloryEM1 = 700120 + $tierEM1
+    Check "EM1 fan and tower tier $tierEM1" ((Embed-EM1 201009 $thunderEM1 1 255 0) -eq "$($tierEM1+100)/0" -and
+        (Embed-EM1 202009 $gloryEM1 1 255 0) -eq "$($tierEM1+120)/0" -and
+        (Embed-EM1 201009 $gloryEM1 1 255 0) -match 'does not fit' -and (Embed-EM1 202009 $thunderEM1 1 255 0) -match 'does not fit' -and
+        (Embed-EM1 201009 700011 1 255 0) -match 'does not fit' -and (Embed-EM1 410005 $gloryEM1 1 255 0) -match 'does not fit' -and (Embed-EM1 410005 $thunderEM1 1 255 0) -match 'does not fit')
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
