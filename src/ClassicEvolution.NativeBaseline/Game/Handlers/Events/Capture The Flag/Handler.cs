@@ -176,24 +176,24 @@ namespace Albetros.Game.Capture_The_Flag
         private void ReturnTeam(Team team)
         {
             if (team == null) return;
-            foreach (var role in team.Members)
+            foreach (var role in team.Members.ToArray())
             {
                 if (role.CtfTeam != team) continue;
                 try
                 {
                     role.RemoveFlag1(Effect1.BlueName);
                     role.RemoveFlag2(Effect2.CaryingFlag);
-                    // Albetros heals Blue before the transfer and the other teams afterwards.
-                    if (team == Blue && role.Alive) role.Health = role.MaxHealth;
                     role.SetDisguiseGarment(0);
-                    role.LeaveEvent();
-                    if (team != Blue && role.Alive) role.Health = role.MaxHealth;
                 }
                 catch (Exception error)
                 {
                     Console.WriteLine("CTF_RETURN_FAIL " + Albetros.Game.Kernel.Failure(error));
                 }
-                finally { ReleaseMember(team, role); }
+                finally
+                {
+                    Player.CleanupStep("ctf_return", role.LeaveEvent);
+                    ReleaseMember(team, role);
+                }
             }
         }
 

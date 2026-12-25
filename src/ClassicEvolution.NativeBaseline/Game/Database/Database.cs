@@ -3251,8 +3251,16 @@ namespace Albetros.Game
             var map = player.MapID;
             var x = player.X;
             var y = player.Y;
+            // Persist the exit without moving a connected participant during an autosave.
+            uint health = player.OwnHealth;
+            if (player.UsesNative5987Game && (map == 1616 || map == 2060 || Kernel.EventMaps.Any(e => e.MapID == map)))
+            {
+                if (!PacketHandler.WaitingRoomExit(player, out map, out x, out y))
+                    throw new InvalidOperationException("No safe event return tile");
+                if (player.MaxLife > 0) health = (uint)player.MaxLife;
+            }
             // A map that only lives in memory cannot be entered again.
-            if (player.UsesNative5987Game && player.Map != null && player.Map.DynamicID != player.Map.ID) { map = 1002; x = 438; y = 382; Handlers.NewTwinCity.Arrive(map, ref x, ref y); }
+            else if (player.UsesNative5987Game && player.Map != null && player.Map.DynamicID != player.Map.ID) { map = 1002; x = 438; y = 382; Handlers.NewTwinCity.Arrive(map, ref x, ref y); }
             var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
             cs.ConnectionTimeout = 5;
             using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
@@ -3283,7 +3291,7 @@ namespace Albetros.Game
                             command.Parameters.AddWithValue("@map", map);
                             command.Parameters.AddWithValue("@profession", player.Profession);
                             command.Parameters.AddWithValue("@level", player.Level);
-                            command.Parameters.AddWithValue("@health", player.OwnHealth);
+                            command.Parameters.AddWithValue("@health", health);
                             command.Parameters.AddWithValue("@mana", player.Mana);
                             command.Parameters.AddWithValue("@strength", player.Strength);
                             command.Parameters.AddWithValue("@points", player.StatPoint);

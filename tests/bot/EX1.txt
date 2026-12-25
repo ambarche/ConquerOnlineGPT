@@ -1,0 +1,6 @@
+# EX1 isolated accounts, with a second observer at the return tile.
+# Run CTF, TDM, Freeze War and Infection. Record the exact walkable Phoenix Castle tile before accepting NPC 8589.
+# Have an opponent kill the entrant. End once before ToGhost and once after Ghost. For freeze/infection use a lethal fixture without changing their combat rules.
+# Require full HP, normal mesh to both clients, no Dead/Ghost, no Revive prompt and no delayed revival after 5 seconds. Compare EXP, inventory and PK with pre-kill values accounting for event prizes.
+# Repeat via Market 1036 from Phoenix Castle. Expect WayBack.Find(1011) instead of the Market. No prior city must land at 1002 300 278.
+# Repeat for timeout, GM stop, leave, expulsion and disconnect then reconnect. Verify the next team member returns too.

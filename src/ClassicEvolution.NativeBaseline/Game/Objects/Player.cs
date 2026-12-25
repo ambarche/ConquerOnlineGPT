@@ -5099,6 +5099,12 @@ namespace Albetros.Game
                     if (object.ReferenceEquals(UserManager.GetUser(UID), this))
                         throw new InvalidOperationException("Session still in user registry");
                 });
+                var flagTeam = CtfTeam;
+                if (flagTeam != null)
+                    CleanupStep("ctf_logout", () => {
+                        Capture_The_Flag.Handler.ReleaseMember(flagTeam, this);
+                        flagTeam.Members.Remove(this);
+                    });
                 DelayedActions = null;
                 complete &= TryCleanupStep("map", () => {
                     if (Map != null && Map.Objects != null && Map.Objects.Contains(this))
@@ -5264,7 +5270,7 @@ namespace Albetros.Game
             XP = 0;
             Stamina = 0;
           
-            DropItems(killer);
+            if (!InEventFight) DropItems(killer);
         }
         // Retain the existing durable item row in escrow before any ground publication.
         internal bool TryNativeGroundDrop(Structures.ItemInfo item, uint lootOwner, bool deathRemoval)
@@ -6351,12 +6357,23 @@ namespace Albetros.Game
         public bool ChangeMap (ushort x, ushort y, uint map)
         { global::Albetros.Game.Handlers.NewTwinCity.Arrive(map, ref x, ref y); return ChangeMapCore(x, y, map, false); }
 
-        // Every event sends back to the place it was entered from; a place that is closed or gone never keeps the player inside.
+        // WayBack.Next can change PreviousMap during the transfers into the event.
+        internal uint? BeforeEventMarket;
+        internal bool InEventFight { get { return EventTeam != null || CtfTeam != null; } }
+
         internal void LeaveEvent()
         {
-            if (!global::Albetros.Game.Handler.NativeMeetMapClosed(PreviousMapUSEINTOURNIES) && ChangeMap(PreviousX, PreviousY, PreviousMapUSEINTOURNIES)) return;
-            ushort x, y; uint map = global::Albetros.Game.Handlers.WayBack.Find(PreviousMap, out x, out y);
-            ChangeMap(x, y, map);
+            DelayedActions.RemoveAction(DelayedActionType.AutoRevive);
+            DelayedActions.RemoveAction(DelayedActionType.ToGhost);
+            KilledAt = DateTime.MinValue;
+            if (!Alive || ContainsFlag1(Effect1.Ghost) || ContainsFlag1(Effect1.Dead))
+                CleanupStep("event_revive", ReviveNOCHECKS);
+            else
+                Health = MaxHealth;
+
+            uint map; ushort x, y;
+            if (PacketHandler.WaitingRoomExit(this, out map, out x, out y) && ChangeMapToRecordedPlace(x, y, map)) return;
+            ChangeMap(300, 278, global::Albetros.Game.Handlers.NewTwinCity.MapId);
         }
 
         // Paid service publication must not repeat the committed position write.

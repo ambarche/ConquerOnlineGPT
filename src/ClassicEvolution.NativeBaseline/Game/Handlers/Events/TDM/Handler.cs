@@ -222,9 +222,6 @@ namespace Albetros.Game.Handlers.Events.TDM
             {
                 var winners = winner == null ? new Player[0] : winner.Members.ToArray();
                 Player.CleanupStep("tdm_board", board.Clear);
-                foreach (Player p in AllUsers)
-                    if (!p.Alive)
-                        Player.CleanupStep("tdm_revive", () => p.ReviveNOCHECKS());
 
                 var paid = new HashSet<uint>();
                 foreach (Player p in winners)

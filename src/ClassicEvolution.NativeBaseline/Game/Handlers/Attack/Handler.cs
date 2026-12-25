@@ -2616,7 +2616,7 @@ namespace Albetros.Game
                             role.XP++;
                         if (attacked is Player)
                         {  
-                            if (role.EventTeam == null && !attacked.ContainsFlag1(Effect1.BlueName) && !attacked.ContainsFlag1(Effect1.BlackName))
+                            if (!role.InEventFight && !((Player)attacked).InEventFight && !attacked.ContainsFlag1(Effect1.BlueName) && !attacked.ContainsFlag1(Effect1.BlackName))
                             {
                                 role.AddEffect1(Effect1.BlueName, 20000);
                                 pkPoints = 10;//reduce based on enemies and such

@@ -1182,12 +1182,15 @@ namespace Albetros.Game
             catch (Exception ex) { Console.WriteLine("LOGIN_PLACES_CHECK_FAILED " + ex.GetType().Name); }
         }
 
-        private static bool WaitingRoomExit(Player player, out uint map, out ushort x, out ushort y)
+        internal static bool WaitingRoomExit(Player player, out uint map, out ushort x, out ushort y)
         {
             map = player.PreviousMapUSEINTOURNIES;
             x = player.PreviousX;
             y = player.PreviousY;
-            if (!Handler.NativeMeetMapClosed(map) && InvalidLoginPlace(map, x, y) == null) return true;
+            if (map != 1036 && !Handler.NativeMeetMapClosed(map) && InvalidLoginPlace(map, x, y) == null) return true;
+            uint previous = map == 1036 ? (player.BeforeEventMarket ?? player.PreviousMap) : player.PreviousMap;
+            map = Handlers.WayBack.Find(previous == 1036 ? 0u : previous, out x, out y);
+            if (map != 1036 && InvalidLoginPlace(map, x, y) == null) return true;
             map = Handlers.NewTwinCity.MapId;
             x = 300; y = 278;
             return InvalidLoginPlace(map, x, y) == null;

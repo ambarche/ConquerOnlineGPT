@@ -2415,9 +2415,10 @@ Check 'P1 unknown map and blocked tile recover' ((Test-LoginPlaceP1 4294967295 1
     (Test-LoginPlaceP1 1015 192 212 0) -eq 'moved 1002 300 278')
 Check 'P1 valid login stays put without a notice' ((Test-LoginPlaceP1 1002 300 278 1011) -eq '1002 300 278')
 $exitP1 = $handlerFX14.GetMethod('WaitingRoomExit', $all)
-function Test-WaitingExitP1([uint32]$from, [uint16]$x, [uint16]$y) {
+function Test-WaitingExitP1([uint32]$from, [uint16]$x, [uint16]$y, [uint32]$previous = 0) {
     $p = New-Raw $playerType
     $p.MapID = 1616; $p.X = 62; $p.Y = 100
+    $p.PreviousMap = $previous
     $p.PreviousMapUSEINTOURNIES = $from; $p.PreviousX = $x; $p.PreviousY = $y
     $a = [object[]]@($p.PSObject.BaseObject, [uint32]0, [uint16]0, [uint16]0)
     if (!$exitP1.Invoke($null, $a) -or !(Free-On $a[1] $a[2] $a[3])) { return 'invalid' }
@@ -2431,6 +2432,12 @@ foreach ($previousP1 in 1011,1616) {
         (Test-LoginPlaceP1 $landingP1[1] $landingP1[2] $landingP1[3] $previousP1) -eq ($landingP1[1..3] -join ' '))
 }
 Check 'P1 all three login stages validate the saved place' ([regex]::Matches($loginFX1,'!ValidateWorldSpawn\(user\)').Count -eq 3)
+Check 'EX1 Market entrants return to Phoenix Castle or safely to Twin City' (
+    (Test-WaitingExitP1 1036 249 205 1011) -eq (Find-FX12 1011) -and
+    (Test-WaitingExitP1 1036 249 205 1036) -eq '1002 300 278' -and
+    (Test-WaitingExitP1 1036 249 205 0) -eq '1002 300 278')
+Check 'EX1 event exit cancels death actions and revives before travel' (
+    $playerFX1 -match '(?s)void LeaveEvent\(\).*?RemoveAction\(DelayedActionType.AutoRevive\).*?RemoveAction\(DelayedActionType.ToGhost\).*?KilledAt = DateTime.MinValue;.*?ReviveNOCHECKS.*?Health = MaxHealth;.*?WaitingRoomExit.*?ChangeMapToRecordedPlace')
 Check 'P1 portal returns to the recorded event origin' ((Test-WaitingExitP1 1011 $phoenixP1[1] $phoenixP1[2]) -eq "1011 $($phoenixP1[1]) $($phoenixP1[2])")
 Check 'P1 portal rejects missing, recursive and blocked origins' ((Test-WaitingExitP1 0 0 0) -eq '1002 300 278' -and
     (Test-WaitingExitP1 1616 62 100) -eq '1002 300 278' -and (Test-WaitingExitP1 1015 192 212) -eq '1002 300 278')

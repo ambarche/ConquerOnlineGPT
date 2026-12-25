@@ -71,21 +71,15 @@ namespace Albetros.Game.Handlers.Events.Infection
         }
         public void Destroy()
         {
-            if(Members.Count > 0)
-                foreach (Player p in Members)
-                {
-                    p.RemoveFlag1(Effect1.BlueName);
-                    p.SetDisguiseGarment(0);
-                    if (p.Alive)
-                        p.Health = p.MaxHealth;
-
-                    //p.ChangeMap(439, 383, 1002);
-                    p.LeaveEvent();
-
-                    p.Event = null;
-                    p.EventTeam = null;
-                    p.Tournament = TournamentType.None;
-                }
+            foreach (Player p in Members.ToArray())
+            {
+                Player.CleanupStep("event_colour", () => p.RemoveFlag1(Effect1.BlueName));
+                Player.CleanupStep("event_garment", () => p.SetDisguiseGarment(0));
+                Player.CleanupStep("event_return", p.LeaveEvent);
+                p.Event = null;
+                p.EventTeam = null;
+                p.Tournament = TournamentType.None;
+            }
             var ow = Owner as Handler;
             if (ow.Red == this)
             {
