@@ -32,39 +32,18 @@ namespace Albetros.Game.Threads
                                 player.EliteWaitingRoom = 0;
                         }
                         // An event a GM has just opened keeps the waiting room; the one of the hour is left out then.
-                        if ((DateTime.Now.Minute == 0) && DateTime.Now.Second == 0 && !Kernel.EventInProgress)
+                        DateTime matchTime = DateTime.Now;
+                        string scheduledMatch = Handler.MatchAt(matchTime);
+                        if (scheduledMatch != null && matchTime.Second == 0 && !Kernel.EventInProgress)
                         {
-                            if (DateTime.Now.Hour % 2 == 0)//even hour
+                            if (scheduledMatch == "ctf" && Kernel.CaptureTheFlag != null &&
+                                Handler.FlagsTimedOut(Kernel.CaptureTheFlag.Opened, matchTime))
                             {
-                                if (Kernel.CaptureTheFlag != null && Handler.FlagsTimedOut(Kernel.CaptureTheFlag.Opened, DateTime.Now))
-                                {
-
-                                    Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Capture the flag is ending due to timeout"));
-                                    Kernel.CaptureTheFlag.Destroy();
-                                    Kernel.CaptureTheFlag = null;
-                                    Thread.Sleep(1100);
-                                    continue;
-                                }
-                                Handler.StartScheduledEvent("/ctf");
-                                Thread.Sleep(1100);
-                                continue;
+                                Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Capture the flag is ending due to timeout"));
+                                Kernel.CaptureTheFlag.Destroy();
+                                Kernel.CaptureTheFlag = null;
                             }
-                            else//Start TDM
-                            {
-                                Handler.StartScheduledEvent("/tdm");
-                                Thread.Sleep(1100);
-                                continue;
-                            }
-                        }
-                        if ((DateTime.Now.Minute == 20) && DateTime.Now.Second == 0)
-                        {
-                            Handler.StartScheduledEvent("/freeze");
-                            Thread.Sleep(1100);
-                            continue;
-                        }
-                        if ((DateTime.Now.Minute == 40) && DateTime.Now.Second == 0)
-                        {
-                            Handler.StartScheduledEvent("/infect");
+                            else Handler.StartScheduledEvent("/" + scheduledMatch);
                             Thread.Sleep(1100);
                             continue;
                         }

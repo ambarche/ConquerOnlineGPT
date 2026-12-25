@@ -2547,13 +2547,16 @@ $argsP1 = [object[]]@($replyP1,[byte]0)
 Check 'P1 event bot sends native popup OK to NPC 8589' ($invited.Invoke($null,$argsP1) -and $argsP1[1] -eq 1)
 Check 'EX1 only a GM can stop an event through chat' ((Ask-Gm '/event stop') -eq 'Allowed' -and
     (Ask-Gm '/event stop' 'Player') -eq 'Denied' -and (Ask-Gm '/event stop' 'PM') -eq 'Denied' -and
-    (Ask-Gm '/event') -eq 'Usage' -and (Ask-Gm '/event stop now') -eq 'Usage' -and (Ask-Gm '/event start') -eq 'Usage')
+    (Ask-Gm '/event') -eq 'Allowed' -and (Ask-Gm '/event stop now') -eq 'Usage' -and (Ask-Gm '/event start') -eq 'Usage')
 $timerEX1 = $rules.GetMethod('MatchTimer',$all)
 $stopEX1 = $rules.GetMethod('StopNativeEvent',$all)
 $signupEX1 = $kernel.GetField('EventInProgress',$all)
 $traceEX1 = New-Object 'System.Collections.Generic.List[string]'
 $signupEX1.SetValue($null,$true)
 $oldEX1 = $timerEX1.Invoke($null,[object[]]@([Action]{$traceEX1.Add('old')},[Action]{$traceEX1.Add('cancel')}))
+$rules.GetField('signupName',$all).SetValue($null,'freeze')
+Check 'EV1 wrong name leaves signup intact' ($rules.GetMethod('StopNamedMatch',$all).Invoke($null,@('tdm')) -eq 'tdm is not running.' -and
+    $rules.GetMethod('MatchState',$all).Invoke($null,@('freeze')) -eq 'signup' -and $traceEX1.Count -eq 0)
 $reasonEX1 = $stopEX1.Invoke($null,$null)
 Check 'EX1 stop closes the waiting room once' ($null -eq $reasonEX1 -and !$signupEX1.GetValue($null) -and ($traceEX1 -join ',') -eq 'cancel')
 $newEX1 = $timerEX1.Invoke($null,[object[]]@([Action]{$traceEX1.Add('start')},[Action]{$traceEX1.Add('close')}))
@@ -2812,5 +2815,31 @@ $planVP2 = $barberVP2.GetMethod('ForAvatar',$all).Invoke($null,[object[]]@([byte
 $payVP2 = $barberVP2.GetMethod('ValidPayment',$all)
 Check 'VP2 avatar price and original balance threshold' ($payVP2.Invoke($planVP2,@([uint32]501,[uint32]1)) -and
     !$payVP2.Invoke($planVP2,@([uint32]500,[uint32]0)) -and !$payVP2.Invoke($planVP2,@([uint32]501,[uint32]501)))
+foreach ($nameEV in 'flame','ctf','tdm','freeze','infect') {
+    foreach ($verbEV in 'start','stop') {
+        $lineEV = "/event $nameEV $verbEV"
+        Check "EV1 GM only $lineEV" ((Ask-Gm $lineEV) -eq 'Allowed' -and (Ask-Gm $lineEV Player) -eq 'Denied' -and (Ask-Gm $lineEV PM) -eq 'Denied')
+    }
+}
+Check 'EV1 private listing and unknown name' ((Ask-Gm '/event' Player) -eq 'Denied' -and (Ask-Gm '/event unknown start') -eq 'Usage')
+$atEV = [datetime]'2026-12-25 03:48'
+foreach ($pairEV in @(@('ctf',12),@('tdm',72),@('freeze',32),@('infect',52))) {
+    Check "EV1 next $($pairEV[0])" ($rules.GetMethod('NextMatch',$all).Invoke($null,[object[]]@($atEV,$pairEV[0])) -eq $atEV.AddMinutes($pairEV[1]))
+}
+$changeEV = $services.GetMethod('ChangeFlame',$all)
+$sunEV = [datetime]'2026-12-27 22:30'
+Check 'EV1 early FlameLit lasts two hours without duplicate extension' (
+    $changeEV.Invoke($null,[object[]]@($true,$atEV)) -and !$changeEV.Invoke($null,[object[]]@($true,$atEV.AddMinutes(30))) -and
+    $time65.Invoke($null,@($atEV.AddSeconds(7199))) -and !$time65.Invoke($null,@($atEV.AddHours(2))))
+Check 'EV1 stop Sunday then reopen and stop again, next Sunday unchanged' (
+    $changeEV.Invoke($null,[object[]]@($false,$sunEV)) -and !$time65.Invoke($null,@($sunEV.AddMinutes(1))) -and
+    $changeEV.Invoke($null,[object[]]@($true,$sunEV.AddMinutes(2))) -and $time65.Invoke($null,@($sunEV.AddMinutes(3))) -and
+    $changeEV.Invoke($null,[object[]]@($false,$sunEV.AddMinutes(4))) -and !$time65.Invoke($null,@($sunEV.AddMinutes(5))) -and
+    $time65.Invoke($null,@($sunEV.AddDays(7))))
+foreach ($nEV in 1..11) {
+    $hintEV = $services.GetMethod('MissingRune',$all).Invoke($null,[object[]]@([uint32](729959+$nEV),'TestRune'))
+    $fromEV = if ($nEV -eq 1) { 'FlameTaoist in Wind Plain' } else { "Flame Stone $($nEV-1)." }
+    Check "EV1 rune $nEV source" ($hintEV.Contains("TestRune (rune $nEV of 11)") -and $hintEV.Contains($fromEV))
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

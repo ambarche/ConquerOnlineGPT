@@ -481,26 +481,71 @@ namespace Albetros.Game
             Page(user, 7, "The Elite PK waiting room is unavailable.", "OK", 255);
         }
 
-        internal static bool FlameTime(DateTime now) { return now.DayOfWeek == DayOfWeek.Sunday && now.Hour >= 22; }
+        private static readonly object flameClock = new object();
+        private static DateTime flameUntil, flameStoppedUntil;
+
+        // Only the first rune is timed. A stop during Sunday's window skips the rest of that window.
+        private static DateTime FlameEnd(DateTime now)
+        {
+            if (now < flameUntil) return flameUntil;
+            return now >= flameStoppedUntil && now.DayOfWeek == DayOfWeek.Sunday && now.Hour >= 22
+                ? now.Date.AddDays(1) : DateTime.MinValue;
+        }
+
+        internal static bool FlameTime(DateTime now) { lock (flameClock) return FlameEnd(now) > now; }
+
+        internal static bool ChangeFlame(bool start, DateTime now)
+        {
+            lock (flameClock)
+            {
+                if (FlameTime(now) == start) return false;
+                flameUntil = start ? now.AddHours(2) : DateTime.MinValue;
+                if (now.DayOfWeek == DayOfWeek.Sunday && now.Hour >= 22)
+                    flameStoppedUntil = now.Date.AddDays(1);
+                return true;
+            }
+        }
+
+        internal static string FlameStatus(DateTime now, bool gm)
+        {
+            lock (flameClock)
+            {
+                DateTime end = FlameEnd(now);
+                if (end > now) return "FlameLit is open until " + end.ToString("ddd HH:mm:ss") + ".";
+                DateTime next = now.Date.AddDays((7 - (int)now.DayOfWeek) % 7).AddHours(22);
+                if (next <= now) next = next.AddDays(7);
+                return "FlameLit opens Sunday " + next.ToString("MMM dd HH:mm") + "." + (gm ? " Use /event flame start to open now." : "");
+            }
+        }
+
+        internal static string MissingRune(uint takes, string name)
+        {
+            uint number = takes - FirstRune + 1;
+            return "You need " + name + " (rune " + number + " of 11). Get it from " +
+                (number == 1 ? "FlameTaoist in Wind Plain while FlameLit is open." : "Flame Stone " + (number - 1) + ".");
+        }
 
         private static void TalkFlameLit(Player user, uint npc, uint option)
         {
             const byte face = 67; uint takes, gives;
+            DateTime now = DateTime.Now;
+            string status = FlameStatus(now, user.Permission == PlayerPermission.GM);
             if (FlameRule(npc, option, out takes, out gives))
             {
                 // The time first: only the first rune has one.
-                string no = takes == 0 && !FlameTime(DateTime.Now) ? "It is not the right time for this event. Please come back on Sunday from 22:00 until midnight." :
-                    user.Inventory.Count >= 40 ? "Your Inventory is full" : takes == 0 && user.HasItem(gives) ? "You already have this item" : takes != 0 && !user.HasItem(takes) ? "Item not found" : null;
+                string no = takes == 0 && !FlameTime(now) ? status :
+                    takes != 0 && !user.HasItem(takes) ? MissingRune(takes, Kernel.Itemtypes.ContainsKey(takes) ? Kernel.Itemtypes[takes].Name : "item " + takes) :
+                    user.Inventory.Count >= 40 ? "Your Inventory is full" : takes == 0 && user.HasItem(gives) ? "You already have this item" : null;
                 bool done = no == null && user.TryNativeFlameLit(npc, option);
                 if (!user.CanAcceptSessionInput()) return;
                 if (done) Page(user, face, npc == FlameTaoist && takes != 0 ? "Item has been added" : "Item Added", "Thanks", 255);
                 else Page(user, face, no ?? "This exchange could not be completed. Nothing was taken.", "Oh, Sorry", 255);
             }
             else if (npc != FlameTaoist) return;
-            else if (option == 0) Page(user, face, "You must have heard that the Olympic Games. I`ve been waiting for it for my entire life. There are 10 Flame Stones that I would like you to light up...You will get some rewards, of course. " +
-                "It really makes sense to us, ah, at least to me.", "Rewards? Tell me more! Come on!", 1, "I have a rune. Gimme the reward!", 2, "Not interested.", 255);
+            else if (option == 0) Page(user, face, status + " Light all ten Flame Stones in order. Bring me rune 11 for a DragonBall.",
+                "How do I start?", 1, "Exchange rune 11.", 2, "Not interested.", 255);
             // The original page named Saturday 18:00, but its handler checked Sunday from 22:00.
-            else if (option == 1) Page(user, face, "Ah, you seem very interested! Good. You are eligible to light up the flame! But, make sure to come on Sunday from 22:00 until midnight.",
+            else if (option == 1) Page(user, face, status + " Ask me for the first rune while the event is open.",
                 "Would you please give me more information?", 4, "Not interested.", 255);
             else if (option == 4) Page(user, face, "Yeah. I`ve prepared 10 Flame Stones in the Wind Plain and Guild Arena. When the time comes, I will give you a Jade Rune. You just take it to light up all the Flame Stones in sequence.",
                 "Sure.", 3, "Not interested.", 255);

@@ -1,0 +1,9 @@
+# Isolated GM and ordinary accounts. Record original map, tile, HP, flags, garment and inventory.
+# Deny /event and each named start and stop for ordinary players. As GM list before and after each action.
+# For ctf, tdm, freeze and infect start outside schedule, check signup by name and accept invitations.
+# Try another start and wrong-name stop. Require original signup intact. Stop it and verify exact returns after 61 seconds.
+# Repeat with four entrants for CTF and two for each other match. Stop during combat. Check EX1.txt returns, no reward, flags removed.
+# Outside Sunday hours check 4452 shows next opening and only GM sees command. /event flame start, check end two hours away.
+# With empty bags visit 4453..4462 and 4452 option 2. Match rune names to itemtype 729960..729970 and sources to preceding step.
+# Take 4452 option 3, exchange in order at 4453..4462 then 4452 option 2. Verify each replacement and one 1088000.
+# /event flame stop, confirm closed for both accounts and no new first rune. Repeat during Sunday window.

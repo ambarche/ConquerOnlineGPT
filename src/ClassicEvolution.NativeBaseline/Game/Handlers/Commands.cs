@@ -124,7 +124,7 @@ namespace Albetros.Game
             new[]{"/skill", "SkillID level"}, new[]{"/prof", "WeaponType 0-20 or /prof all 20"}, new[]{"/heal", ""}, new[]{"/revive", ""}, new[]{"/xp", ""},
             new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""}, new[]{"/items", "ItemID 1-40"},
             new[]{"/item", "name normal|refined|unique|elite|super [plus] [bless] [HP] [gem1] [gem2]"},
-            new[]{"/tdm", ""}, new[]{"/freeze", ""}, new[]{"/infect", ""}, new[]{"/ctf", ""}, new[]{"/event", "stop"},
+            new[]{"/tdm", ""}, new[]{"/freeze", ""}, new[]{"/infect", ""}, new[]{"/ctf", ""}, new[]{"/event", "[name start|stop]"},
             new[]{"/goto", "name"}, new[]{"/call", "name"}, new[]{"/broadcast", "text"}, new[]{"/addtitle", "11-22"} };
 
         internal static readonly string[] NativeHelp = {
@@ -132,7 +132,7 @@ namespace Albetros.Game
             "Character:  /vip 0-6,  /level 1-140,  /job number,  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
             "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /items ItemID count,  /set Money amount,  /set CP amount,  ",
             "/monsters [10-200], /set Virtue points,  /clearinventory (deletes everything in the bag).   /permission shows your rank.   ",
-            "/item name super plus bless HP gem1 gem2.   Players:  /goto name,  /call name,  /broadcast text,  /addtitle 11-22.   Events at once:  /tdm,  /freeze,  /infect,  /ctf.   ",
+            "/item name super plus bless HP gem1 gem2.   Players:  /goto name,  /call name,  /broadcast text,  /addtitle 11-22.   Events: /event, /help event,  /tdm,  /freeze,  /infect,  /ctf.   ",
             "More about one of them, with an example:  /help map,  /help itemid,  /help job,  /help skill." };
 
         // What /help <command> shows: what it does and one that can be typed as it stands.
@@ -160,7 +160,7 @@ namespace Albetros.Game
             {"freeze", "/freeze asks all players at once to join the Freeze War. It starts after one minute with at least 2 players.  Example: /freeze"},
             {"infect", "/infect asks all players at once to join the Infection. It starts after one minute with at least 2 players.  Example: /infect"},
             {"ctf", "/ctf asks all players at once to join Capture the Flag. It starts after one minute with at least 4 players.  Example: /ctf"},
-            {"event", "/event stop cancels signup or ends the only active match without a winner. Players return alive."},
+            {"event", "/event lists times. Use /event flame start or /event flame stop. Names: flame, ctf, tdm, freeze, infect. /event stop cancels signup or ends the only active match without a winner."},
             {"goto", "/goto name takes you to a player, but never into or out of an event, a fight or the jail.  Example: /goto Alex"},
             {"call", "/call name brings a player to you, but never into or out of an event, a fight or the jail.  Example: /call Alex"},
             {"broadcast", "/broadcast text shows your text to all players in the middle of the screen.  Example: /broadcast The server stops in 5 minutes"},
@@ -199,7 +199,12 @@ namespace Albetros.Game
             uint value, second; ushort x, y; bool good;
             switch (command)
             {
-                case "/event": good = data.Length == 2 && String.Equals(data[1], "stop", StringComparison.OrdinalIgnoreCase); break;
+                case "/event":
+                    good = data.Length == 1 || data.Length == 2 && String.Equals(data[1], "stop", StringComparison.OrdinalIgnoreCase) ||
+                        data.Length == 3 && (String.Equals(data[1], "flame", StringComparison.OrdinalIgnoreCase) ||
+                        MatchNames.Contains(data[1], StringComparer.OrdinalIgnoreCase)) &&
+                        (String.Equals(data[2], "start", StringComparison.OrdinalIgnoreCase) || String.Equals(data[2], "stop", StringComparison.OrdinalIgnoreCase));
+                    break;
                 case "/monsters": good = data.Length == 1 || (data.Length == 2 && NativeNumber(data[1], 10, 200, out value)); break;
                 case "/map": good = TryNativeMapCommand(data, out x, out y, out value); break;
                 case "/set":
@@ -268,6 +273,68 @@ namespace Albetros.Game
         // From the end of the waiting minute until the teams stand no player carries the event yet; it counts as running.
         private static int matchesOpening;
         private static Action closeSignup;
+        private static string signupName;
+        private static readonly string[] MatchNames = { "ctf", "tdm", "freeze", "infect" };
+
+        internal static string MatchAt(DateTime time)
+        {
+            if (time.Minute == 0) return time.Hour % 2 == 0 ? "ctf" : "tdm";
+            return time.Minute == 20 ? "freeze" : time.Minute == 40 ? "infect" : null;
+        }
+
+        internal static DateTime NextMatch(DateTime now, string name)
+        {
+            if (name != null && !MatchNames.Contains(name)) throw new ArgumentException("Unknown match", "name");
+            DateTime next = now.Date.AddHours(now.Hour).AddMinutes(now.Minute / 20 * 20);
+            do { next = next.AddMinutes(20); } while (name != null && MatchAt(next) != name);
+            return next;
+        }
+
+        private static string MatchName(Handlers.Events.IEvent match)
+        {
+            return match is Handlers.Events.TDM.Handler ? "tdm" : match is Handlers.Events.Freeze_War.Handler ? "freeze" :
+                match is Handlers.Events.Infection.Handler ? "infect" : null;
+        }
+
+        internal static string MatchState(string name)
+        {
+            lock (eventStart)
+            {
+                if (Kernel.EventInProgress && signupName == name) return "signup";
+                var flags = Kernel.CaptureTheFlag;
+                return (name == "ctf" ? flags != null && flags.Red != null :
+                    Kernel.Clients.Values.Any(p => MatchName(p.Event) == name)) ? "running" : "waiting";
+            }
+        }
+
+        internal static string StopNamedMatch(string name)
+        {
+            lock (eventStart)
+            {
+                string state = MatchState(name);
+                if (state == "waiting") return name + " is not running.";
+                if (state == "signup")
+                {
+                    string refusal = StopNativeEvent();
+                    if (refusal != null) return refusal;
+                    Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, name + " signup cancelled."));
+                }
+                else if (name == "ctf")
+                {
+                    var flags = Kernel.CaptureTheFlag;
+                    if (flags == null || flags.Red == null) return "CTF has ended.";
+                    flags.Destroy();
+                    Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Capture the Flag ended without a winner."));
+                }
+                else
+                {
+                    var match = Kernel.Clients.Values.Select(p => p.Event).FirstOrDefault(e => MatchName(e) == name);
+                    if (match == null) return name + " has ended.";
+                    match.EndEvent(null);
+                }
+                return null;
+            }
+        }
 
         // A cancelled timer may already be queued when a new signup opens.
         internal static Action MatchTimer(Action start, Action close)
@@ -335,8 +402,8 @@ namespace Albetros.Game
             foreach (Player p in Kernel.Clients.Values)
             {
                 var running = p.Event;
-                string kind = running is Handlers.Events.TDM.Handler ? "/tdm" : running is Handlers.Events.Freeze_War.Handler ? "/freeze" :
-                    running is Handlers.Events.Infection.Handler ? "/infect" : null;
+                string name = MatchName(running);
+                string kind = name == null ? null : "/" + name;
                 if (kind == null || scheduled && kind != command && running != gmEvent) continue;
                 return kind == "/tdm" ? "Team Deathmatch" : kind == "/freeze" ? "Freeze War" : "Infection";
             }
@@ -359,6 +426,7 @@ namespace Albetros.Game
                 if (running != null) { refusal = running + " is still running. Wait until it has ended."; return; }
                 if (command != "/ctf" && Kernel.EventMaps.Count == 0) { refusal = "The server has no maps for this event."; return; }
                 Handlers.Events.IEvent opened = null;
+                signupName = command.TrimStart('/');
                 switch (command)
                 {
                     case "/tdm": var tdm = new Handlers.Events.TDM.Handler(); opened = tdm; tdm.TriggerWaitingPeriod(); break;
@@ -370,7 +438,7 @@ namespace Albetros.Game
                         break;
                 }
                 if (!scheduled && opened != null) gmEvent = opened;
-            })) return "The players are already being asked to join an event. Wait one minute.";
+            })) return "Signup for " + signupName + " is already open. Wait one minute.";
             return refusal;
         }
 
@@ -459,8 +527,27 @@ namespace Albetros.Game
                     foreach (string line in PlayJournal.Toggle(user.UID)) user.SendSystemMsg(line);
                     return true;
                 case "/event":
-                    string refusal = StopNativeEvent();
-                    user.SendSystemMsg(refusal ?? "Event stopped.");
+                    if (data.Length == 1)
+                    {
+                        DateTime now = DateTime.Now;
+                        user.SendSystemMsg("flame: " + NpcServices.FlameStatus(now, true));
+                        foreach (string key in MatchNames)
+                            user.SendSystemMsg("{0}: {1}, next {2}", key, MatchState(key), NextMatch(now, key).ToString("ddd HH:mm"));
+                        return true;
+                    }
+                    string eventName = data[1].ToLowerInvariant();
+                    bool startEvent = data.Length == 3 && data[2].ToLowerInvariant() == "start";
+                    if (eventName == "flame")
+                    {
+                        DateTime now = DateTime.Now;
+                        bool changed = NpcServices.ChangeFlame(startEvent, now);
+                        string status = NpcServices.FlameStatus(now, false);
+                        if (changed) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, startEvent ? status : "FlameLit has ended. " + status));
+                        user.SendSystemMsg(status);
+                        return changed;
+                    }
+                    string refusal = data.Length == 2 ? StopNativeEvent() : startEvent ? StartNativeEvent("/" + eventName) : StopNamedMatch(eventName);
+                    user.SendSystemMsg(refusal ?? (startEvent ? "Signup open for one minute." : "Event stopped."));
                     return refusal == null;
                 case "/tdm": case "/freeze": case "/infect": case "/ctf":
                     string whyNot = StartNativeEvent(command);
