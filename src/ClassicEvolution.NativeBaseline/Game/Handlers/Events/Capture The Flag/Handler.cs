@@ -34,7 +34,8 @@ namespace Albetros.Game.Capture_The_Flag
             }
             Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Capture the flag will start in one minute! Enter the waiting map to join!"));
             WaitingPeriod = true;
-            DelayedActions.AddAction(DelayedActionType.CTFStart, new Action(() => Albetros.Game.Handler.OpenMatch(Start)), 60000);
+            DelayedActions.AddAction(DelayedActionType.CTFStart,
+                Albetros.Game.Handler.MatchTimer(Start, () => WaitingPeriod = false), 60000);
         }
         public void Destroy()
         {
@@ -71,7 +72,12 @@ namespace Albetros.Game.Capture_The_Flag
             if(Kernel.RandomNext(101) > 50)
                query = Kernel.Clients.Values.Where(I => I.MapID == 1616).OrderBy(I => I.BattlePower / 10).ThenBy(I => I.ProfessionSort);  
             if (query.Count() < 4)
-            { Kernel.SendToServer(new Packet.TalkPacket(Core.Enum.ChatType.Center, "Capture the flag cannot start with less than 4 players")); return; }           
+            {
+                Albetros.Game.Handler.ReturnWaitingPlayers();
+                if (Kernel.CaptureTheFlag == this) Kernel.CaptureTheFlag = null;
+                Kernel.SendToServer(new Packet.TalkPacket(Core.Enum.ChatType.Center, "Capture the flag cannot start with less than 4 players"));
+                return;
+            }
             List<Player> Players = new List<Player>();
             foreach (Player role in query)
                 if (!Players.Contains(role))

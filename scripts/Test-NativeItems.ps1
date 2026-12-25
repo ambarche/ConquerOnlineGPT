@@ -2508,5 +2508,28 @@ foreach ($yP1 in 278..281) {
 $replyP1 = $botSK11.GetType('BotPlayer',$true).GetMethod('AcceptInvitation',$all).Invoke($null,$null)
 $argsP1 = [object[]]@($replyP1,[byte]0)
 Check 'P1 event bot sends native popup OK to NPC 8589' ($invited.Invoke($null,$argsP1) -and $argsP1[1] -eq 1)
+Check 'EX1 only a GM can stop an event through chat' ((Ask-Gm '/event stop') -eq 'Allowed' -and
+    (Ask-Gm '/event stop' 'Player') -eq 'Denied' -and (Ask-Gm '/event stop' 'PM') -eq 'Denied' -and
+    (Ask-Gm '/event') -eq 'Usage' -and (Ask-Gm '/event stop now') -eq 'Usage' -and (Ask-Gm '/event start') -eq 'Usage')
+$timerEX1 = $rules.GetMethod('MatchTimer',$all)
+$stopEX1 = $rules.GetMethod('StopNativeEvent',$all)
+$signupEX1 = $kernel.GetField('EventInProgress',$all)
+$traceEX1 = New-Object 'System.Collections.Generic.List[string]'
+$signupEX1.SetValue($null,$true)
+$oldEX1 = $timerEX1.Invoke($null,[object[]]@([Action]{$traceEX1.Add('old')},[Action]{$traceEX1.Add('cancel')}))
+$reasonEX1 = $stopEX1.Invoke($null,$null)
+Check 'EX1 stop closes the waiting room once' ($null -eq $reasonEX1 -and !$signupEX1.GetValue($null) -and ($traceEX1 -join ',') -eq 'cancel')
+$newEX1 = $timerEX1.Invoke($null,[object[]]@([Action]{$traceEX1.Add('start')},[Action]{$traceEX1.Add('close')}))
+$oldEX1.Invoke()
+$newEX1.Invoke()
+$newEX1.Invoke()
+Check 'EX1 stale and repeated timers cannot take the next entrants' (($traceEX1 -join ',') -eq 'cancel,close,start')
+foreach ($kindEX1 in 'Capture The Flag','TDM','Freeze War','Infection') {
+    $sourceEX1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "../src/ClassicEvolution.NativeBaseline/Game/Handlers/Events/$kindEX1/Handler.cs")
+    Check "EX1 $kindEX1 returns underfilled signup before announcing cancellation" (
+        $sourceEX1 -match 'Handler\.MatchTimer\(' -and $sourceEX1 -match 'query\.Count\(\) < [24]\)\s*\{\s*Albetros.Game.Handler.ReturnWaitingPlayers\(\);')
+}
+Check 'EX1 original revive clears ghost and dead and sends 1050 to self and observers' (
+    $playerFX1 -match '(?s)void ReviveNOCHECKS\(\)[^#]*?RemoveFlag1\(Effect1.Ghost\);\s+RemoveFlag1\(Effect1.Dead\);[^#]*?Transformation = 0;\s+RefreshRevivedAppearance\(\);[^#]*?SpellID = 1050,[^#]*?tosend.AddTarget\(UID, 0, true\);\s+SendToScreen\(tosend, true\);')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

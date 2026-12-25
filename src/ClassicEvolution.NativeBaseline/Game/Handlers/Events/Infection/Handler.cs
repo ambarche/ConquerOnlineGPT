@@ -108,7 +108,10 @@ namespace Albetros.Game.Handlers.Events.Infection
                 bool fourTeams = false;
                 var query = Kernel.Clients.Values.Where(I => I.MapID == 1616).OrderByDescending(I => I.ProfessionSort).ThenBy(I => I.BattlePower);  
                 if (query.Count() < 2)
-                { Kernel.SendToServer(new Packet.TalkPacket(Core.Enum.ChatType.Center, "Infection cannot start with less than 2 players")); Destroy(); return; }
+                {
+                    Albetros.Game.Handler.ReturnWaitingPlayers();
+                    Kernel.SendToServer(new Packet.TalkPacket(Core.Enum.ChatType.Center, "Infection cannot start with less than 2 players")); Destroy(); return;
+                }
                 List<Player> Players = new List<Player>();
                 foreach (Player role in query)
                     if (!Players.Contains(role))
@@ -179,7 +182,8 @@ namespace Albetros.Game.Handlers.Events.Infection
             }
             Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Infection match will start in one minute! Enter the waiting map to join!"));
             WaitingPeriod = true;
-            DelayedActions.AddAction(DelayedActionType.CTFStart, new Action(() => Albetros.Game.Handler.OpenMatch(StartEvent)), 60000);
+                DelayedActions.AddAction(DelayedActionType.CTFStart,
+                    Albetros.Game.Handler.MatchTimer(StartEvent, () => WaitingPeriod = false), 60000);
             }
             catch (Exception P) { Console.WriteLine(P); }
         }

@@ -124,7 +124,7 @@ namespace Albetros.Game
             new[]{"/skill", "SkillID level"}, new[]{"/prof", "WeaponType 0-20 or /prof all 20"}, new[]{"/heal", ""}, new[]{"/revive", ""}, new[]{"/xp", ""},
             new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""}, new[]{"/items", "ItemID 1-40"},
             new[]{"/item", "name normal|refined|unique|elite|super [plus] [bless] [HP] [gem1] [gem2]"},
-            new[]{"/tdm", ""}, new[]{"/freeze", ""}, new[]{"/infect", ""}, new[]{"/ctf", ""},
+            new[]{"/tdm", ""}, new[]{"/freeze", ""}, new[]{"/infect", ""}, new[]{"/ctf", ""}, new[]{"/event", "stop"},
             new[]{"/goto", "name"}, new[]{"/call", "name"}, new[]{"/broadcast", "text"}, new[]{"/addtitle", "11-22"} };
 
         internal static readonly string[] NativeHelp = {
@@ -160,6 +160,7 @@ namespace Albetros.Game
             {"freeze", "/freeze asks all players at once to join the Freeze War. It starts after one minute with at least 2 players.  Example: /freeze"},
             {"infect", "/infect asks all players at once to join the Infection. It starts after one minute with at least 2 players.  Example: /infect"},
             {"ctf", "/ctf asks all players at once to join Capture the Flag. It starts after one minute with at least 4 players.  Example: /ctf"},
+            {"event", "/event stop cancels signup or ends the only active match without a winner. Players return alive."},
             {"goto", "/goto name takes you to a player, but never into or out of an event, a fight or the jail.  Example: /goto Alex"},
             {"call", "/call name brings a player to you, but never into or out of an event, a fight or the jail.  Example: /call Alex"},
             {"broadcast", "/broadcast text shows your text to all players in the middle of the screen.  Example: /broadcast The server stops in 5 minutes"},
@@ -198,6 +199,7 @@ namespace Albetros.Game
             uint value, second; ushort x, y; bool good;
             switch (command)
             {
+                case "/event": good = data.Length == 2 && String.Equals(data[1], "stop", StringComparison.OrdinalIgnoreCase); break;
                 case "/monsters": good = data.Length == 1 || (data.Length == 2 && NativeNumber(data[1], 10, 200, out value)); break;
                 case "/map": good = TryNativeMapCommand(data, out x, out y, out value); break;
                 case "/set":
@@ -265,6 +267,56 @@ namespace Albetros.Game
 
         // From the end of the waiting minute until the teams stand no player carries the event yet; it counts as running.
         private static int matchesOpening;
+        private static Action closeSignup;
+
+        // A cancelled timer may already be queued when a new signup opens.
+        internal static Action MatchTimer(Action start, Action close)
+        {
+            lock (eventStart) closeSignup = close;
+            return () =>
+            {
+                lock (eventStart)
+                {
+                    if (!Object.ReferenceEquals(closeSignup, close)) return;
+                    closeSignup = null;
+                    close();
+                    OpenMatch(start);
+                }
+            };
+        }
+
+        internal static void ReturnWaitingPlayers()
+        {
+            foreach (var p in Kernel.Clients.Values)
+                if (p.MapID == 1616) Player.CleanupStep("signup_return", p.LeaveEvent);
+        }
+
+        internal static string StopNativeEvent()
+        {
+            lock (eventStart)
+            {
+                if (Kernel.EventInProgress)
+                {
+                    if (closeSignup == null) return "Signup is still opening. Try again.";
+                    Kernel.EventInProgress = false;
+                    if (Kernel.CaptureTheFlag != null && Kernel.CaptureTheFlag.WaitingPeriod)
+                        Kernel.CaptureTheFlag = null;
+                    closeSignup();
+                    closeSignup = null;
+                    ReturnWaitingPlayers();
+                    return null;
+                }
+                var flags = Kernel.CaptureTheFlag;
+                var matches = Kernel.Clients.Values.Select(p => p.Event).Where(e => e != null).Distinct().ToArray();
+                int count = matches.Length + (flags != null && flags.Red != null ? 1 : 0);
+                if (count == 0) return "No event is running.";
+                if (count > 1) return "Several events are running. Wait until only one remains.";
+                if (matches.Length == 1) matches[0].EndEvent(null);
+                else flags.Destroy();
+                return null;
+            }
+        }
+
         internal static void OpenMatch(Action start)
         {
             System.Threading.Interlocked.Increment(ref matchesOpening);
@@ -406,6 +458,10 @@ namespace Albetros.Game
                 case "/duel":
                     foreach (string line in PlayJournal.Toggle(user.UID)) user.SendSystemMsg(line);
                     return true;
+                case "/event":
+                    string refusal = StopNativeEvent();
+                    user.SendSystemMsg(refusal ?? "Event stopped.");
+                    return refusal == null;
                 case "/tdm": case "/freeze": case "/infect": case "/ctf":
                     string whyNot = StartNativeEvent(command);
                     user.SendSystemMsg("{0}: {1}", command, whyNot ?? "all players are asked to join. It starts in one minute.");

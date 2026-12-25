@@ -7,3 +7,6 @@
 # Leave 1616 by portal with partial HP before team assignment. Require full HP at the exact origin and no later transfer when teams start.
 # Disconnect in 1616, then separately as a ghost in 2060. Reconnect before settlement and again afterwards. Require the same landing and full HP both times.
 # On 5987 wait for Revive to appear before ending the round. Without clicking, record both screens at return and 5 seconds later. Fail if Revive remains or reappears.
+# For each event send /event stop as a player (denied), then as GM during signup. Immediately open another signup. Cross the first deadline and verify only the second timer starts teams.
+# Let signup expire with three CTF players or one for each other event. Require every entrant out of 1616 alive at origin, including a Market entrant.
+# With one active round stop as GM after Ghost. Require both teams back, no winner or prizes and no second transfer at timeout. Repeat with two active rounds and require refusal.
