@@ -4261,7 +4261,8 @@ namespace Albetros.Game
                                             if (user.UsesNative5987Game) user.ShowCountryTo(user);
                                             if (user.LoginLocationNotice != null)
                                             {
-                                                user.SendMessage("SYSTEM", user.Name, user.LoginLocationNotice, uint.MaxValue, ChatType.System);
+                                                // SendMessage can discard a line within 500 ms of another message.
+                                                user.Send(new TalkPacket("SYSTEM", user.Name, user.LoginLocationNotice, string.Empty, uint.MaxValue, ChatType.System));
                                                 user.LoginLocationNotice = null;
                                             }
 

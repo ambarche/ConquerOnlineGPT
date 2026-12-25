@@ -29,7 +29,7 @@
 - S6: first full run of Make-PlayerPackage.cmd (2.6 GB, make a new build first) and a Play from the package. S5: second PC and the Windows question.
 - Four old warnings in the Game build; the final gate wants zero. S4: the bigger windows were never seen in the game.
 # UNVERIFIED
-- P1 UNVERIFIED. Relay run FX12 and headless bots for startup rows, UID 10000044 and both 1616 logins. Live portal checks in tests/bot/P1.txt.
+- P1 UNVERIFIED. Relay run FX12 and both 1616 bot reconnects for exact notices and saved landings. Live exits remain in tests/bot/P1.txt.
 - F01-F04, F12, F13, F17: use, equip, shops, warehouse, ground items, item rewards, bound items, effects of drops, instance drops.
 - P2, P3, P13, F07, F15, F42, F54, F61: forging window, mall orders, 15 gems, artifacts, refineries, Permanent Stones (1038, 2077).
 - F28, F60, F62, F64, F70: missing points shown, Alex token, +1 to +12 of new kinds, details from the chat and last login, bouquets 1150.

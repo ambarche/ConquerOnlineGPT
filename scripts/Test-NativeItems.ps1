@@ -2401,7 +2401,11 @@ function Test-LoginPlaceP1([uint32]$map, [uint16]$x, [uint16]$y, [uint32]$previo
     $notice = $noticeP1.GetValue($p)
     if (!$validateP1.Invoke($null, $argsP1) -or !$validateP1.Invoke($null, $argsP1) -or
         $place -ne "$($p.MapID) $($p.X) $($p.Y)" -or $notice -ne $noticeP1.GetValue($p)) { return 'unstable' }
-    if ($notice) { return "moved $place" }
+    if ($notice) {
+        $destination = if ($p.MapID -eq 1002) { 'Twin City' } else { "map $($p.MapID)" }
+        if ($notice -cne "Your saved location was unavailable. You are now at $destination ($($p.X), $($p.Y)).") { return 'invalid' }
+        return "moved $place"
+    }
     return $place
 }
 Check 'P1 waiting room portal with no return point' ((Test-LoginPlaceP1 1616 62 100 1616) -eq 'moved 1002 300 278')

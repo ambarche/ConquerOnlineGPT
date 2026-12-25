@@ -419,6 +419,7 @@ internal sealed class BotPlayer : IDisposable
         else switch (words[0])
         {
             case "state": break;
+            case "loginnotice": good = Settle(); break;
             case "boltcheck": good = Settle(); break;
             case "walk": good = Walk((int)Number(words, 1, 0), false); break;
             case "run": good = Walk((int)Number(words, 1, 0), true); break;
@@ -451,6 +452,15 @@ internal sealed class BotPlayer : IDisposable
                 foreach (var o in World.Page.Options) answer.Append("option " + o.Key + " " + o.Value + "\n");
             }
             // Include frames received between commands, especially by the observer.
+            if (words[0] == "loginnotice")
+            {
+                string place = World.Map == 1002 ? "Twin City" : "map " + World.Map;
+                string expected = "Your saved location was unavailable. You are now at " + place +
+                    " (" + World.X + ", " + World.Y + ").";
+                var notices = World.Texts.Where(t => t.Words.StartsWith("Your saved location", StringComparison.Ordinal)).ToArray();
+                answer.Append("notices=" + notices.Length + " correct=" +
+                    notices.Count(t => t.Channel == 2005 && t.From == "SYSTEM" && t.To == World.Name && t.Words == expected) + "\n");
+            }
             if (words[0] == "boltcheck")
             {
                 var bolts = World.Hits.Where(h => h.Skill == 10309).ToArray();

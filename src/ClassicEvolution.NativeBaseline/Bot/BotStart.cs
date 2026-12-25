@@ -778,6 +778,21 @@ partial class Program
                 players[who].Dispose(); players[who]=null;
                 return note(answer=="LOGOUT",step,answer);
             };
+            Func<int,bool> checkRecovery=who=>
+            {
+                bool prepared=placed[who];
+                if(!enter(who,"login "+BotAccounts[who])) return false;
+                if(!prepared) return true;
+                string landing=last[who];
+                act(who,"P1 one correct notice "+BotAccounts[who],@"^notices=1 correct=1\r?$",new[]{"loginnotice"});
+                if(!leave(who,"P1 save recovery "+BotAccounts[who])) return false;
+                Thread.Sleep(5000); // allow the normal disconnect save to finish
+                if(!enter(who,"P1 reconnect "+BotAccounts[who])) return false;
+                note(landing!=null && landing==last[who],"P1 saved landing "+BotAccounts[who],
+                    "before "+landing+"\nafter "+last[who]);
+                act(who,"P1 no repeated notice "+BotAccounts[who],@"^notices=0 correct=0\r?$",new[]{"loginnotice"});
+                return true;
+            };
             if(shared)
             {
                 var plan=BotPlan.Load(Path.Combine(Runtime,"basic.txt"));
@@ -794,7 +809,7 @@ partial class Program
                 last[0]=null; things[0]=null; // from here on the game moves it
                 BotWindowTest(databasePassword,passwords[0],folder,clock,stop,note);
             }
-            else if(enter(0,"login testbot1"))
+            else if(checkRecovery(0))
             {
                 int pk=-1;
                 // The example of /map in Commands.cs is the square of Twin City.
@@ -809,7 +824,7 @@ partial class Program
                 BotFight(act,look,note);
                 BotAttributes(players,act,look,note,clock,stop);
                 BotWayBack(players,act,clock,stop);
-                if(enter(1,"login testbot2"))
+                if(checkRecovery(1))
                 {
                     act(1,"testbot2 goes to testbot1",@"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
                     act(0,"testbot1 sees testbot2","^player \\d+ TestBot2 ",new[]{"state"});

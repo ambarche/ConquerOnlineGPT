@@ -1,6 +1,7 @@
 # P1 headless BotStart prepares existing living testbot1 (1011) and testbot2 (1616) before Game starts.
 # On fresh accounts run twice. Require both ENTERED destinations and the startup row count matching the test DB.
-# UID 10000044 is checked read-only. FX12 repeats each landing on a fresh player. Also verify in play:
+# BotStart checks one SYSTEM notice addressed to each bot with its exact landing, then saves and reconnects.
+# Require the same landing and no second notice for both bots. UID 10000044 is checked read-only.
 # Save a disconnected test bot at 1616 (62,100) with previous map 1011. Restart and log in.
 # Expect the free Phoenix Castle return point and one location message. Reconnect there without another message.
 # Repeat with previous map 1616. Expect Twin City (300,278) and one location message.
