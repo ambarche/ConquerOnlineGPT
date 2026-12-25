@@ -7,13 +7,15 @@ The one way to change this project. Codex, Claude and Gemini all use it, in this
   Work.ps1 undo   -Agent codex -Text "why it failed"
   Work.ps1 find   -Text "part of a file name or path"
   Work.ps1 index
+  Work.ps1 tracker
 
 begin   takes the lock, so only one agent changes files at a time.
 finish  builds, commits and uploads. A failed build commits nothing.
 undo    puts the last good version back; the failed change is kept in git stash.
+tracker saves TRACKER.md of the owner as its own commit. It belongs to no unit: begin, finish, undo and resume leave it as it is.
 #>
 param(
-    [Parameter(Position = 0)][ValidateSet('status', 'begin', 'finish', 'undo', 'resume', 'find', 'index')][string]$Action = 'status',
+    [Parameter(Position = 0)][ValidateSet('status', 'begin', 'finish', 'undo', 'resume', 'find', 'index', 'tracker')][string]$Action = 'status',
     [ValidateSet('codex', 'claude', 'gemini')][string]$Agent,
     [string]$Text,
     [ValidateSet('codex', 'claude', 'gemini', 'pending')][string]$Review,
@@ -35,7 +37,11 @@ function Invoke-Git {
     if ($LASTEXITCODE -ne 0) { Stop-Work "git $($args -join ' ') failed." }
     $output
 }
-function Get-Changes { @(Invoke-Git status --porcelain --untracked-files=all) }
+# The daily run of the owner writes TRACKER.md at any time, so it is never a change of the unit.
+function Get-Changes { @(Invoke-Git status --porcelain --untracked-files=all | Where-Object { $_.Substring(3) -ne 'TRACKER.md' }) }
+function Get-TrackerChange { Invoke-Git status --porcelain --untracked-files=all | Where-Object { $_.Substring(3) -eq 'TRACKER.md' } }
+# Somebody may have staged it. The file itself stays as it is.
+function Reset-TrackerIndex { if ((Get-TrackerChange) -match '^[^ ?]') { Invoke-Git reset --quiet '--' TRACKER.md } }
 function Get-Driver { if (Test-Path -LiteralPath $lock) { [IO.File]::ReadAllText($lock) | ConvertFrom-Json } }
 function Lock-Work([string]$unit) {
     # CreateNew fails if the file exists, so two agents can never both get the lock.
@@ -76,6 +82,7 @@ switch ($Action) {
         if ($driver) { "WORKING: $($driver.agent) since $($driver.since) on: $($driver.unit)" } else { 'FREE: nobody is changing files.' }
         $changes = Get-Changes
         if ($changes) { 'Unfinished changes:'; $changes } else { 'No unfinished changes.' }
+        if (Get-TrackerChange) { 'TRACKER.md has changed; it is saved by itself (Work.ps1 tracker).' }
         "Not uploaded yet: $(Invoke-Git rev-list --count origin/main..HEAD) commits"
         'Last finished work:'
         Invoke-Git log -3 '--format=  %h %ad %s' '--date=format:%m-%d %H:%M'
@@ -126,7 +133,8 @@ switch ($Action) {
             ($_ -match '\.(exe|dll|pdb|dat|wdf|dds|c3|rar|7z|zip|pfx|key)$' -or (Get-Item -LiteralPath $file -Force).Length -gt 5MB)
         })
         if ($banned) { $banned; Stop-Work 'Programs, game files and files over 5 MB do not go to GitHub. Move them out of the repo.' }
-        Invoke-Git add --all
+        Reset-TrackerIndex
+        Invoke-Git add --all '--' . ':(exclude)TRACKER.md'
         Save-Commit "$Text`n`nTeam: driver=$Agent write=$Writer review=$Review`n"
         if ($RelayTested) {
             # Publish the exact local commit before releasing the driver or waiting for the backup.
@@ -160,7 +168,8 @@ switch ($Action) {
         $driver = Assert-Driver
         $kept = 'no files changed'
         if (Get-Changes) {
-            Invoke-Git stash push --quiet --include-untracked --message "failed $Agent - $($driver.unit)"
+            $only = @(if (Get-TrackerChange) { Reset-TrackerIndex; '--', '.', ':(exclude)TRACKER.md' })
+            Invoke-Git stash push --quiet --include-untracked --message "failed $Agent - $($driver.unit)" @only
             $kept = "git stash $(Invoke-Git rev-parse 'stash@{0}')"
         }
         $line = "- $((Get-Date).ToString('yyyy-MM-dd HH:mm')) | $Agent | $($driver.unit) | $Text | $kept`n"
@@ -169,6 +178,22 @@ switch ($Action) {
         Save-Commit "Log a failed attempt: $($driver.unit)`n`nTeam: driver=$Agent write=$Agent review=pending`n"
         (Get-Item -LiteralPath $lock).LastWriteTime = Get-Date
         "UNDONE: the last good version is back ($kept). $Agent still holds the work: try another way, or run finish to let go."
+    }
+    'tracker' {
+        if (-not (Get-TrackerChange)) { 'TRACKER.md has not changed.'; break }
+        if ((Invoke-Git branch --show-current) -ne 'main') { Stop-Work 'This folder must be on main.' }
+        if (Get-Driver) { Stop-Work 'A unit is in work. TRACKER.md is saved after it.' }
+        Lock-Work 'Tracker of the owner'
+        try {
+            Invoke-Git add '--' TRACKER.md
+            # Only this file, whatever else is staged. The writer is "owner", so it does not count as a turn (Quota.ps1).
+            $file = Join-Path $state 'commit.txt'
+            [IO.File]::WriteAllText($file, "Tracker of the owner`n`nTeam: driver=relay write=owner review=none`n", $utf8)
+            Invoke-Git commit --quiet --file $file '--' TRACKER.md
+        } finally { Remove-Item -LiteralPath $lock }
+        "SAVED on this PC: $(Invoke-Git log -1 '--format=%h %s')"
+        & git.exe -C $repo push --quiet origin main
+        if ($LASTEXITCODE -eq 0) { 'UPLOADED to GitHub.' } else { 'NOT UPLOADED. The next finish tries again.' }
     }
     'index' {
         & py.exe -3.13 -I (Join-Path $PSScriptRoot 'Index-Sources.py') (Split-Path -Parent $repo) $index

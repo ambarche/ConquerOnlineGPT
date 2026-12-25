@@ -1,0 +1,120 @@
+# TR1: a throwaway repository with its own origin and its own copy of Work.ps1. Never the project's git, lock or agents.
+$ErrorActionPreference = 'Stop'
+$tree = [Management.Automation.Language.Parser]::ParseFile("$PSScriptRoot\Relay.ps1",[ref]$null,[ref]$null)
+foreach ($node in $tree.EndBlock.Statements) {
+    if ($node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -in 'Get-Foreign','Save-Tracker','Wait-Clean','Save-Diff') {
+        . ([scriptblock]::Create($node.Extent.Text))
+    }
+}
+$parent = Join-Path (Split-Path -Parent $PSScriptRoot) '.worker-state'
+$repo = Join-Path $parent ('tracker-' + [guid]::NewGuid().ToString('N'))
+$state = "$repo\.worker-state"
+$NoWait = $false
+$script:log = @(); $script:waits = 0
+function Say($text) { $script:log += "$text" }
+function Invoke-Work {
+    (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$repo\scripts\Work.ps1" @args | Out-String).Trim()
+}
+function Invoke-FixtureGit {
+    $out = & git.exe -C $repo -c core.safecrlf=false @args
+    if ($LASTEXITCODE) { throw "Fixture git $args failed" }
+    if ($out) { $out }
+}
+function Expect($ok,$what) { if (!$ok) { throw "TR1 $what`n$($script:log -join "`n")" } }
+function Write-Fixture($name,$text) { [IO.File]::WriteAllText("$repo\$name","$text`r`n") }
+function Read-Fixture($name) { [IO.File]::ReadAllText("$repo\$name").Trim() }
+function Get-Subject { "$(Invoke-FixtureGit log -1 '--format=%s')" }
+function Get-Saved { (Invoke-FixtureGit show '--format=' --name-only HEAD) -join '|' }
+# The owner finishes at the second look. Until then the change has to be there untouched.
+function Wait-Until([DateTime]$at) {
+    $script:waits++
+    $minutes = ($at - (Get-Date)).TotalMinutes
+    Expect ($minutes -gt 4 -and $minutes -le 5) 'does not look again after 5 minutes'
+    Expect ((Read-Fixture 'AGENTS.md') -eq 'foreign') 'touched a foreign change'
+    if ($script:waits -eq 2) { Write-Fixture 'AGENTS.md' 'rules' }
+}
+$ceiling = $env:GIT_CEILING_DIRECTORIES
+try {
+    # Without its own .git nothing here may find the project's repository above it.
+    $env:GIT_CEILING_DIRECTORIES = $parent.Replace('\','/')
+    foreach ($folder in 'scripts','docs','.worker-state') { [void][IO.Directory]::CreateDirectory("$repo\$folder") }
+    Invoke-FixtureGit init --quiet
+    Expect (Test-Path -LiteralPath "$repo\.git\HEAD") 'has no repository of its own'
+    Invoke-FixtureGit symbolic-ref HEAD refs/heads/main
+    Invoke-FixtureGit init --quiet --bare .worker-state/origin.git
+    Invoke-FixtureGit remote add origin "$state\origin.git"
+    Invoke-FixtureGit config user.name fixture
+    Invoke-FixtureGit config user.email fixture@localhost
+    Invoke-FixtureGit config commit.gpgsign false
+    [IO.File]::Copy("$PSScriptRoot\Work.ps1","$repo\scripts\Work.ps1")
+    Write-Fixture '.gitignore' '.worker-state/'
+    Write-Fixture 'AGENTS.md' 'rules'
+    Write-Fixture 'code.txt' 'old'
+    Write-Fixture 'docs\ATTEMPTS.md' 'log'
+    Invoke-FixtureGit add --all
+    Invoke-FixtureGit commit --quiet --message start
+    Invoke-FixtureGit push --quiet origin main
+
+    # 2, refused: the tracker appears (first turn) or changes (second turn) during a unit that is undone and taken up again.
+    foreach ($turn in 1,2) {
+        $answer = Invoke-Work begin -Agent codex -Text "unit $turn"
+        Expect ($answer -match '(?m)^STARTED') "begin: $answer"
+        Write-Fixture 'code.txt' "new $turn"
+        Write-Fixture "extra$turn.txt" 'extra'
+        Write-Fixture 'TRACKER.md' "refused $turn"
+        if ($turn -eq 2) { Invoke-FixtureGit add TRACKER.md }
+        $diff = [IO.File]::ReadAllText((Save-Diff))
+        Expect ($diff -match "new $turn" -and $diff -match "extra$turn" -and $diff -notmatch 'TRACKER|refused') 'shows the reviewer the tracker'
+        if ($turn -eq 2) { Invoke-FixtureGit add TRACKER.md }
+        $answer = Invoke-Work undo -Agent codex -Text refused
+        Expect ($answer -match '(?m)^UNDONE: .*\(git stash ([a-f0-9]{40})\)') "undo: $answer"
+        $stash = $Matches[1]
+        Expect ((Read-Fixture 'TRACKER.md') -eq "refused $turn") 'undid the tracker'
+        Expect ((Read-Fixture 'code.txt') -ne "new $turn" -and !(Test-Path -LiteralPath "$repo\extra$turn.txt")) 'left the refused unit in the folder'
+        $names = @(Invoke-FixtureGit diff --name-only "$stash^1" $stash) + @(Invoke-FixtureGit ls-tree -r --name-only "$stash^3")
+        Expect (($names -join '|') -eq "code.txt|extra$turn.txt") "has a wrong stash: $names"
+        Expect (!(Get-Foreign)) 'counts the tracker as a change of the unit'
+        $answer = Invoke-Work finish -Agent codex -Text nothing
+        Expect ($answer -match '^RELEASED') "release: $answer"
+        Save-Tracker
+        Expect ((Get-Subject) -eq 'Tracker of the owner' -and (Get-Saved) -eq 'TRACKER.md') 'did not save the tracker after a refused unit'
+        $answer = Invoke-Work begin -Agent codex -Text "unit $turn"
+        Write-Fixture 'TRACKER.md' "saved $turn"
+        $answer = Invoke-Work resume -Agent codex -Text $stash
+        Expect ($answer -match '(?m)^RESUMED:' -and (Read-Fixture 'code.txt') -eq "new $turn") "resume: $answer"
+        # 2, saved: the commit of the unit has only the unit.
+        $answer = Invoke-Work tracker
+        Expect ($answer -match '^STOP: A unit is in work') "tracker during a unit: $answer"
+        $answer = Invoke-Work finish -Agent codex -Text "done $turn" -Writer codex -Review claude
+        Expect ($answer -match '(?m)^SAVED' -and (Get-Subject) -eq "done $turn" -and (Get-Saved) -eq "code.txt|extra$turn.txt") "finish: $answer"
+        Expect ((Read-Fixture 'TRACKER.md') -eq "saved $turn") 'lost the tracker'
+        # 1: the tracker alone is saved and Relay goes on at once.
+        Expect ((Wait-Clean) -eq $true -and !$script:waits) 'waited for the tracker'
+        Expect ((Get-Subject) -eq 'Tracker of the owner' -and (Get-Saved) -eq 'TRACKER.md') 'did not save the tracker alone'
+        Expect ((Invoke-FixtureGit log -1 '--format=%B') -join "`n" -notmatch 'write=(codex|claude)') 'counts the tracker as a turn of a writer'
+        Expect (!(Invoke-FixtureGit status --porcelain) -and !(Test-Path -LiteralPath "$state\driver.json")) 'left a change or the lock'
+        Expect ((Invoke-FixtureGit rev-parse HEAD) -eq (Invoke-FixtureGit rev-parse origin/main)) 'did not upload the tracker'
+    }
+
+    # 3: a foreign change stays as it is; the tracker beside it is saved all the same.
+    Write-Fixture 'AGENTS.md' 'foreign'
+    Write-Fixture 'TRACKER.md' 'evening'
+    $script:log = @()
+    Expect ((Wait-Clean) -eq $true -and $script:waits -eq 2) 'did not wait for the foreign change'
+    Expect (@($script:log -match 'AGENTS\.md').Count -eq 1) 'does not name the foreign change once'
+    Expect ((Get-Saved) -eq 'TRACKER.md') 'saved a foreign change'
+    Write-Fixture 'AGENTS.md' 'foreign'
+    $head = Invoke-FixtureGit rev-parse HEAD
+    Write-Fixture '.worker-state\stop' ''
+    Expect ((Wait-Clean) -eq $false) 'does not stop on request while it waits'
+    [IO.File]::Delete("$state\stop")
+    $NoWait = $true
+    Expect ((Wait-Clean) -eq $false -and $script:waits -eq 2) 'waits in spite of -NoWait'
+    Expect ((Read-Fixture 'AGENTS.md') -eq 'foreign' -and (Invoke-FixtureGit rev-parse HEAD) -eq $head) 'took over a foreign change'
+    'RELAY_TRACKER=PASS'
+} finally {
+    $env:GIT_CEILING_DIRECTORIES = $ceiling
+    if ((Split-Path $repo -Leaf) -match '^tracker-[a-f0-9]{32}$' -and (Split-Path $repo -Parent) -eq $parent -and (Test-Path -LiteralPath $repo)) {
+        Remove-Item -LiteralPath $repo -Recurse -Force
+    }
+}

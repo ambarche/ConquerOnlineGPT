@@ -3555,4 +3555,5 @@ function Plan-HW1([string]$moves, [int]$others = 0, [bool]$right = $true) {
 Check 'HW1 one transaction takes both one-handers off' ((Plan-HW1 '3:0:4 1:4:0 2:5:0') -and (Plan-HW1 '3:0:4 1:4:0 2:5:0' 38) -and (Plan-HW1 '3:0:4 2:5:0' 0 $false))
 Check 'HW1 a full bag and a half plan are refused' (-not (Plan-HW1 '3:0:4 1:4:0 2:5:0' 39) -and -not (Plan-HW1 '3:0:4 2:5:0') -and -not (Plan-HW1 '3:0:5 2:5:0 1:4:0') -and (Plan-HW1 '3:0:4 1:4:0' 39))
 & "$PSScriptRoot\Test-RelayGemini.ps1"
+Check 'TR1 tracker and foreign changes never stop Relay' ((& "$PSScriptRoot\Test-RelayTracker.ps1") -eq 'RELAY_TRACKER=PASS')
 "NATIVE_ITEMS=$count/$count PASS"

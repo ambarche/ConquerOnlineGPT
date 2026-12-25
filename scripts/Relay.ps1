@@ -40,6 +40,21 @@ function Get-Room {
     foreach ($u in $usage) { if ($stopped[$u.Agent] -gt (Get-Date)) { $u.Known = $true; $u.Five = 100; $u.FiveReset = $stopped[$u.Agent] } }
     $usage
 }
+# Every change that is not the owner's TRACKER.md; that one is never part of a unit.
+function Get-Foreign { @(& git.exe -C $repo status --porcelain --untracked-files=all | Where-Object { $_.Substring(3) -ne 'TRACKER.md' }) }
+function Save-Tracker { if (& git.exe -C $repo status --porcelain -- TRACKER.md) { Say (Invoke-Work tracker) } }
+# Before a unit: other people's unfinished changes stay as they are and are waited for. False: stop requested, or -NoWait.
+function Wait-Clean {
+    $told = ''
+    while ($true) {
+        Save-Tracker
+        $changes = (Get-Foreign) -join ', '
+        if (-not $changes) { return $true }
+        if ($changes -ne $told) { Say "Unfinished changes that are not from Relay, left as they are: $changes. Finish or undo them (Work.ps1 status). Looking again every 5 minutes."; $told = $changes }
+        if ($NoWait -or (Test-Path -LiteralPath "$state\stop")) { return $false }
+        Wait-Until (Get-Date).AddMinutes(5)
+    }
+}
 # The next writer. Waits when both are used up. Nothing: stop.
 function Get-Writer([string]$last,[switch]$BeforeUnit) {
     while ($true) {
@@ -161,7 +176,7 @@ function Invoke-PendingReviews {
 # The change as text, new files included, for an agent that may not run git. Without the generated list of hashes.
 function Save-Diff {
     $file = Join-Path $state 'relay.diff'; $null = & git.exe -C $repo -c core.safecrlf=false add --all --intent-to-add
-    [IO.File]::WriteAllText($file, ((& git.exe -C $repo diff -- . ':(exclude)docs/inventory/cp03-native-cumulative-source-manifest-*.json') -join "`n"), (New-Object Text.UTF8Encoding $false)); $null = & git.exe -C $repo reset --quiet; $file
+    [IO.File]::WriteAllText($file, ((& git.exe -C $repo diff -- . ':(exclude)TRACKER.md' ':(exclude)docs/inventory/cp03-native-cumulative-source-manifest-*.json') -join "`n"), (New-Object Text.UTF8Encoding $false)); $null = & git.exe -C $repo reset --quiet; $file
 }
 $thrift = 'Save tokens: search first, then read only the lines you need. Never read a big source file, docs\inventory or scripts\Test-NativeItems.ps1 (126 KB) as a whole; of the tests its last 60 lines and a search for the helper you need are enough. Ask for several things in one step. No long texts in between, no summary at the end.'
 $rules = @"
@@ -169,6 +184,7 @@ Read AGENTS.md in this folder first; its rules hold. You are the writer. scripts
 So change files only inside this folder. Do not run Work.ps1, a build, or a git command that changes something, and ask no other agent. To find a file, search the text file .worker-state\index.tsv; its paths start at $root.
 $thrift
 In the same unit update the line in docs\STATUS.md (at most 61 lines in that file), docs\INTEGRATION_BACKLOG.md and docs\inventory\COVERAGE.csv, each in one short line; the other agent refuses a change without them.
+TRACKER.md can change while you work (daily run of the owner). That is no part of your unit: never undo it; Relay saves it by itself.
 Guess no packets, offsets or formulas. Remove or switch off nothing to pass a check.
 Where possible add a check for the change to scripts\Test-NativeItems.ps1 (Windows PowerShell 5.1, before its last line).
 A big work is done in parts: finish one part that works by itself, as big as you can, and name the rest. Unfinished neighbours are no reason to stop; what the work needs and is missing you write first. Whoever comes next goes on from there.
@@ -197,12 +213,13 @@ $watch = Start-Job -ArgumentList $repo,$client,$watchFlag,$PID -ScriptBlock {
 try {
 for ($n = 1; $n -le $Units -and $go; $n++) {
     if (Test-Path -LiteralPath "$state\stop") { [IO.File]::Delete("$state\stop"); Say 'Stopped on request (.worker-state\stop).'; break }
+    if (-not (Wait-Clean)) { if ($NoWait) { break }; $n--; continue }
     $planned = if (-not $Unit -and (Test-Path -LiteralPath $list)) { Get-Content -LiteralPath $list -Encoding UTF8 | Where-Object { $_.Trim() } | Select-Object -First 1 }
     $script:unitWish = if ($planned -match '^@(codex|claude) ') { $Matches[1] }
     . (Join-Path $PSScriptRoot 'Quota.ps1')
     $writer = Get-Writer $(if ($n -eq 1 -and $First) { $First } else { Get-LastWriter $repo }) -BeforeUnit
     if (-not $writer) { Say 'Both are used up. Stopped.'; break }
-    if (& git.exe -C $repo status --porcelain) { Say 'Somebody left unfinished changes. Finish or undo them first (Work.ps1 status).'; break }
+    if (Get-Foreign) { $n--; continue } # they came while it waited for a writer
     $planned = if (-not $Unit -and (Test-Path -LiteralPath $list)) { Get-Content -LiteralPath $list -Encoding UTF8 | Where-Object { $_.Trim() } | Select-Object -First 1 } # again: it may have waited for hours
     $name = if ($Unit) { $Unit } elseif ($planned) { $planned -replace '^@(codex|claude) ', '' } else { 'Relay: the next unit of the QUEUE' }
     $stash = $null; $reason = $null
@@ -221,7 +238,7 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         }
     }
     $answer = Invoke-Work begin -Agent $writer -Text $name
-    if ($answer -notmatch '(?m)^STARTED') { Say $answer; break }
+    if ($answer -notmatch '(?m)^STARTED') { Say $answer; if (Get-Foreign) { $n--; continue }; break }
     $driver = $writer; $refused = $false
     $geminiAvailable = Get-GeminiRoom
     $retry = $null
@@ -257,7 +274,7 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         }
         if ($last -match '^NOTHING:\s*(.+)') {
             $end = $last
-            if ((& git.exe -C $repo status --porcelain) -and $again++ -lt 2) {
+            if ((Get-Foreign) -and $again++ -lt 2) {
                 Say "$writer`: $last"; Say 'There are changes in the folder, so it goes on.'
                 $ask = "$rules`n`nThe work: $what`n`nYou ended with:`n$last`nBut your changes are in this folder (git diff) and would be thrown away. Go on now: write what is missing for one part that works by itself, remove only what does not belong to it, and end with REST and DONE."; continue
             }
@@ -299,7 +316,7 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
     }
     if (-not $saved) {
         Say $end; $skipped += $end.Substring(0, [Math]::Min(150, $end.Length))
-        if (& git.exe -C $repo status --porcelain) {
+        if (Get-Foreign) {
             $undo = Invoke-Work undo -Agent $driver -Text "Relay: $end"
             Say $undo
             if ($undo -notmatch '(?m)^UNDONE: .*\(git stash ([a-f0-9]{40})\)') { throw 'Undo did not record a stash.' }
@@ -311,6 +328,7 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         Say (Invoke-Work finish -Agent $driver -Text 'nothing')
     }
     $driver = $null
+    Save-Tracker
     if ($planned -and $go) {
         # Nobody else can write the list between reading and writing it, so no line that is added meanwhile gets lost.
         $file = $null; for ($try = 1; -not $file; $try++) { try { $file = [IO.File]::Open($list, 'Open', 'ReadWrite', 'None') } catch { if ($try -ge 50) { throw }; Start-Sleep -Milliseconds 100 } }
