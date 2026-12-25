@@ -5253,8 +5253,7 @@ namespace Albetros.Game
                 }
                 var activeQualifier = QualifierMatch;
                 if (activeQualifier != null) activeQualifier.Forfeit(this);
-                if (ArenaQualifier.PlayersInWaiting.Contains(this))
-                    ArenaQualifier.PlayersInWaiting.Remove(this);
+                lock (ArenaQualifier.Matches) ArenaQualifier.PlayersInWaiting.Remove(this);
                 if (Duelist != null)
                     Duelist = null;
                 if (!UsesNative5987Game && Equipment.WeaponL != null)
@@ -6558,7 +6557,7 @@ namespace Albetros.Game
             TryLeaveEvent();
         }
 
-        internal bool TryLeaveEvent()
+        internal void RestoreAfterEvent()
         {
             DelayedActions.RemoveAction(DelayedActionType.AutoRevive);
             DelayedActions.RemoveAction(DelayedActionType.ToGhost);
@@ -6567,7 +6566,11 @@ namespace Albetros.Game
                 CleanupStep("event_revive", ReviveNOCHECKS);
             else
                 Health = MaxHealth;
+        }
 
+        internal bool TryLeaveEvent()
+        {
+            RestoreAfterEvent();
             uint map; ushort x, y;
             if (PacketHandler.WaitingRoomExit(this, out map, out x, out y) && ChangeMapToRecordedPlace(x, y, map)) return true;
             return ChangeMap(300, 278, global::Albetros.Game.Handlers.NewTwinCity.MapId);

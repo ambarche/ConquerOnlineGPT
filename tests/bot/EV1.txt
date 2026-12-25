@@ -15,3 +15,5 @@
 # Stop again, start twice and verify one announcement per change. Hit the pole and verify damage and scoring resume.
 # Repeat stop/start during the ten seconds after pole destruction. New scores must survive the old timer.
 # Check all Activity.ini names in /event. Try monthlypk start and stop during another signup. Expect not made yet and signup intact.
+# /event arena stop with two waiting and two fighting. Verify original positions, health, blue names and unchanged records. Repeat stop and try joining while closed.
+# /event arena start twice, check /event and rejoin with the same pair. Old countdown and fight timeout must not end the new match.

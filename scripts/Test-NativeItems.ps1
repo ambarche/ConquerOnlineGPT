@@ -2815,7 +2815,7 @@ $planVP2 = $barberVP2.GetMethod('ForAvatar',$all).Invoke($null,[object[]]@([byte
 $payVP2 = $barberVP2.GetMethod('ValidPayment',$all)
 Check 'VP2 avatar price and original balance threshold' ($payVP2.Invoke($planVP2,@([uint32]501,[uint32]1)) -and
     !$payVP2.Invoke($planVP2,@([uint32]500,[uint32]0)) -and !$payVP2.Invoke($planVP2,@([uint32]501,[uint32]501)))
-foreach ($nameEV in 'flame','elitepk','ctf','tdm','freeze','infect','guildwar','monthlypk') {
+foreach ($nameEV in 'flame','elitepk','ctf','tdm','freeze','infect','guildwar','arena','monthlypk') {
     foreach ($verbEV in 'start','stop') {
         $lineEV = "/event $nameEV $verbEV"
         Check "EV1 GM only $lineEV" ((Ask-Gm $lineEV) -eq 'Allowed' -and (Ask-Gm $lineEV Player) -eq 'Denied' -and (Ask-Gm $lineEV PM) -eq 'Denied')
@@ -2896,6 +2896,39 @@ try {
     $holderEV.SetValue($null,$priorEV)
     $scores68.Clear()
     [void]$mapsEV.Remove([uint32]1038)
+}
+$arenaChangeEV = $arenaV4.GetMethod('ChangeRunning',$all)
+$queueEV = $arenaV4.GetField('PlayersInWaiting',$all).GetValue($null)
+$fightsEV = $arenaV4.GetField('Matches',$all).GetValue($null)
+$statsTypeEV = $game.GetType('Albetros.Game.Packet.ArenaStatistics',$true)
+$pairEV = @(1..4 | ForEach-Object {
+    $pEV = New-Raw $playerType
+    $pEV.ArenaStats = [Activator]::CreateInstance($statsTypeEV)
+    $pEV.ArenaStats.ArenaPoints = 900
+    $pEV.ArenaStats.AcceptBox = $true
+    $pEV.ArenaStats.Status = 2
+    $pEV
+})
+for ($iEV=0; $iEV -lt 4; $iEV++) {
+    $pairEV[$iEV].ArenaStats.Opponent = $pairEV[($iEV -bxor 1)]
+}
+$queueEV.Add($pairEV[0])
+$queueEV.Add($pairEV[1])
+$duelEV = [Activator]::CreateInstance($game.GetType('Albetros.Game.QualifierMatch',$true))
+$duelEV.Player1 = $pairEV[2]
+$duelEV.Player2 = $pairEV[3]
+$pairEV[2].QualifierMatch = $duelEV
+$pairEV[3].QualifierMatch = $duelEV
+$fightsEV.Add($duelEV)
+Check 'EV1 arena closes once and drains both lists' ($arenaChangeEV.Invoke($null,@($false)) -and
+    !$arenaChangeEV.Invoke($null,@($false)) -and !$queueEV.Count -and !$fightsEV.Count)
+Check 'EV1 arena reopens once' ($arenaChangeEV.Invoke($null,@($true)) -and !$arenaChangeEV.Invoke($null,@($true)))
+$duelEV.Timeout()
+$arenaV4.GetMethod('DoJoinTimeout',$all).Invoke($null,@($pairEV[0],$pairEV[1]))
+foreach ($pEV in $pairEV) {
+    Check 'EV1 late arena callbacks leave no opponent or result' (!$pEV.QualifierMatch -and !$pEV.ArenaStats.Status -and
+        !$pEV.ArenaStats.Opponent -and !$pEV.ArenaStats.AcceptBox -and $pEV.ArenaStats.ArenaPoints -eq 900 -and
+        !$pEV.ArenaStats.WinsTotal -and !$pEV.ArenaStats.LossesTotal)
 }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

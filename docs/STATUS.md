@@ -1,6 +1,6 @@
 # QUEUE (take the first OPEN unit) | LG1 UNVERIFIED. Duplicate-login bot and trade closure before death drops pending Relay.
 - T2 OPEN. Verify final damage, plus, display, persistence and refinery. EM1 UNVERIFIED. Reselect gear in Embed before Remove. Check worn repeats.
-- T1 UNVERIFIED. Bot to check GM invites, duplicate starts, combat and map restrictions, broadcast, named items and titles after login. EV1 UNVERIFIED. Flame, PvP, Elite rooms, MonkZhen, Guild War controls and bulletin list.
+- T1 UNVERIFIED. Bot to check GM invites, duplicate starts, combat and map restrictions, broadcast, named items and titles after login. EV1 UNVERIFIED. Flame, PvP, Elite rooms, MonkZhen, Guild War, solo Arena controls and bulletin list.
 - BOT3/BOT10 OPEN. Gate2 isolates closed-server checks during play. SharedReplay sale after reconnect awaits Relay, owner and storage/drop recovery.
 - BOT1/BOT2/BOT7/BOT8 [UNVERIFIED] Relay runs the bots after five saves and at the list end (scripts\Bot.ps1, -SelfTest and first run by Relay pending). Buttons Test with bots and Test with the game (real client, posted words and clicks, pictures; one address, only test accounts log in). The game test never ran live: press it once, fix what bot-window-result.txt shows; real mouse only if messages fail.
 1. P7/V3 A1 [OPEN] Lessons, knife check and Blistering Wave UNVERIFIED. Verify 5987 ranks/timing, implement Blade Flurry and Mortal Wound, then A2/A3 and progression.

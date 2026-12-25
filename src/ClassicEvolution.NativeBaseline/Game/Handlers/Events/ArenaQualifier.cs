@@ -57,6 +57,45 @@ namespace Albetros.Game
         #region Destroy Match
         private int ended;
 
+        private Action returnOne, returnTwo;
+
+        private static Action RememberExit(Player p)
+        {
+            uint map = p.MapID;
+            ushort x = (ushort)p.X, y = (ushort)p.Y;
+            bool blue = p.ContainsFlag1(Effect1.BlueName);
+            return () =>
+            {
+                if (p.MapID != 700) return;
+                if (!blue) p.RemoveFlag1(Effect1.BlueName);
+                Player.CleanupStep("arena_heal", p.RestoreAfterEvent);
+                if (!p.ChangeMapToRecordedPlace(x, y, map)) p.LeaveEvent();
+            };
+        }
+
+        internal void RememberExits()
+        {
+            returnOne = RememberExit(Player1);
+            returnTwo = RememberExit(Player2);
+        }
+
+        internal void Cancel()
+        {
+            if (System.Threading.Interlocked.CompareExchange(ref ended, 1, 0) != 0) return;
+            ArenaQualifier.Matches.Remove(this);
+            Player.CleanupStep("arena_timer", () => DelayedActions.RemoveAction(DelayedActionType.ArenaMatchTimeout));
+            CancelPlayer(Player1, returnOne);
+            CancelPlayer(Player2, returnTwo);
+        }
+
+        private void CancelPlayer(Player p, Action exit)
+        {
+            if (p.QualifierMatch != this) return;
+            p.QualifierMatch = null;
+            ArenaQualifier.CancelSignup(p);
+            if (exit != null) Player.CleanupStep("arena_return", exit);
+        }
+
         public void Forfeit(Player player)
         {
             if (player == Player1) Destroy(Player2);
@@ -214,7 +253,57 @@ namespace Albetros.Game
         public static List<Player> PlayersInWaiting = new List<Player>();//Lists players waiting to be paired
         public static List<QualifierMatch> Matches = new List<QualifierMatch>();//Lists current matches
 
+        private static bool open = true;
+        private static int generation;
+
+        internal static string Status()
+        {
+            lock (Matches)
+                return open ? "Solo Arena open all day. Waiting: " + PlayersInWaiting.Count + ", fights: " + Matches.Count + "." :
+                    "Solo Arena stopped.";
+        }
+
+        internal static bool ChangeRunning(bool start)
+        {
+            lock (Matches)
+            {
+                if (open == start) return false;
+                open = start;
+                if (start) return true;
+                generation++;
+                var waiting = PlayersInWaiting.ToArray();
+                PlayersInWaiting.Clear();
+                foreach (Player p in waiting)
+                    if (p.QualifierMatch == null) CancelSignup(p);
+                foreach (var match in Matches.ToArray()) match.Cancel();
+                return true;
+            }
+        }
+
+        internal static void CancelSignup(Player p)
+        {
+            bool paired = p.ArenaStats.Opponent != null;
+            p.ArenaStats.Opponent = null;
+            p.ArenaStats.AcceptBox = false;
+            p.ArenaStats.Status = ArenaStatistics.NotSignedUp;
+            if (p.DelayedActions != null)
+                Player.CleanupStep("arena_join_timer", () => p.DelayedActions.RemoveAction(DelayedActionType.ArenaJoinTimeout));
+            if (!p.FinishedLogin) return;
+            if (paired)
+                Player.CleanupStep("arena_close", () => p.Send(new ArenaAction { DialogID = ArenaAction.Match, OptionID = uint.MaxValue }));
+            Player.CleanupStep("arena_stats", () => p.Send(p.ArenaStats));
+        }
+
         public static void DoQuit(Player user)
+        {
+            lock (Matches)
+            {
+                if (!open) return;
+                DoQuitLocked(user);
+            }
+        }
+
+        private static void DoQuitLocked(Player user)
         {
             try
             {
@@ -234,6 +323,15 @@ namespace Albetros.Game
             //Check if user is in a match and if so... end it for both me AND opponent
         }
         public static void DoSignup(Player user)
+        {
+            lock (Matches)
+            {
+                if (!open) { user.SendSystemMsg(Status()); return; }
+                DoSignupLocked(user);
+            }
+        }
+
+        private static void DoSignupLocked(Player user)
         {
             try
             {
@@ -271,6 +369,15 @@ namespace Albetros.Game
         }
         public static void PairUp(Player user)
         {
+            lock (Matches)
+            {
+                if (!open) return;
+                PairUpLocked(user);
+            }
+        }
+
+        private static void PairUpLocked(Player user)
+        {
             try
             {
                 var Match =
@@ -302,12 +409,26 @@ namespace Albetros.Game
                     action.Stat = opponent;
                     opponent.Send(action);
 
-                    user.DelayedActions.AddAction(DelayedActionType.ArenaJoinTimeout, new Action(() => DoJoinTimeout(user, opponent)), 60000);
+                    int signup = generation;
+                    user.DelayedActions.AddAction(DelayedActionType.ArenaJoinTimeout, () =>
+                    {
+                        lock (Matches)
+                            if (open && signup == generation) DoJoinTimeoutLocked(user, opponent);
+                    }, 60000);
                 }
             }
             catch { }
         }
         public static void DoJoinTimeout(Player one, Player two)
+        {
+            lock (Matches)
+            {
+                if (!open) return;
+                DoJoinTimeoutLocked(one, two);
+            }
+        }
+
+        private static void DoJoinTimeoutLocked(Player one, Player two)
         {
             try
             {
@@ -411,6 +532,15 @@ namespace Albetros.Game
 
         public static void DoGiveUp(Player user)
         {
+            lock (Matches)
+            {
+                if (!open) return;
+                DoGiveUpLocked(user);
+            }
+        }
+
+        private static void DoGiveUpLocked(Player user)
+        {
             try
             {
                 var active = user.QualifierMatch;
@@ -443,6 +573,15 @@ namespace Albetros.Game
         }
         public static void DoAccept(Player user)
         {
+            lock (Matches)
+            {
+                if (!open) return;
+                DoAcceptLocked(user);
+            }
+        }
+
+        private static void DoAcceptLocked(Player user)
+        {
             if (user.ArenaStats.ArenaPoints == 0)
                 return;
             if (user.ArenaStats.Opponent != null)
@@ -464,7 +603,7 @@ namespace Albetros.Game
         {
             lock (Matches)
             {
-                if (one.QualifierMatch == null && two.QualifierMatch == null && one.ArenaStats.Opponent == two && two.ArenaStats.Opponent == one && one.ArenaStats.AcceptBox && two.ArenaStats.AcceptBox)
+                if (open && one.QualifierMatch == null && two.QualifierMatch == null && one.ArenaStats.Opponent == two && two.ArenaStats.Opponent == one && one.ArenaStats.AcceptBox && two.ArenaStats.AcceptBox)
                 {
                     QualifierMatch match = new QualifierMatch();
                     match.Player1 = one;
@@ -475,13 +614,21 @@ namespace Albetros.Game
                     match.Player2Damage = 0;
                     match.Player2Damage = 0;
 
+                    match.RememberExits();
                     one.QualifierMatch = match;
                     two.QualifierMatch = match;
 
 
                     Map dynaMap = new Map(one.UID, 700);
-                    one.GotoDynamicMap((ushort)Kernel.RandomNext(35, 70), (ushort)Kernel.RandomNext(35, 70), 700, dynaMap);
-                    two.GotoDynamicMap((ushort)Kernel.RandomNext(35, 70), (ushort)Kernel.RandomNext(35, 70), 700, dynaMap);
+                    PlayersInWaiting.Remove(one);
+                    PlayersInWaiting.Remove(two);
+                    Matches.Add(match);
+                    if (!one.GotoDynamicMap((ushort)Kernel.RandomNext(35, 70), (ushort)Kernel.RandomNext(35, 70), 700, dynaMap) ||
+                        !two.GotoDynamicMap((ushort)Kernel.RandomNext(35, 70), (ushort)Kernel.RandomNext(35, 70), 700, dynaMap))
+                    {
+                        match.Cancel();
+                        return;
+                    }
 
 
                     ArenaAction start = new ArenaAction();
@@ -510,11 +657,7 @@ namespace Albetros.Game
 
                     one.Send(one.QualifierMatch);
                     two.Send(two.QualifierMatch);
-                    Matches.Add(match);
-                    if (PlayersInWaiting.Contains(one))
-                        PlayersInWaiting.Remove(one);
-                    if (PlayersInWaiting.Contains(two))
-                        PlayersInWaiting.Remove(two);
+
                 }
             }
         /*    else
