@@ -3469,5 +3469,30 @@ Check 'AS2 low stamina, death and no-PK refuse before Focus is spent' (
     $castAS2.Split([string[]]@('if (!ValidTarget'),[StringSplitOptions]::None)[0] -notmatch 'ConsumeFocus')
 Check 'AS2 Mortal Wound spends Focus on launch rejection before taking the hit cost' (
     $castAS2 -match 'if \(!ValidTarget\(user, Target\)\)\s*\{[^{}]*caller5987\.ConsumeFocus\(\);\s*RefuseKnife\([^;]+;\s*return;\s*\}\s*if \(!Calculations\.Damage\.TakeCost\(spell, user\)\)')
+# HW1: which left-hand items stay beside which right-hand weapon, and the one transaction that empties both hands.
+$handsHW1 = $equipType.GetMethod('HandsFit', $all)
+function Hands-HW1([uint32]$right, [uint32]$left, [bool]$skill = $false) { [bool]$handsHW1.Invoke($null, [object[]]@($right, $left, $skill)) }
+Check 'HW1 a two-hander stands alone' (-not (Hands-HW1 560085 410239) -and -not (Hands-HW1 560085 601239 $true) -and -not (Hands-HW1 560085 1050000) -and -not (Hands-HW1 500003 410239))
+Check 'HW1 a shield beside a two-hander needs Perseverance and never a bow' (-not (Hands-HW1 560085 900109) -and (Hands-HW1 560085 900109 $true) -and -not (Hands-HW1 500003 900109 $true))
+Check 'HW1 the allowed pairs stay' ((Hands-HW1 601239 410239) -and (Hands-HW1 410239 410239) -and (Hands-HW1 410239 900109) -and (Hands-HW1 613019 613019) -and (Hands-HW1 500003 1050000) -and (Hands-HW1 0 1050000) -and (Hands-HW1 560085 0))
+Check 'HW1 arrows go only with a bow' (-not (Hands-HW1 410239 1050000) -and -not (Hands-HW1 613019 1050000))
+$databaseHW1 = $game.GetType('Albetros.Game.Database', $true)
+$moveHW1 = $game.GetType('Albetros.Game.Database+ItemPositionMove', $true)
+$makeHW1 = $moveHW1.GetConstructors($all) | Where-Object { $_.GetParameters().Count -eq 4 }
+$planHW1 = $databaseHW1.GetMethod('ValidItemPositionPlan', $all)
+# Moves as 'uid:from:to'; 1 blade in 4, 2 blade in 5, 3 spear in the bag, 4 and more fill it.
+function Plan-HW1([string]$moves, [int]$others = 0, [bool]$right = $true) {
+    $rows = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'
+    if ($right) { $rows.Add(1, 4) }; $rows.Add(2, 5); $rows.Add(3, 0)
+    for ($n = 0; $n -lt $others; $n++) { $rows.Add([uint32](4 + $n), 0) }
+    $parts = $moves.Split(' '); $list = [Array]::CreateInstance($moveHW1, $parts.Count)
+    for ($n = 0; $n -lt $parts.Count; $n++) {
+        $v = $parts[$n].Split(':')
+        $list.SetValue($makeHW1.Invoke([object[]]@([uint32]$v[0], [uint16]$v[1], [uint16]$v[2], $null)), $n)
+    }
+    [bool]$planHW1.Invoke($null, [object[]]@($rows.PSObject.BaseObject, $list.PSObject.BaseObject)) # New-Object wraps, reflection does not unwrap
+}
+Check 'HW1 one transaction takes both one-handers off' ((Plan-HW1 '3:0:4 1:4:0 2:5:0') -and (Plan-HW1 '3:0:4 1:4:0 2:5:0' 38) -and (Plan-HW1 '3:0:4 2:5:0' 0 $false))
+Check 'HW1 a full bag and a half plan are refused' (-not (Plan-HW1 '3:0:4 1:4:0 2:5:0' 39) -and -not (Plan-HW1 '3:0:4 2:5:0') -and -not (Plan-HW1 '3:0:5 2:5:0 1:4:0') -and (Plan-HW1 '3:0:4 1:4:0' 39))
 & "$PSScriptRoot\Test-RelayGemini.ps1"
 "NATIVE_ITEMS=$count/$count PASS"

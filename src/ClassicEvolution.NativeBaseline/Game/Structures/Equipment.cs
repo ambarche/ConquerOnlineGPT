@@ -344,7 +344,10 @@ namespace Albetros.Game
                 var result = Database.ItemMoveResult.Rejected;
                 Action execute = () =>
                 {
-                    ItemInfo previous = null;
+                    ItemInfo previous = null, left = null; // left: comes off because it does not go with the new right-hand weapon
+                    bool rightHand = loc == ItemLocation.WeaponR || loc == ItemLocation.ALTWeaponR;
+                    bool leftHand = loc == ItemLocation.WeaponL || loc == ItemLocation.ALTWeaponL;
+                    var leftSlot = (ItemLocation)((ushort)loc + 1);
                     result = Owner.CommitNativeItemPositionPlan(() =>
                     {
                         if (item.UniqueID == 0 || !item.ItemtypeData.HasValue ||
@@ -361,16 +364,42 @@ namespace Albetros.Game
                                 previous.UniqueID == 0 || previous.UniqueID == item.UniqueID ||
                                 Owner.Inventory.ContainsKey(previous.UniqueID) ||
                                 object.ReferenceEquals(previous, Owner._disguiseGarment))) return null;
-                            var move = new Database.ItemPositionMove(item.UniqueID, 0, (ushort)loc, item.CurrentDura);
-                            return previous == null ? new[] { move } :
-                                new[] { move, new Database.ItemPositionMove(previous.UniqueID, (ushort)loc, 0, previous.CurrentDura) };
+                            if (leftHand)
+                            {
+                                var right = GetItemBySlot((ItemLocation)((ushort)loc - 1));
+                                if (!NativeHandsFit(right, item))
+                                {
+                                    MoveRefusal = HandsRefusal(right.StaticID, item.StaticID);
+                                    return null;
+                                }
+                            }
+                            var moves = new System.Collections.Generic.List<Database.ItemPositionMove> {
+                                new Database.ItemPositionMove(item.UniqueID, 0, (ushort)loc, item.CurrentDura) };
+                            if (previous != null)
+                                moves.Add(new Database.ItemPositionMove(previous.UniqueID, (ushort)loc, 0, previous.CurrentDura));
+                            var other = rightHand ? GetItemBySlot(leftSlot) : null;
+                            if (other != null && !NativeHandsFit(item, other))
+                            {
+                                if (other.Location != (ushort)leftSlot || other.UniqueID == 0 || other.UniqueID == item.UniqueID ||
+                                    Owner.Inventory.ContainsKey(other.UniqueID)) return null;
+                                if (Owner.Inventory.Count - 1 + moves.Count > 40)
+                                {
+                                    MoveRefusal = "Your bag is full. Make room for the weapon in your left hand first.";
+                                    return null;
+                                }
+                                left = other;
+                                moves.Add(new Database.ItemPositionMove(left.UniqueID, (ushort)leftSlot, 0, left.CurrentDura));
+                            }
+                            return moves.ToArray();
                         }
+                        if (Owner.Inventory.Count >= 40) MoveRefusal = "Your bag is full. Make room for one item first.";
                         if (!object.ReferenceEquals(previous, item) || item.Location != (ushort)loc ||
                             Owner.Inventory.Count >= 40 || Owner.Inventory.ContainsKey(item.UniqueID)) return null;
                         return new[] { new Database.ItemPositionMove(item.UniqueID, (ushort)loc, 0, item.CurrentDura) };
                     }, () =>
                     {
-                        if (!object.ReferenceEquals(GetItemBySlot(loc), previous))
+                        if (!object.ReferenceEquals(GetItemBySlot(loc), previous) ||
+                            (left != null && !object.ReferenceEquals(GetItemBySlot(leftSlot), left)))
                             throw new InvalidOperationException("Equipment changed before publication");
                         if (equip)
                         {
@@ -383,6 +412,12 @@ namespace Albetros.Game
                             {
                                 previous.Location = 0;
                                 Owner.Inventory.Add(previous.UniqueID, previous);
+                            }
+                            if (left != null)
+                            {
+                                SetSlot(null, leftSlot);
+                                left.Location = 0;
+                                Owner.Inventory.Add(left.UniqueID, left);
                             }
                             item.Location = (ushort)loc;
                             SetSlot(item, loc);
@@ -402,8 +437,16 @@ namespace Albetros.Game
                         Owner.Send(new Packet.ItemPacket { Id = removed.UniqueID, Action = ItemAction.Unequip, Data1Low = (ushort)loc });
                         Owner.Send(Packet.ItemInfoPacket.Create(removed, 1));
                     }
+                    if (left != null)
+                    {
+                        Owner.Send(new Packet.ItemPacket { Id = left.UniqueID, Action = ItemAction.Unequip, Data1Low = (ushort)leftSlot });
+                        Owner.Send(Packet.ItemInfoPacket.Create(left, 1));
+                    }
                     if (equip)
                         Owner.Send(new Packet.ItemPacket { Id = item.UniqueID, Action = ItemAction.Equip, Data1Low = (ushort)loc });
+                    // The client empties the left hand by itself when a two-hander comes: arrows or a shield that stay are shown again.
+                    if (equip && rightHand && left == null && Calculations.Items.IsTwoHand(item.StaticID) && GetItemBySlot(leftSlot) != null)
+                        ShowNativeItem(GetItemBySlot(leftSlot).UniqueID, leftSlot, false);
                     Owner.Recalculate();
                     if (update)
                     {
@@ -415,6 +458,73 @@ namespace Albetros.Game
                 else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
                 if (result == Database.ItemMoveResult.Indeterminate) Owner.Disconnect(false);
                 return result == Database.ItemMoveResult.Committed;
+            }
+
+            // Why the last move was refused, when there is more to say than "not there".
+            internal string MoveRefusal;
+            internal const ushort Perseverance = 10311;
+
+            // The rules of the 5987 client: 0x744243 and 0x746531 (a shield beside a two-hander needs skill 10311, never beside a bow),
+            // 0x745E44 (a second weapon needs a one-hander in the right hand). Arrows go with a bow: Canyon UserPackage.cs, EquipItemAsync.
+            internal static bool HandsFit(uint right, uint left, bool perseverance)
+            {
+                if (right == 0 || left == 0) return true;
+                bool bow = Calculations.Items.TypeOfItem(right) == 500;
+                if (Calculations.Items.IsArrow(left)) return bow;
+                if (!Calculations.Items.IsTwoHand(right)) return true;
+                return !bow && perseverance && Calculations.Items.IsShield(left);
+            }
+
+            private bool NativeHandsFit(ItemInfo right, ItemInfo left)
+            {
+                return HandsFit(right == null ? 0 : right.StaticID, left == null ? 0 : left.StaticID,
+                    Owner.Skills != null && Owner.Skills.ContainsKey(Perseverance));
+            }
+
+            // The first two sentences are those of the client (STR_ERR_EQUIP_SHIELD_BOW and 100048).
+            internal static string HandsRefusal(uint right, uint left)
+            {
+                if (Calculations.Items.IsArrow(left)) return "Arrows go only with a bow.";
+                if (Calculations.Items.IsShield(left))
+                    return Calculations.Items.TypeOfItem(right) == 500 ? "A Shield and Bow can`t be equipped at the same time." :
+                        "You can`t equip a shield while you`ve equipped a two-handed weapon.";
+                return "Take off the two-handed weapon first.";
+            }
+
+            // Bag and body of the client as they are here. It drops a second 1008 of an item in its bag (0x746D8B), so nothing is doubled.
+            internal void ShowNativeItem(uint uid, ItemLocation slot, bool takeOff)
+            {
+                ItemInfo thing;
+                if (Owner.Inventory.TryGetValue(uid, out thing))
+                {
+                    if (takeOff && Database.IsItemEquipmentPosition((ushort)slot))
+                        Owner.Send(new Packet.ItemPacket { Id = uid, Action = ItemAction.Unequip, Data1Low = (ushort)slot });
+                    Owner.Send(Packet.ItemInfoPacket.Create(thing, 1));
+                    return;
+                }
+                for (ushort place = 1; place <= 32; place++)
+                {
+                    if (!Database.IsItemEquipmentPosition(place)) continue;
+                    thing = GetItemBySlot((ItemLocation)place);
+                    if (thing == null || thing.UniqueID != uid) continue;
+                    if (!takeOff) Owner.Send(new Packet.ItemPacket { Id = uid, Action = ItemAction.Equip, Data1Low = place });
+                    Owner.Send(Packet.ItemInfoPacket.Create(thing, 1));
+                    return;
+                }
+            }
+
+            // Login: a left-hand item saved beside a weapon it does not go with comes into the bag, or stays when there is no room.
+            internal void SeparateNativeHands()
+            {
+                foreach (var slot in new[] { ItemLocation.WeaponL, ItemLocation.ALTWeaponL })
+                {
+                    var left = GetItemBySlot(slot);
+                    if (NativeHandsFit(GetItemBySlot((ItemLocation)((ushort)slot - 1)), left)) continue;
+                    string words = TryMoveNativeEquipment(left, slot, false) ?
+                        "The item in your left hand does not go with your weapon and is in your bag now." :
+                        "The item in your left hand does not go with your weapon. Make room in your bag and take it off.";
+                    Owner.Send(new Packet.TalkPacket("SYSTEM", Owner.Name, words, string.Empty, uint.MaxValue, ChatType.System));
+                }
             }
 
             // Server-originated reload: replace an empty quiver without an intermediate inventory row.
@@ -751,8 +861,7 @@ namespace Albetros.Game
                         // Cross-slot two-hand/offhand and skill eligibility require separate native qualification.
                         var right = slots.ContainsKey(24) ? slots[24] : WeaponR;
                         var left = slots.ContainsKey(25) ? slots[25] : WeaponL;
-                        if (right != null && left != null && Calculations.Items.IsTwoHand(right.StaticID) &&
-                            !Calculations.Items.IsArrow(left.StaticID)) return null;
+                        if (left != null && !Calculations.Items.IsArrow(left.StaticID) && !NativeHandsFit(right, left)) return null;
                         return moves.ToArray();
                     }, () =>
                     {

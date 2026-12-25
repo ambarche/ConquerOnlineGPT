@@ -14647,3 +14647,4 @@ Game,EV1h,Build-Original PacketHandler Popup + Canyon MsgTaskDialog 89-100 + 598
 Game,EV1i,Build-Original PacketHandler.cs 1820-1825 + EV1 named stop,14,Serialize popup entry with stop and announce generic signup and CTF cancellations,UNVERIFIED
 Game,PU1,Albetros trainer scripts + Canyon cq_action 3548150-3548982 and cq_magictype 10310-10314,7,Six pure lessons with past class repair and same-class retention,UNVERIFIED
 Tools,GM1,npcfind.py + Canyon GameAction and MsgTaskDialog + 5987 Questinfo.ini,CP03,Test-RelayGemini Sky Pass chains and advisory fallback,UNVERIFIED
+Game,HW1,5987 Conquer.exe 0x744243 0x745E44 0x746531 + Canyon UserPackage.cs 372-475,3,Two-hander empties both hands in one transaction with refusal resync and login repair,UNVERIFIED

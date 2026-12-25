@@ -566,12 +566,27 @@ namespace Albetros.Game
             {
                 case ItemAction.SaveMoney: MoveNativeWarehouseMoney(request, true); return;
                 case ItemAction.DrawMoney: MoveNativeWarehouseMoney(request, false); return;
-                case ItemAction.Unequip: UnequipItem(request); return;
+                case ItemAction.Unequip:
+                    var place = (ItemLocation)request.Data1;
+                    var before = user.Equipment.GetItemBySlot(place);
+                    user.Equipment.MoveRefusal = null;
+                    UnequipItem(request);
+                    if (before != null && !object.ReferenceEquals(before, user.Equipment.GetItemBySlot(place))) return;
+                    if (user.Equipment.MoveRefusal != null) user.SendSystemMsg(user.Equipment.MoveRefusal);
+                    user.Equipment.ShowNativeItem(request.Id, place, true);
+                    user.Equipment.DisplayGears();
+                    return;
                 case ItemAction.Use:
                     Structures.ItemInfo worn;
-                    bool inBag = user.Alive && user.Inventory.TryGetValue(request.Id, out worn);
+                    bool had = user.Inventory.TryGetValue(request.Id, out worn), inBag = user.Alive && had;
+                    user.Equipment.MoveRefusal = null;
                     UseOrEquipItem(request);
-                    if (inBag && request.Data1 != 0 && user.Inventory.ContainsKey(request.Id)) user.SendSystemMsg("You cannot wear that there.");
+                    string refusal = user.Equipment.MoveRefusal;
+                    if (had && (request.Data1 == 0 && refusal == null || !user.Inventory.ContainsKey(request.Id))) return;
+                    if (inBag) user.SendSystemMsg(refusal ?? "You cannot wear that there.");
+                    // Refused, or the client shows it in the bag although it is worn: both sides show the same again.
+                    user.Equipment.ShowNativeItem(request.Id, (ItemLocation)request.Data1, false);
+                    user.Equipment.DisplayGears();
                     return;
                 case ItemAction.Drop: DropNativeItem(request.Id); return;
                 case ItemAction.SocketEquipment: OpenNativeSocket(request.Id, ItemPacket.NativeMaterials(frame)); return;
@@ -4398,6 +4413,7 @@ namespace Albetros.Game
                                             user.DelayedActions.AddAction(DelayedActionType.LowerPKPt, user.LowerPK, 300000);
                                             user.UpdateBroadcastSet(true);
                                             user.SendSystemMsg("All users gain 3x exp for the next day!");
+                                            if (user.UsesNative5987Game) user.Equipment.SeparateNativeHands();
                                             break;
                                         }
 

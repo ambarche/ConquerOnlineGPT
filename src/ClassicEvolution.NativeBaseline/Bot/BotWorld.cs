@@ -14,6 +14,7 @@ internal sealed class BotRole
     internal bool Dead;
     internal ulong Flags; // original Effect1
     internal ulong Third; // Game Effect3, the status bits 128 to 191
+    internal uint Left, Right; // the kinds of the weapons in the hands of a player
 }
 
 internal sealed class BotItem
@@ -219,7 +220,7 @@ internal sealed class BotWorld
                 bool monster = who >= 400000 && who <= 500500;
                 Roles[who] = new BotRole { Uid = who, Look = U32(p, 8), Kind = monster ? "monster" : "player", Name = names.Count == 0 ? "" : names[0],
                     X = U16(p, 102), Y = U16(p, 104), Level = monster ? U16(p, 100) : U16(p, 117), Life = monster ? U16(p, 94) : -1, Flags = BitConverter.ToUInt64(p, 26),
-                    Third = BitConverter.ToUInt64(p, 42) };
+                    Third = BitConverter.ToUInt64(p, 42), Left = monster ? 0 : U32(p, 64), Right = monster ? 0 : U32(p, 68) }; // NativePlayerFields: 52 and 56 go to 64 and 68
                 CheckVisitor(who, monster);
                 break;
             case 2030:
@@ -376,6 +377,12 @@ internal sealed class BotWorld
     {
         return "pk " + Uid + " points=" + Value(PkPoints) + " name=" + Colour(Value(Effects)) + " life=" + Value(Hp) + "\n" +
             String.Concat(Roles.Values.Where(r => r.Kind == "player").Select(r => "sees " + r.Uid + " name=" + Colour(r.Flags) + "\n").ToArray());
+    }
+
+    // What the other players on the screen hold.
+    internal string Hands()
+    {
+        return String.Concat(Roles.Values.Where(r => r.Kind == "player").Select(r => "sees " + r.Uid + " right=" + r.Right + " left=" + r.Left + "\n").ToArray());
     }
 
     // The third status value of the own player and of every player on the screen. PathOfShadow is 131072.

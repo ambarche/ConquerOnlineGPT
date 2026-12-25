@@ -714,7 +714,16 @@ namespace Albetros.Game
                 (position >= 5000 && position <= 5006);
         }
 
-        // One inventory/storage move, or a two-row inventory/equipment swap.
+        // A weapon goes into the right hand, the left hand is emptied, and so is the right one when it held something.
+        private static bool HandsPlan(ItemPositionMove[] moves)
+        {
+            if (moves.Length < 2 || moves.Length > 3 || moves.Any(m => m.Delete) || moves.Count(m => m.From == 0) != 1) return false;
+            ushort right = moves.Single(m => m.From == 0).To;
+            return (right == 4 || right == 24) && moves.Count(m => m.From == right + 1 && m.To == 0) == 1 &&
+                moves.Count(m => m.From == right && m.To == 0) == moves.Length - 2;
+        }
+
+        // One inventory/storage move, a two-row inventory/equipment swap, or a weapon that empties both hands.
         // All inputs must originate from the authoritative owner, not wire data.
         internal static bool ValidItemPositionPlan(IDictionary<uint, ushort> rows, ItemPositionMove[] moves)
         {
@@ -749,8 +758,9 @@ namespace Albetros.Game
             }
             if (!gearSwap)
             {
-                if (moves.Length > 2 || deletes > 1) return false;
-                if (moves.Length == 2)
+                bool hands = HandsPlan(moves);
+                if ((moves.Length > 2 && !hands) || deletes > 1) return false;
+                if (moves.Length == 2 && !hands)
                 {
                     if (deletes == 1)
                     {

@@ -440,6 +440,48 @@ partial class Program
         internal int Job;
         internal long[] Stats;
         internal string Items;
+        // What AS1 and HW1 make: knives, bow, blade, katana, spear, shield, arrows and the DragonBalls of the full bag.
+        const string Fixtures="613019,500003,410003,601003,560003,900003,1050000,1088000";
+
+        // The starting bag can contain the weapon returned by EM1. Keep every original UID.
+        string Keep(MySqlCommand q)
+        {
+            var keep=new List<string>();
+            foreach(string row in Items.Split('\n'))
+            {
+                string parameter="@keep"+keep.Count;
+                q.Parameters.AddWithValue(parameter,UInt32.Parse(row.Split(' ')[0]));
+                keep.Add(parameter);
+            }
+            return String.Join(",",keep);
+        }
+
+        // HW1: the saved hands as they were before the repair, a spear in the right one and the blade in the left one. testbot1 is away.
+        internal void Forbid(string password,uint owner,uint spear)
+        {
+            using(var c=new MySqlConnection(Conn(User,password)))
+            {
+                c.Open(); Tls(c);
+                if(owner==0 || Convert.ToString(Query(c,"SELECT DATABASE()"))!=Db) throw new InvalidOperationException("Unexpected bot database or owner");
+                using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
+                using(var q=new MySqlCommand("",c,tx))
+                {
+                    q.CommandTimeout=10;
+                    if(BotCount(c,tx,"SELECT UID FROM accounts WHERE username=@name AND BINARY email=BINARY @mark",0)!=owner)
+                        throw new InvalidOperationException("Unexpected testbot1 account");
+                    q.Parameters.AddWithValue("@owner",owner);
+                    q.Parameters.AddWithValue("@blade",Blade);
+                    q.Parameters.AddWithValue("@spear",spear);
+                    q.CommandText="DELETE FROM Items WHERE Owner=@owner AND ID=1088000 AND Position=0 AND UID NOT IN ("+Keep(q)+")"; // room in the bag
+                    q.ExecuteNonQuery();
+                    q.CommandText="UPDATE Items SET Position=5 WHERE Owner=@owner AND UID=@blade AND Position=4";
+                    int moved=q.ExecuteNonQuery();
+                    q.CommandText="UPDATE Items SET Position=4 WHERE Owner=@owner AND UID=@spear AND ID=560003 AND Position=0";
+                    if(moved+q.ExecuteNonQuery()!=2) throw new InvalidOperationException("The forbidden pair was not made");
+                    tx.Commit();
+                }
+            }
+        }
 
         // Only after server shutdown, with the marked account locked in the transaction.
         internal void Restore(MySqlCommand q,uint owner)
@@ -456,18 +498,11 @@ partial class Program
             q.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND "+attributes.Replace(","," AND ");
             if(Convert.ToInt32(q.ExecuteScalar())!=1) throw new InvalidOperationException("Archer attributes restore failed");
 
-            // The starting bag can contain the weapon returned by EM1. Keep every original UID.
-            var keep=new List<string>();
-            foreach(string row in Items.Split('\n'))
-            {
-                string parameter="@keep"+keep.Count;
-                q.Parameters.AddWithValue(parameter,UInt32.Parse(row.Split(' ')[0]));
-                keep.Add(parameter);
-            }
-            q.CommandText="DELETE FROM Items WHERE Owner=@owner AND ID IN (613019,500003) AND Position IN (0,4,5) AND UID NOT IN ("+String.Join(",",keep)+")";
+            string keep=Keep(q);
+            q.CommandText="DELETE FROM Items WHERE Owner=@owner AND ID IN ("+Fixtures+") AND Position IN (0,4,5) AND UID NOT IN ("+keep+")";
             q.ExecuteNonQuery();
-            // Both hands were checked before the fixture (blade and empty).
-            q.CommandText="UPDATE Items SET Position=0 WHERE Owner=@owner AND ID IN (613019,500003) AND Position IN (4,5) AND UID IN ("+String.Join(",",keep)+")";
+            // Both hands were checked before the fixture (blade and empty). The login of HW1 can have left the blade in the left one.
+            q.CommandText="UPDATE Items SET Position=0 WHERE Owner=@owner AND (ID IN ("+Fixtures+") AND Position IN (4,5) OR UID=@blade AND Position=5) AND UID IN ("+keep+")";
             q.ExecuteNonQuery();
             q.CommandText="UPDATE Items SET Position=4 WHERE Owner=@owner AND UID=@blade AND ID=410005 AND Position=0";
             q.ExecuteNonQuery();
@@ -493,7 +528,7 @@ partial class Program
                 if(BotCount(c,tx,"SELECT UID FROM accounts WHERE username=@name AND BINARY email=BINARY @mark",0)!=owner ||
                     BotCount(c,tx,"SELECT COUNT(*) FROM accounts a JOIN accounts b ON a.UID=b.UID WHERE a.username=@name",0)!=1)
                     throw new InvalidOperationException("Unexpected testbot1 account");
-                foreach(int id in new[]{11620,8001,11650,11660,11670,8000})
+                foreach(int id in new[]{11620,8001,11650,11660,11670,8000,10311})
                 {
                     const string where=" WHERE Owner=@owner AND ID=@id";
                     q.Parameters.Clear();
@@ -527,6 +562,92 @@ partial class Program
             }
         }
         return rows;
+    }
+
+    // HW1: one-handers, a two-hander and one-handers again. After each step the bag and the hands that testbot1 was told equal the database,
+    // and testbot2 sees the same weapons. Runs after BotKnives, whose snapshot also covers what is made here.
+    static void BotHands(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,Func<string,string> saved,bool perseverance)
+    {
+        const uint blade=410003,katana=601003,spear=560003,shield=900003,bow=500003,arrows=1050000,filler=1088000;
+        if(state.Items==null) return; // BotKnives has already said why
+        string start=look(0);
+        string own=Regex.Match(players[0].Ask("form",clock,stop),@"^form (\d+) ",RegexOptions.Multiline).Groups[1].Value;
+        if(!note(BotGood(start) && own.Length!=0 && BotAnswer.Thing(start,410005,4)==state.Blade.ToString(),"HW1 testbot1 before the weapons",start)) return;
+        Func<string,int,uint> held=(now,place)=>
+        {
+            var m=Regex.Match(now,@"^item \d+ type=(\d+) place="+place+" ",RegexOptions.Multiline);
+            return m.Success?UInt32.Parse(m.Groups[1].Value):0;
+        };
+        Func<string,uint,uint,bool> same=(step,right,left)=>
+        {
+            string now=look(0),all=BotAnswer.Things(now),stored=saved(all);
+            bool good=note(BotGood(now) && held(now,4)==right && held(now,5)==left && stored==all,"HW1 "+step+": hands and bag","seen\n"+now+"\nsaved\n"+stored);
+            return act(1,"HW1 "+step+": testbot2 sees it","^sees "+own+" right="+right+" left="+left+@"\r?$",new[]{"hands"}) && good;
+        };
+        Func<string,uint,int,string,bool> use=(step,type,place,sentence)=>
+        {
+            string mine=BotAnswer.NewBagItem(state.Items,look(0),type);
+            if(sentence!=null) players[0].Ask("wait 600",clock,stop); // SendMessage discards a line within 500 ms of another one
+            return act(0,"HW1 "+step,sentence==null?null:"^text 2005 SYSTEM: "+Regex.Escape(sentence)+@"\r?$",mine==null?new string[0]:new[]{"item 4 "+mine+" "+place});
+        };
+        Action<uint> make=type=>act(0,"HW1 make "+type,null,new[]{"/itemid "+type});
+
+        act(0,"HW1 Ninja","^state .* class=55 ",new[]{"/job 55"});
+        make(katana); make(blade); make(spear);
+        for(int round=1;round<=2;round++)
+        {
+            use("katana "+round,katana,4,null); same("katana "+round,katana,0);
+            use("blade beside the katana "+round,blade,5,null); same("katana and blade "+round,katana,blade);
+            use("spear "+round,spear,4,null); same("the spear takes both off "+round,spear,0);
+        }
+        use("blade beside the spear",blade,5,"Take off the two-handed weapon first."); same("refused blade",spear,0);
+
+        act(0,"HW1 Trojan","^state .* class=15 ",new[]{"/job 15"});
+        make(blade);
+        for(int round=1;round<=2;round++)
+        {
+            use("first blade "+round,blade,4,null); use("second blade "+round,blade,5,null); same("two blades "+round,blade,blade);
+            if(round==1) { use("spear for the Trojan",spear,4,null); same("the spear takes two blades off",spear,0); }
+        }
+
+        act(0,"HW1 Warrior","^state .* class=25 ",new[]{"/job 25"});
+        make(shield);
+        use("shield",shield,5,null); same("blade and shield",blade,shield);
+        if(!perseverance)
+        {
+            use("spear for the Warrior",spear,4,null); same("the spear takes the shield off",spear,0);
+            use("shield beside the spear",shield,5,"You can`t equip a shield while you`ve equipped a two-handed weapon."); same("refused shield",spear,0);
+            act(0,"HW1 learn Perseverance",null,new[]{"/skill 10311 0"});
+            use("shield with Perseverance",shield,5,null); same("spear and shield",spear,shield);
+            use("blade for the spear",blade,4,null); same("the shield stays beside the blade",blade,shield);
+        }
+        use("spear with Perseverance",spear,4,null); same("the shield stays beside the spear",spear,shield);
+
+        act(0,"HW1 Archer","^state .* class=45 ",new[]{"/job 45"});
+        make(bow); make(arrows);
+        use("bow",bow,4,null); same("the bow takes the shield off",bow,0);
+        use("arrows",arrows,5,null); same("bow and arrows",bow,arrows);
+        use("spear for the bow",spear,4,null); same("the spear takes the arrows off",spear,0);
+        use("arrows beside the spear",arrows,5,"Arrows go only with a bow."); same("refused arrows",spear,0);
+
+        act(0,"HW1 Trojan again","^state .* class=15 ",new[]{"/job 15"});
+        use("first blade again",blade,4,null); use("second blade again",blade,5,null);
+        string count=Regex.Match(look(0),@"^state .* bag=(\d+) ",RegexOptions.Multiline).Groups[1].Value;
+        if(note(count.Length!=0 && Int32.Parse(count)<40,"HW1 room for the DragonBalls",count) &&
+            act(0,"HW1 full bag","^state .* bag=40 ",new[]{"/items "+filler+" "+(40-Int32.Parse(count))}))
+        {
+            use("spear with a full bag",spear,4,"Your bag is full. Make room for the weapon in your left hand first."); same("nothing changed with a full bag",blade,blade);
+            string ball=BotAnswer.NewBagItem(state.Items,look(0),filler);
+            act(0,"HW1 one DragonBall less","^state .* bag=39 ",ball==null?new string[0]:new[]{"item 37 "+ball}); // original ItemAction.Drop
+        }
+
+        // Whatever failed above: the blade of testbot1, an empty left hand and its class again.
+        act(0,"HW1 back: blade",null,new[]{"item 4 "+state.Blade+" 4"});
+        string remains=Regex.Match(look(0),@"^item (\d+) type=\d+ place=5 ",RegexOptions.Multiline).Groups[1].Value;
+        if(remains.Length!=0) act(0,"HW1 back: left hand empty",null,new[]{"item 6 "+remains+" 5"});
+        act(0,"HW1 back: class","^state .* class="+state.Job+" ",new[]{"/job "+state.Job});
+        same("back",410005,0);
+        if(Regex.IsMatch(start,@"^state .* bag=0 ",RegexOptions.Multiline)) act(0,"HW1 back: empty bag","^state .* bag=0 ",new[]{"/clearinventory"});
     }
 
     // AS1: an Archer with two knives turns PathOfShadow on and off. testbot2 arrives while it is on (10014) and stays for the changes (10017).
@@ -1130,6 +1251,7 @@ partial class Program
                         act(i,"Chain Bolt return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
                     knifeSkills=BotKnifeSkills(databasePassword,ids[0],null);
                     BotKnives(players,act,look,note,clock,stop,knifeState);
+                    BotHands(players,act,look,note,clock,stop,knifeState,held=>BotSavedThings(databasePassword,0,held),knifeSkills.ContainsKey(10311));
                     pk=BotPk(players,act,note,clock,stop);
                     trader=Regex.Match(players[0].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
                     partner=Regex.Match(players[1].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
@@ -1196,7 +1318,26 @@ partial class Program
                             act(0,"P1 portal to exact event origin","^state .* "+origin.Groups[1].Value+" ",new[]{"portal"});
                         act(0,"P1 return after event check",square,new[]{"/map 300 278 1002"});
                     }
-                    leave(0,"logout testbot1 again");
+                    string spear=null;
+                    if(knifeState.Items!=null)
+                    {
+                        spear=BotAnswer.NewBagItem(knifeState.Items,look(0),560003);
+                        if(spear==null && act(0,"HW1 a spear for the login",null,new[]{"/itemid 560003"}))
+                            spear=BotAnswer.NewBagItem(knifeState.Items,look(0),560003);
+                    }
+                    if(leave(0,"logout testbot1 again") && spear!=null)
+                    {
+                        Thread.Sleep(5000); // the server first saves the player who left
+                        last[0]=null; things[0]=null;
+                        knifeState.Forbid(databasePassword,ids[0],UInt32.Parse(spear));
+                        if(enter(0,"HW1 login with a spear and a blade in the hands"))
+                        {
+                            string apart=look(0),all=BotAnswer.Things(apart),stored=BotSavedThings(databasePassword,0,all);
+                            note(BotAnswer.Thing(apart,560003,4)==spear && BotAnswer.Thing(apart,410005,0)==knifeState.Blade.ToString() && stored==all,
+                                "HW1 the blade is in the bag after the login","seen\n"+apart+"\nsaved\n"+stored);
+                            leave(0,"HW1 logout testbot1");
+                        }
+                    }
                 }
             }
         }

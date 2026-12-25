@@ -15,7 +15,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 |---|---|---|---|
 | 1 | Login / World | UNVERIFIED | LG1 bot checks trade logout and restored items. Death closes both tables before loot. Relay and client pending. P9 owns offers and settlement. |
 | 2 | Character / movement | UNVERIFIED | Position save and reload in SQL. |
-| 3 | Items / inventory / equipment | UNVERIFIED | F12, F17, F28, F61, F62, F64, F70 in the game; live SQL of item transactions. |
+| 3 | Items / inventory / equipment | UNVERIFIED | HW1 hand pairs, refusals, full bag and login repair pending Relay bots and client. F12, F17, F28, F61, F62, F64, F70 in the game; live SQL of item transactions. |
 | 4 | Skills / buffs | UNVERIFIED | F67 in the game; dispatch, cooldowns, effects, saving. |
 | 5 | Combat / PK / death | UNVERIFIED | FX1 kill, PK points and colour (Reach = PkTitle). A1 Wave. AS1 status, right knife swaps, skill and gear restore. AS2 Focus refresh, deadlines, ranks, MortalWound bounds and Focus on launch only, RapidFire after form exit. Relay and display pending. PU1 in P7. AS3 and F73 OPEN. V1/P6/M2 in game. Boss parity, T45 monsterinfos.magic_def, magic and reduction OPEN. |
 | 6 | Monsters / spawn / drops | UNVERIFIED | F11 loot in the game, other normal drops; T46 observers, T55 map registration at revive. |
