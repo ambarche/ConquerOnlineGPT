@@ -2465,11 +2465,21 @@ function Test-ReconnectEX1([uint32]$room, [uint32]$from, [uint32]$beforeMarket, 
         (Test-LoginPlaceP1 $a[1] $a[2] $a[3] $p.PreviousMap) -eq $expected -and
         $p.MapID -eq $room -and !$p.Alive)
 }
-foreach ($roomEX1 in 1616,2060) {
-    Test-ReconnectEX1 $roomEX1 1002 0 '1002 300 281'
-    Test-ReconnectEX1 $roomEX1 1036 1011 (Find-FX12 1011)
-    Test-ReconnectEX1 $roomEX1 1036 0 '1002 300 278'
-}
+# Include the five team arenas from Import-Albetros.sql eventspawns.
+$roomsEX1 = $kernel.GetField('EventMaps',$all).GetValue($null)
+$slotEX1 = $roomsEX1.Count
+try {
+    foreach ($idEX1 in 1505..1509) {
+        $roomRowEX1 = [Activator]::CreateInstance($game.GetType('Albetros.Game.EventLocation',$true))
+        $roomRowEX1.MapID = [uint32]$idEX1
+        $roomsEX1.Add($roomRowEX1)
+    }
+    foreach ($roomEX1 in (@(1616,2060) + (1505..1509))) {
+        Test-ReconnectEX1 $roomEX1 1002 0 '1002 300 281'
+        Test-ReconnectEX1 $roomEX1 1036 1011 (Find-FX12 1011)
+        Test-ReconnectEX1 $roomEX1 1036 0 '1002 300 278'
+    }
+} finally { $roomsEX1.RemoveRange($slotEX1, ($roomsEX1.Count - $slotEX1)) }
 $mapsFX12.Clear(); foreach ($s in $keptFX12) { $mapsFX12.Add($s.MapID, $s) }; $activeFX12.SetValue($null, $wasFX12)
 $deathFX14 = [datetime]::Now
 foreach ($pair in @(0,20), @(19001,1), @(20000,0)) {
@@ -2531,5 +2541,32 @@ foreach ($kindEX1 in 'Capture The Flag','TDM','Freeze War','Infection') {
 }
 Check 'EX1 original revive clears ghost and dead and sends 1050 to self and observers' (
     $playerFX1 -match '(?s)void ReviveNOCHECKS\(\)[^#]*?RemoveFlag1\(Effect1.Ghost\);\s+RemoveFlag1\(Effect1.Dead\);[^#]*?Transformation = 0;\s+RefreshRevivedAppearance\(\);[^#]*?SpellID = 1050,[^#]*?tosend.AddTarget\(UID, 0, true\);\s+SendToScreen\(tosend, true\);')
+# Exercise the active round branch with real handlers and isolated registry entries.
+$clientsEX1 = $kernel.GetField('Clients',$all).GetValue($null)
+$freezeEX1 = $game.GetType('Albetros.Game.Handlers.Events.Freeze_War.Handler',$true)
+$firstEX1 = [Activator]::CreateInstance($freezeEX1)
+$secondEX1 = [Activator]::CreateInstance($freezeEX1)
+$aEX1 = New-Raw $playerType
+$bEX1 = New-Raw $playerType
+$aEX1.Event = $firstEX1
+$bEX1.Event = $secondEX1
+if (!$clientsEX1.IsEmpty) { throw 'EX1 needs an empty fixture registry' }
+try {
+    if (!$clientsEX1.TryAdd([uint32]1,$aEX1) -or !$clientsEX1.TryAdd([uint32]2,$bEX1)) { throw 'EX1 fixture registration failed' }
+    Check 'EX1 GM stop refuses concurrent rounds without closing either' (
+        $stopEX1.Invoke($null,$null) -like 'Several events*' -and $null -ne $firstEX1.DelayedActions -and $null -ne $secondEX1.DelayedActions)
+    $bEX1.Event = $firstEX1
+    Check 'EX1 GM stop counts teammates as one round and destroys its timer' (
+        $null -eq $stopEX1.Invoke($null,$null) -and $null -eq $firstEX1.DelayedActions -and $null -ne $secondEX1.DelayedActions)
+} finally { $clientsEX1.Clear() }
+Check 'EX1 idle stop is refused' ($stopEX1.Invoke($null,$null) -eq 'No event is running.')
+$allowedEX1 = $playerType.GetMethod('NativeCityReviveAllowed',$all)
+$afterEX1 = $deathFX14.AddSeconds(21)
+foreach ($meshEX1 in 98,99) {
+    Check "EX1 eligible ghost $meshEX1 cannot use a delayed Revive after event return" (
+        $allowedEX1.Invoke($null,[object[]]@([uint32]0,$true,$true,[uint16]$meshEX1,$deathFX14,$afterEX1)) -and
+        !$allowedEX1.Invoke($null,[object[]]@([uint32]0,$true,$true,[uint16]$meshEX1,[datetime]::MinValue,$afterEX1)) -and
+        !$allowedEX1.Invoke($null,[object[]]@([uint32]1234,$false,$false,[uint16]0,[datetime]::MinValue,$afterEX1)))
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
