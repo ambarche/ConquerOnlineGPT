@@ -107,6 +107,7 @@ namespace Albetros.Game
             if (!(client is Player))
                 return;
             Player user = client as Player;
+            Kernel.SessionLifecycle.EndCreation(user.UID, user);
             if (!user.FinishedLogin) user.TraceHandshake("socket_closed", user.Exchanging ? 1 : 0, user.UID == 0 ? 0 : 1); Player registered;
             if (user.UID == 0 || !Kernel.Clients.TryGetValue(user.UID, out registered) || !object.ReferenceEquals(user, registered))
                 return; // Unregistered creation/rejected sockets do not own world state.

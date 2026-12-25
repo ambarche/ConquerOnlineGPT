@@ -45,6 +45,8 @@ namespace Albetros.Game
         private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, T> registry;
         private readonly Dictionary<uint, T> admissions = new Dictionary<uint, T>();
         private readonly Dictionary<uint, T> cleanups = new Dictionary<uint, T>();
+        private readonly Dictionary<uint, T> creating = new Dictionary<uint, T>();
+        private readonly Dictionary<uint, long> kicks = new Dictionary<uint, long>();
         private readonly int capacity;
         private bool saturated;
 
@@ -61,10 +63,57 @@ namespace Albetros.Game
             if (uid == 0 || owner == null) return false;
             lock (sync)
             {
-                if (saturated || admissions.Count >= capacity || admissions.ContainsKey(uid) ||
+                T creator;
+                if ((creating.TryGetValue(uid, out creator) && !object.ReferenceEquals(owner, creator)) ||
+                    saturated || admissions.Count >= capacity || admissions.ContainsKey(uid) ||
                     cleanups.ContainsKey(uid) || registry.ContainsKey(uid)) return false;
                 admissions.Add(uid, owner);
                 return true;
+            }
+        }
+
+        // NEW_ROLE has no world entry. Only its socket may submit 1001 and the following 1052.
+        internal bool BeginCreation(uint uid, T owner)
+        {
+            lock (sync)
+            {
+                T reserved;
+                if (!admissions.TryGetValue(uid, out reserved) || !object.ReferenceEquals(owner, reserved) ||
+                    creating.Count >= capacity || registry.ContainsKey(uid)) return false;
+                creating[uid] = owner;
+                return true;
+            }
+        }
+
+        internal void EndCreation(uint uid, T owner)
+        {
+            lock (sync)
+            {
+                T creator;
+                if (creating.TryGetValue(uid, out creator) && object.ReferenceEquals(owner, creator))
+                    creating.Remove(uid);
+            }
+        }
+
+        internal T ClaimSecondLogin(uint uid, T incoming, long now)
+        {
+            lock (sync)
+            {
+                T old;
+                long last;
+                long interval = 5L * System.Diagnostics.Stopwatch.Frequency;
+                if (uid == 0 || incoming == null || admissions.ContainsKey(uid) || cleanups.ContainsKey(uid) ||
+                    (!registry.TryGetValue(uid, out old) && !creating.TryGetValue(uid, out old)) ||
+                    object.ReferenceEquals(old, incoming) ||
+                    (kicks.TryGetValue(uid, out last) && now - last < interval)) return null;
+                if (kicks.Count >= capacity)
+                {
+                    foreach (var key in kicks.Where(k => now - k.Value >= interval).Select(k => k.Key).ToArray())
+                        kicks.Remove(key);
+                    if (kicks.Count >= capacity) return null;
+                }
+                kicks[uid] = now;
+                return old;
             }
         }
 

@@ -5022,6 +5022,7 @@ namespace Albetros.Game
         internal bool TryDisconnectWithCleanupReceipt(bool save)
         {
             if (!TryBeginDisconnect(ref disconnectStarted)) return false;
+            Kernel.SessionLifecycle.EndCreation(UID, this);
             if (!OwnsSession()) { CleanupStep("socket", () => Client.Close()); return false; }
             var deathmatch = Event as Handlers.Events.TDM.Handler;
             if (deathmatch != null) CleanupStep("tdm_leave", () => deathmatch.Leave(this));
@@ -5055,6 +5056,15 @@ namespace Albetros.Game
                             PendingShutdownSaves[cleanupUid] = this;
                     }
                 }
+                CleanupStep("trade", () => {
+                    var trade = Trade;
+                    if (trade == null) return;
+                    Player peer = object.ReferenceEquals(trade.Owner, this) ? trade.Target : trade.Owner;
+                    System.Threading.Interlocked.CompareExchange(ref Trade, null, trade);
+                    if (peer != null && object.ReferenceEquals(
+                        System.Threading.Interlocked.CompareExchange(ref peer.Trade, null, trade), trade))
+                        peer.Send(new TradePacket { Subtype = TradeType.HideTable, Target = cleanupUid });
+                });
                 CleanupStep("team", () => TeamClass.Gone(this));
                 if (UsesNative5987Game) CleanupStep("enemies", () => TellEnemies(false));
                 if (Shop != null && Shop.Vending)

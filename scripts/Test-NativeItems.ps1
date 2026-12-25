@@ -2568,5 +2568,44 @@ foreach ($meshEX1 in 98,99) {
         !$allowedEX1.Invoke($null,[object[]]@([uint32]0,$true,$true,[uint16]$meshEX1,[datetime]::MinValue,$afterEX1)) -and
         !$allowedEX1.Invoke($null,[object[]]@([uint32]1234,$false,$false,[uint16]0,[datetime]::MinValue,$afterEX1)))
 }
+& {
+    $type = $game.GetType('Albetros.Game.SessionLifecycleFence`1',$true).MakeGenericType([object])
+    # Reflection needs the CLR dictionary without New-Object's PSObject wrapper.
+    $online = [System.Collections.Concurrent.ConcurrentDictionary[uint32,object]]::new()
+    $gate = $type.GetConstructors($all)[0].Invoke([object[]]@($online,8))
+    $uid = [uint32]10000042
+    $old = [object]::new()
+    $next = [object]::new()
+    function Invoke-LG1($method,$owner,$extra) {
+        $values = [object[]]@($uid,$owner)
+        if ($null -ne $extra) { $values += $extra.PSObject.BaseObject }
+        $type.GetMethod($method,$all).Invoke($gate,$values)
+    }
+    $limit = 5L * [Diagnostics.Stopwatch]::Frequency
+    Check 'LG1 creation reserved' ((Invoke-LG1 TryBeginAdmission $old) -and (Invoke-LG1 BeginCreation $old))
+    Invoke-LG1 EndAdmission $old
+    Check 'LG1 creation owner only' (!(Invoke-LG1 TryBeginAdmission $next) -and
+        !(Invoke-LG1 ClaimSecondLogin $old 0L) -and (Invoke-LG1 ClaimSecondLogin $next 0L) -eq $old)
+    Invoke-LG1 EndCreation $old
+    Check 'LG1 immediate retry can publish' ((Invoke-LG1 TryBeginAdmission $next) -and (Invoke-LG1 TryPublish $next))
+    Invoke-LG1 EndAdmission $next
+    Check 'LG1 cooldown follows account' (!(Invoke-LG1 ClaimSecondLogin $old ($limit-1)) -and
+        (Invoke-LG1 ClaimSecondLogin $old $limit) -eq $next)
+    Check 'LG1 cleanup starts' (Invoke-LG1 TryBeginCleanup $next)
+    $online.Clear()
+    Check 'LG1 retry waits for save' (!(Invoke-LG1 TryBeginAdmission $old) -and
+        (Invoke-LG1 FinishCleanup $next $true) -and (Invoke-LG1 TryBeginAdmission $old))
+    $reply = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('SecondLoginReply',$all)
+    $encode = $game.GetType('Albetros.Game.Packet.TalkPacket',$true).GetMethod('EncodeNativeText',$all)
+    foreach ($kick in $false,$true) {
+        $expected = if ($kick) { 'Someone is already logged in with this account. If you think it is not you, please change the password. Log in again now.' } else { 'Please wait a few seconds and log in again.' }
+        $argsLG = New-Object object[] 3
+        $argsLG[0] = $reply.Invoke($null,[object[]]@($kick))
+        $argsLG[1] = [uint32]99
+        $argsLG[2] = [uint32]1805
+        $frame = $encode.Invoke($null,$argsLG)
+        Check "LG1 entrance text kick=$kick" ((U16 $frame 12) -eq 2101 -and [Text.Encoding]::ASCII.GetString($frame,47,$frame[46]) -ceq $expected)
+    }
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

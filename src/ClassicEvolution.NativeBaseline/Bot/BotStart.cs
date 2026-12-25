@@ -888,6 +888,28 @@ partial class Program
                     pk=BotPk(players,act,note,clock,stop);
                     leave(1,"logout testbot2");
                 }
+                // Isolated servers only. Preserve the ordinary logout and reconnect checks below.
+                string wrong=(passwords[0][0]=='0'?"1":"0")+passwords[0].Substring(1);
+                using(var attempt=new BotTalk(0,wrong,false))
+                {
+                    string refusal=attempt.Answer(clock,stop);
+                    note(refusal.Contains("Login refused, reason ") && BotGood(look(0)),
+                        "LG1 wrong password leaves first player online",refusal);
+                }
+                string prior=last[0],itemsBeforeKick=things[0];
+                using(var attempt=new BotTalk(0,passwords[0],false))
+                {
+                    string refusal=attempt.Answer(clock,stop);
+                    note(refusal.Contains("Login refused: Someone is already logged in with this account. If you think it is not you, please change the password. Log in again now."),
+                        "LG1 second login notice",refusal);
+                }
+                string closed=players[0].Ask("secondlogin",clock,stop);
+                note(closed=="NOTICE AND CLOSED","LG1 first player notified and disconnected",closed);
+                players[0].Dispose(); players[0]=null;
+                if(!enter(0,"LG1 next login succeeds")) return false;
+                string restored=look(0);
+                note(BotGood(restored) && prior==last[0] && !String.IsNullOrEmpty(itemsBeforeKick) && itemsBeforeKick==things[0],
+                    "LG1 same place, money, CP and items",restored);
                 leave(0,"logout testbot1");
                 string before=last[0],had=things[0];
                 Thread.Sleep(5000); // the server first saves the player who left

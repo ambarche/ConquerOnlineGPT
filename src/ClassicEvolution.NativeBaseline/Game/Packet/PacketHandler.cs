@@ -23,6 +23,46 @@ namespace Albetros.Game
         private int worldInitializationStarted;
         private int nativeCompletionStage;
 
+        internal static byte[] SecondLoginReply(bool displaced)
+        {
+            string text = displaced ?
+                "Someone is already logged in with this account. If you think it is not you, please change the password. Log in again now." :
+                "Please wait a few seconds and log in again.";
+            return new TalkPacket("SYSTEM", "ALLUSERS", text, string.Empty, 0xffffff, ChatType.Entrance);
+        }
+
+        private void RejectSecondLogin(uint uid)
+        {
+            bool displaced = false;
+            try
+            {
+                Kernel.TryRunExclusiveItemMutation(() =>
+                {
+                    Player old = Kernel.SessionLifecycle.ClaimSecondLogin(uid, user, System.Diagnostics.Stopwatch.GetTimestamp());
+                    if (old == null) return;
+                    try
+                    {
+                        if (old.Client.Connected)
+                            old.Send(new TalkPacket("SYSTEM", "ALLUSERS",
+                                "Your account has just logged in from another place. If that was not you, change your password.",
+                                string.Empty, 0xffffff, ChatType.Register));
+                    }
+                    finally
+                    {
+                        old.Disconnect(old.FinishedLogin);
+                        displaced = !old.Client.Connected;
+                        if (displaced) Console.WriteLine("PLAY second_login uid={0} old=closed", uid);
+                    }
+                });
+            }
+            finally
+            {
+                // Native Send completes the ordered socket write before returning.
+                try { user.Send(SecondLoginReply(displaced)); }
+                finally { user.Client.Close(); }
+            }
+        }
+
         internal static bool AdvanceNativeCompletion(ref int stage, ushort action)
         {
             int expected = action == 97 ? 1 : action == 251 ? 2 : action == 132 ? 3 : -1;
@@ -1393,7 +1433,7 @@ namespace Albetros.Game
                                                 // Reuse the earlier staged registration/re-login contract.
                                                 if (!TryConsumeCreation(ref characterCreationState)) return;
                                                 uint creationUid=user.UID;
-                                                if(!Kernel.SessionLifecycle.TryBeginAdmission(creationUid,user)){user.Client.Close();return;}
+                                                if(!Kernel.SessionLifecycle.TryBeginAdmission(creationUid,user)){user.Disconnect(false);return;}
                                                 bool created = false;
                                                 try
                                                 {
@@ -1403,12 +1443,12 @@ namespace Albetros.Game
                                                 finally
                                                 {
                                                     Kernel.SessionLifecycle.EndAdmission(creationUid,user);
-                                                    if (!created) user.Client.Close();
+                                                    if (!created) user.Disconnect(false);
                                                 }
                                                 if (!created) return;
                                                 if (user.UsesNative5987Game) System.Threading.Volatile.Write(ref characterCreationState, 3);
                                                 user.Send(new TalkPacket("SYSTEM", "ALLUSERS", "ANSWER_OK", string.Empty, 0xffffff, ChatType.Register));
-                                                if (!user.UsesNative5987Game) user.Client.Close();
+                                                if (!user.UsesNative5987Game) user.Disconnect(false);
                                                 return;
                                             }
                                             catch (Exception X) { Console.WriteLine(X); }
@@ -1421,7 +1461,7 @@ namespace Albetros.Game
                                             /// Disconnect/Remove the client 
                                             /// </summary>
                                             #region Disconnect if the client Clicked the back button
-                                            if (TryConsumeCreation(ref characterCreationState)) user.Client.Close();
+                                            if (TryConsumeCreation(ref characterCreationState)) user.Disconnect(false);
                                             return;
                                             #endregion
                                         }
@@ -2588,8 +2628,7 @@ namespace Albetros.Game
                                     Console.WriteLine("LOGIN_AFTER_CREATION same_account={0}", msg.Data == user.UID);
                                 }
                                 else authenticatedUid = Database.pullKey(user, msg.Data, msg.AccountId);
-                                if (authenticatedUid == 0 || user.Permission == PlayerPermission.Banned ||
-                                    Kernel.Clients.ContainsKey(authenticatedUid))
+                                if (authenticatedUid == 0 || user.Permission == PlayerPermission.Banned)
                                 {
                                     // Do not assign the existing player's UID to a rejected connection.
                                     user.Client.Close();
@@ -2598,12 +2637,14 @@ namespace Albetros.Game
                                 if (!Kernel.SessionLifecycle.TryBeginAdmission(authenticatedUid, user))
                                 {
                                     user.TraceHandshake("session_admission_rejected");
-                                    user.Client.Close();
+                                    if (loginAfterCreation) user.Disconnect(false);
+                                    else RejectSecondLogin(authenticatedUid);
                                     return;
                                 }
                                 try
                                 {
                                 user.TraceHandshake("handoff_accepted");
+                                if (loginAfterCreation) Kernel.SessionLifecycle.EndCreation(authenticatedUid, user);
                                 user.UID = authenticatedUid;
 
                                 user.Send(Unknown2079Packet.Create(0));
@@ -2673,9 +2714,12 @@ namespace Albetros.Game
                                 // else if char was not loaded and its a new char creation send him the answer ok packet
                                 else
                                 {
+                                    if (!Kernel.SessionLifecycle.BeginCreation(authenticatedUid, user))
+                                    { user.Disconnect(false); return; }
                                     System.Threading.Interlocked.Exchange(ref characterCreationState, 1);
                                     var response = new TalkPacket("SYSTEM", "ALLUSERS", "NEW_ROLE", string.Empty, 0xffffff, ChatType.Entrance);
                                     user.Send(response);
+                                    if (!user.Client.Connected) Kernel.SessionLifecycle.EndCreation(authenticatedUid, user);
                                 }
                                 }
                                 finally { Kernel.SessionLifecycle.EndAdmission(authenticatedUid, user); }

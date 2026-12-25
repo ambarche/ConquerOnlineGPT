@@ -448,6 +448,13 @@ internal sealed class BotPlayer : IDisposable
         else switch (words[0])
         {
             case "state": break;
+            case "secondlogin":
+                if (!TestAccount || World.Shared) return "REFUSED";
+                if (!World.Wait(() => World.Closed, 5000)) return "FAILED still connected";
+                lock (World.Sync)
+                    return World.Texts.Any(t => t.Channel == 2100 && t.Words ==
+                        "Your account has just logged in from another place. If that was not you, change your password.")
+                        ? "NOTICE AND CLOSED" : "FAILED missing logout notice";
             case "loginnotice": good = Settle(); break;
             case "portal": good = Portal(); break;
             case "jointdm": good = JoinDeathmatch(); break;

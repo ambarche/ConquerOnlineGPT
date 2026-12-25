@@ -13,7 +13,7 @@ R0: shortened on 2026-12-24, one short line for each unit.
 UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and history: docs/archive/INTEGRATION_BACKLOG-20261224.md (grep only).
 | Package | Scope | Status | Open / next |
 |---|---|---|---|
-| 1 | Login / World | UNVERIFIED | Endpoint, login and MySQL with the real client. |
+| 1 | Login / World | UNVERIFIED | Endpoint, login and MySQL with the real client. LG1 passes 8 isolated checks, pending Relay and open-trade bot. |
 | 2 | Character / movement | UNVERIFIED | Position save and reload in SQL. |
 | 3 | Items / inventory / equipment | UNVERIFIED | F12, F17, F28, F61, F62, F64, F70 in the game; live SQL of item transactions. |
 | 4 | Skills / buffs | UNVERIFIED | F67 in the game; dispatch, cooldowns, effects, saving. |
