@@ -79,7 +79,7 @@ partial class Program
 
     // The client connects only to the address in its Server.dat. The script gives that address
     // to this PC until the next restart; Windows asks the owner for administrator rights.
-    internal static void GiveClientAddress(string address)
+    internal static void GiveClientAddress(string address,CancellationToken stop)
     {
         string script=System.IO.Path.Combine(Runtime,"Client-Address.ps1");
         // This program is 32-bit; Sysnative is the 64-bit system folder.
@@ -87,22 +87,29 @@ partial class Program
         string system=System.IO.Path.Combine(windows,System.IO.Directory.Exists(System.IO.Path.Combine(windows,"Sysnative"))?"Sysnative":"System32");
         var info=new ProcessStartInfo(System.IO.Path.Combine(system,@"WindowsPowerShell\v1.0\powershell.exe"),
             "-NoProfile -ExecutionPolicy Bypass -File \""+script+"\" on -NoPrompt") { UseShellExecute=false,CreateNoWindow=true };
-        // Held open: nobody can replace the checked script before Windows runs it as administrator.
-        using(new System.IO.FileStream(script,System.IO.FileMode.Open,System.IO.FileAccess.Read,System.IO.FileShare.Read))
-        {
-            RequireHash(script,RuntimePins.ClientAddressps1);
-            using(var process=Process.Start(info))
-            {
-                // No own limit: the lock must last as long as the question. Windows closes it itself after 2 minutes.
-                process.WaitForExit();
-                if(process.ExitCode!=0)
-                    throw new InvalidOperationException("Windows did not give "+address+" to this PC. Press Start Server again and answer Yes.");
-            }
-        }
-        for(int i=0;i<20 && !PrivateEndpoint.IsAddressOfThisPc(address);i++) Thread.Sleep(250);
-        if(!PrivateEndpoint.IsAddressOfThisPc(address))
+        // Windows closes its question itself after 2 minutes, so 130 seconds are longer than any answer.
+        if(!AskWindows(info,script,RuntimePins.ClientAddressps1,()=>PrivateEndpoint.IsAddressOfThisPc(address),130000,stop))
             throw new InvalidOperationException("Windows did not give "+address+" to this PC. Press Start Server again and answer Yes.");
         Log("CLIENT_ADDRESS_ON");
+    }
+
+    // Runs the checked script and goes on as soon as there() is true, also while the script is still open.
+    static bool AskWindows(ProcessStartInfo info,string script,string hash,Func<bool> there,int limit,CancellationToken stop)
+    {
+        // Held open: nobody can replace the checked script before Windows runs it as administrator.
+        var held=new System.IO.FileStream(script,System.IO.FileMode.Open,System.IO.FileAccess.Read,System.IO.FileShare.Read);
+        Process process;
+        try { RequireHash(script,hash); process=Process.Start(info); }
+        catch { held.Dispose(); throw; }
+        var ended=new TaskCompletionSource<bool>();
+        // Not a background thread: when the window closes meanwhile, the program stays without a window until the question is over.
+        new Thread(()=>
+        {
+            try { if(process.WaitForExit(limit)) ended.TrySetResult(process.ExitCode==0); }
+            catch(Exception) { ended.TrySetResult(true); /* only the address counts then */ }
+            finally { process.Dispose(); held.Dispose(); }
+        }) { IsBackground=false }.Start();
+        return Passage.AwaitAddresses(there,ended.Task,limit,stop);
     }
 
     internal static bool StopServerPair(bool force=false)

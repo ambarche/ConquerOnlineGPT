@@ -3624,6 +3624,50 @@ $infoAS3.GetField('Metempsychosis',$all).SetValue($meAS3,[byte]2)
 $seenAS3 = [Activator]::CreateInstance($worldSK11,$true)
 [void]$worldSK11.GetMethod('Apply',$all).Invoke($seenAS3,[object[]](,$loginAS3))
 Check 'AS3 the bot reads two rebirths from the login' ($worldSK11.GetMethod('Names',$all).Invoke($seenAS3,$null) -match '(?m)^pk .* life=100 reborn=2$')
+# SV1: a script that does its work and then stays open stands in for Client-Address.ps1. Windows is asked for nothing.
+$folderSV1 = [string](Join-Path ([IO.Path]::GetTempPath()) ('ce-ask-' + [Guid]::NewGuid().ToString('N'))); [void][IO.Directory]::CreateDirectory($folderSV1)
+$askSV1 = $program1.GetMethod('AskWindows', $all); $hashSV1 = $program1.GetMethod('FileHash', $all)
+function Ask-SV1([string]$name, [string]$text, [int]$limit, [Func[bool]]$there, $stop = [Threading.CancellationToken]::None, [string]$hash = '') {
+    $file = "$folderSV1\$name.ps1"; [IO.File]::WriteAllText($file, $text)
+    if (-not $hash) { $hash = [string]$hashSV1.Invoke($null, [object[]]@($file)) }
+    $info = New-Object Diagnostics.ProcessStartInfo "$PSHOME\powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File `"$file`"" -Property @{ UseShellExecute = $false; CreateNoWindow = $true }
+    $time = [Diagnostics.Stopwatch]::StartNew()
+    try { $answer = [string]$askSV1.Invoke($null, [object[]]@($info.PSObject.BaseObject, $file, $hash, $there, $limit, $stop.PSObject.BaseObject)) } catch { $answer = $_.Exception.GetBaseException().GetType().Name }
+    [pscustomobject]@{ Answer = $answer; Time = $time.ElapsedMilliseconds; File = $file }
+}
+function Free-SV1([string]$file) { try { [IO.File]::Open($file, 'Open', 'ReadWrite', 'None').Dispose(); $true } catch { $false } }
+function Freed-SV1([string]$file) { for ($i = 0; $i -lt 40; $i++) { if (Free-SV1 $file) { return $true }; Start-Sleep -Milliseconds 250 }; $false }
+$sleepSV1 = '[IO.File]::WriteAllText("$PSCommandPath.pid", "$PID"); Start-Sleep 90'
+try {
+    $doneSV1 = Ask-SV1 'done' $sleepSV1 60000 { (Test-Path "$folderSV1\done.ps1.pid") -and (Get-Item "$folderSV1\done.ps1.pid").Length -gt 0 }
+    $idSV1 = [int][IO.File]::ReadAllText("$folderSV1\done.ps1.pid")
+    Check 'SV1 the start goes on when the address is there, although the script stays open' ($doneSV1.Answer -eq 'True' -and $doneSV1.Time -lt 50000 -and (Get-Process -Id $idSV1 -ErrorAction SilentlyContinue))
+    Check 'SV1 nobody can change the script while it is open' (-not (Free-SV1 $doneSV1.File))
+    Stop-Process -Id $idSV1 -Force; Remove-Item -LiteralPath "$folderSV1\done.ps1.pid"
+    Check 'SV1 the script is free when it has ended' (Freed-SV1 $doneSV1.File)
+    $lateSV1 = Ask-SV1 'late' $sleepSV1 3000 { $false }
+    Check 'SV1 without an address the start gives up at its limit and frees the script' ($lateSV1.Answer -eq 'False' -and $lateSV1.Time -ge 2900 -and $lateSV1.Time -lt 20000 -and (Freed-SV1 $lateSV1.File))
+    $noSV1 = Ask-SV1 'no' 'exit 1' 60000 { $false }
+    Check 'SV1 a No of Windows is told at once, not at the limit' ($noSV1.Answer -eq 'False' -and $noSV1.Time -lt 50000)
+    $stopSV1 = New-Object Threading.CancellationTokenSource; $stopSV1.CancelAfter(1000)
+    $leftSV1 = Ask-SV1 'left' $sleepSV1 5000 { $false } $stopSV1.Token
+    Check 'SV1 closing the window ends the wait' ($leftSV1.Answer -eq 'OperationCanceledException' -and $leftSV1.Time -lt 4900)
+    $wrongSV1 = Ask-SV1 'wrong' $sleepSV1 5000 { $true } ([Threading.CancellationToken]::None) 'AA'
+    Check 'SV1 a changed script is never started' ($wrongSV1.Answer -eq 'InvalidOperationException' -and (Free-SV1 $wrongSV1.File) -and -not (Test-Path "$folderSV1\wrong.ps1.pid"))
+} finally {
+    foreach ($fileSV1 in @(Get-ChildItem -LiteralPath $folderSV1 -Filter '*.pid')) { Stop-Process -Id ([int][IO.File]::ReadAllText($fileSV1.FullName)) -Force -ErrorAction SilentlyContinue }
+    foreach ($fileSV1 in @(Get-ChildItem -LiteralPath $folderSV1 -Filter '*.ps1')) { [void](Freed-SV1 $fileSV1.FullName) }
+    Remove-Item -LiteralPath $folderSV1 -Recurse -Force -ErrorAction SilentlyContinue
+}
+$scriptSV1 = Get-Content -Raw -LiteralPath "$PSScriptRoot\Client-Address.ps1"
+Check 'SV1 the administrator window is hidden and writes nothing' ($scriptSV1 -match '-Verb RunAs -WindowStyle Hidden -PassThru' -and $scriptSV1 -match '\$Action -NoPrompt -Silent"' -and
+    $scriptSV1 -notmatch '-Wait\b' -and -not (& "$PSHOME\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Client-Address.ps1" status -Silent))
+$sourceSV1 = Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Launcher'
+$windowSV1 = Get-Content -Raw -LiteralPath "$sourceSV1/ServerWindow.cs"
+Check 'SV1 the window says what Windows asks and can be closed meanwhile' ($windowSV1 -match 'status\.Text="Windows asks for administrator rights\. Answer Yes\.";' -and
+    $windowSV1 -match 'if\(askStop!=null\) \{ leaving=true; askStop\.Cancel\(\); return; \}\s+if\(busy\) return;')
+Check 'SV1 Play of the players has a time limit too' ((Get-Content -Raw -LiteralPath "$sourceSV1/LauncherRoad.cs") -match 'Passage\.AwaitAddresses\(' -and
+    (Get-Content -Raw -LiteralPath "$sourceSV1/LauncherRoad.cs") -notmatch 'WaitForExit\(\)')
 & "$PSScriptRoot\Test-RelayGemini.ps1"
 Check 'TR1 tracker and foreign changes never stop Relay' ((& "$PSScriptRoot\Test-RelayTracker.ps1") -eq 'RELAY_TRACKER=PASS')
 "NATIVE_ITEMS=$count/$count PASS"

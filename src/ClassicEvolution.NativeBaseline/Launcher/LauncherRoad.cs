@@ -120,11 +120,12 @@ internal static partial class Launcher
         string system=Environment.SystemDirectory;
         var info=new ProcessStartInfo(Path.Combine(system,"cmd.exe"),AddressCommand(Path.Combine(system,"netsh.exe"),missing)) {
             UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=system };
-        try { using(var process=Process.Start(info)) if(process!=null) process.WaitForExit(); }
+        const int limit=30000; // counted from the Yes; Windows closes its question itself after 2 minutes
+        Process process;
+        try { process=Process.Start(info); }
         catch(System.ComponentModel.Win32Exception error) { Note("ROAD_ADDRESS "+error.NativeErrorCode); throw new InvalidDataException(refused); }
-        // Windows needs a moment before an address can be used.
-        for(int i=0;i<20&&!missing.All(Passage.IsAddressOfThisPc);i++) Thread.Sleep(250);
-        Require(missing.All(Passage.IsAddressOfThisPc),refused);
+        var ended=process==null?Task.FromResult(true):Task.Run(()=>{ using(process) process.WaitForExit(limit); return true; });
+        Require(Passage.AwaitAddresses(()=>missing.All(Passage.IsAddressOfThisPc),ended,limit,CancellationToken.None),refused);
         Note("ROAD_ADDRESS PASS");
     }
 

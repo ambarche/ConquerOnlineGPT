@@ -165,4 +165,24 @@ internal sealed class Passage : IDisposable
         }
         catch(SocketException) { return false; }
     }
+
+    // After Windows was asked for addresses. Goes on as soon as they are there, whatever the asked program still does.
+    // ended: true when that program is over (Windows then needs a moment), false when it said no.
+    internal static bool AwaitAddresses(Func<bool> there,System.Threading.Tasks.Task<bool> ended,int limit,System.Threading.CancellationToken stop)
+    {
+        var time=System.Diagnostics.Stopwatch.StartNew();
+        long end=limit; bool over=false;
+        while(true)
+        {
+            stop.ThrowIfCancellationRequested();
+            if(there()) return true;
+            if(!over && ended.IsCompleted)
+            {
+                if(!ended.Result) return false;
+                over=true; end=Math.Min(end,time.ElapsedMilliseconds+5000);
+            }
+            if(time.ElapsedMilliseconds>=end) return false;
+            stop.WaitHandle.WaitOne(250);
+        }
+    }
 }

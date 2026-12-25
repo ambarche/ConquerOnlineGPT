@@ -14652,3 +14652,4 @@ Tools,TR1,Owner 25 Dec 20:06 + relay-task TR1,CP03,Test-RelayTracker own commit 
 Tools,GM1,npcfind.py + Canyon GameAction and MsgTaskDialog + 5987 Questinfo.ini,CP03,Test-RelayGemini Sky Pass chains and advisory fallback,UNVERIFIED
 Game,HW1,5987 Conquer.exe 0x744243 0x745E44 0x746531 + Canyon UserPackage.cs 372-475,3,Two-hander empties both hands in one transaction with refusal resync and login repair,UNVERIFIED
 Game,JL1,Owner rule 2026-12-25 + Build-Original 600075.npc and 1000.npc + Import-Albetros cq_map 1039 6000 6001,6,Prisoners return from the Training Ground to the jail and only the Warden or a GM frees them,UNVERIFIED
+Tools,SV1,Owner 25 Dec 16:07 + relay-task SV1,CP03,Start Server and Play wait for the address with a limit and the hidden administrator window writes nothing,UNVERIFIED

@@ -66,7 +66,8 @@ internal static class ServerWindow
         form.Controls.AddRange(new Control[]{bots,botsText,botGame,botGameText});
         System.Threading.CancellationTokenSource botsStop=null;
 
-        bool busy=false,passwordRefused=false;
+        System.Threading.CancellationTokenSource askStop=null; // only while Windows asks for administrator rights
+        bool busy=false,passwordRefused=false,leaving=false;
         long shown=-1;
         string program=Application.ExecutablePath;
         DateTime built=File.GetLastWriteTimeUtc(program);
@@ -125,20 +126,35 @@ internal static class ServerWindow
             try
             {
                 // Before the stop: if Windows says no, the running servers go on.
-                if(give) await Task.Run(()=>Program.GiveClientAddress(client));
+                if(give)
+                {
+                    status.Text="Windows asks for administrator rights. Answer Yes.";
+                    using(askStop=new System.Threading.CancellationTokenSource())
+                    {
+                        var token=askStop.Token;
+                        try { await Task.Run(()=>Program.GiveClientAddress(client,token)); token.ThrowIfCancellationRequested(); }
+                        finally { askStop=null; }
+                    }
+                }
                 if(again && !await stopPair()) return;
                 status.Text="Checking the files and the database, then starting the servers...";
                 await Task.Run(()=>Program.StartServerPair(password,realm,challenge));
                 passwordRefused=false;
                 status.Text="The server is running.";
             }
+            catch(OperationCanceledException) when(leaving) { /* the owner closed the window */ }
             catch(Exception error)
             {
                 string reason=Program.FailureReason(error,password,out passwordRefused);
                 status.Text="Start failed: "+reason;
                 try { Program.Log("SERVER_START_FAIL "+reason); } catch(IOException) { }
             }
-            finally { password=null; busy=false; refresh(); }
+            finally
+            {
+                password=null; busy=false; refresh();
+                // Again through FormClosing: after Restart Server the running servers are still saved and stopped there.
+                if(leaving) { leaving=false; form.BeginInvoke(new Action(form.Close)); }
+            }
         };
         Func<bool,Task> test=async withGame=>
         {
@@ -204,6 +220,7 @@ internal static class ServerWindow
             if(!busy && !Program.HasIntegratedChildren) return;
             e.Cancel=true;
             if(botsRun) { confirmStop(); return; }
+            if(askStop!=null) { leaving=true; askStop.Cancel(); return; }
             if(busy) return;
             busy=true; refresh();
             bool stopped;
