@@ -105,7 +105,7 @@ partial class Program
         // Not a background thread: when the window closes meanwhile, the program stays without a window until the question is over.
         new Thread(()=>
         {
-            try { if(process.WaitForExit(limit)) ended.TrySetResult(process.ExitCode==0); }
+            try { process.WaitForExit(); ended.TrySetResult(process.ExitCode==0); }
             catch(Exception) { ended.TrySetResult(true); /* only the address counts then */ }
             finally { process.Dispose(); held.Dispose(); }
         }) { IsBackground=false }.Start();

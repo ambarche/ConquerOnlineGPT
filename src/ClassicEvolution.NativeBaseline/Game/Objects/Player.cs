@@ -2768,8 +2768,10 @@ namespace Albetros.Game
             lock (persistenceGate)
             {
                 if (!Kernel.ExclusiveItemWorldBoundaryHeld || Reborn != 2 || !OwnsSession()) return false;
-                return CommitNativeCurrency(_money,_cp,null,Database.ClassNpcChange.ForHistory(
-                    Profession,Level,Name,first,previous)) == Database.ItemMoveResult.Committed;
+                var change = Database.ClassNpcChange.ForHistory(Profession,Level,Name,first,previous);
+                if (change.InvalidPureSkills().Contains(Structures.Equipment.Perseverance) &&
+                    !Equipment.SeparateNativeHands(true)) return false;
+                return CommitNativeCurrency(_money,_cp,null,change) == Database.ItemMoveResult.Committed;
             }
         }
 
@@ -5090,7 +5092,7 @@ namespace Albetros.Game
             if (Jailed)
             {
                 map = global::Albetros.Game.Handlers.WayBack.Out(MapID, PreviousMap, out x, out y);
-                return ChangeMap(x, y, map);
+                return map != 0 && ChangeMap(x, y, map);
             }
             return PacketHandler.TryResolveNativeDeathSpawn(MapID, out map, out x, out y) && ChangeMap(x, y, map);
         }

@@ -12,7 +12,7 @@ The one way to change this project. Codex, Claude and Gemini all use it, in this
 begin   takes the lock, so only one agent changes files at a time.
 finish  builds, commits and uploads. A failed build commits nothing.
 undo    puts the last good version back; the failed change is kept in git stash.
-tracker saves TRACKER.md of the owner as its own commit. It belongs to no unit: begin, finish, undo and resume leave it as it is.
+tracker saves daily rewrites separately. State changes belong to the active unit.
 #>
 param(
     [Parameter(Position = 0)][ValidateSet('status', 'begin', 'finish', 'undo', 'resume', 'find', 'index', 'tracker')][string]$Action = 'status',
@@ -37,8 +37,13 @@ function Invoke-Git {
     if ($LASTEXITCODE -ne 0) { Stop-Work "git $($args -join ' ') failed." }
     $output
 }
-# The daily run of the owner writes TRACKER.md at any time, so it is never a change of the unit.
-function Get-Changes { @(Invoke-Git status --porcelain --untracked-files=all | Where-Object { $_.Substring(3) -ne 'TRACKER.md' }) }
+function Test-UnitTracker {
+    (Get-Driver) -and (Get-TrackerChange) -and (& "$PSScriptRoot\TrackerState.ps1" $repo)
+}
+function Get-Changes {
+    $unitTracker = Test-UnitTracker
+    @(Invoke-Git status --porcelain --untracked-files=all | Where-Object { $unitTracker -or $_.Substring(3) -ne 'TRACKER.md' })
+}
 function Get-TrackerChange { Invoke-Git status --porcelain --untracked-files=all | Where-Object { $_.Substring(3) -eq 'TRACKER.md' } }
 # Somebody may have staged it. The file itself stays as it is.
 function Reset-TrackerIndex { if ((Get-TrackerChange) -match '^[^ ?]') { Invoke-Git reset --quiet '--' TRACKER.md } }
@@ -82,7 +87,7 @@ switch ($Action) {
         if ($driver) { "WORKING: $($driver.agent) since $($driver.since) on: $($driver.unit)" } else { 'FREE: nobody is changing files.' }
         $changes = Get-Changes
         if ($changes) { 'Unfinished changes:'; $changes } else { 'No unfinished changes.' }
-        if (Get-TrackerChange) { 'TRACKER.md has changed; it is saved by itself (Work.ps1 tracker).' }
+        if ((Get-TrackerChange) -and !(Test-UnitTracker)) { 'TRACKER.md has changed; it is saved by itself (Work.ps1 tracker).' }
         "Not uploaded yet: $(Invoke-Git rev-list --count origin/main..HEAD) commits"
         'Last finished work:'
         Invoke-Git log -3 '--format=  %h %ad %s' '--date=format:%m-%d %H:%M'
@@ -133,8 +138,11 @@ switch ($Action) {
             ($_ -match '\.(exe|dll|pdb|dat|wdf|dds|c3|rar|7z|zip|pfx|key)$' -or (Get-Item -LiteralPath $file -Force).Length -gt 5MB)
         })
         if ($banned) { $banned; Stop-Work 'Programs, game files and files over 5 MB do not go to GitHub. Move them out of the repo.' }
-        Reset-TrackerIndex
-        Invoke-Git add --all '--' . ':(exclude)TRACKER.md'
+        if (Test-UnitTracker) { Invoke-Git add --all '--' . }
+        else {
+            Reset-TrackerIndex
+            Invoke-Git add --all '--' . ':(exclude)TRACKER.md'
+        }
         Save-Commit "$Text`n`nTeam: driver=$Agent write=$Writer review=$Review`n"
         if ($RelayTested) {
             # Publish the exact local commit before releasing the driver or waiting for the backup.
@@ -168,7 +176,7 @@ switch ($Action) {
         $driver = Assert-Driver
         $kept = 'no files changed'
         if (Get-Changes) {
-            $only = @(if (Get-TrackerChange) { Reset-TrackerIndex; '--', '.', ':(exclude)TRACKER.md' })
+            $only = @(if ((Get-TrackerChange) -and !(Test-UnitTracker)) { Reset-TrackerIndex; '--', '.', ':(exclude)TRACKER.md' })
             Invoke-Git stash push --quiet --include-untracked --message "failed $Agent - $($driver.unit)" @only
             $kept = "git stash $(Invoke-Git rev-parse 'stash@{0}')"
         }

@@ -164,13 +164,15 @@ namespace Albetros.Game.Handlers
         {
             uint jail = Jail(map) ? map : previous;
             Structures.MapStatus info;
-            if (Prisoner(map, previous) && Kernel.CQMAP.TryGetValue(jail, out info) && Kernel.DmapHandler.Maps.ContainsKey((int)jail))
+            if (!Prisoner(map, previous)) return Find(previous, out x, out y);
+            if (Kernel.CQMAP.TryGetValue(jail, out info) && Kernel.DmapHandler.Maps.ContainsKey((int)jail))
             {
                 x = info.StartX; y = info.StartY;
                 NewTwinCity.Nearest(jail, ref x, ref y, 10);
                 if (NewTwinCity.Free(jail, x, y)) return jail;
             }
-            return Find(previous, out x, out y);
+            x = y = 0;
+            return 0; // No safe cell. Never use the ordinary city fallback for a prisoner.
         }
         internal static uint Find(uint previous, out ushort x, out ushort y)
         {
@@ -196,13 +198,11 @@ namespace Albetros.Game.Handlers
 
        // PT1: the 5987 client asks before the server has him on the tile of the portal: on 25 Dec at 1014,707 for 1018,710,
        // with no refused move in the log before it. The original (PacketHandler 2662) allows five tiles to the portal.
-       // A place named by the client counts up to one jump away (NativeJumpAllowed: 17), because a last jump that came too
-       // early leaves the server that far behind; it must be a listed portal, and the server chooses where it leads.
-       internal const int Reach = 5, Jump = 17;
+       internal const int Reach = 5;
        internal static bool FindRequested(uint map, ushort x, ushort y, ushort namedX, ushort namedY, out ushort portalX, out ushort portalY)
        {
            if (FindNearby(map, namedX, namedY, out portalX, out portalY) &&
-               Math.Max(Math.Abs(portalX - x), Math.Abs(portalY - y)) <= Jump) return true;
+               Math.Max(Math.Abs(portalX - x), Math.Abs(portalY - y)) <= Reach) return true;
            return FindWithin(map, x, y, Reach, out portalX, out portalY);
        }
 

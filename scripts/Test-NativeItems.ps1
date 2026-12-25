@@ -2353,7 +2353,12 @@ $hitFX1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/Classic
 $loginFX1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Packet/PacketHandler.cs')
 Check 'FX1 points go to Characters and a failed save is only logged' ($playerFX1 -match 'try \{ Database\.ModifyCharacter\(value, "Pk", UID\); \}\s*catch \(Exception error\)' -and $playerFX1 -notmatch 'ModifyAccount\(')
 Check 'FX1 death comes before the points' ($hitFX1 -match '(?s)attacked\.Health = 0;.{0,900}?attacked\.Kill\(attacker\);\s*if \(hunter != null && pkPoints != 0\) hunter\.PkPoints \+= pkPoints;' -and [regex]::Matches($hitFX1, 'PkPoints \+=').Count -eq 1)
-Check 'FX1 colour is shown at login and after both revivals' ($loginFX1 -match 'FinishedLogin = true;\s*user\.ShowNameColour\(\);' -and [regex]::Matches($playerFX1, 'RemoveFlag1\(Effect1\.Dead\);\s*ShowNameColour\(\);').Count -eq 2)
+$loginColourFX1 = 'user\.FinishedLogin = true;\s+' +
+    'if \(user\.UsesNative5987Game && !user\.Equipment\.SeparateNativeHands\(\)\)\s*\{\s*' +
+    'Console\.WriteLine\("NATIVE_HAND_REPAIR_FAILED uid=\{0\}", user\.UID\);\s+' +
+    'user\.Disconnect\(false\);\s+return;\s*\}\s+user\.ShowNameColour\(\);'
+Check 'FX1 failed hand repair disconnects and successful login shows colour' ($loginFX1 -match $loginColourFX1)
+Check 'FX1 colour is shown after both revivals' ([regex]::Matches($playerFX1, 'RemoveFlag1\(Effect1\.Dead\);\s*ShowNameColour\(\);').Count -eq 2)
 # FX2: message 1024 in both known layouts, no sum that runs over, and life and mana follow the attributes.
 $readFX2 = $playerType.GetMethod('TryDecodeAttributes', $all); $spendFX2 = $playerType.GetMethod('SpendPoints', $all)
 function Frame-FX2([int]$body, [int]$at, [uint32]$uid, [uint32[]]$add) {
@@ -2497,6 +2502,15 @@ foreach ($jailJL1 in 6000, 6001) {
         (May-JL1 $jailJL1 1002 1039) -and (May-JL1 $jailJL1 1002 $jailJL1) -and (May-JL1 1039 $jailJL1 $jailJL1) -and (May-JL1 1039 $jailJL1 1039) -and
         -not @(1002, 1011, 1036, 1616, 700, 1038 | Where-Object { (May-JL1 $jailJL1 1002 $_) -or (May-JL1 1039 $jailJL1 $_) }))
 }
+[void]$wallsJL1.Remove(6001)
+try {
+    $deadFX14.MapID = 1039; $deadFX14.PreviousMap = 6001
+    (Find-Field $playerType '_health').SetValue($deadFX14.PSObject.BaseObject, [uint32]0)
+    Check 'JL1 failed death recovery keeps the jail record' (-not $handlerFX14.GetMethod('RecoverNativeDeathOnLogin', $all).Invoke($null, [object[]]@($deadFX14.PSObject.BaseObject)) -and
+        $deadFX14.MapID -eq 1039 -and $deadFX14.PreviousMap -eq 6001)
+    Check 'JL1 no jail floor means no city fallback' ((Out-JL1 1039 6001) -eq '0 0 0' -and
+        (Test-LoginPlaceP1 1039 217 215 6001) -eq 'invalid' -and (Test-LoginPlaceP1 6001 0 0 1002) -eq 'invalid')
+} finally { $wallsJL1[6001] = $wallsJL1[6000] }
 foreach ($cityJL1 in 1002, 1011, 1020, 1000, 1015) {
     Check "JL1 a free player from $cityJL1 goes back there" ((Next-FX12 1002 $cityJL1 1039) -eq $cityJL1 -and (Out-JL1 1039 $cityJL1) -eq (Find-FX12 $cityJL1) -and
         ((Out-JL1 1039 $cityJL1) -split ' ')[0] -eq "$cityJL1" -and (May-JL1 1039 $cityJL1 1036))
@@ -2618,10 +2632,11 @@ Check 'PT1 the portal of Bird Island leads to Twin City 523,330' ($portal.GetMet
     $wayPT1[3] -eq 1002 -and $wayPT1[4] -eq 523 -and $wayPT1[5] -eq 330 -and (Free-On 1002 523 330) -and (Free-On 1015 1014 707))
 Check 'PT1 he goes through from 1014,707, with and without a named place' ((Ask-PT1 1015 1014 707 1018 710) -eq '1018,710' -and
     (Ask-PT1 1015 1014 707 0 0) -eq '1018,710' -and (Ask-PT1 1015 1014 707 1017 709) -eq '1018,710')
-Check 'PT1 a named portal counts up to one jump away, an unnamed one up to five tiles' ((Ask-PT1 1015 1001 710 1018 710) -eq '1018,710' -and
+Check 'PT1 named and unnamed portals both require five tiles' ((Ask-PT1 1015 1001 710 1018 710) -eq 'refused' -and
+    (Ask-PT1 1015 1012 710 1018 710) -eq 'refused' -and (Ask-PT1 1015 1013 710 1018 710) -eq '1018,710' -and
     (Ask-PT1 1015 1000 710 1018 710) -eq 'refused' -and (Ask-PT1 1015 1013 710 0 0) -eq '1018,710' -and (Ask-PT1 1015 1012 710 0 0) -eq 'refused')
 Check 'PT1 nobody chooses a portal far away or one that is not listed' ((Ask-PT1 1002 300 278 528 328) -eq 'refused' -and
-    (Ask-PT1 1002 300 278 301 279) -eq 'refused' -and (Ask-PT1 1002 520 328 528 328) -eq '528,328')
+    (Ask-PT1 1002 300 278 301 279) -eq 'refused' -and (Ask-PT1 1002 520 328 528 328) -eq 'refused' -and (Ask-PT1 1002 523 328 528 328) -eq '528,328')
 $activePT1.SetValue($null, $wasPT1)
 $sourcePT1 = Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game'
 $handlerPT1 = Get-Content -Raw -LiteralPath "$sourcePT1/Packet/PacketHandler.cs"
@@ -3580,10 +3595,15 @@ $moveHW1 = $game.GetType('Albetros.Game.Database+ItemPositionMove', $true)
 $makeHW1 = $moveHW1.GetConstructors($all) | Where-Object { $_.GetParameters().Count -eq 4 }
 $planHW1 = $databaseHW1.GetMethod('ValidItemPositionPlan', $all)
 # Moves as 'uid:from:to'; 1 blade in 4, 2 blade in 5, 3 spear in the bag, 4 and more fill it.
-function Plan-HW1([string]$moves, [int]$others = 0, [bool]$right = $true) {
+function Plan-HW1([string]$moves, [int]$others = 0, [bool]$right = $true, [bool]$fullStores = $false) {
     $rows = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'
     if ($right) { $rows.Add(1, 4) }; $rows.Add(2, 5); $rows.Add(3, 0)
     for ($n = 0; $n -lt $others; $n++) { $rows.Add([uint32](4 + $n), 0) }
+    if ($fullStores) {
+        for ($store = 5000; $store -le 5006; $store++) {
+            for ($i = 0; $i -lt 60; $i++) { $rows.Add([uint32]($store * 100 + $i), [uint16]$store) }
+        }
+    }
     $parts = $moves.Split(' '); $list = [Array]::CreateInstance($moveHW1, $parts.Count)
     for ($n = 0; $n -lt $parts.Count; $n++) {
         $v = $parts[$n].Split(':')
@@ -3591,6 +3611,9 @@ function Plan-HW1([string]$moves, [int]$others = 0, [bool]$right = $true) {
     }
     [bool]$planHW1.Invoke($null, [object[]]@($rows.PSObject.BaseObject, $list.PSObject.BaseObject)) # New-Object wraps, reflection does not unwrap
 }
+Check 'HW1 only a full bag allows direct left-hand storage' ((Plan-HW1 '2:5:5000' 39) -and
+    -not (Plan-HW1 '2:5:5000' 38) -and -not (Plan-HW1 '1:4:5000' 39) -and -not (Plan-HW1 '2:5:5007' 39))
+Check 'HW1 past jobs check hands before losing Perseverance' ((Get-Content -Raw "$sourcePT1/Objects/Player.cs") -match 'InvalidPureSkills\(\).Contains\(Structures.Equipment.Perseverance\)\s+&&\s+!Equipment.SeparateNativeHands\(true\)\) return false;')
 Check 'HW1 one transaction takes both one-handers off' ((Plan-HW1 '3:0:4 1:4:0 2:5:0') -and (Plan-HW1 '3:0:4 1:4:0 2:5:0' 38) -and (Plan-HW1 '3:0:4 2:5:0' 0 $false))
 Check 'HW1 a full bag and a half plan are refused' (-not (Plan-HW1 '3:0:4 1:4:0 2:5:0' 39) -and -not (Plan-HW1 '3:0:4 2:5:0') -and -not (Plan-HW1 '3:0:5 2:5:0 1:4:0') -and (Plan-HW1 '3:0:4 1:4:0' 39))
 # AS3: KineticSpark, BladeFlurry and DaggerStorm. Canyon MagicDataProcessing 1090, 1967, 4234-4390, MapTrap.cs, cq_traptype 1058.
@@ -3685,7 +3708,10 @@ try {
     Stop-Process -Id $idSV1 -Force; Remove-Item -LiteralPath "$folderSV1\done.ps1.pid"
     Check 'SV1 the script is free when it has ended' (Freed-SV1 $doneSV1.File)
     $lateSV1 = Ask-SV1 'late' $sleepSV1 3000 { $false }
-    Check 'SV1 without an address the start gives up at its limit and frees the script' ($lateSV1.Answer -eq 'False' -and $lateSV1.Time -ge 2900 -and $lateSV1.Time -lt 20000 -and (Freed-SV1 $lateSV1.File))
+    Check 'SV1 timeout ends the wait but protects the running script' ($lateSV1.Answer -eq 'False' -and $lateSV1.Time -ge 2900 -and $lateSV1.Time -lt 20000 -and (-not (Free-SV1 $lateSV1.File)))
+    Stop-Process -Id ([int][IO.File]::ReadAllText("$folderSV1\late.ps1.pid")) -Force
+    Remove-Item -LiteralPath "$folderSV1\late.ps1.pid"
+    Check 'SV1 the timed out script is released on exit' (Freed-SV1 $lateSV1.File)
     $noSV1 = Ask-SV1 'no' 'exit 1' 60000 { $false }
     Check 'SV1 a No of Windows is told at once, not at the limit' ($noSV1.Answer -eq 'False' -and $noSV1.Time -lt 50000)
     $stopSV1 = New-Object Threading.CancellationTokenSource; $stopSV1.CancelAfter(1000)
@@ -3700,7 +3726,7 @@ try {
 }
 $scriptSV1 = Get-Content -Raw -LiteralPath "$PSScriptRoot\Client-Address.ps1"
 Check 'SV1 the administrator window is hidden and writes nothing' ($scriptSV1 -match '-Verb RunAs -WindowStyle Hidden -PassThru' -and $scriptSV1 -match '\$Action -NoPrompt -Silent"' -and
-    $scriptSV1 -notmatch '-Wait\b' -and -not (& "$PSHOME\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Client-Address.ps1" status -Silent))
+    $scriptSV1 -match 'if \(\$NoPrompt\) \{ \$admin\.WaitForExit\(\)' -and $scriptSV1 -notmatch '-Wait\b' -and -not (& "$PSHOME\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Client-Address.ps1" status -Silent))
 $sourceSV1 = Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Launcher'
 $windowSV1 = Get-Content -Raw -LiteralPath "$sourceSV1/ServerWindow.cs"
 Check 'SV1 the window says what Windows asks and can be closed meanwhile' ($windowSV1 -match 'status\.Text="Windows asks for administrator rights\. Answer Yes\.";' -and
@@ -3727,4 +3753,14 @@ foreach ($lineJM1 in '1012 522 528 229 195 171 145 157 134 156 166 91 86 156 166
     }
     if ($placeJM1[0] -eq 1012) { Check 'JM1 the bot finds no way into the air between the islands' ($null -eq $wayJM1.GetMethod('Find', $all).Invoke($null, [object[]]@($cellsJM1, $widthJM1, 171, 145, 165, 141))) }
 }
+Check 'HW1 full stores reserve the inactive slot and one free bag space permits recovery' (
+    -not (Plan-HW1 '2:5:5000' 39 $true $true) -and -not (Plan-HW1 '2:5:0' 39 $true $true) -and
+    -not (Plan-HW1 '3:0:5' 39 $true $true) -and (Plan-HW1 '2:5:0' 38 $true $true))
+Check 'HW1 full storage detaches invalid gear for this login only' (
+    (Get-Content -Raw -LiteralPath "$sourcePT1/Structures/Equipment.cs") -match
+    '(?s)if \(!losingPerseverance && Owner.Inventory.Count == 40 && Owner.Warehouses.FirstFreePosition\(\) == 0\)\s*\{\s*SetSlot\(null, slot\);.{1,900}?continue;\s*\}\s*if \(!MoveNativeEquipment')
+Check 'HW1 action 75 loads skills before gear and action 76 sends them' (
+    $handlerPT1 -match '(?s)case DataAction.GetItemSet:.{1,900}?!NativeLoginSkills\(false\).{1,900}?Database.LoadGears\(user\).{1,1300}?SeparateNativeHands\(\)' -and
+    $handlerPT1 -match '(?s)case DataAction.GetGoodFriend:.{1,550}?!NativeLoginSkills\(true\)' -and
+    $handlerPT1 -match '(?s)if \(!skillsLoaded\).{1,150}?Database.PullSkills\(user, false\).{1,180}?if \(send && !skillsSent\)')
 "NATIVE_ITEMS=$count/$count PASS"

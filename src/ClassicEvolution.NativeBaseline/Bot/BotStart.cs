@@ -283,7 +283,7 @@ partial class Program
                 act(0,"PT1 Bird Island by "+ask,"^state .* map=1002 x=523 y=330 ",new[]{ask});
         }
         // The arrival beside the portal, the portal itself (Misc\Portals.ini) and its arrival in Twin City (NewTwinCity.Arrivals).
-        foreach(string[] way in new[]{new[]{"11 376 1011","5 376","805 y=523"},new[]{"381 21 1020","376 8","523 y=806"},new[]{"971 666 1000","977 668","72 y=350"}})
+        foreach(string[] way in new[]{new[]{"10 379 1011","5 376","805 y=523"},new[]{"381 13 1020","376 8","523 y=806"},new[]{"972 665 1000","977 668","72 y=350"}})
             if(act(0,"PT1 before the portal of map "+way[0].Substring(way[0].Length-4),"^state .* map="+way[0].Substring(way[0].Length-4)+" ",new[]{"/map "+way[0]}))
                 act(0,"PT1 portal of map "+way[0].Substring(way[0].Length-4),"^state .* map=1002 x="+way[2]+" ",new[]{"portal "+way[1]});
         act(0,"PT1 the square",square,new[]{"/map 300 278 1002"});
@@ -749,7 +749,7 @@ partial class Program
 
     // HW1: one-handers, a two-hander and one-handers again. After each step the bag and the hands that testbot1 was told equal the database,
     // and testbot2 sees the same weapons. Runs after BotKnives, whose snapshot also covers what is made here.
-    static void BotHands(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,Func<string,string> saved,bool perseverance)
+    static void BotHands(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,Func<string,string> saved,bool perseverance,Func<bool> relogin)
     {
         const uint blade=410003,katana=601003,spear=560003,shield=900003,bow=500003,arrows=1050000,filler=1088000;
         if(state.Items==null) return; // BotKnives has already said why
@@ -805,6 +805,11 @@ partial class Program
             use("blade for the spear",blade,4,null); same("the shield stays beside the blade",blade,shield);
         }
         use("spear with Perseverance",spear,4,null); same("the shield stays beside the spear",spear,shield);
+        string wornShield=BotAnswer.Thing(look(0),shield,5);
+        if(!relogin()) return;
+        same("saved Perseverance after login actions 75 and 76",spear,shield);
+        note(!String.IsNullOrEmpty(wornShield) && BotAnswer.Thing(look(0),shield,5)==wornShield,
+            "HW1 same shield after login",look(0));
 
         act(0,"HW1 Archer","^state .* class=45 ",new[]{"/job 45"});
         make(bow); make(arrows);
@@ -1599,7 +1604,13 @@ partial class Program
                         act(i,"Chain Bolt return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
                     knifeSkills=BotKnifeSkills(databasePassword,ids[0],null);
                     BotKnives(players,act,look,note,clock,stop,knifeState);
-                    BotHands(players,act,look,note,clock,stop,knifeState,held=>BotSavedThings(databasePassword,0,held),knifeSkills.ContainsKey(10311));
+                    BotHands(players,act,look,note,clock,stop,knifeState,held=>BotSavedThings(databasePassword,0,held),knifeSkills.ContainsKey(10311),()=>
+                    {
+                        leave(0,"HW1 logout with spear and shield");
+                        Thread.Sleep(5000);
+                        note(BotKnifeSkills(databasePassword,ids[0],null).ContainsKey(10311),"HW1 saved Perseverance","Expected skill 10311 before login");
+                        return enter(0,"HW1 Warrior login with spear and shield");
+                    });
                     pk=BotPk(players,act,note,clock,stop);
                     trader=Regex.Match(players[0].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
                     partner=Regex.Match(players[1].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;

@@ -47,6 +47,7 @@ try {
     Invoke-FixtureGit config user.email fixture@localhost
     Invoke-FixtureGit config commit.gpgsign false
     [IO.File]::Copy("$PSScriptRoot\Work.ps1","$repo\scripts\Work.ps1")
+    [IO.File]::Copy("$PSScriptRoot\TrackerState.ps1","$repo\scripts\TrackerState.ps1")
     Write-Fixture '.gitignore' '.worker-state/'
     Write-Fixture 'AGENTS.md' 'rules'
     Write-Fixture 'code.txt' 'old'
@@ -95,6 +96,20 @@ try {
         Expect (!(Invoke-FixtureGit status --porcelain) -and !(Test-Path -LiteralPath "$state\driver.json")) 'left a change or the lock'
         Expect ((Invoke-FixtureGit rev-parse HEAD) -eq (Invoke-FixtureGit rev-parse origin/main)) 'did not upload the tracker'
     }
+
+    Write-Fixture 'TRACKER.md' 'Portal PLANNED'
+    Save-Tracker
+    $answer = Invoke-Work begin -Agent codex -Text portal
+    Write-Fixture 'TRACKER.md' 'Portal FIXED-UNTESTED'
+    Write-Fixture 'code.txt' 'portal'
+    Expect ((Get-Foreign) -match 'TRACKER.md') 'state edit absent from unit'
+    Expect ([IO.File]::ReadAllText((Save-Diff)) -match 'Portal FIXED-UNTESTED') 'state edit absent from review'
+    $answer = Invoke-Work undo -Agent codex -Text portal
+    Expect ((Read-Fixture 'TRACKER.md') -eq 'Portal PLANNED') 'undo left a false fix'
+    Write-Fixture 'TRACKER.md' 'Portal FIXED-UNTESTED'
+    Write-Fixture 'code.txt' 'portal'
+    $answer = Invoke-Work finish -Agent codex -Text portal -Writer codex -Review claude
+    Expect ((Get-Saved) -eq 'TRACKER.md|code.txt') "state edit saved separately: $answer"
 
     # 3: a foreign change stays as it is; the tracker beside it is saved all the same.
     Write-Fixture 'AGENTS.md' 'foreign'

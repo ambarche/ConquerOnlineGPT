@@ -22,6 +22,27 @@ namespace Albetros.Game
         private int characterCreationState;
         private int worldInitializationStarted;
         private int nativeCompletionStage;
+        private readonly object skillLoginGate = new object();
+        private bool skillsLoaded, skillsSent;
+
+        // Action 75 needs the saved skills for gear rules. Keep spell packets on 76 in either order.
+        private bool NativeLoginSkills(bool send)
+        {
+            lock (skillLoginGate)
+            {
+                if (!skillsLoaded)
+                {
+                    if (!Database.PullSkills(user, false)) return false;
+                    skillsLoaded = true;
+                }
+                if (send && !skillsSent)
+                {
+                    foreach (var skill in user.Skills.Values.ToArray()) user.Send(SendSpell.Create(skill));
+                    skillsSent = true;
+                }
+                return true;
+            }
+        }
 
         internal static byte[] SecondLoginReply(bool displaced)
         {
@@ -1182,7 +1203,7 @@ namespace Albetros.Game
             if (player.Jailed)
             {
                 mapId = Handlers.WayBack.Out(player.MapID, player.PreviousMap, out x, out y);
-                if (!IsNativeRecoveryTile(mapId, x, y)) return false;
+                if (!Handlers.WayBack.Jail(mapId) || !IsNativeRecoveryTile(mapId, x, y)) return false;
             }
             else if (!TryResolveNativeDeathSpawn(player.MapID, out mapId, out x, out y)) return false;
             player.MapID = mapId; player.X = x; player.Y = y;
@@ -1206,8 +1227,12 @@ namespace Albetros.Game
         {
             reason = InvalidLoginPlace(mapId, x, y);
             if (reason == null) return true;
-            if (Handlers.WayBack.Prisoner(mapId, previous)) mapId = Handlers.WayBack.Out(mapId, previous, out x, out y);
-            else mapId = Handlers.WayBack.Find(previous, out x, out y);
+            if (Handlers.WayBack.Prisoner(mapId, previous))
+            {
+                mapId = Handlers.WayBack.Out(mapId, previous, out x, out y);
+                return Handlers.WayBack.Jail(mapId) && InvalidLoginPlace(mapId, x, y) == null;
+            }
+            mapId = Handlers.WayBack.Find(previous, out x, out y);
             if (InvalidLoginPlace(mapId, x, y) != null)
             {
                 mapId = Handlers.NewTwinCity.MapId;
@@ -4311,7 +4336,8 @@ namespace Albetros.Game
                                             user.SendFriendInfo();
 
                                             Database.PullProfs(user);
-                                            Database.PullSkills(user);
+                                            if (!user.UsesNative5987Game) Database.PullSkills(user);
+                                            else if (!NativeLoginSkills(true)) { user.Disconnect(false); return; }
                                             Database.LoadTitles(user);
                                             UpdatePacket update = UpdatePacket.Create(user.UID);
 
@@ -4365,6 +4391,7 @@ namespace Albetros.Game
                                             if (!Kernel.Clients.TryGetValue(user.UID, out registered) || !object.ReferenceEquals(registered, user)) return;
                                             if (!TryBeginWorldInitialization(ref worldInitializationStarted)) return;
                                             if (!ValidateWorldSpawn(user)) { Console.WriteLine("WORLD_SPAWN_REJECTED"); user.Client.Close(); return; }
+                                            if (user.UsesNative5987Game && !NativeLoginSkills(false)) { user.Disconnect(false); return; }
                                             user.Send(receive);
                                             if (!Kernel.Maps.ContainsKey(user.MapID))
                                                 Kernel.Maps.Add(user.MapID, new Map(user.MapID, user.MapID));
@@ -4385,6 +4412,12 @@ namespace Albetros.Game
                                                               Id = user.UID
                                                           });
                                             user.FinishedLogin = true;
+                                            if (user.UsesNative5987Game && !user.Equipment.SeparateNativeHands())
+                                            {
+                                                Console.WriteLine("NATIVE_HAND_REPAIR_FAILED uid={0}", user.UID);
+                                                user.Disconnect(false);
+                                                return;
+                                            }
                                             user.ShowNameColour();
                                             if (user.UsesNative5987Game) user.ShowCountryTo(user);
                                             if (user.LoginLocationNotice != null)
@@ -4429,7 +4462,6 @@ namespace Albetros.Game
                                             user.DelayedActions.AddAction(DelayedActionType.LowerPKPt, user.LowerPK, 300000);
                                             user.UpdateBroadcastSet(true);
                                             user.SendSystemMsg("All users gain 3x exp for the next day!");
-                                            if (user.UsesNative5987Game) user.Equipment.SeparateNativeHands();
                                             break;
                                         }
 

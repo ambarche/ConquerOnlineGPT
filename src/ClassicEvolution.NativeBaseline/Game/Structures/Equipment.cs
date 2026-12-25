@@ -339,11 +339,17 @@ namespace Albetros.Game
             // All native entry points share the existing transaction and world boundary.
             internal bool TryMoveNativeEquipment(ItemInfo item, ItemLocation loc, bool equip, bool update = true)
             {
+                return MoveNativeEquipment(item, loc, equip, update, false);
+            }
+
+            private bool MoveNativeEquipment(ItemInfo item, ItemLocation loc, bool equip, bool update, bool repair)
+            {
                 if (item == null || Owner == null || !Owner.UsesNative5987Game ||
                     !Database.IsItemEquipmentPosition((ushort)loc)) return false;
                 var result = Database.ItemMoveResult.Rejected;
                 Action execute = () =>
                 {
+                    ushort storage = 0;
                     ItemInfo previous = null, left = null; // left: comes off because it does not go with the new right-hand weapon
                     bool rightHand = loc == ItemLocation.WeaponR || loc == ItemLocation.ALTWeaponR;
                     bool leftHand = loc == ItemLocation.WeaponL || loc == ItemLocation.ALTWeaponL;
@@ -392,10 +398,12 @@ namespace Albetros.Game
                             }
                             return moves.ToArray();
                         }
-                        if (Owner.Inventory.Count >= 40) MoveRefusal = "Your bag is full. Make room for one item first.";
+                        if (repair && leftHand && Owner.Inventory.Count == 40)
+                            storage = Owner.Warehouses.FirstFreePosition();
+                        if (storage == 0 && Owner.Inventory.Count >= 40) MoveRefusal = "Your bag is full. Make room for one item first.";
                         if (!object.ReferenceEquals(previous, item) || item.Location != (ushort)loc ||
-                            Owner.Inventory.Count >= 40 || Owner.Inventory.ContainsKey(item.UniqueID)) return null;
-                        return new[] { new Database.ItemPositionMove(item.UniqueID, (ushort)loc, 0, item.CurrentDura) };
+                            (storage == 0 && Owner.Inventory.Count >= 40) || Owner.Inventory.ContainsKey(item.UniqueID)) return null;
+                        return new[] { new Database.ItemPositionMove(item.UniqueID, (ushort)loc, storage, item.CurrentDura) };
                     }, () =>
                     {
                         if (!object.ReferenceEquals(GetItemBySlot(loc), previous) ||
@@ -425,8 +433,9 @@ namespace Albetros.Game
                         else
                         {
                             SetSlot(null, loc);
-                            item.Location = 0;
-                            Owner.Inventory.Add(item.UniqueID, item);
+                            item.Location = storage;
+                            if (storage == 0) Owner.Inventory.Add(item.UniqueID, item);
+                            else Owner.Warehouses.LoadItem(item, Warehouse.PosToWH(storage));
                         }
                     });
                     if (result != Database.ItemMoveResult.Committed) return;
@@ -435,7 +444,8 @@ namespace Albetros.Game
                     if (removed != null)
                     {
                         Owner.Send(new Packet.ItemPacket { Id = removed.UniqueID, Action = ItemAction.Unequip, Data1Low = (ushort)loc });
-                        Owner.Send(Packet.ItemInfoPacket.Create(removed, 1));
+                        if (storage == 0) Owner.Send(Packet.ItemInfoPacket.Create(removed, 1));
+                        else Owner.Send(new Packet.ItemPacket { Id = removed.UniqueID, Action = ItemAction.Remove });
                     }
                     if (left != null)
                     {
@@ -513,18 +523,42 @@ namespace Albetros.Game
                 }
             }
 
-            // Login: a left-hand item saved beside a weapon it does not go with comes into the bag, or stays when there is no room.
-            internal void SeparateNativeHands()
+            // Validate both sets on login and before a history change removes Perseverance.
+            internal bool SeparateNativeHands(bool losingPerseverance = false)
             {
-                foreach (var slot in new[] { ItemLocation.WeaponL, ItemLocation.ALTWeaponL })
+                if (!losingPerseverance && NativeHandsFit(WeaponR, WeaponL) && NativeHandsFit(ALTWeaponR, ALTWeaponL)) return true;
+                bool fits = true;
+                Action check = () =>
                 {
-                    var left = GetItemBySlot(slot);
-                    if (NativeHandsFit(GetItemBySlot((ItemLocation)((ushort)slot - 1)), left)) continue;
-                    string words = TryMoveNativeEquipment(left, slot, false) ?
-                        "The item in your left hand does not go with your weapon and is in your bag now." :
-                        "The item in your left hand does not go with your weapon. Make room in your bag and take it off.";
-                    Owner.Send(new Packet.TalkPacket("SYSTEM", Owner.Name, words, string.Empty, uint.MaxValue, ChatType.System));
-                }
+                    foreach (var slot in new[] { ItemLocation.WeaponL, ItemLocation.ALTWeaponL })
+                    {
+                        var left = GetItemBySlot(slot);
+                        var right = GetItemBySlot((ItemLocation)((ushort)slot - 1));
+                        if (left == null || right == null || HandsFit(right.StaticID, left.StaticID,
+                            !losingPerseverance && Owner.Skills != null && Owner.Skills.ContainsKey(Perseverance))) continue;
+                        // Leave the durable slot occupied until a later login can move the item.
+                        // ValidItemPositionPlan rejects a second item in that slot meanwhile.
+                        if (!losingPerseverance && Owner.Inventory.Count == 40 && Owner.Warehouses.FirstFreePosition() == 0)
+                        {
+                            SetSlot(null, slot);
+                            Owner.Send(new Packet.ItemPacket { Id = left.UniqueID, Action = ItemAction.Unequip, Data1Low = (ushort)slot });
+                            Owner.Send(new Packet.ItemPacket { Id = left.UniqueID, Action = ItemAction.Remove });
+                            ShowOthersGear(slot);
+                            DisplayGears();
+                            Owner.Send(new Packet.TalkPacket("SYSTEM", Owner.Name,
+                                "Your left-hand item is inactive. Free a bag slot and log in again to recover it.",
+                                string.Empty, uint.MaxValue, ChatType.System));
+                            continue;
+                        }
+                        if (!MoveNativeEquipment(left, slot, false, true, true)) { fits = false; return; }
+                        string place = left.Location == 0 ? "your bag" : "warehouse NPC " + Warehouse.PosToWH(left.Location);
+                        Owner.Send(new Packet.TalkPacket("SYSTEM", Owner.Name, "Your left-hand item does not fit your weapon. It is in " +
+                            place + ".", string.Empty, uint.MaxValue, ChatType.System));
+                    }
+                };
+                if (Kernel.ExclusiveItemWorldBoundaryHeld) check();
+                else if (!Kernel.TryRunExclusiveItemMutation(check)) return false;
+                return fits;
             }
 
             // Server-originated reload: replace an empty quiver without an intermediate inventory row.

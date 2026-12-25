@@ -731,7 +731,10 @@ namespace Albetros.Game
                 rows.Count > 488) return false;
             var final = new Dictionary<uint, ushort>(rows);
             var seen = new HashSet<uint>();
-            bool gearSwap = moves.Any(m => !m.Delete && m.From != 0 && m.To != 0);
+            // Login repair can move only one left hand directly to storage when the bag is full.
+            bool storeHand = moves.Length == 1 && !moves[0].Delete && (moves[0].From == 5 || moves[0].From == 25) &&
+                moves[0].To >= 5000 && moves[0].To <= 5006 && rows.Values.Count(p => p == 0) == 40;
+            bool gearSwap = !storeHand && moves.Any(m => !m.Delete && m.From != 0 && m.To != 0);
             int deletes = moves.Count(m => m.Delete);
             if (gearSwap && deletes != 0) return false;
             foreach (var move in moves)
@@ -753,7 +756,7 @@ namespace Albetros.Game
                     ushort main = Math.Min(move.From, move.To), alt = Math.Max(move.From, move.To);
                     if (main < 1 || main > 12 || alt != main + 20) return false;
                 }
-                else if (move.From != 0 && move.To != 0) return false;
+                else if (!storeHand && move.From != 0 && move.To != 0) return false;
                 final[move.Uid] = move.To;
             }
             if (!gearSwap)
@@ -1224,7 +1227,7 @@ namespace Albetros.Game
                 if((npc!=45 && npc!=600075) || option!=1) return null;
                 ushort x,y; uint map=npc==600075 ? Handlers.WayBack.Out(Handlers.WayBack.TrainingGround,previous,out x,out y) :
                     Handlers.WayBack.Find(previous,out x,out y);
-                return new PaidNpcService(map,x,y,map,0,true);
+                return map == 0 ? null : new PaidNpcService(map,x,y,map,0,true);
             }
             internal string Price { get { return "You need " + (allowExactBalance ? "" : "more than ") + Cost.ToString("n0", System.Globalization.CultureInfo.InvariantCulture) + " silver."; } }
             internal static PaidNpcService NovicePackFor(uint npc, uint option)
@@ -2713,7 +2716,7 @@ namespace Albetros.Game
             }
             return false;
         }
-        public static void PullSkills(Player owner)
+        public static bool PullSkills(Player owner, bool send = true)
         {
             try
             {
@@ -2735,12 +2738,14 @@ namespace Albetros.Game
                         continue;
                     }
                     owner.Skills.Add(str.ID, str);
-                    owner.Send(Packet.SendSpell.Create(str));
+                    if (send) owner.Send(Packet.SendSpell.Create(str));
                 }
+                return true;
             }
             catch (Exception ex)
             {
                 Kernel.WriteLine(ex);
+                return false;
             }
         }
         public static void ModifyProf(uint owner, Structures.ProficiencySpellStructure skill)

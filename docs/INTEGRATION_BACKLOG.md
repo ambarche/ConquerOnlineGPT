@@ -1,7 +1,7 @@
 # Classic Evolution integration backlog (Albetros / Native5987)
 - P1 UNVERIFIED. 29 startup, reconnect and portal checks include 12345 and exact returns to Phoenix Castle and Twin City.
 - SK11 UNVERIFIED. 10309 now repeats as a plain attack; Relay to compare its hits on both bots, owner to check animation. Default casts 9000, 1060, 3050, 3080, 4000/10/20/30/40/50/60/70/75/76, 5000/2, 5100, 6003, 7002/3, 7011, 8031-36, 10315/62/69/70, 11960/70/80/90.
-- TR1 UNVERIFIED. Work.ps1 tracker commits TRACKER.md outside units and Relay looks again every 5 minutes at foreign changes. GM1 UNVERIFIED. Gemini traces NPC answers and Questinfo before writing. Codex or Claude decides review. RL2 UNVERIFIED. Test-RelayQuota covers resets, refusals and release after repair. RUN2 UNVERIFIED. Both windows show pending updates. Relay promotes tested programs and INIs together and requeues stalled reviews.
+- TR1 UNVERIFIED. Review and save state edits with fixes. Save daily rewrites separately. GM1 UNVERIFIED. Gemini traces NPC answers and Questinfo before writing. Codex or Claude decides review. RL2 UNVERIFIED. Test-RelayQuota covers resets, refusals and release after repair. RUN2 UNVERIFIED. Both windows show pending updates. Relay promotes tested programs and INIs together and requeues stalled reviews.
 - SV1 UNVERIFIED. Start Server and Play go on when the address is there, with a time limit; the administrator window is hidden and silent. That a click into it caused the hang is likely, not proven. Owner to press Start Server after a restart of the PC.
 - BOT10 OPEN. Gate2 uses closed loopback during play. Verify repeat Market sales with Relay and owner, then recover warehouse and ground moves in BotStart.cs.
 - T1 UNVERIFIED. GM /tdm /freeze /infect /ctf /goto /call /broadcast /item /addtitle and /help examples. Verify with tests/bot.
@@ -16,7 +16,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 |---|---|---|---|
 | 1 | Login / World | UNVERIFIED | LG1 bot checks trade logout and restored items. Death closes both tables before loot. Relay and client pending. P9 owns offers and settlement. |
 | 2 | Character / movement | UNVERIFIED | Position save and reload in SQL. |
-| 3 | Items / inventory / equipment | UNVERIFIED | HW1 hand pairs, refusals, full bag and login repair pending Relay bots and client. F12, F17, F28, F61, F62, F64, F70 in the game; live SQL of item transactions. |
+| 3 | Items / inventory / equipment | UNVERIFIED | HW1 saved shield through 75/76 and inactive left hand until space opens pending Relay and client. F12, F17, F28, F61, F62, F64, F70 in the game; live SQL of item transactions. |
 | 4 | Skills / buffs | UNVERIFIED | F67 in the game; dispatch, cooldowns, effects, saving. |
 | 5 | Combat / PK / death | UNVERIFIED | FX1 kill, PK points and colour (Reach = PkTitle). A1 Wave. AS1 status, right knife swaps, skill and gear restore. AS2 Focus refresh, deadlines, ranks, MortalWound bounds and Focus on launch only, RapidFire after form exit. Relay and display pending. PU1 in P7. AS3 KineticSpark, BladeFlurry, DaggerStorm (trap 1058: two hits, 2 s apart, 6 steps) UNVERIFIED, bot steps on a monster, a player and after rebirth pending Relay. F73 OPEN. V1/P6/M2 in game. Boss parity, T45 monsterinfos.magic_def, magic and reduction OPEN. |
 | 6 | Monsters / spawn / drops | UNVERIFIED | F11 loot in the game, other normal drops; T46 observers, T55 map registration at revive. |
@@ -47,7 +47,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - K1 Stop, restart and close save. K2 NPC 10003 and relogin on the test schema. K4 kneeling 9876, Lucky Time (luck, not training), cancel by moving, relogin.
 - K3 Ninja 6000, Fire and Warrior ranks at both rebirths, Ninja-Warrior-Trojan relogin; class of 1085, 11970/80/90, 12070/90/12110 unproven.
 - FX2 UNVERIFIED. 1024 raises life and mana, potions fill up to it. Read the builder of 1024 in the 5987 client, or "PLAY attributes" in the log after a real click.
-- PT1 UNVERIFIED. Portal requests pass from five tiles (named: one jump) and a refusal ends the loading screen with 86 and 85; bot run and one real portal on 5987 pending.
+- PT1 UNVERIFIED. Five tiles for all portals. Relay to check HW1 full bag and past jobs, FX1 login colour and revivals, JL1 missing jail and SV1 lock through exit.
 - FX12 UNVERIFIED. One way back (WayBack in Portal.cs) for Market, Training Ground, scrolls, events and login; bots go from 1038 and 1011 through NPC 45 and 600075.
 - JL1 UNVERIFIED. From the jail to the Training Ground and back, every other way out refused except Warden and GM. 6001 now has the walls of 6000 (same prison map, was not loaded). Bots check scroll, VIP, login and five cities. JL2 and JL3 OPEN.
 - JM1 UNVERIFIED. Scenes placed as the client does (native_maps.py). Cell list in STATUS. Bot ways on 1012, 1010, 1100 and over the bridges of 1002 and 1011 written, first run pending. OPEN: heights. Lead from 5517 only (OpenConquerServer native-jumping.md, client 0x658965; GameMapTerrainElevation.cs): highest cell on the line at most 200 above the start; prove it in the 5987 Conquer.exe first.

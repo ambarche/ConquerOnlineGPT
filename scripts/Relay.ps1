@@ -40,8 +40,12 @@ function Get-Room {
     foreach ($u in $usage) { if ($stopped[$u.Agent] -gt (Get-Date)) { $u.Known = $true; $u.Five = 100; $u.FiveReset = $stopped[$u.Agent] } }
     $usage
 }
-# Every change that is not the owner's TRACKER.md; that one is never part of a unit.
-function Get-Foreign { @(& git.exe -C $repo status --porcelain --untracked-files=all | Where-Object { $_.Substring(3) -ne 'TRACKER.md' }) }
+# Include state edits made under the unit lock. Save daily rewrites separately.
+function Get-Foreign {
+    @(& git.exe -C $repo status --porcelain --untracked-files=all | Where-Object {
+        $_.Substring(3) -ne 'TRACKER.md' -or ((Test-Path -LiteralPath "$state\driver.json") -and (& "$repo\scripts\TrackerState.ps1" $repo))
+    })
+}
 function Save-Tracker { if (& git.exe -C $repo status --porcelain -- TRACKER.md) { Say (Invoke-Work tracker) } }
 # Before a unit: other people's unfinished changes stay as they are and are waited for. False: stop requested, or -NoWait.
 function Wait-Clean {
@@ -176,7 +180,8 @@ function Invoke-PendingReviews {
 # The change as text, new files included, for an agent that may not run git. Without the generated list of hashes.
 function Save-Diff {
     $file = Join-Path $state 'relay.diff'; $null = & git.exe -C $repo -c core.safecrlf=false add --all --intent-to-add
-    [IO.File]::WriteAllText($file, ((& git.exe -C $repo diff -- . ':(exclude)TRACKER.md' ':(exclude)docs/inventory/cp03-native-cumulative-source-manifest-*.json') -join "`n"), (New-Object Text.UTF8Encoding $false)); $null = & git.exe -C $repo reset --quiet; $file
+    $skip = @(if (!(& "$repo\scripts\TrackerState.ps1" $repo)) { ':(exclude)TRACKER.md' })
+    [IO.File]::WriteAllText($file, ((& git.exe -C $repo diff HEAD -- . @skip ':(exclude)docs/inventory/cp03-native-cumulative-source-manifest-*.json') -join "`n"), (New-Object Text.UTF8Encoding $false)); $null = & git.exe -C $repo reset --quiet; $file
 }
 $thrift = 'Save tokens: search first, then read only the lines you need. Never read a big source file, docs\inventory or scripts\Test-NativeItems.ps1 (126 KB) as a whole; of the tests its last 60 lines and a search for the helper you need are enough. Ask for several things in one step. No long texts in between, no summary at the end.'
 $rules = @"
@@ -184,7 +189,7 @@ Read AGENTS.md in this folder first; its rules hold. You are the writer. scripts
 So change files only inside this folder. Do not run Work.ps1, a build, or a git command that changes something, and ask no other agent. To find a file, search the text file .worker-state\index.tsv; its paths start at $root.
 $thrift
 In the same unit update the line in docs\STATUS.md (at most 61 lines in that file), docs\INTEGRATION_BACKLOG.md and docs\inventory\COVERAGE.csv, each in one short line; the other agent refuses a change without them.
-TRACKER.md can change while you work (daily run of the owner). That is no part of your unit: never undo it; Relay saves it by itself.
+For a fixed item in TRACKER.md change only its state in this unit. Preserve daily rewrites by the owner.
 Guess no packets, offsets or formulas. Remove or switch off nothing to pass a check.
 Where possible add a check for the change to scripts\Test-NativeItems.ps1 (Windows PowerShell 5.1, before its last line).
 A big work is done in parts: finish one part that works by itself, as big as you can, and name the rest. Unfinished neighbours are no reason to stop; what the work needs and is missing you write first. Whoever comes next goes on from there.
