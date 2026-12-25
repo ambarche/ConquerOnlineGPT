@@ -1550,6 +1550,12 @@ namespace Albetros.Game
             internal RebirthChange Rebirth { get; private set; }
             internal byte[] PastJobs;
             internal string HistoryName;
+            internal IEnumerable<ushort> InvalidPureSkills()
+            {
+                for (int i = 0; i < PureSkills.Length; i++)
+                    if (PureRefusal(i, 2, PastJobs[0], PastJobs[1], OldProfession) != null)
+                        yield return PureSkills[i];
+            }
             internal static ClassNpcChange ForHistory(byte job, byte level, string name, byte first, byte previous)
             {
                 return new ClassNpcChange(job,job,level,new ushort[0],0,null)
@@ -1880,6 +1886,17 @@ namespace Albetros.Game
                     c.CommandText = "SELECT bug FROM bugs WHERE user_id=@owner AND bug LIKE '" + prefix + "%' ORDER BY id DESC LIMIT 1";
                     if (Convert.ToString(c.ExecuteScalar())!=entry) throw new InvalidOperationException("History readback failed");
                 }
+                foreach (ushort id in change.InvalidPureSkills())
+                {
+                    c.Parameters.Clear();
+                    BindItemParameter(c,"@owner",owner);
+                    BindItemParameter(c,"@skill",id);
+                    c.CommandText = "DELETE FROM skills WHERE Owner=@owner AND ID=@skill";
+                    int removed = c.ExecuteNonQuery();
+                    if (removed < 0 || removed > 1) throw new InvalidOperationException("Invalid pure skill count");
+                    c.CommandText = "SELECT COUNT(*) FROM skills WHERE Owner=@owner AND ID=@skill";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != 0) throw new InvalidOperationException("Pure skill removal failed");
+                }
                 return;
             }
             if(change.OldAvatar.HasValue)
@@ -2017,8 +2034,8 @@ namespace Albetros.Game
                     bool proficiency = classChange != null && classChange.NextProgress.HasValue && classChange.IsProficiency;
                     bool history = classChange != null && classChange.PastJobs != null;
                     c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) " +
-                        (history ? "IN ('characters','bugs')" : skill ? "IN ('characters','skills')" : proficiency ? "IN ('characters','proficiency')" : "='characters'") + " AND ENGINE='InnoDB'";
-                    if (Convert.ToInt64(c.ExecuteScalar()) != (history || skill || proficiency ? 2 : 1)) return ItemMoveResult.Rejected;
+                        (history ? "IN ('characters','bugs','skills')" : skill ? "IN ('characters','skills')" : proficiency ? "IN ('characters','proficiency')" : "='characters'") + " AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != (history ? 3 : skill || proficiency ? 2 : 1)) return ItemMoveResult.Rejected;
                     tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
                     c.Transaction = tx;
                     BindItemParameter(c, "@owner", owner);

@@ -332,8 +332,9 @@ using System; using System.Collections; using System.Collections.Generic; using 
 public class FakeDb : IDbConnection, IDbTransaction {
     public int MarriageRows;
     // PU1: rebirth entries by their number, and the skill rows that are already there.
-    public string[] Entries; public int Reborns = 2; public int KnownSkill;
+    public string[] Entries; public int Reborns = 2; public int KnownSkill; public List<ushort> DeletedPure = new List<ushort>();
     public object Pure(string q) {
+        if (q.Contains("IN ('characters','bugs','skills') AND ENGINE='InnoDB'")) return 3L;
         if (q.StartsWith("SELECT Reborns")) return Reborns;
         if (q.StartsWith("SELECT bug FROM bugs")) return Entries[q.Contains("rebirth: 1;") ? 1 : 2];
         if (q == "SELECT COUNT(*) FROM Skills WHERE Owner=@owner AND ID=@skill") return (long)KnownSkill + Log.FindAll(l => l.StartsWith("INSERT INTO Skills")).Count;
@@ -369,6 +370,7 @@ public class FakeCommand : IDbCommand {
     public string CommandText { get; set; } public int CommandTimeout { get; set; } public CommandType CommandType { get; set; } public IDbConnection Connection { get; set; } public IDbTransaction Transaction { get; set; } public UpdateRowSource UpdatedRowSource { get; set; }
     public IDataParameterCollection Parameters { get { return list; } } public void Cancel() {} public IDbDataParameter CreateParameter() { return new FakeParameter(); } public void Prepare() {} public void Dispose() {}
     public int ExecuteNonQuery() { db.Log.Add(CommandText); if (db.Entries != null && CommandText.StartsWith("INSERT INTO bugs")) foreach (FakeParameter p in list) if (p.ParameterName == "@entry") { string line = (string)p.Value; db.Entries[line.StartsWith("rebirth: 1;") ? 1 : 2] = line; }
+        if (db.Entries != null && CommandText == "DELETE FROM skills WHERE Owner=@owner AND ID=@skill") foreach (FakeParameter p in list) if (p.ParameterName == "@skill") db.DeletedPure.Add(Convert.ToUInt16(p.Value));
         if (CommandText.StartsWith("UPDATE Characters SET Spouse=CASE")) return db.MarriageRows; return db.RejectVirtue && CommandText.StartsWith("UPDATE Characters SET VirtuePoints") ? 0 : 1; } public object ExecuteScalar() { db.Log.Add(CommandText); return db.Entries != null ? db.Pure(CommandText) : db.Scalar(CommandText); }
     public IDataReader ExecuteReader(CommandBehavior b) { return ExecuteReader(); }
     public IDataReader ExecuteReader() { db.Log.Add(CommandText); var t = new DataTable(); t.Columns.Add("UID", typeof(int)); t.Columns.Add("Amount", typeof(int)); if (CommandText.StartsWith("SELECT Money,CP")) t.Rows.Add(500, 1000); if (CommandText.Contains("FROM Accounts")) t.Rows.Add(10000043, 0); if (CommandText.StartsWith("SELECT UID,Amount FROM Items") && db.ItemRow != 0) t.Rows.Add(db.ItemRow, db.StackAmount); return t.CreateDataReader(); }
@@ -466,6 +468,7 @@ function Add-Type5987([uint32]$id, [uint32]$price, [uint32]$cp) { $t = [Activato
 Add-Type5987 1002050 1000 0; Add-Type5987 1088000 10000 215; Add-Type5987 1050002 3400 0
 $unreadable = $shopType.GetMethod('AddClientTypes', $all).Invoke($null, [object[]]@($types, $rows)); $potion = $types[[uint32]1000040]
 Check 'BOT10 mall Meteor costs 13 CP' ((Sells 2888 1088001) -and $types[[uint32]1088001].EMoneyPrice -eq 13)
+Check 'AS2 bot SpikedKnife attack bounds' ($types[[uint32]613019].AttackMin -eq 93 -and $types[[uint32]613019].AttackMax -eq 115)
 Check "every item type of the client is read ($unreadable of $($rows.Count))" ($unreadable -eq 0 -and $types.Count -ge $rows.Count -and $types[[uint32]511004].Requirements.Profession -eq 50 -and $types[[uint32]1088000].Name -eq 'item1088000')
 Check 'LifePotion gives 5000 HP for 3000 silver' ($potion.Id -eq 1000040 -and $potion.Price -eq 3000 -and $potion.Life -eq 5000 -and $types[[uint32]1002050].Price -eq 1000)
 $shopType.GetField('Shops', $all).SetValue($null, $shops); $buy = $rules.GetMethod('BuyNative', $all); $health = Find-Field $playerType '_health'
@@ -724,10 +727,10 @@ $refusal = $reborn.GetMethod('Refusal', $all, $null, [type[]]@([byte], [byte]), 
 Check 'the highest title and level 120, for Water 110' (-not $refusal.Invoke($null, [object[]]@([byte]15, [byte]120)) -and -not $refusal.Invoke($null, [object[]]@([byte]135, [byte]110)) -and $refusal.Invoke($null, [object[]]@([byte]145, [byte]119)) -and
     $refusal.Invoke($null, [object[]]@([byte]14, [byte]130)) -and $refusal.Invoke($null, [object[]]@([byte]65, [byte]130)))
 $tables = $game.GetType('Albetros.Game.Calculations.Experience', $true); if ($tables) { foreach ($t in 'TrojanStats', 'WarriorStats', 'ArcherStats', 'NinjaStats', 'TaoistStats') { $d = $tables.GetField($t, $all).GetValue($null); if (-not $d.ContainsKey([byte]1)) { $d.Add([byte]1, @{ TrojanStats = '5,3,2,0'; WarriorStats = '5,3,2,0'; ArcherStats = '2,1,7,0'; NinjaStats = '1,1,8,0'; TaoistStats = '0,3,2,5' }[$t]) } } }
-function Plan-Rebirth([int]$job, [int]$target, [string]$skills, [int]$level = 130, [switch]$Second) {
+function Plan-Rebirth([int]$job, [int]$target, [string]$skills, [int]$level = 130, [switch]$Second, [byte]$FirstJob = 0) {
     $list = [Array]::CreateInstance($progress, @($skills -split ' ' | Where-Object { $_ }).Count); $n = 0
     foreach ($s in @($skills -split ' ' | Where-Object { $_ })) { $p = $s -split ':'; $list.SetValue([Activator]::CreateInstance($progress, [object[]]@([uint16]$p[0], [uint16]$p[1], [uint32]5)).PSObject.BaseObject, $n); $n++ }
-    if ($Second) { return $reborn.GetMethod('BuildPlan', $all).Invoke($null, [object[]]@('Tester', [byte]$job, [byte]$level, [uint16]1003, $target, $true, $list, $true)) }
+    if ($Second) { return $reborn.GetMethod('BuildPlan', $all).Invoke($null, [object[]]@('Tester', [byte]$job, [byte]$level, [uint16]1003, $target, $true, $list, $true, $FirstJob)) }
     $reborn.GetMethod('Plan', $all).Invoke($null, [object[]]@('Tester', [byte]$job, [byte]$level, [uint16]1003, $target, $true, $list)) }
 function Ids($plan, [string]$field) { (@((Find-Field $plan.GetType() $field).GetValue($plan)) | ForEach-Object { if ($field -eq 'Learned') { $_ } else { "$($_.ID):$($_.Level)" } }) -join ' ' }
 $trojan = Plan-Rebirth 15 1 '1015:5 1110:4 1115:4 1045:9 1190:2 7001:0'
@@ -3049,6 +3052,12 @@ try {
     $signupEX1.SetValue($null,$beforeSignupEV)
 }
 # PU1 the pure skill of who is reborn twice in one class.
+# PU1/AS1/AS2 references relative to D:\CQ GPT. Canyon is a 6090 reference, not proof of 5987 wire parity.
+# ClientCandidates\Canyon6090-Evaluation\sql\dump-cq-202402181058.sql cq_action 3548150-3548982, cq_magictype 10310-10314 and 11590-11674.
+# ClientCandidates\Canyon6090-Evaluation\src\Canyon.Game\States\Role.cs 361/390, BattleSystem.cs 557, StatusSet.cs 528/641,
+# Items\UserPackage.cs 563 and Magics\MagicDataProcessing.cs 445-467, 677-719, 1342-1393, 4974.
+# ClientCandidates\Canyon6090-Evaluation\src\Canyon.Game\Sockets\Game\Packets\MsgPlayer.cs and MsgUserAttrib.cs for status fields.
+# conqer clients\-NewGeneration-\ini\MagicEffect.ini [116200] Status=145, [116700] IntoneDuration=5000 Status=28.
 $pureAt = $plan.GetMethod('PureIndex',$all); $pureNo = $plan.GetMethod('PureRefusal',$all); $pureLesson = $plan.GetMethod('PureLesson',$all)
 $pureIds = $plan.GetField('PureSkills',$all).GetValue($null)
 function Pure-No([int]$index,[int]$count,[int]$first,[int]$previous,[int]$current) {
@@ -3092,7 +3101,16 @@ Check 'PU1 no past classes for who is reborn once' ((Pure-Save $historyPU @('','
 Check 'PU1 GM command has two classes and an optional name' ((Ask-Gm '/pastjobs 45 45') -eq 'Allowed' -and
     (Ask-Gm '/pastjobs 45 45 Alex') -eq 'Allowed' -and (Ask-Gm '/pastjobs 45') -eq 'Usage' -and
     (Ask-Gm '/pastjobs 45 46') -eq 'Usage' -and (Ask-Gm '/pastjobs 45 45' 'PM') -eq 'Denied')
-$keptPU = Plan-Rebirth 45 2 '10313:2'; $lostPU = Plan-Rebirth 45 0 '10313:2'
+$mixedPU = $plan.GetMethod('ForHistory',$all).Invoke($null,[object[]]@([byte]41,[byte]15,'Tester',[byte]15,[byte]45))
+Check 'PU1 history correction removes Star Arrow only when ineligible' ((Pure-Save $historyPU) -eq 'Committed/True/False' -and
+    $dbPU.DeletedPure.Count -eq 5 -and 10313 -notin $dbPU.DeletedPure -and
+    (Pure-Save $mixedPU) -eq 'Committed/True/False' -and $dbPU.DeletedPure.Count -eq 6 -and 10313 -in $dbPU.DeletedPure)
+$keptPU = Plan-Rebirth 45 2 '10313:2' -Second -FirstJob 45
+$lostPU = Plan-Rebirth 45 0 '10313:2' -Second -FirstJob 45
+Check 'PU1 no retention on first rebirth or with a different or unknown first class' (
+    (Ids (Plan-Rebirth 45 2 '10313:2') Removed) -eq '10313:2' -and
+    (Ids (Plan-Rebirth 45 2 '10313:2' -Second -FirstJob 15) Removed) -eq '10313:2' -and
+    (Ids (Plan-Rebirth 45 2 '10313:2' -Second) Removed) -eq '10313:2')
 Check 'PU1 rebirth in the same class keeps the pure skill and its rank' (-not (Ids $keptPU Removed) -and -not (Ids $keptPU Reset) -and
     (Ids $lostPU Removed) -eq '10313:2')
 $ranksPU = $table73.GetMethod('AddPureRanks',$all); [void]$ranksPU.Invoke($null,$null)
@@ -3190,7 +3208,7 @@ Check 'AS2 every weapon hit of a player counts the focus' (($usesAS2 -join ',') 
 $handlerAS2 = Get-Content -Raw -LiteralPath (Join-Path $sourceAS2 'Handlers/Attack/Handler.cs')
 Check 'AS2 an attack or skill ends the charge and uses the focus up, a buff and a miss do not' ($handlerAS2 -match '\(\(Player\)user\)\.CancelFocus\(\);\s+switch \(packet\.Action\)' -and
     $handlerAS2 -match 'spell\.Sort != SpellSort\.XP\) caller5987\.EndFocus\(\);' -and [regex]::Matches($handlerAS2,'else if \(user is Player\) \(\(Player\)user\)\.EndFocus\(\);').Count -eq 2)
-Check 'AS2 moving and death end charge and focus' ($playerAS1 -match '(?s)void TickFocus\(\)\s+\{\s+if \(!Alive \|\| !FocusPlace\)\s+\{\s+CancelFocus\(\);\s+EndFocus\(\);' -and
+Check 'AS2 moving and death end charge and focus' ($playerAS1 -match '(?s)void TickFocus\(\)\s+\{[^{}]*lock \(persistenceGate\)\s+lock \(focusGate\)\s+\{\s+if \(!Alive \|\| !FocusPlace\)\s+\{\s+CancelFocus\(\);\s+EndFocus\(\);' -and
     $playerAS1 -match 'EndPathOfShadow\(\);\s+EndFocus\(\);\s+RemoveFlag1\(Effect1.Cyclone\)')
 # Exercise the actual position setters between ticks, including a return to the starting tile.
 $archerAS2 = New-Raw $playerType
@@ -3228,7 +3246,7 @@ foreach ($axisAS2 in 'X','Y','MapID','Location','form') {
     Check "AS2 $axisAS2 round trip clears both before TickFocus" ($readyAS2.GetValue($archerAS2) -eq 0 -and $archerAS2._stateff1 -eq 0 -and (Wound-AS2) -eq 400)
 }
 $tickAS2 = [regex]::Match($player16, '(?ms)internal void TickFocus\(\).*?^        \}').Value
-Check 'AS2 TickFocus takes persistence before focus like native movement' ($tickAS2 -match 'lock \(persistenceGate\)\s*lock \(focusGate\)\s*\{[^}]*AttackProcessor\.FinishSpiritFocus\(this\)')
+Check 'AS2 TickFocus takes persistence before focus like native movement' ($tickAS2 -match 'lock \(persistenceGate\)\s*lock \(focusGate\)\s*\{\s*if \(!Alive \|\| !FocusPlace\)\s*\{[^}]*return;\s*\}[^}]*AttackProcessor\.FinishSpiritFocus\(this\)')
 # Hold AddEffect1 after the real tick claims the deadline. A concurrent hit must
 # wait for publication, see the bonus and consume it before returning.
 Add-Type -TypeDefinition @'
@@ -3279,5 +3297,16 @@ $effectsAS2 = (Find-Field $playerType 'effectGate').GetValue($archerAS2)
 $beginAS2.Invoke($archerAS2,[object[]]@(-1))
 Check 'AS2 a hit during completion sees and consumes the claimed charge' ([FocusRaceAS2]::Run($archerAS2.PSObject.BaseObject,$effectsAS2,$readyAS2) -and
     $archerAS2._stateff1 -eq 0 -and (Wound-AS2) -eq 400)
+$existingAS2 = $focusRowAS2[[byte]3]
+$intoneAS2 = Find-Field $existingAS2.GetType() 'NativeIntone'
+$weaponAS2 = Find-Field $existingAS2.GetType() 'NativeWeaponSubtype'
+$intoneAS2.SetValue($existingAS2,0)
+$weaponAS2.SetValue($existingAS2,[uint32]0)
+$weaponAS2.SetValue($woundRowAS2[[byte]1],[uint32]0)
+$table73.GetMethod('AddKnifeRanks',$all).Invoke($null,$null)
+Check 'AS2 loaded ranks receive native timing and weapon without replacing the rank' (
+    [object]::ReferenceEquals($existingAS2,$focusRowAS2[[byte]3]) -and
+    $intoneAS2.GetValue($existingAS2) -eq 5000 -and $weaponAS2.GetValue($existingAS2) -eq 613 -and
+    $weaponAS2.GetValue($woundRowAS2[[byte]1]) -eq 613 -and $existingAS2.Duration -eq 120)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

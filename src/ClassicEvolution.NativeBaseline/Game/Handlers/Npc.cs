@@ -371,10 +371,10 @@ namespace Albetros.Game
 
         internal static Database.RebirthChange Plan(string name, byte job, byte level, ushort body, int target, bool big, IEnumerable<Structures.ProficiencySpellStructure> known)
         {
-            return BuildPlan(name, job, level, body, target, big, known, false);
+            return BuildPlan(name, job, level, body, target, big, known, false, 0);
         }
 
-        internal static Database.RebirthChange BuildPlan(string name, byte job, byte level, ushort body, int target, bool big, IEnumerable<Structures.ProficiencySpellStructure> known, bool second)
+        internal static Database.RebirthChange BuildPlan(string name, byte job, byte level, ushort body, int target, bool big, IEnumerable<Structures.ProficiencySpellStructure> known, bool second, byte firstJob)
         {
             if (second && level < 120) return null;
             if (target < 0 || target >= Jobs.Length || Refusal(job, level) != null || (body != 1003 && body != 1004 && body != 2001 && body != 2002)) return null;
@@ -399,7 +399,13 @@ namespace Albetros.Game
                 Strength = stats[0], Vitality = stats[1], Agility = stats[2], Spirit = stats[3], Count = (byte)(second ? 2 : 1), Points = (ushort)(Points(job, level) + (second ? 52 : 0))
             };
             foreach (var skill in known.OrderBy(s => s.ID))
-                if (job / 10 == Jobs[target] / 10 && skill.ID == Database.ClassNpcChange.PureSkills[target]) continue;
+                if (Database.ClassNpcChange.PureSkills.Contains(skill.ID))
+                {
+                    // The three lives after rebirth are firstJob, the outgoing job and the target.
+                    if (skill.ID != Database.ClassNpcChange.PureSkills[target] ||
+                        Database.ClassNpcChange.PureRefusal(target, change.Count, firstJob, job, Jobs[target]) != null)
+                        change.Removed.Add(skill);
+                }
                 else if (forgotten.Contains(skill.ID)) change.Removed.Add(skill);
                 else if (again.Contains(skill.ID) || additions.Contains(skill.ID)) change.Reset.Add(skill);
                 else if (!KeepSkill(skill.ID, job / 10, Jobs[target] / 10, second)) change.Removed.Add(skill);

@@ -591,7 +591,7 @@ namespace Albetros.Game
                     writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
                         type: first.Id, dura: first.Amount, maxDura: first.AmountLimit)));
                 }
-                var plan = Rebirth.BuildPlan(Name, Profession, Level, _body, target, big, Skills.Values, second);
+                var plan = Rebirth.BuildPlan(Name, Profession, Level, _body, target, big, Skills.Values, second, FirstProfession);
                 if (plan == null) return null;
                 plan.Proficiencies.AddRange(Profs.Values.Where(p => p.Level != 0 || p.Exp != 0).OrderBy(p => p.ID));
                 if (plan.Proficiencies.Count != 0)
@@ -617,6 +617,12 @@ namespace Albetros.Game
             {
                 FirstProfession = classChange.PastJobs[0];
                 PreviousProfession = classChange.PastJobs[1];
+                foreach (ushort id in classChange.InvalidPureSkills())
+                {
+                    if (!Skills.ContainsKey(id)) continue;
+                    Skills.Remove(id);
+                    Send(new DataPacket { Action = DataAction.DropMagic, Id = UID, Data1 = id });
+                }
                 return;
             }
             if (Profession!=classChange.OldProfession || Level!=classChange.Level)
@@ -6223,20 +6229,21 @@ namespace Albetros.Game
 
         internal void TickFocus()
         {
-            if (!Alive || !FocusPlace)
-            {
-                CancelFocus();
-                EndFocus();
-                return;
-            }
-            long ready = System.Threading.Interlocked.Read(ref focusReady);
-            if (ready == 0 || DateTime.UtcNow.Ticks < ready) return;
-            // Match TryTranslateNative -> InterruptFocus. SkillExp reenters persistenceGate on completion.
+            if (System.Threading.Volatile.Read(ref focusGate) == null) return;
+            // Match native movement. Check the current charge and its location together.
             lock (persistenceGate)
             lock (focusGate)
             {
-                if (System.Threading.Interlocked.CompareExchange(ref focusReady, 0, ready) != ready) return;
-                if (Alive && FocusPlace) AttackProcessor.FinishSpiritFocus(this);
+                if (!Alive || !FocusPlace)
+                {
+                    CancelFocus();
+                    EndFocus();
+                    return;
+                }
+                long ready = System.Threading.Interlocked.Read(ref focusReady);
+                if (ready == 0 || DateTime.UtcNow.Ticks < ready) return;
+                System.Threading.Interlocked.Exchange(ref focusReady, 0);
+                AttackProcessor.FinishSpiritFocus(this);
             }
         }
         private ushort bonusHp, bonusMana = 0;

@@ -170,7 +170,7 @@ namespace Albetros.Game
             byte[] levels = { 70, 80, 90, 100, 0 };
             for (byte i = 0; i < powers.Length; i++)
             {
-                if (ranks.ContainsKey(i)) continue;
+                if (ranks.ContainsKey(i)) { ranks[i].NativeWeaponSubtype = 613; continue; }
                 var wave = new SpellInformation {
                     ID = 11650, Level = i, Sort = 69, CanKill = true, OnlyGround = true,
                     Target = 4, Percent = 100, Range = 12, Distance = 15, NeedXP = 2,
@@ -211,8 +211,16 @@ namespace Albetros.Game
 
         private static void AddKnifeRank(SpellInformation spell, int power)
         {
-            spell.NativeWeaponSubtype = 613;
             AddMissingPureRank(spell, power);
+            // Database rows already have the ordinary fields, but the loader has no native columns.
+            var rank = SpellInformations[spell.ID][spell.Level];
+            rank.NativeWeaponSubtype = 613;
+            rank.NativeIntone = spell.NativeIntone;
+            rank.NativeStatusData0 = spell.NativeStatusData0;
+            rank.NativeActiveTimes = spell.NativeActiveTimes;
+            rank.NativeData = spell.NativeData;
+            rank.NativeDelay = spell.NativeDelay;
+            rank.NativeColdTime = spell.NativeColdTime;
         }
 
         internal static void AddTrojanRanks()

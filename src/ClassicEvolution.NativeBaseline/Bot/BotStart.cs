@@ -513,6 +513,7 @@ partial class Program
         };
         if(act(0,"AS1 Training Ground","^state .* map=1039 ",BotTraining) &&
             act(0,"AS1 Archer","^state .* class=45 ",new[]{"/job 45"}) &&
+            act(0,"AS2 fixed strength",null,new[]{"/str 275"}) &&
             act(0,"AS1 learn PathOfShadow",null,new[]{"/skill 11620 0"}) &&
             act(0,"AS1 learn Scatter",null,new[]{"/skill 8001 0"}))
         {
@@ -551,8 +552,12 @@ partial class Program
                     act(0,"AS2 SpiritFocus begins",null,cast("skill 11670"));
                     act(0,"AS2 SpiritFocus after five seconds","^hit "+own+" to "+own+@" action=24 skill=11670 damage=1\r?$",new[]{"wait 6000"});
                     double focused=wound("AS2 MortalWound with SpiritFocus");
-                    // Rank zero is 2.5x. Allow different weapon rolls here, test the exact factor with fixed attack in Test-NativeItems.
-                    note(plain>0 && focused>plain*1.5,"AS2 SpiritFocus increases damage","plain="+plain+" focused="+focused);
+                    // Client5987Itemtypes 613019: 93-115. CalculateAttack halves the left knife.
+                    // Check each roll independently against PlayerToSob at rank zero (4x, then 4x * 2.5).
+                    const int low=275+93+93/2, high=275+115+115/2;
+                    note(plain%4==0 && plain>=low*4 && plain<=high*4 &&
+                        focused%10==0 && focused>=low*10 && focused<=high*10,
+                        "AS2 SpiritFocus increases damage","plain="+plain+" focused="+focused);
                 }
                 takeOff("AS1 right knife off",knife,4);
                 shown("AS1 the form ends with the right knife",off);
