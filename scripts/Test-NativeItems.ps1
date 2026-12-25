@@ -2476,5 +2476,8 @@ foreach ($yP1 in 278..281) {
     Check "P1 bot retreat path 300,$yP1 is free and outside known portals" ((Free-On 1002 300 $yP1) -and
         -not $portal.GetMethod('FindNearby', $all).Invoke($null, $nearP1))
 }
+$replyP1 = $botSK11.GetType('BotPlayer',$true).GetMethod('AcceptInvitation',$all).Invoke($null,$null)
+$argsP1 = [object[]]@($replyP1,[byte]0)
+Check 'P1 event bot sends native popup OK to NPC 8589' ($invited.Invoke($null,$argsP1) -and $argsP1[1] -eq 1)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -300,6 +300,25 @@ internal sealed class BotPlayer : IDisposable
         return World.Wait(() => World.Corrections != back || World.X == x && World.Y == y, 3000) && World.Corrections == back;
     }
 
+    internal static byte[] AcceptInvitation()
+    {
+        // NpcReply.TryDecodeNativeInvitation and the native invitation fixture.
+        var reply = BotBytes.Frame(20, 2032);
+        reply[14] = 1;
+        reply[15] = 6; // DialogAction.Popup
+        return reply;
+    }
+
+    bool JoinDeathmatch()
+    {
+        lock (World.Sync) World.Popup = null;
+        Talk("/tdm");
+        if (!World.Wait(() => World.Popup != null && World.Popup.StartsWith("Team Deathmatch", StringComparison.Ordinal), 5000))
+            return false;
+        wire.Send(AcceptInvitation());
+        return World.Wait(() => World.Map == 1616 && World.X == 54 && World.Y == 65, 5000);
+    }
+
     bool Portal()
     {
         uint map;
@@ -431,6 +450,7 @@ internal sealed class BotPlayer : IDisposable
             case "state": break;
             case "loginnotice": good = Settle(); break;
             case "portal": good = Portal(); break;
+            case "jointdm": good = JoinDeathmatch(); break;
             case "boltcheck": good = Settle(); break;
             case "walk": good = Walk((int)Number(words, 1, 0), false); break;
             case "run": good = Walk((int)Number(words, 1, 0), true); break;

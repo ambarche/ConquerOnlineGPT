@@ -902,6 +902,17 @@ partial class Program
                     note(last[0]==before,"same place, money and CP after coming back","before "+before+"\nafter  "+last[0]);
                     look(0);
                     note(!String.IsNullOrEmpty(had) && things[0]==had,"same things after coming back","before\n"+had+"\nafter\n"+things[0]);
+                    // Run last so the invitation cannot interfere with other NPC or PK checks.
+                    if(act(0,"P1 event origin in Phoenix Castle","^state .* map=1011 ",
+                        new[]{"/map 11 376 1011","/map 193 266 1011"}))
+                    {
+                        string snapshot=players[0].Ask("state",clock,stop);
+                        var origin=Regex.Match(snapshot,@"^state \w+ (map=1011 x=\d+ y=\d+) ",RegexOptions.Multiline);
+                        if(note(BotGood(snapshot) && origin.Success,"P1 snapshot before invitation",snapshot) &&
+                            act(0,"P1 enter via event NPC 8589","^state .* map=1616 x=54 y=65 ",new[]{"jointdm"}))
+                            act(0,"P1 portal to exact event origin","^state .* "+origin.Groups[1].Value+" ",new[]{"portal"});
+                        act(0,"P1 return after event check",square,new[]{"/map 300 278 1002"});
+                    }
                     leave(0,"logout testbot1 again");
                 }
             }
