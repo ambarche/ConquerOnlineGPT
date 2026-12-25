@@ -3214,7 +3214,8 @@ $usesAS2 = foreach ($nameAS2 in 'PlayerToPlayer','PlayerToMonster','PlayerToSob'
 }
 Check 'AS2 every weapon hit of a player counts the focus' (($usesAS2 -join ',') -eq '2,2,2,2')
 $handlerAS2 = Get-Content -Raw -LiteralPath (Join-Path $sourceAS2 'Handlers/Attack/Handler.cs')
-Check 'AS2 an attack or skill ends the charge and uses the focus up, a buff and a miss do not' ($handlerAS2 -match '\(\(Player\)user\)\.CancelFocus\(\);\s+using \(user is Player \? \(\(Player\)user\)\.ClaimFocus\(\) : null\)\s+switch \(packet\.Action\)' -and
+Check 'AS2 an attack or skill ends the charge and uses the focus up, a buff and a miss do not' ($playerAS1 -match 'IDisposable ClaimFocus\(\)\s*\{[^{}]*lock \(gate\)\s*\{[^{}]*CancelFocus\(\);[^{}]*focusOwner = attack;' -and
+    $handlerAS2 -match 'using \(user is Player \? \(\(Player\)user\)\.ClaimFocus\(\) : null\)\s+switch \(packet\.Action\)' -and
     $handlerAS2 -match 'spell\.Sort != SpellSort\.XP\) caller5987\.ConsumeFocus\(\);' -and [regex]::Matches($handlerAS2,'else if \(user is Player\) \(\(Player\)user\)\.ConsumeFocus\(\);').Count -eq 2)
 Check 'AS2 moving and death end charge and focus' ($playerAS1 -match '(?s)void TickFocus\(\)\s+\{[^{}]*lock \(persistenceGate\)\s+lock \(focusGate\)\s+\{\s+if \(!Alive \|\| !FocusPlace\)\s+\{\s+CancelFocus\(\);\s+EndFocus\(\);' -and
     $playerAS1 -match 'EndPathOfShadow\(\);\s+EndFocus\(\);\s+RemoveFlag1\(Effect1.Cyclone\)')
@@ -3243,6 +3244,8 @@ foreach ($axisAS2 in 'X','Y','MapID','Location','form') {
     $startAS2.Invoke($archerAS2,[object[]]@(250,60))
     $archerAS2.X = $archerAS2.X
     Check "AS2 same tile keeps charge and 250 percent damage before $axisAS2" ($readyAS2.GetValue($archerAS2) -gt 0 -and (Wound-AS2) -eq 1000)
+    Check "AS2 attack cancels charge before $axisAS2" ($readyAS2.GetValue($archerAS2) -eq 0)
+    $beginAS2.Invoke($archerAS2,[object[]]@(5000))
     if ($axisAS2 -eq 'form') {
         $playerType.GetMethod('EndPathOfShadow',$all).Invoke($archerAS2,$null)
         Check 'AS2 form flag removed' ($archerAS2._stateff3 -eq 0)
@@ -3304,7 +3307,6 @@ public static class FocusRaceAS2 {
         });
         Thread hit = new Thread(() => {
             try {
-                type.GetMethod("CancelFocus", flags).Invoke(player, null);
                 using ((IDisposable)type.GetMethod("ClaimFocus", flags).Invoke(player, null)) {
                     power = (int)type.GetProperty("FocusPower", flags).GetValue(player, null);
                     type.GetMethod("ConsumeFocus", flags).Invoke(player, null);
@@ -3341,6 +3343,19 @@ Check 'AS2 a hit during completion sees and consumes the claimed charge' ([Focus
 $startAS2.Invoke($archerAS2,[object[]]@(250,60))
 Check 'AS2 a miss releases the claim and two overlapping hits share no bonus' ((Wound-AS2) -eq 1000 -and
     [FocusRaceAS2]::TwoHits($archerAS2.PSObject.BaseObject,$strikeAS2,$woundRowAS2[[byte]0].PSObject.BaseObject) -and $archerAS2._stateff1 -eq 0)
+$ownerAS2 = Find-Field $playerType 'focusOwner'
+$expireAS2 = $playerType.GetMethod('ExpireFocus',$all)
+$startAS2.Invoke($archerAS2,[object[]]@(250,60))
+$claimAS2 = $playerType.GetMethod('ClaimFocus',$all).Invoke($archerAS2,$null)
+try {
+    $expireAS2.Invoke($archerAS2,$null)
+    Check 'AS2 stale expiry preserves a refreshed claim' ([object]::ReferenceEquals($ownerAS2.GetValue($archerAS2),$claimAS2) -and $archerAS2._stateff1 -ne 0)
+    $playerType.GetMethod('EndFocus',$all).Invoke($archerAS2,$null)
+    Check 'AS2 ending focus revokes ownership before dispatch returns' ($null -eq $ownerAS2.GetValue($archerAS2) -and $archerAS2._stateff1 -eq 0)
+} finally { $claimAS2.Dispose() }
+$startAS2.Invoke($archerAS2,[object[]]@(250,-1))
+$expireAS2.Invoke($archerAS2,$null)
+Check 'AS2 expired focus is removed' ($archerAS2._stateff1 -eq 0 -and (Wound-AS2) -eq 400)
 $existingAS2 = $focusRowAS2[[byte]3]
 $intoneAS2 = Find-Field $existingAS2.GetType() 'NativeIntone'
 $weaponAS2 = Find-Field $existingAS2.GetType() 'NativeWeaponSubtype'

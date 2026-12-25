@@ -6208,6 +6208,8 @@ namespace Albetros.Game
             if (gate == null) return null;
             lock (gate)
             {
+                // Cancel and reserve in one turn, even when completion just released the gate.
+                CancelFocus();
                 var attack = new FocusAttack(this);
                 if (focusOwner == null && ContainsFlag1(SpiritFocus)) focusOwner = attack;
                 return attack;
@@ -6248,37 +6250,54 @@ namespace Albetros.Game
 
         internal void InterruptFocus()
         {
-            if (focusGate == null) return;
-            lock (focusGate)
+            object gate = System.Threading.Volatile.Read(ref focusGate);
+            if (gate == null) return;
+            lock (gate)
             {
                 CancelFocus();
                 EndFocus();
             }
         }
 
-        internal void CancelFocus()
+        // Called only while holding focusGate.
+        private void CancelFocus()
         {
-            // An attack must see the completed effect if the tick already claimed the charge.
-            // A zero deadline alone does not mean StartFocus has finished.
-            object gate = System.Threading.Volatile.Read(ref focusGate);
-            if (gate == null) return;
-            bool interrupted;
-            lock (gate)
-                interrupted = System.Threading.Interlocked.Exchange(ref focusReady, 0) != 0;
-            if (interrupted)
+            if (System.Threading.Interlocked.Exchange(ref focusReady, 0) != 0)
                 global::Albetros.Game.Handler.PlayJournal.Write(this, "skill_refused", "id=11670 reason=charge interrupted");
         }
 
         internal void StartFocus(int percent, int seconds)
         {
-            focusOwner = null;
-            focusPower = percent;
-            AddEffect1(SpiritFocus, seconds * 1000);
+            lock (focusGate)
+            {
+                focusOwner = null;
+                focusPower = percent;
+                AddEffect1(SpiritFocus, seconds * 1000);
+            }
         }
 
         internal void EndFocus()
         {
-            if (ContainsFlag1(SpiritFocus)) RemoveFlag1(SpiritFocus);
+            object gate = System.Threading.Volatile.Read(ref focusGate);
+            if (gate == null) return;
+            lock (gate)
+            {
+                focusOwner = null;
+                focusPower = 0;
+                if (ContainsFlag1(SpiritFocus)) RemoveFlag1(SpiritFocus);
+            }
+        }
+
+        internal void ExpireFocus()
+        {
+            object gate = System.Threading.Volatile.Read(ref focusGate);
+            if (gate == null) return;
+            lock (gate)
+            {
+                // The timer may have selected an older charge before a refresh.
+                if (ActiveStat1.Values.Any(effect => effect.flag == SpiritFocus &&
+                    effect.Remove && DateTime.Now > effect.RemoveAt)) EndFocus();
+            }
         }
 
         internal void TickFocus()

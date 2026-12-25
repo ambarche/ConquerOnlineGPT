@@ -43,7 +43,8 @@ namespace Albetros.Game.Threads
                             if (possibleRemoves1.Count() > 0)
                                 foreach (Stat1 toRem in possibleRemoves1)
                                 {
-                                    role.RemoveFlag1(toRem.flag);
+                                    if (toRem.flag == Player.SpiritFocus) role.ExpireFocus();
+                                    else role.RemoveFlag1(toRem.flag);
                                     if (toRem.flag == Core.Enum.Effect1.StartXp)
                                         role.XP = 0;
                                 }

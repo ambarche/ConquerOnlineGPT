@@ -312,7 +312,6 @@ namespace Albetros.Game
                     channeler.SendToScreen(new Packet.DataPacket { Id = user.UID, Action = DataAction.ChangeAction, Data1Low = (ushort)channeler.Action }, true);
                 }
                 // Canyon ends a charge at every new attack or skill (BattleSystem 163, MagicDataProcessing 297).
-                if (user is Player) ((Player)user).CancelFocus();
                 using (user is Player ? ((Player)user).ClaimFocus() : null)
                 switch (packet.Action)
                 {
