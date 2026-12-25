@@ -50,7 +50,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - PT1 UNVERIFIED. Portal requests pass from five tiles (named: one jump) and a refusal ends the loading screen with 86 and 85; bot run and one real portal on 5987 pending.
 - FX12 UNVERIFIED. One way back (WayBack in Portal.cs) for Market, Training Ground, scrolls, events and login; bots go from 1038 and 1011 through NPC 45 and 600075.
 - JL1 UNVERIFIED. From the jail to the Training Ground and back, every other way out refused except Warden and GM. 6001 now has the walls of 6000 (same prison map, was not loaded). Bots check scroll, VIP, login and five cities. JL2 and JL3 OPEN.
-- JM1 UNVERIFIED. Scenes placed as the client does (native_maps.py). OPEN: heights and the client's jump height rule (Conquer.exe, not guessed), cell list in STATUS, a bot way over a bridge. Bot ways on 1012, 1010 and 1100 (BotWay, BotWays) written, first run pending.
+- JM1 UNVERIFIED. Scenes placed as the client does (native_maps.py). Cell list in STATUS. Bot ways on 1012, 1010, 1100 and over the bridges of 1002 and 1011 written, first run pending. OPEN: heights. Lead from 5517 only (OpenConquerServer native-jumping.md, client 0x658965; GameMapTerrainElevation.cs): highest cell on the line at most 200 above the start; prove it in the 5987 Conquer.exe first.
 - FX8 UNVERIFIED. Gates and pole train skills and weapons only. Stakes grant 1/10. Bot, chance and damage comparisons remain.
 - FX14 UNVERIFIED. Revive both fighters in practice, keep Guild War and flag rules, check death recovery across cq_map.
 - T2 OPEN. Verify fan/tower display, persistence and refinery. EM1 UNVERIFIED. Check weapon swap, in-window reselection, socket order and talisman limits.

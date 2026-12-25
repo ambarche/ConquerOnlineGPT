@@ -294,12 +294,16 @@ partial class Program
 
     // JM1: the way of the owner on 25 Dec from BoldBoy to Daniel over the three islands where he was put back, on to 91,86 and
     // back; then two more maps with islands. The first place of each line is reached by /map, the others on foot and by jumps.
+    // Two maps with a bridge, at the places the client itself names: 1002 Willow, Bridge and CityWall (Questinfo.ini 6102), 1011
+    // MapleForest-Bridge 648,567 (VipTrans.ini 16) between the VIP places 785,472 and 369,568 (PacketHandler.VipPoints).
     static void BotWays(Func<int,string,string,string[],bool> act)
     {
         foreach(string[] way in new[]{
             new[]{"1012","522 528","229 195","171 145","157 134","156 166","91 86","156 166","522 528"},
             new[]{"1010","89 38","67 108","49 96","89 38"},
-            new[]{"1100","177 171","151 167","150 143","116 120","177 171"}})
+            new[]{"1100","177 171","151 167","150 143","116 120","177 171"},
+            new[]{"1002","300 278","269 216","298 205","355 304","300 278"},
+            new[]{"1011","785 472","648 567","369 568","648 567","785 472"}})
         {
             Func<string,string> at=place=>"^state .* map="+way[0]+" x="+place.Replace(" "," y=")+" ";
             if(!act(0,"JM1 begin on map "+way[0],at(way[1]),new[]{"/map "+way[1]+" "+way[0]})) continue;

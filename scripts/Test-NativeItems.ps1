@@ -3711,7 +3711,8 @@ Check 'SV1 Play of the players has a time limit too' ((Get-Content -Raw -Literal
 Check 'TR1 tracker and foreign changes never stop Relay' ((& "$PSScriptRoot\Test-RelayTracker.ps1") -eq 'RELAY_TRACKER=PASS')
 # JM1: the ways the bot goes, checked against the maps as the server loads them.
 $wayJM1 = $botSK11.GetType('BotWay', $true); $rootJM1 = [string](Resolve-Path "$PSScriptRoot\..\$relayOutput\ClassicEvolution.Native").Path
-foreach ($lineJM1 in '1012 522 528 229 195 171 145 157 134 156 166 91 86 156 166 522 528', '1010 89 38 67 108 49 96 89 38', '1100 177 171 151 167 150 143 116 120 177 171') {
+foreach ($lineJM1 in '1012 522 528 229 195 171 145 157 134 156 166 91 86 156 166 522 528', '1010 89 38 67 108 49 96 89 38', '1100 177 171 151 167 150 143 116 120 177 171',
+    '1002 300 278 269 216 298 205 355 304 300 278', '1011 785 472 648 567 369 568 648 567 785 472') {
     [int[]]$placeJM1 = $lineJM1 -split ' '; $floorJM1 = $newMaps[$placeJM1[0]]
     $loadJM1 = [object[]]@($rootJM1, [uint32]$placeJM1[0], [int]0); [bool[]]$cellsJM1 = $wayJM1.GetMethod('Load', $all).Invoke($null, $loadJM1); $widthJM1 = [int]$loadJM1[2]
     Check "JM1 the bot reads map $($placeJM1[0]) with the size the server has" ($widthJM1 -eq $floorJM1.Width -and $cellsJM1.Length -eq $floorJM1.Width * $floorJM1.Height)
