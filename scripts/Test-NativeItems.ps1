@@ -560,7 +560,7 @@ Check 'OK to an invitation is understood, a page of an NPC is not taken for one'
 $leads = $rules.GetMethod('LeadsToWaitingRoom', $all); function Leads([uint32]$npc, [int]$x, [int]$y, [uint32]$map) { $leads.Invoke($null, [object[]]@($npc, [uint16]$x, [uint16]$y, $map)) }
 $open = $rules.GetMethod('NativeTravelReadOnly', $all)
 function Reaches([uint32]$npc, [uint32]$option) { $open.Invoke($null, [object[]]@($npc, $option)) }
-Check 'the scripts of the events are reached, guild travel never runs as a menu' ((Reaches 8589 1) -and (Reaches 8588 0) -and (Reaches 8588 1) -and (Reaches 8588 2) -and -not (Reaches 8589 0) -and -not (Reaches 8588 3) -and -not (Reaches 6701 1))
+Check 'the scripts of the events are reached, guild travel never runs as a menu' ((Reaches 8589 1) -and (Reaches 8588 0) -and (Reaches 8588 1) -and (Reaches 8588 2) -and (Reaches 8588 7) -and -not (Reaches 8589 0) -and -not (Reaches 8588 8) -and -not (Reaches 6701 1))
 Check 'only the two scripts of the events lead into the waiting room' ((Leads 8589 54 65 1616) -and (Leads 8588 54 65 1616) -and -not (Leads 8588 54 65 1002) -and -not (Leads 10 54 65 1616) -and -not (Leads 8589 1 1 1616))
 
 $firework = $rules.GetMethod('FireworkEffect', $all)
@@ -2898,9 +2898,33 @@ foreach ($nEV in 1..11) {
     Check "EV1 rune $nEV source" ($hintEV.Contains("TestRune (rune $nEV of 11)") -and $hintEV.Contains($fromEV))
 }
 $guideEV = $rules.GetMethod('MatchGuide',$all).Invoke($null,@($atEV))
-Check 'EV1 MonkZhen at 03:48' ($guideEV.Contains('Capture the Flag at 04:00') -and $guideEV.Contains('Team Deathmatch on odd hours') -and
-    $guideEV.Contains('Freeze War at :20') -and $guideEV.Contains('Infection at :40') -and $guideEV.Contains('one minute') -and
-    $guideEV.Contains('4 players') -and $guideEV.Contains('need 2'))
+Check 'EV1 MonkZhen at 03:48' ($guideEV.Contains('Capture the Flag at 04:00') -and $guideEV.Contains('Odd hours: Team Deathmatch') -and
+    $guideEV.Contains('Even hours: Capture the Flag') -and $guideEV.Contains('Freeze War at :20') -and $guideEV.Contains('Infection at :40') -and
+    $guideEV.Contains('one minute') -and $guideEV.Length -le 200)
+# MZ1: every page of MonkZhen has its own text and buttons; a page of the original scripts (301.npc) has about 480 characters.
+$pageMZ = $rules.GetMethod('MatchPage',$all)
+function Page-MZ([uint32]$option, [string]$signup = '', [bool]$alive = $true, [bool]$waiting = $false) {
+    $a = [object[]]@($option, $atEV, $null, $alive, $waiting, $null); if ($signup) { $a[2] = $signup }
+    $text = $pageMZ.Invoke($null, $a); $links = $a[5]
+    $buttons = @(for ($n = 0; $n -lt $links.Length; $n += 2) { "$($links[$n])=$([Convert]::ToByte($links[$n + 1]))" }) -join '|'
+    [pscustomobject]@{ Text = $text; Buttons = $buttons }
+}
+$listMZ = Page-MZ 1
+Check 'MZ1 How to play lists the four events without the hours' ($listMZ.Text.StartsWith('How to play') -and $listMZ.Text -notmatch 'hours|Next:' -and
+    $listMZ.Buttons -eq 'Capture the Flag=3|Team Deathmatch=4|Freeze War=5|Infection=6|Back=7')
+$eventsMZ = @(@(3,'ctf','Capture the Flag','At least 4 players','1 ExpBall'), @(4,'tdm','Team Deathmatch','15 minutes','half an ExpBall'),
+    @(5,'freeze','Freeze War','freeze them','1 ExpBall'), @(6,'infect','Infection','into your team','half an ExpBall'))
+foreach ($eMZ in $eventsMZ) {
+    $quietMZ = Page-MZ $eMZ[0]; $openMZ = Page-MZ $eMZ[0] $eMZ[1]; $otherMZ = Page-MZ $eMZ[0] $(if ($eMZ[1] -eq 'tdm') { 'ctf' } else { 'tdm' })
+    $deadMZ = Page-MZ $eMZ[0] $eMZ[1] $false; $waitMZ = Page-MZ $eMZ[0] $eMZ[1] $true $true
+    Check "MZ1 page of $($eMZ[2])" ($quietMZ.Text.StartsWith($eMZ[2] + ': ') -and $quietMZ.Text.Contains($eMZ[3]) -and $quietMZ.Text.Contains($eMZ[4]) -and
+        $waitMZ.Text.Length -le 400 -and $quietMZ.Buttons -eq 'Back=1' -and $otherMZ.Buttons -eq 'Back=1' -and $openMZ.Buttons -eq "Join $($eMZ[2])=2|Back=1")
+    Check "MZ1 $($eMZ[2]) dead or waiting" ($deadMZ.Text.StartsWith('Revive before joining.') -and $deadMZ.Buttons -eq 'Back=1' -and
+        $waitMZ.Text.StartsWith('You are already waiting') -and $waitMZ.Buttons -eq 'Back=1')
+}
+Check 'MZ1 first page with and without a signup' ((Page-MZ 0).Buttons -eq 'How to play=1|Later=255' -and (Page-MZ 7).Text -eq $guideEV -and
+    (Page-MZ 0 'freeze').Buttons -eq 'Join Freeze War=2|How to play=1|Later=255' -and (Page-MZ 2).Text.StartsWith('No signup is open now.') -and
+    (Page-MZ 2 'freeze' $false).Text.Contains('Revive before joining.') -and (Page-MZ 2 'freeze' $false).Buttons -eq 'How to play=1|Later=255')
 $eliteEV = $services.GetMethod('ChangeElite',$all)
 $earlyEV = $atEV.AddDays(-1).AddSeconds(37)
 Check 'EV1 off-day Elite PK opens once' ($eliteEV.Invoke($null,@($true,$earlyEV)) -and

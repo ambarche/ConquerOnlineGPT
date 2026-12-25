@@ -328,13 +328,63 @@ namespace Albetros.Game
         internal static string MatchGuide(DateTime now)
         {
             DateTime next = NextMatch(now, null);
-            string open = Kernel.EventInProgress ? MatchTitle(signupName) + " signup is open! " : "";
-            return open + "Next: " + MatchTitle(MatchAt(next)) + " at " + next.ToString("HH:mm") +
-                ". Signup lasts one minute. " + MatchTitle(MatchAt(now.Date)) + " starts on even hours, " +
-                MatchTitle(MatchAt(now.Date.AddHours(1))) + " on odd hours. Every hour, " +
-                MatchTitle(MatchAt(now.Date.AddMinutes(MatchInterval))) + " at :" + MatchInterval + " and " +
-                MatchTitle(MatchAt(now.Date.AddMinutes(2 * MatchInterval))) + " at :" + (2 * MatchInterval) +
-                ". Capture the Flag needs 4 players. The others need 2.";
+            return "Next: " + MatchTitle(MatchAt(next)) + " at " + next.ToString("HH:mm") +
+                ". Signup lasts one minute. Even hours: " + MatchTitle(MatchAt(now.Date)) +
+                ". Odd hours: " + MatchTitle(MatchAt(now.Date.AddHours(1))) + ". Every hour: " +
+                MatchTitle(MatchAt(now.Date.AddMinutes(MatchInterval))) + " at :" + MatchInterval + ", " +
+                MatchTitle(MatchAt(now.Date.AddMinutes(2 * MatchInterval))) + " at :" + (2 * MatchInterval) + ".";
+        }
+
+        // The rules of Events\*\Handler.cs, IEvent.cs, FlagsTimedOut and Kernel.LineSkills. 600 XP units are one ExpBall.
+        private static string MatchRules(string name)
+        {
+            const string line = "Use PK mode. Only FastBlade, ScentSword, DragonTail and ViperFang work. ";
+            switch (name)
+            {
+                case "ctf": return "At least 4 players, in 2 teams (4 teams above 16 players). " +
+                    "Attack an enemy flag until you carry it, then walk to your own base. It counts only while your own flag is there. " +
+                    "5 flags win, with 4 teams 10. After about two hours it ends without a winner. " +
+                    "Winners get 1 ExpBall of XP, the others half.";
+                case "tdm": return "At least 2 players, in 2 teams (4 teams above 4 players). It lasts up to 15 minutes. " +
+                    "Use PK mode and kill players of other teams. Each kill is 1 point. The dead revive after 5 seconds. " +
+                    "15 points win. When the time is up, the points decide. Winners get half an ExpBall of XP.";
+                case "freeze": return "At least 2 players, in 2 teams (4 teams above 16 players). No time limit. " + line +
+                    "Hit enemies to freeze them, hit frozen teammates to free them. A team that is all frozen is out. " +
+                    "The last team wins 1 ExpBall of XP, the others get half.";
+                default: return "At least 2 players, in 2 teams (4 teams above 16 players). No time limit. " + line +
+                    "Hit enemies to bring them into your team. It ends when all are in one team. " +
+                    "Everybody in it gets half an ExpBall of XP.";
+            }
+        }
+
+        // MonkZhen 8588. Answer 2 is the way into 1616 of the original script; 1 lists the events, 3 to 6 explain them, 7 is the first page.
+        internal const uint GuideFirst = 3, GuideHome = 7;
+        internal static string MatchPage(uint option, DateTime now, string signup, bool alive, bool waiting, out object[] links)
+        {
+            bool join = signup != null && alive && !waiting;
+            string state = signup == null ? "" : waiting ? "You are already waiting for the start. " : !alive ? "Revive before joining. " : "";
+            var buttons = new List<object>();
+            if (option == 1)
+            {
+                for (uint i = 0; i < MatchNames.Length; i++) { buttons.Add(MatchTitle(MatchNames[i])); buttons.Add(GuideFirst + i); }
+                buttons.Add("Back"); buttons.Add(GuideHome);
+                links = buttons.ToArray();
+                return "How to play: join during the signup and wait in the waiting room. You are put into a team and brought to the fight. Which event shall I explain?";
+            }
+            if (option >= GuideFirst && option < GuideFirst + MatchNames.Length)
+            {
+                string name = MatchNames[option - GuideFirst];
+                if (signup != name) { join = false; state = ""; }
+                if (join) { buttons.Add("Join " + MatchTitle(name)); buttons.Add(2u); }
+                buttons.Add("Back"); buttons.Add(1u);
+                links = buttons.ToArray();
+                return state + MatchTitle(name) + ": " + MatchRules(name);
+            }
+            if (join) { buttons.Add("Join " + MatchTitle(signup)); buttons.Add(2u); }
+            buttons.Add("How to play"); buttons.Add(1u);
+            buttons.Add("Later"); buttons.Add(255u);
+            links = buttons.ToArray();
+            return (signup != null ? MatchTitle(signup) + " signup is open! " : option == 2 ? "No signup is open now. " : "") + state + MatchGuide(now);
         }
 
         private static string MatchName(Handlers.Events.IEvent match)

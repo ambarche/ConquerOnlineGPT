@@ -279,6 +279,36 @@ partial class Program
         act(0,"way back: the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
     }
 
+    // MZ1: every button of MonkZhen there and back, without a signup and during one.
+    static void BotMonkZhen(BotTalk[] players,Func<int,string,string,string[],bool> act,Stopwatch clock,CancellationToken stop)
+    {
+        string[] names={"Capture the Flag","Team Deathmatch","Freeze War","Infection"};
+        const string noJoin=@"(?![\s\S]*^option 2 )";
+        // Twin City 293,262.
+        if(!act(0,"MZ1 beside MonkZhen","^npc 8588 ",new[]{"/map 293 266 1002","/map 297 264 1002","/map 300 278 1002","state"})) return;
+        if(!act(0,"MZ1 first page","^option 1 How to play",new[]{"npc 8588"})) return;
+        for(int i=0;i<names.Length;i++)
+        {
+            if(!act(0,"MZ1 list before "+names[i],"^page How to play: ",new[]{"answer 1"})) return;
+            if(!act(0,"MZ1 page of "+names[i],"^page "+names[i]+": "+noJoin,new[]{"answer "+(3+i)})) return;
+        }
+        act(0,"MZ1 back to the list","^option 7 Back",new[]{"answer 1"});
+        act(0,"MZ1 back to the first page","^page Next: ",new[]{"answer 7"});
+        if(!act(0,"MZ1 signup",null,new[]{"/tdm"})) return;
+        if(act(0,"MZ1 first page in the signup","^option 2 Join Team Deathmatch",new[]{"npc 8588"}) &&
+            act(0,"MZ1 list in the signup","^page How to play: ",new[]{"answer 1"}) &&
+            act(0,"MZ1 another event has no Join","^page Freeze War: "+noJoin,new[]{"answer 5"}) &&
+            act(0,"MZ1 list again","^page How to play: ",new[]{"answer 1"}) &&
+            act(0,"MZ1 the open event has Join","^option 2 Join Team Deathmatch",new[]{"answer 4"}))
+        {
+            players[0].Ask("answer 2",clock,stop);
+            act(0,"MZ1 Join leads to the waiting room","^state .* map=1616 x=54 y=65 ",new[]{"state"});
+        }
+        act(0,"MZ1 the signup is stopped",null,new[]{"/event tdm stop"});
+        act(0,"MZ1 back from the waiting room","^state .* map=1002 ",new[]{"state"});
+        act(0,"MZ1 the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+    }
+
     // JL1: every city is found again, and a prisoner comes back into the jail and has no other way out.
     static void BotJail(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Func<bool> relogin,Stopwatch clock,CancellationToken stop)
     {
@@ -1262,6 +1292,7 @@ partial class Program
                 BotFight(act,look,note);
                 BotAttributes(players,act,look,note,clock,stop);
                 BotWayBack(players,act,clock,stop);
+                BotMonkZhen(players,act,clock,stop);
                 BotJail(players,act,look,note,()=>
                 {
                     leave(0,"JL1 logout");

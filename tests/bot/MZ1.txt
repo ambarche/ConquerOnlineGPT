@@ -1,0 +1,10 @@
+# MonkZhen 8588, Twin City 293,262. BotStart.BotMonkZhen does the steps 1 to 5 by itself.
+# 1. First page without a signup: next event, hours, "How to play" and "Later", no Join.
+# 2. "How to play": no hours, one button for each of the four events and "Back".
+# 3. Each event: its own page, "Back" leads to the list, "Back" there to the first page.
+# 4. /tdm: Join on the first page and on the page of Team Deathmatch only. Freeze War shows no Join.
+# 5. Join leads to 1616 (54,65). /event tdm stop brings the player back.
+# 6. Dead beside MonkZhen during /tdm: if the client opens the page, it says "Revive before joining." and has no Join.
+# 7. Leave a page open, enter 1616 by the invitation, press its Join: the player stays at 54,65 and keeps the way back.
+# 8. Leave the first page open until the signup has ended, press Join: "No signup is open now."
+# 9. In the 5987 window: every page and all of its buttons can be read without being cut off.

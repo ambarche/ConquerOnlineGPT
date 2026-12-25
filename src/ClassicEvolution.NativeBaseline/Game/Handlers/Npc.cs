@@ -1218,7 +1218,7 @@ namespace Albetros.Game
             if(npc==1152) return option<=5 || (option>=9 && option<=14);
             if(npc==950 || npc==6701 || npc==6702) return option==0;
             // Into the waiting room of the events; Teleport itself checks the place and that one is about to start.
-            if(npc==8588) return option<=2;
+            if(npc==8588) return option<=GuideHome; // only 2 travels, the others are pages of MatchPage
             if(npc==EventInvitation) return option==1;
             return Database.PaidNpcService.FreeTravelMenu(npc,option);
         }
@@ -1311,16 +1311,13 @@ namespace Albetros.Game
                     {
                         if(linkBack==255) return;
                         // Keep the verified 8588 option 2 for saving the return tile and entering map 1616.
-                        if (npcID == 8588 && (linkBack < 2 || linkBack == 2 && (!Kernel.EventInProgress || !user.Alive || user.MapID == 1616)))
+                        if (npcID == 8588 && NativeTravelReadOnly(npcID, linkBack) &&
+                            (linkBack != 2 || !Kernel.EventInProgress || !user.Alive || user.MapID == 1616))
                         {
-                            string guide = MatchGuide(DateTime.Now);
-                            if (linkBack == 1)
-                                guide = "Capture the Flag: bring their flag to your base. Team Deathmatch: score kills. Freeze War: freeze all opponents. Infection: turn opponents to your team. " + guide;
-                            if (!user.Alive) guide = "Revive before joining. " + guide;
-                            if (user.MapID == 1616) guide = "You are already waiting. " + guide;
-                            if (Kernel.EventInProgress && user.Alive && user.MapID != 1616)
-                                NpcServices.Page(user, 79, guide, "Join " + MatchTitle(signupName), 2, "How to play", 1, "Later", 255);
-                            else NpcServices.Page(user, 79, guide, "How to play", 1, "Later", 255);
+                            object[] guideLinks;
+                            string guide = MatchPage(linkBack, DateTime.Now, Kernel.EventInProgress ? signupName : null,
+                                user.Alive, user.MapID == 1616, out guideLinks);
+                            NpcServices.Page(user, 79, guide, guideLinks);
                             return;
                         }
                         if((npcID==6701 || npcID==6702) && linkBack==2)
