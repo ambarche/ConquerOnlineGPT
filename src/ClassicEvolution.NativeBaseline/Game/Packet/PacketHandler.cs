@@ -296,7 +296,7 @@ namespace Albetros.Game
             if (!NativeJumpAllowed(user.X, user.Y, jump.Data3Low, jump.Data3High, jump.Data1Low, jump.Data1High,
                     nativeJumpSeen, now, user.LastServerJump, jump.Timestamp, user.LastClientJump, JumpPause(fast)) ||
                 (user.LastWalk != 0 && unchecked(now - user.LastWalk) < StepPause(fast)))
-            { CorrectNativePosition("jump_rejected_state", jump.Data1Low, jump.Data1High); return; }
+            { CorrectNativePosition("jump_rejected_state client_at=" + jump.Data3Low + "," + jump.Data3High + " client_pause=" + unchecked(jump.Timestamp - user.LastClientJump), jump.Data1Low, jump.Data1High); return; }
             ushort ride = user.ContainsFlag1(Effect1.Riding) ? RideJumpCost(user.X, user.Y, jump.Data1Low, jump.Data1High) : (ushort)0;
             if (ride > user.Vigor)
             { user.RemoveFlag1(Effect1.Riding); CorrectNativePosition("jump_out_of_vigor", jump.Data1Low, jump.Data1High); return; }

@@ -1572,6 +1572,14 @@ Check 'Moon Platform accepts logged jumps and step but rejects the gap' (
     $moonFloor.Check(116,120) -and -not $moonFloor.Check(149,165))
 Check 'starter stand includes its anchor and excludes the old outer corner' (
     $starterFloor.Check(49,96) -and $starterFloor.Check(48,95) -and -not $starterFloor.Check(47,94))
+# JM1: the three places of the log of 25 Dec are anchors of islands with three closed corners; 165,141 is no part of any island.
+$dreamJM1 = $newMaps[1012]
+Check 'JM1 Dreamland lets a player onto the corner of an island where the client lets him go' (
+    $dreamJM1.Check(229,195) -and $dreamJM1.Check(171,145) -and $dreamJM1.Check(157,134))
+Check 'JM1 Dreamland keeps the other corners and the air between the islands closed' (
+    -not $dreamJM1.Check(226,192) -and -not $dreamJM1.Check(226,195) -and -not $dreamJM1.Check(229,192) -and
+    -not $dreamJM1.Check(168,142) -and -not $dreamJM1.Check(154,131) -and -not $dreamJM1.Check(165,141))
+Check 'JM1 BoldBoy and Daniel can be reached' ((Free-On 1012 522 528) -and (Free-On 1012 156 166))
 $loadOrder = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\ClassicEvolution.NativeBaseline\Game\Kernel.cs'))
 Check 'P8 map records loaded before tinter placement' ($loadOrder -match 'Database\.PullMapTypes\(\);[\s\S]*Database\.PullNpcs\(\);')
 $roomsMethod = $game.GetType('Albetros.Game.Database',$true).GetMethod('AddPokerRooms',$all)

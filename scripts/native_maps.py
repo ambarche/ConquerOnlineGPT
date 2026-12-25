@@ -1,11 +1,12 @@
 """Where a player can stand, taken from the maps of the 5987 client.
 
-The server came with maps of 2011. On 64 of them the client of today has other walls, so the server sent the player back
+The server came with maps of 2011. On many of them the client of today has other walls, so the server sent the player back
 from places where the client let him go. Every map that differs is written again in the format of the server
-(.smap); the maps that are the same are left alone. With tiles alone the result equals the original file for the
-unchanged maps, also for those with scenes (bridges, stairs), which proves the reading of both formats.
+(.smap); the maps that are the same are left alone. The maps of 2011 have the scenes (bridges, stairs) mirrored and one
+tile off, so they prove the format of the tiles, not the place of the scenes. cells.txt beside maps.txt lists every map.
 """
 import hashlib, struct, subprocess
+from pathlib import Path
 
 # Twin City and Training Ground have another size; their places are translated in NewTwinCity (Handlers\Portal.cs).
 TRANSLATED = {1002, 1039}
@@ -41,14 +42,14 @@ def walkable(data, read_scene):
         kind = struct.unpack_from('<I', data, at)[0]; at += 4
         if kind == 1:
             path = data[at:at + 260].split(b'\0')[0].decode('latin1'); ox, oy = struct.unpack_from('<II', data, at + 260); at += 268
-            # The floating stands include their anchor as the last tile on both axes.
-            # All 17 distinct rejected landings in the Moon Platform trace match this footprint.
-            stem = path.replace('\\', '/').rsplit('/', 1)[-1].lower().split('.')[0]
-            inclusive = int(stem.startswith('stand') and stem[5:].isdigit())
+            # The first tile of a part lies on its anchor, the others go back from there on both axes
+            # (OpenConquer, DMapTerrainAttachmentSource.cs). Log of 25 Dec on 1012: the client went to 229,195, 171,145 and
+            # 157,134, the anchors of stand04 and stand03, whose only open corner is the first tile. The rails of
+            # bridgeA also meet at its end parts only this way.
             for pw, ph, sx, sy, mask in read_scene(path):
                 for j in range(ph):
                     for i in range(pw):
-                        x, y = ox + sx + i - pw + inclusive, oy + sy + j - ph + inclusive
+                        x, y = ox + sx - i, oy + sy - j
                         if 0 <= x < w and 0 <= y < h: free[y * w + x] = int(mask[j * pw + i] == 0)
         elif kind in (4, 10, 15): at += {4: 416, 10: 72, 15: 276}[kind]
         else: raise RuntimeError('Unknown layer in a map: %d' % kind)
@@ -58,6 +59,13 @@ def server_tiles(data):
     _, count, w, h = struct.unpack_from('<IIII', data)
     return w, h, b''.join(BITS[v] for v in data[16:16 + count])[:w * h]
 
+def compared(number, name, w, h, free, ow, oh, old):
+    """One line of cells.txt: the open cells of the client and how many the map of 2011 had closed or open instead."""
+    line = '%d %s %dx%d open=%d' % (number, name, w, h, sum(free))
+    if (w, h) != (ow, oh): return line + ' server=%dx%d %s\n' % (ow, oh, 'translated' if number in TRANSLATED else 'left as it is')
+    a, b = int.from_bytes(free, 'little'), int.from_bytes(old, 'little')
+    return line + ' opened=%d closed=%d\n' % ((a & (a ^ b)).bit_count(), (b & (a ^ b)).bit_count())
+
 def server_map(number, w, free, portals):
     cells = w * w; packed = 0
     for bit in range(8): packed |= int.from_bytes(free[bit::8], 'little') << bit
@@ -65,8 +73,13 @@ def server_map(number, w, free, portals):
     return (struct.pack('<IIII', number, cells // 8 + 1, w, w) + packed.to_bytes(cells // 8, 'little') + bytes(1 + 4 + cells // 4 - 1 + 5) +
             struct.pack('<I', len(portals)) + b''.join(struct.pack('<HH', x, y) for x, y in portals))
 
+def made_by():
+    """First line of cells.txt: maps made by another version of this file are made again, else the old ones would stay for ever."""
+    return 'native_maps.py ' + hashlib.sha256(Path(__file__).read_bytes().replace(b'\r\n', b'\n')).hexdigest().upper()
+
 def verified(target, expected):
-    listing = target / 'maps.txt'
+    listing = target / 'maps.txt'; cells = target / 'cells.txt'
+    if not cells.is_file() or cells.read_text('latin1').split('\n', 1)[0] != made_by(): return False
     if not listing.is_file() or hashlib.sha256(listing.read_bytes()).hexdigest().upper() != expected: return False
     for line in listing.read_text('ascii').splitlines():
         name, _, sha = line.split(' '); f = target / name
@@ -79,7 +92,7 @@ def write(client, pinned, server, target):
         data = (client / name).read_bytes()
         if hashlib.sha256(data).hexdigest().upper() != pinned[name.replace('/', '\\').lower()]: raise RuntimeError('Client file differs from the manifest: ' + name)
         return data
-    names = map_names(read('ini/GameMap.dat')); scenes = {}; files = {}
+    names = map_names(read('ini/GameMap.dat')); scenes = {}; files = {}; cells = []
     def scene(path):
         path = path.replace('\\', '/')
         if path not in scenes: scenes[path] = scene_parts(read(path))
@@ -91,6 +104,7 @@ def write(client, pinned, server, target):
         if name.lower().endswith('.7z'):
             data = subprocess.run([r'C:\Windows\System32\tar.exe', '-xOf', str(client / name)], stdout=subprocess.PIPE, check=True).stdout
         w, h, free, portals = walkable(data, scene); ow, oh, old = server_tiles(f.read_bytes())
+        cells.append(compared(number, name, w, h, free, ow, oh, old))
         # Another size means other places, so without a translation the map stays as it is.
         if w != h or w % 4 or number not in TRANSLATED and ((w, h) != (ow, oh) or free == old): continue
         files['map/smap/%d.smap' % number] = (w, server_map(number, w, free, portals))
@@ -101,5 +115,6 @@ def write(client, pinned, server, target):
         f = target / name; f.parent.mkdir(parents=True, exist_ok=True)
         if not f.is_file() or f.read_bytes() != data: f.write_bytes(data)
         lines.append('%s %d %s\n' % (name, w, hashlib.sha256(data).hexdigest().upper()))
+    (target / 'cells.txt').write_text(made_by() + '\n' + ''.join(cells), encoding='latin1')
     text = ''.join(lines).encode('ascii'); (target / 'maps.txt').write_bytes(text)
     return hashlib.sha256(text).hexdigest().upper()
