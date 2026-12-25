@@ -292,6 +292,26 @@ partial class Program
         act(0,"PT1 the square again",square,new[]{"/map 300 278 1002"});
     }
 
+    // JM1: the way of the owner on 25 Dec from BoldBoy to Daniel over the three islands where he was put back, on to 91,86 and
+    // back; then two more maps with islands. The first place of each line is reached by /map, the others on foot and by jumps.
+    static void BotWays(Func<int,string,string,string[],bool> act)
+    {
+        foreach(string[] way in new[]{
+            new[]{"1012","522 528","229 195","171 145","157 134","156 166","91 86","156 166","522 528"},
+            new[]{"1010","89 38","67 108","49 96","89 38"},
+            new[]{"1100","177 171","151 167","150 143","116 120","177 171"}})
+        {
+            Func<string,string> at=place=>"^state .* map="+way[0]+" x="+place.Replace(" "," y=")+" ";
+            if(!act(0,"JM1 begin on map "+way[0],at(way[1]),new[]{"/map "+way[1]+" "+way[0]})) continue;
+            for(int i=2;i<way.Length;i++)
+            {
+                act(0,"JM1 full life",null,new[]{"/heal"});
+                if(!act(0,"JM1 map "+way[0]+" from "+way[i-1]+" to "+way[i],at(way[i]),new[]{"way "+way[i]})) break;
+            }
+        }
+        act(0,"JM1 back in the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+    }
+
     // FX12: the Market and the Training Ground lead back to Phoenix Castle, and to Twin City after the Guild War map.
     static void BotWayBack(BotTalk[] players,Func<int,string,string,string[],bool> act,Stopwatch clock,CancellationToken stop)
     {
@@ -1510,6 +1530,7 @@ partial class Program
                     Thread.Sleep(200);
                 }
                 BotPortals(players,act,clock,stop);
+                BotWays(act);
                 act(0,"walk",null,Enumerable.Range(0,8).Select(d=>"walk "+d).ToArray());
                 act(0,"run",null,Enumerable.Range(0,8).Select(d=>"run "+d).ToArray());
                 act(0,"jump",null,new[]{"jump 304 282","jump 296 274","jump 304 274","jump 296 282"});

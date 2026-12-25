@@ -8,6 +8,69 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 
+// JM1: the way of a test player over the open cells of a map that scripts\native_maps.py made from the client.
+// It knows no heights: a jump that the client may find too high is not told apart here.
+internal static class BotWay
+{
+    // The map as native_maps.py server_map writes it: number, bytes of the cells, width, height, then one bit for each cell.
+    internal static bool[] Load(string folder, uint map, out int width)
+    {
+        width = 0;
+        string file = Path.Combine(folder, "Native5987Maps", "map", "smap", map + ".smap");
+        if (!File.Exists(file)) return null;
+        var data = File.ReadAllBytes(file);
+        width = BitConverter.ToInt32(data, 8);
+        var open = new bool[width * BitConverter.ToInt32(data, 12)];
+        for (int i = 0; i < open.Length; i++) open[i] = (data[16 + i / 8] >> (i & 7) & 1) != 0;
+        return open;
+    }
+
+    // The fewest jumps of at most 17 tiles (PacketHandler.NativeJumpAllowed), each after up to two steps towards its end.
+    internal static List<int[]> Find(bool[] open, int width, int x, int y, int toX, int toY)
+    {
+        int height = open.Length / width;
+        if (x < 0 || y < 0 || x >= width || y >= height || toX < 0 || toY < 0 || toX >= width || toY >= height) return null;
+        int start = y * width + x, end = toY * width + toX;
+        if (!open[end]) return null;
+        var from = new int[open.Length];
+        for (int i = 0; i < from.Length; i++) from[i] = -1;
+        from[start] = start;
+        var queue = new Queue<int>();
+        queue.Enqueue(start);
+        while (queue.Count > 0 && from[end] < 0)
+        {
+            int at = queue.Dequeue(), ax = at % width, ay = at / width;
+            for (int ny = Math.Max(0, ay - 17); ny <= Math.Min(height - 1, ay + 17); ny++)
+                for (int nx = Math.Max(0, ax - 17); nx <= Math.Min(width - 1, ax + 17); nx++)
+                {
+                    int next = ny * width + nx;
+                    if (!open[next] || from[next] >= 0) continue;
+                    from[next] = at;
+                    queue.Enqueue(next);
+                }
+        }
+        if (from[end] < 0) return null;
+        var hops = new List<int>();
+        for (int at = end; at != start; at = from[at]) hops.Add(at);
+        hops.Reverse();
+        var way = new List<int[]>();
+        foreach (int hop in hops)
+        {
+            int hx = hop % width, hy = hop / width;
+            for (int i = 0; i < 2; i++)
+            {
+                int sx = x + Math.Sign(hx - x), sy = y + Math.Sign(hy - y);
+                if (sx == hx && sy == hy || !open[sy * width + sx]) break;
+                way.Add(new[] { sx, sy });
+                x = sx; y = sy;
+            }
+            way.Add(new[] { hx, hy });
+            x = hx; y = hy;
+        }
+        return way;
+    }
+}
+
 // One test player: login, character, and the requests of the client. Layouts: docs\inventory\client5987-packets.md.
 internal sealed class BotPlayer : IDisposable
 {
@@ -350,6 +413,29 @@ internal sealed class BotPlayer : IDisposable
         return Moved(Data(World.Uid, 137, (uint)(x & 0xffff | y << 16), BotWorld.Direction(x - fromX, y - fromY), fromX, fromY), x, y);
     }
 
+    // JM1: walks and jumps to a far place without being put back once. Null: arrived, else what stopped him.
+    string Way(int toX, int toY)
+    {
+        uint map; int x, y, back;
+        lock (World.Sync) { map = World.Map; x = World.X; y = World.Y; back = World.Corrections; }
+        int width;
+        var open = BotWay.Load(AppDomain.CurrentDomain.BaseDirectory, map, out width);
+        if (open == null) return "no map " + map;
+        var way = BotWay.Find(open, width, x, y, toX, toY);
+        if (way == null) return "no way from " + x + "," + y;
+        foreach (var next in way)
+        {
+            bool step = Math.Max(Math.Abs(next[0] - x), Math.Abs(next[1] - y)) == 1;
+            bool moved = step ? Walk(BotWorld.Direction(next[0] - x, next[1] - y), false) : Jump(next[0], next[1]);
+            lock (World.Sync)
+                if (!moved || World.Map != map || World.X != next[0] || World.Y != next[1] || World.Corrections != back)
+                    return (step ? "step" : "jump") + " from " + x + "," + y + " to " + next[0] + "," + next[1];
+            x = next[0]; y = next[1];
+            if (step) Thread.Sleep(200); // PacketHandler.StepPause: 150 ms after a step
+        }
+        return null;
+    }
+
     internal void Talk(string words) { wire.Send(Say(World.Name, "ALLUSERS", words, World.Value(BotWorld.Hp) == 0 ? 2013 : 2000)); }
     internal void Whisper(string to, string words) { wire.Send(Say(World.Name, to, words, 2001)); }
 
@@ -633,6 +719,14 @@ internal sealed class BotPlayer : IDisposable
             case "walk": good = Walk((int)Number(words, 1, 0), false); break;
             case "run": good = Walk((int)Number(words, 1, 0), true); break;
             case "jump": good = Jump((int)Number(words, 1, 0), (int)Number(words, 2, 0)); break;
+            case "way":
+            {
+                if (!TestAccount || World.Shared) return "REFUSED";
+                string stopped = Way((int)Number(words, 1, 0), (int)Number(words, 2, 0));
+                good = stopped == null;
+                if (!good) line += ": " + stopped;
+                break;
+            }
             case "say": Talk(rest); Settle(); break;
             case "whisper": Whisper(words[1], rest.Substring(words[1].Length).Trim()); Settle(); break;
             case "npc": good = Npc(Number(words, 1, 0)); break;

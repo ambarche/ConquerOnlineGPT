@@ -3709,4 +3709,21 @@ Check 'SV1 Play of the players has a time limit too' ((Get-Content -Raw -Literal
     (Get-Content -Raw -LiteralPath "$sourceSV1/LauncherRoad.cs") -notmatch 'WaitForExit\(\)')
 & "$PSScriptRoot\Test-RelayGemini.ps1"
 Check 'TR1 tracker and foreign changes never stop Relay' ((& "$PSScriptRoot\Test-RelayTracker.ps1") -eq 'RELAY_TRACKER=PASS')
+# JM1: the ways the bot goes, checked against the maps as the server loads them.
+$wayJM1 = $botSK11.GetType('BotWay', $true); $rootJM1 = [string](Resolve-Path "$PSScriptRoot\..\$relayOutput\ClassicEvolution.Native").Path
+foreach ($lineJM1 in '1012 522 528 229 195 171 145 157 134 156 166 91 86 156 166 522 528', '1010 89 38 67 108 49 96 89 38', '1100 177 171 151 167 150 143 116 120 177 171') {
+    [int[]]$placeJM1 = $lineJM1 -split ' '; $floorJM1 = $newMaps[$placeJM1[0]]
+    $loadJM1 = [object[]]@($rootJM1, [uint32]$placeJM1[0], [int]0); [bool[]]$cellsJM1 = $wayJM1.GetMethod('Load', $all).Invoke($null, $loadJM1); $widthJM1 = [int]$loadJM1[2]
+    Check "JM1 the bot reads map $($placeJM1[0]) with the size the server has" ($widthJM1 -eq $floorJM1.Width -and $cellsJM1.Length -eq $floorJM1.Width * $floorJM1.Height)
+    for ($i = 1; $i -lt $placeJM1.Length - 2; $i += 2) {
+        $xJM1 = $placeJM1[$i]; $yJM1 = $placeJM1[$i + 1]; $toXJM1 = $placeJM1[$i + 2]; $toYJM1 = $placeJM1[$i + 3]; $badJM1 = 0
+        $foundJM1 = $wayJM1.GetMethod('Find', $all).Invoke($null, [object[]]@($cellsJM1, $widthJM1, $xJM1, $yJM1, $toXJM1, $toYJM1))
+        if ($null -ne $foundJM1) { foreach ($hopJM1 in $foundJM1) {
+            $farJM1 = [Math]::Max([Math]::Abs($hopJM1[0] - $xJM1), [Math]::Abs($hopJM1[1] - $yJM1)); $xJM1 = $hopJM1[0]; $yJM1 = $hopJM1[1]
+            if ($farJM1 -lt 1 -or $farJM1 -gt 17 -or -not $floorJM1.Check($xJM1, $yJM1)) { $badJM1++ }
+        } }
+        Check "JM1 map $($placeJM1[0]): a way from $($placeJM1[$i]),$($placeJM1[$i + 1]) to $toXJM1,$toYJM1 over open ground" ($null -ne $foundJM1 -and $badJM1 -eq 0 -and $xJM1 -eq $toXJM1 -and $yJM1 -eq $toYJM1)
+    }
+    if ($placeJM1[0] -eq 1012) { Check 'JM1 the bot finds no way into the air between the islands' ($null -eq $wayJM1.GetMethod('Find', $all).Invoke($null, [object[]]@($cellsJM1, $widthJM1, 171, 145, 165, 141))) }
+}
 "NATIVE_ITEMS=$count/$count PASS"
