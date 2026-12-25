@@ -6150,14 +6150,29 @@ namespace Albetros.Game
         /// </summary>
         public void Recalculate()
         {
-            // Canyon UserPackage 560: without the knife in the right hand the form ends.
-            if (ContainsFlag3(Effect3.PathOfShadow) &&
-                (Equipment.WeaponR == null || Equipment.WeaponR.StaticID / 1000 != 613)) EndPathOfShadow();
+            CheckShadowKnife();
             RecalculateAttack();
             CalculateMaxLife();
             CalculateMaxMana();
             CalculateBattlePower();
         }
+        // Canyon UserPackage 560 detaches the form when the original right knife leaves.
+        private uint shadowKnifeUid;
+        internal void StartPathOfShadow(uint knifeUid)
+        {
+            shadowKnifeUid = knifeUid;
+            AddFlag3(Effect3.PathOfShadow);
+            CheckShadowKnife();
+        }
+
+        private void CheckShadowKnife()
+        {
+            if (!ContainsFlag3(Effect3.PathOfShadow)) return;
+            var right = Equipment.WeaponR;
+            if (right == null || right.UniqueID != shadowKnifeUid || right.StaticID / 1000 != 613)
+                EndPathOfShadow();
+        }
+
         // Canyon MagicDataProcessing 1344: the two states that need the form end with it.
         internal void EndPathOfShadow()
         {

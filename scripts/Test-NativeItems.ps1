@@ -3177,7 +3177,8 @@ $rowsAS1 = foreach ($idAS1 in 11590,11600,11610,11620,11660,11670) {
 Check 'AS1 rows of the six other knife skills' (($rowsAS1 -join '|') -eq '11590 5 0-0 22-30 0 0 12|11600 5 30140-30180 100-100 0 0 10|11610 1 30300-30300 100-100 0 1 20|11620 1 0-0 100-100 0 0 0|11660 5 30400-30500 100-100 15 2 15|11670 5 30250-30320 100-100 0 2 15')
 $playerAS1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Objects/Player.cs')
 Check 'AS1 the form ends at death, without the right knife and in another class' ($playerAS1 -match '(?s)override void Kill\(Entity killer\).{0,400}?EndPathOfShadow\(\);' -and
-    $playerAS1 -match '(?s)void Recalculate\(\).{0,300}?StaticID / 1000 != 613\)\) EndPathOfShadow\(\);' -and $playerAS1 -match 'if \(otherClass\) EndPathOfShadow\(\);' -and
+    $playerAS1 -match 'void Recalculate\(\)\s*\{\s*CheckShadowKnife\(\);' -and
+    $playerAS1 -match 'right == null \|\| right.UniqueID != shadowKnifeUid \|\| right.StaticID / 1000 != 613\)\s*EndPathOfShadow\(\);' -and $playerAS1 -match 'if \(otherClass\) EndPathOfShadow\(\);' -and
     $playerAS1 -match 'RemoveFlag3\(Effect3.PathOfShadow \| Effect3.BladeFlurry \| Effect3.KineticSpark\)')
 # AS1: the bot reads the third status value where the server writes it.
 function Forms-AS1([uint32]$uid, [object[]]$frames) {
@@ -3451,5 +3452,22 @@ foreach ($newFirstAS2 in $false,$true) {
     Check "AS2 old hit cannot spend new charge, new first $newFirstAS2" ((Wound-AS2) -eq $remainingAS2)
     $playerType.GetMethod('EndFocus',$all).Invoke($archerAS2,$null)
 }
+$knifeCheckAS1 = $playerType.GetMethod('CheckShadowKnife',$all)
+$archerAS2.Equipment.WeaponR = Item 7001 613019 0 $false $false $false
+$playerType.GetMethod('StartPathOfShadow',$all).Invoke($archerAS2,[object[]]@([uint32]7001))
+$knifeCheckAS1.Invoke($archerAS2,$null)
+Check 'AS1 original right knife keeps the form' ($archerAS2._stateff3 -eq 131072)
+$archerAS2.Equipment.WeaponR = Item 7003 613019 0 $false $false $false
+$knifeCheckAS1.Invoke($archerAS2,$null)
+Check 'AS1 identical replacement knife ends the form' ($archerAS2._stateff3 -eq 0)
+$missingAS2 = [regex]::Match($handlerAS2,'(?s)if \(Target == null \|\| \(packet\.MagicType == 11660 && packet\.TargetId == 0\)\).*?return;').Value
+$castAS2 = [regex]::Match($handlerAS2,'(?s)case 11660:.*?Targ T =').Value
+Check 'AS2 missing Mortal Wound targets keep Focus' (
+    $missingAS2 -match 'Your target is gone' -and $missingAS2 -notmatch 'ConsumeFocus')
+Check 'AS2 low stamina, death and no-PK refuse before Focus is spent' (
+    $castAS2 -match '(?s)if \(!Calculations\.Damage\.CanUseSkill\(spell, user\)\)\s*\{[^{}]*return;\s*\}\s*if \(!Target\.Alive \|\| .*?Target is Player.*?Kernel\.NoPkMap\.Contains.*?MapTypeFlags\.PkDisable\)+\s*\{[^{}]*return;\s*\}\s*if \(!ValidTarget\(user, Target\)\)' -and
+    $castAS2.Split([string[]]@('if (!ValidTarget'),[StringSplitOptions]::None)[0] -notmatch 'ConsumeFocus')
+Check 'AS2 Mortal Wound spends Focus on launch rejection before taking the hit cost' (
+    $castAS2 -match 'if \(!ValidTarget\(user, Target\)\)\s*\{[^{}]*caller5987\.ConsumeFocus\(\);\s*RefuseKnife\([^;]+;\s*return;\s*\}\s*if \(!Calculations\.Damage\.TakeCost\(spell, user\)\)')
 & "$PSScriptRoot\Test-RelayGemini.ps1"
 "NATIVE_ITEMS=$count/$count PASS"

@@ -515,7 +515,7 @@ namespace Albetros.Game
             return shown;
         }
 
-        private static void TogglePathOfShadow(Player user)
+        private static void TogglePathOfShadow(Player user, uint knifeUid)
         {
             user.AttackPacket = null;
             if (!user.Alive || !user.CanAcceptSessionInput())
@@ -526,7 +526,7 @@ namespace Albetros.Game
             bool start = !user.ContainsFlag3(Effect3.PathOfShadow);
             if (!start) user.EndPathOfShadow();
             user.SendToScreen(PathOfShadowEffect(user.UID, user.X, user.Y, start), true);
-            if (start) user.AddFlag3(Effect3.PathOfShadow);
+            if (start) user.StartPathOfShadow(knifeUid);
             user.NextAttack = DateTime.Now.AddMilliseconds(750);
             global::Albetros.Game.Handler.PlayJournal.Write(user, "path_of_shadow", start ? "on" : "off");
         }
@@ -754,7 +754,7 @@ namespace Albetros.Game
                         global::Albetros.Game.Handler.PlayJournal.Write(caller5987, "skill_refused", "id=" + packet.MagicType + " reason=" + refusal);
                         return;
                     }
-                    if (packet.MagicType == 11620) { TogglePathOfShadow(caller5987); return; }
+                    if (packet.MagicType == 11620) { TogglePathOfShadow(caller5987, rightKnife.UniqueID); return; }
                     if (packet.MagicType == 11670) { BeginSpiritFocus(caller5987); return; }
                 }
                 if (packet.MagicType == 1051) { ProcessDash(packet, caller5987); return; }
@@ -797,7 +797,7 @@ namespace Albetros.Game
                 if (packet.TargetId != 0)
                     //Target = user.Map.Search(packet.TargetId) as Entity;
                     Target = user.Map.Search<Entity>(packet.TargetId);
-                if (Target == null)
+                if (Target == null || (packet.MagicType == 11660 && packet.TargetId == 0))
                 {
                     if (EmptyTrace(packet.MagicType, 0))
                         RefuseEmptySpell(caller5987);
@@ -1503,9 +1503,21 @@ namespace Albetros.Game
                     case 11660:
                         {
                             if (caller5987 == null) return;
-                            if (!ValidTarget(user, Target))
+                            // Canyon CheckConditionAsync rejects these casts before LaunchAsync spends Focus.
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                            { RefuseKnife(caller5987, spellID, "You do not have enough stamina."); return; }
+                            if (!Target.Alive || ((Target is Player || Target is AI) && Target.UID != user.UID &&
+                                (Kernel.NoPkMap.Contains(user.Map.ID) ||
+                                 (Kernel.CQMAP.ContainsKey(user.MapID) && Kernel.CQMAP[user.MapID].ContainsFlag(MapTypeFlags.PkDisable)))))
                             { RefuseKnife(caller5987, spellID, "You cannot attack this target."); return; }
-                            if (!Calculations.Damage.CanUseSkill(spell, user) || !Calculations.Damage.TakeCost(spell, user))
+                            if (!ValidTarget(user, Target))
+                            {
+                                // Canyon 660-663 runs after even a failed ProcessAttackAsync.
+                                caller5987.ConsumeFocus();
+                                RefuseKnife(caller5987, spellID, "You cannot attack this target.");
+                                return;
+                            }
+                            if (!Calculations.Damage.TakeCost(spell, user))
                             { RefuseKnife(caller5987, spellID, "You do not have enough stamina."); return; }
                             Targ T = new Targ(Target, Calculations.Damage.MeleeDamage(user, Target, spell));
                             if (Calculations.Damage.PercentSuccess(user.CriticalChance))
