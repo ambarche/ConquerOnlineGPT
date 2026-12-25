@@ -106,7 +106,7 @@ Guess no packets, offsets or formulas. Remove or switch off nothing to pass a ch
 Where possible add a check for the change to scripts\Test-NativeItems.ps1 (Windows PowerShell 5.1, before its last line).
 A big work is done in parts: finish one part that works by itself, as big as you can, and name the rest. Unfinished neighbours are no reason to stop; what the work needs and is missing you write first. Whoever comes next goes on from there.
 The last line of your answer is exactly one of these: DONE: <one English sentence, what a player gets> or NOTHING: <the unit, and why it cannot be done now>. NOTHING is only for a work where you changed no file, because NOTHING throws the changes away.
-If something of the work is left after DONE, the line before it is REST: <what is left, in one line, with the file where to go on>. Without that line the work counts as finished.
+If something of the work is left after DONE, the line before it is REST: <what is left, in one line, with the file where to go on>. Without that line the work counts as finished. REST is only for code or data that still has to be written; what Relay, the bots or the owner check afterwards is no REST.
 "@
 $skipped = @(); $go = $true; $driver = $null
 $client = Join-Path $root 'ClientCandidates\5987-PEQualifiedStage-20261218'
@@ -129,6 +129,7 @@ $watch = Start-Job -ArgumentList $repo,$client,$watchFlag,$PID -ScriptBlock {
 }
 try {
 for ($n = 1; $n -le $Units -and $go; $n++) {
+    if (Test-Path -LiteralPath "$state\stop") { [IO.File]::Delete("$state\stop"); Say 'Stopped on request (.worker-state\stop).'; break }
     $planned = if (-not $Unit -and (Test-Path -LiteralPath $list)) { Get-Content -LiteralPath $list -Encoding UTF8 | Where-Object { $_.Trim() } | Select-Object -First 1 }
     $script:unitWish = if ($planned -match '^@(codex|claude) ') { $Matches[1] }
     $writer = Get-Writer $(if ($n -eq 1 -and $First) { $First } else { Get-LastWriter $repo })
@@ -176,6 +177,8 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         Say "$writer`: $last"
         if ($last -notmatch '^DONE:\s*(.+)') { $end = 'The answer had no DONE line.'; $ask = "$rules`n`nThe work: $what`n`nYour last answer did not end with DONE or NOTHING. What is done so far is in this folder (git diff). Finish it and end as asked."; continue }
         $done = $Matches[1]; $left = if ($answer.Text -match '(?m)^[\s*`]*REST:\s*(\S.*?)\s*$') { $Matches[1] }
+        # What Relay, the bots or the owner still check is no work for a writer: on 25 December one unit came back six times for that.
+        if ($left -match '^(?:Relay|The owner|The bots?|Owner)\b') { [IO.File]::AppendAllText("$state\checks.txt", "$name | $left`r`n"); Say "Only checks are left: $left"; $left = $null }
         $bad = Test-Unit
         if ($bad) { $end = ($bad -split "`n")[0]; Say $bad; $ask = "$rules`n`nThe work: $what`n`nThe change is in this folder (git diff). It did not pass:`n$bad`n`nFind the cause and put it right."; continue }
         $reviewer = Get-Other $writer; $review = 'pending'
