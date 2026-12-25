@@ -48,6 +48,6 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - FX12 UNVERIFIED. One way back (WayBack in Portal.cs) for Market, Training Ground, scrolls, events and login; bots go from 1038 and 1011 through NPC 45 and 600075.
 - FX8 UNVERIFIED. Gates and pole train skills and weapons only. Stakes grant 1/10. Bot, chance and damage comparisons remain.
 - FX14 UNVERIFIED. Revive both fighters in practice, keep Guild War and flag rules, check death recovery across cq_map.
-- T2 OPEN. Verify fan/tower display, persistence and refinery. EM1 UNVERIFIED. Check weapon swap and gem repeats in Relay, socket order and talisman limits in UI.
+- T2 OPEN. Verify fan/tower display, persistence and refinery. EM1 UNVERIFIED. Check weapon swap, in-window reselection, socket order and talisman limits.
 ## CP03 priority
 Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do not transfer unverified 5517 packet layouts to Native5987.

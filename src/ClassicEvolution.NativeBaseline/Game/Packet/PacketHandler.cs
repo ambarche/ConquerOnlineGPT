@@ -639,6 +639,19 @@ namespace Albetros.Game
         }
 
         // 5987 builder 0x7C25F0: player 8, item 12, gem 16, socket 20, action 22 (0 insert, 1 remove).
+        // 5987 GUI 229: Remove (1687, 46E777) checks the selected socket's installed
+        // flag before STR_TACK_OFF_GEM_CONFIRM and the 46D6FC callback. Embed (46D600)
+        // never sets those flags. Double-clicking equipment (1688, 46D5F1) clears it.
+        // Selecting it again reads both gems from ItemInfo (46DD14 and 46DDFA).
+        internal static string NativeGemNotice(bool remove, byte slot, byte first)
+        {
+            if (!remove)
+                return "Gem embedded. Before using Remove, double-click the equipment in Embed and select it again. Removing a gem destroys it.";
+            if (slot == 1 && first != 0 && first != 255)
+                return "Gem removed. The second gem moved to socket 1. Double-click the equipment in Embed and select it again to refresh the sockets.";
+            return "Gem removed from socket " + slot + ".";
+        }
+
         internal static bool TryDecodeNativeGem(byte[] frame, uint player, out uint item, out uint gem, out byte socket, out bool remove)
         {
             item = gem = 0; socket = 0; remove = false;
@@ -2501,7 +2514,11 @@ namespace Albetros.Game
                                         // Canyon MsgGemEmbed: acknowledge after ItemInfo Update. 5987's
                                         // 959EB0 vtable ends in 7FCC4C (ret 4), so retain the item refresh.
                                         user.Send(packet);
-                                        Handler.PlayJournal.Write(user, "gem remove=" + remove, "done 1027 item=" + equipment + " slot=" + slot);
+                                        var refreshed = user.NativeForgeItem(equipment);
+                                        Handler.PlayJournal.Write(user, "gem remove=" + remove, "done 1027 item=" + equipment + " slot=" + slot +
+                                            (refreshed == null ? " item unavailable" : " sockets=" + refreshed.Gem1 + "/" + refreshed.Gem2));
+                                        if (refreshed != null)
+                                            user.SendSystemMsg(NativeGemNotice(remove, slot, refreshed.Gem1));
                                     }
                                     else
                                     {
