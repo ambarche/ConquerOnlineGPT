@@ -117,6 +117,7 @@ namespace Albetros.Game
 
         // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
         internal static readonly string[][] NativeGmCommands = {
+            new[]{"/pastjobs", "firstJob previousJob [online character name]"},
             new[]{"/vip", "0-6"},
             new[]{"/monsters", "[10-200]"}, new[]{"/duel", ""}, new[]{"/help", "[command]"}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
             new[]{"/set", "0-999999999 or /set Money 0-999999999 or /set CP 0-2147483647 or /set Virtue 0-999999"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 135, 145"},
@@ -129,7 +130,7 @@ namespace Albetros.Game
 
         internal static readonly string[] NativeHelp = {
             "Balance: /duel.   Places:  /map X Y MapID  and  /locate.   Life:  /heal  and  /revive.   ",
-            "Character:  /vip 0-6,  /level 1-140,  /job number,  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
+            "Character:  /vip 0-6,  /level 1-140,  /job number,  /pastjobs first previous [name],  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
             "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /items ItemID count,  /set Money amount,  /set CP amount,  ",
             "/monsters [10-200], /set Virtue points,  /clearinventory (deletes everything in the bag).   /permission shows your rank.   ",
             "/item name super plus bless HP gem1 gem2.   Players:  /goto name,  /call name,  /broadcast text,  /addtitle 11-22.   Events: /event, /help event,  /tdm,  /freeze,  /infect,  /ctf.   ",
@@ -146,6 +147,7 @@ namespace Albetros.Game
             {"vip", "/vip 0-6 changes your VIP level until logout."},
             {"level", "/level 1-140 changes your level.  Example: /level 120"},
             {"job", "/job number changes your class.  15 Trojan, 25 Warrior, 45 Archer, 55 Ninja, 135 Water Taoist, 145 Fire Taoist.  Example: /job 15"},
+            {"pastjobs", "/pastjobs firstJob previousJob [name] restores the two past classes of a twice-reborn online character. Omit the name for yourself. Example: /pastjobs 45 45 Alex"},
             {"str", "/str, /agi, /vit, /spi and /stat with 0-275 set strength, agility, vitality, spirit and the free points.  Example: /vit 200"},
             {"skill", "/skill SkillID level gives a skill.  Example: /skill 1095 4 is Stigma, /skill 1090 4 is Magic Shield, /skill 1045 4 is Fast Blade."},
             {"prof", "/prof WeaponType 0-20 sets one weapon skill, /prof all 20 sets all.  Example: /prof 410 20 is for blades."},
@@ -221,6 +223,10 @@ namespace Albetros.Game
                 case "/vip": good = data.Length == 2 && NativeNumber(data[1], 0, 6, out value); break;
                 case "/level": good = data.Length == 2 && NativeNumber(data[1], 1, 140, out value); break;
                 case "/job": good = data.Length == 2 && NativeNumber(data[1], 10, 145, out value) && NativeJobExists(value); break;
+                case "/pastjobs":
+                    good = data.Length >= 3 && NativeNumber(data[1],10,145,out value) && NativeJobExists(value) &&
+                        NativeNumber(data[2],10,145,out second) && NativeJobExists(second);
+                    break;
                 case "/str": case "/agi": case "/vit": case "/spi": case "/stat":
                     good = data.Length == 2 && NativeNumber(data[1], 0, 275, out value); break;
                 case "/skill": good = data.Length == 3 && NativeNumber(data[1], 1, ushort.MaxValue, out value) && NativeNumber(data[2], 0, byte.MaxValue, out second); break;
@@ -739,6 +745,11 @@ namespace Albetros.Game
                     if (user.UsesNative5987Game) user.Send(Player.VipFrame(user.VipLevel));
                     return true;
                 case "/level": return SetNativeLevel(user, byte.Parse(data[1]));
+                case "/pastjobs":
+                    string targetName = String.Join(" ", data.Skip(3));
+                    Player recipient = data.Length == 3 ? user : Kernel.Clients.Values.FirstOrDefault(
+                        p => String.Equals(p.Name,targetName,StringComparison.OrdinalIgnoreCase));
+                    return recipient != null && recipient.RestorePastJobs(byte.Parse(data[1]),byte.Parse(data[2]));
                 case "/job":
                     // The original changes only the class; the stats of the old one stay, so a Taoist had no mana.
                     // Points that were put into the old stats come back as free points.

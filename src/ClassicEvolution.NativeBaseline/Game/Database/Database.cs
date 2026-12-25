@@ -1548,6 +1548,13 @@ namespace Albetros.Game
                 return new ClassNpcChange(job,job,level,new ushort[0],0,null) { OldAvatar=previous, NewAvatar=next };
             }
             internal RebirthChange Rebirth { get; private set; }
+            internal byte[] PastJobs;
+            internal string HistoryName;
+            internal static ClassNpcChange ForHistory(byte job, byte level, string name, byte first, byte previous)
+            {
+                return new ClassNpcChange(job,job,level,new ushort[0],0,null)
+                    { HistoryName = name, PastJobs = new[] { first, previous } };
+            }
             internal JournalEntry Journal { get; private set; }
             internal readonly Structures.ProficiencySpellStructure? PriorProgress, NextProgress;
             internal readonly bool IsProficiency;
@@ -1638,13 +1645,37 @@ namespace Albetros.Game
                 int i=(int)option-30;
                 return job>=KnifeJobs[i] && job<=45 && level>=KnifeLevels[i] && id==KnifeLessons[i];
             }
+            // Canyon cq_action 3548150..3548982, in Rebirth.Jobs order.
+            internal static readonly ushort[] PureSkills = { 10315, 10311, 10313, 6003, 30000, 10310 };
+            internal static readonly string[] PureNames = { "Dragon Whirl", "Perseverance", "Star Arrow", "Counter Kill", "Azure Shield", "Heaven Blade" };
+            internal static int PureIndex(uint npc, uint option, byte job)
+            {
+                if (npc == 10000 && option == 4) return job / 10 == 14 ? 5 : 4;
+                if (option != 3) return -1;
+                return npc == 400 ? 2 : npc == 10022 ? 0 : npc == 10001 ? 1 : npc == 4972 ? 3 : -1;
+            }
+            internal static string PureRefusal(int index, byte count, byte first, byte previous, byte current)
+            {
+                string name = global::Albetros.Game.Rebirth.Names[index];
+                int family = global::Albetros.Game.Rebirth.Jobs[index] / 10;
+                if (count != 2)
+                    return "Only pure " + name + "s, who have trained as " + name + "s for all 3 of their lives, can learn the Pure Skill, " + PureNames[index] + ". You need two rebirths.";
+                if (first == 0 || previous == 0)
+                    return "Your class history is incomplete. Ask a GM to restore your two past classes.";
+                return first / 10 == family && previous / 10 == family && current / 10 == family
+                    ? null : "You are not a Pure " + name + ". You must be a " + name + " in all three lives to learn " + PureNames[index] + ".";
+            }
+            internal static ClassNpcChange PureLesson(int index, byte job, byte level)
+            {
+                return new ClassNpcChange(job,job,level,new[] { PureSkills[index] },0,null);
+            }
             internal static bool ReadOnlyOption(uint npc, uint option, byte job, byte level)
             {
                 if (!IsClassNpc(npc)) return false;
                 if (option==0) return true;
-                if (!Eligible(npc,job)) return false;
+                if (!Eligible(npc,job) || PureIndex(npc,option,job) >= 0) return false;
                 if (npc==10000)
-                    return option==4 || option==5 || option==6 ||
+                    return option==5 || option==6 ||
                         option==11 || (option==17 && job>=132 && job<=135) || option==24;
                 if (option==2 || option==3) return true;
                 return (npc==10001 && (option==6 || option==7)) || (npc==10022 && option==8) ||
@@ -1819,6 +1850,36 @@ namespace Albetros.Game
             BindItemParameter(c,"@level",change.Level);
             c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Profession1=@oldJob AND Level=@level";
             if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Class snapshot mismatch");
+            if (change.PastJobs != null)
+            {
+                c.CommandText = "SELECT Reborns FROM Characters WHERE UID=@owner";
+                if (Convert.ToInt32(c.ExecuteScalar()) != 2) throw new InvalidOperationException("Expected two rebirths");
+                for (int i = 0; i < 2; i++)
+                {
+                    // Append a correction, keeping the original level, skills and proficiencies intact.
+                    c.Parameters.Clear();
+                    BindItemParameter(c,"@owner",owner);
+                    string prefix = Rebirth.EntryStart + (i+1) + ";";
+                    c.CommandText = "SELECT bug FROM bugs WHERE user_id=@owner AND bug LIKE '" + prefix + "%' ORDER BY id DESC LIMIT 1";
+                    string old = Convert.ToString(c.ExecuteScalar());
+                    string suffix = ";;";
+                    if (old.Length != 0)
+                    {
+                        byte job; Dictionary<ushort,ushort> levels;
+                        if (!Rebirth.TryReadEntry(old,out job,out levels)) throw new InvalidOperationException("Malformed rebirth entry");
+                        suffix = old.Substring(old.IndexOf(';',prefix.Length));
+                    }
+                    string entry = prefix + change.PastJobs[i] + suffix;
+                    BindItemParameter(c,"@name",change.HistoryName);
+                    BindItemParameter(c,"@time",(uint)(DateTime.UtcNow-new DateTime(1970,1,1)).TotalSeconds);
+                    BindItemParameter(c,"@entry",entry);
+                    c.CommandText = "INSERT INTO bugs (user_id,user_name,time,bug) VALUES (@owner,@name,@time,@entry)";
+                    if (c.ExecuteNonQuery()!=1) throw new InvalidOperationException("History insert failed");
+                    c.CommandText = "SELECT bug FROM bugs WHERE user_id=@owner AND bug LIKE '" + prefix + "%' ORDER BY id DESC LIMIT 1";
+                    if (Convert.ToString(c.ExecuteScalar())!=entry) throw new InvalidOperationException("History readback failed");
+                }
+                return;
+            }
             if(change.OldAvatar.HasValue)
             {
                 BindItemParameter(c,"@oldAvatar",change.OldAvatar.Value);
@@ -1952,9 +2013,10 @@ namespace Albetros.Game
                     bool skill = (service != null && service.Skill != 0) || (classChange != null &&
                         (classChange.Skills.Length != 0 || (classChange.NextProgress.HasValue && !classChange.IsProficiency)));
                     bool proficiency = classChange != null && classChange.NextProgress.HasValue && classChange.IsProficiency;
+                    bool history = classChange != null && classChange.PastJobs != null;
                     c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) " +
-                        (skill ? "IN ('characters','skills')" : proficiency ? "IN ('characters','proficiency')" : "='characters'") + " AND ENGINE='InnoDB'";
-                    if (Convert.ToInt64(c.ExecuteScalar()) != (skill || proficiency ? 2 : 1)) return ItemMoveResult.Rejected;
+                        (history ? "IN ('characters','bugs')" : skill ? "IN ('characters','skills')" : proficiency ? "IN ('characters','proficiency')" : "='characters'") + " AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != (history || skill || proficiency ? 2 : 1)) return ItemMoveResult.Rejected;
                     tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
                     c.Transaction = tx;
                     BindItemParameter(c, "@owner", owner);

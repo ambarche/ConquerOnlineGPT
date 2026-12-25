@@ -19,7 +19,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 | 4 | Skills / buffs | UNVERIFIED | F67 in the game; dispatch, cooldowns, effects, saving. |
 | 5 | Combat / PK / death | UNVERIFIED | FX1 kill, PK points, name colour ("Reach" before the number is PkTitle in the client's Common.ini). A1 Wave added, other knives and F73 OPEN. V1/P6/M2 in game. Boss parity, T45 monsterinfos.magic_def, magic and reduction OPEN. |
 | 6 | Monsters / spawn / drops | UNVERIFIED | F11 loot in the game, other normal drops; T46 observers, T55 map registration at revive. |
-| 7 | NPC / quests / services | UNVERIFIED | F60, F66 in the game; EvilAbyss quest OPEN; F72 below. |
+| 7 | NPC / quests / services | UNVERIFIED | PU1 pure lessons and /pastjobs. NE3 Reincarnation Seer OPEN. F60, F66 in the game. EvilAbyss quest OPEN. F72 below. |
 | 8 | Maps / lifecycle | UNVERIFIED | P8, P10, P12 in the game; away and portals; T42 live 10010 route, T50 refused states; Market flags. |
 | 9 | Economy / trade / market | UNVERIFIED | P11, P13 in the game; T48 live trade. |
 | 10 | Social / chat / team | UNVERIFIED | F63 in the game; chat reply end to end, keyboard input. |

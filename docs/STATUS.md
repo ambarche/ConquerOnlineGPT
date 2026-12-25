@@ -1,4 +1,4 @@
-# QUEUE (take the first OPEN unit) | LG1 UNVERIFIED. Duplicate-login bot and trade closure before death drops pending Relay.
+# QUEUE (take the first OPEN unit) | PU1 UNVERIFIED. Six pure lessons and /pastjobs. PU2 combat OPEN. LG1 UNVERIFIED. Duplicate-login bot and trade closure before death drops pending Relay.
 - T2 OPEN. Verify final damage, plus, display, persistence and refinery. EM1 UNVERIFIED. Reselect gear in Embed before Remove. Check worn repeats.
 - T1 UNVERIFIED. Bot to check GM invites, duplicate starts, combat and map restrictions, broadcast, named items and titles after login. EV1 UNVERIFIED. Flame, PvP, Elite rooms, MonkZhen, Guild War, solo Arena, bulletin list and XP including offline Freeze participation pending Relay. EV1h-i decline, signup entry and stop notices UNVERIFIED. Remote popup close OPEN.
 - BOT3/BOT10 OPEN. Gate2 isolates closed-server checks during play. SharedReplay sale after reconnect awaits Relay, owner and storage/drop recovery.

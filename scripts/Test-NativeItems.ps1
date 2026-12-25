@@ -323,6 +323,14 @@ Add-Type -ReferencedAssemblies 'System.Data', 'System.Xml' -TypeDefinition @"
 using System; using System.Collections; using System.Collections.Generic; using System.Data;
 public class FakeDb : IDbConnection, IDbTransaction {
     public int MarriageRows;
+    // PU1: rebirth entries by their number, and the skill rows that are already there.
+    public string[] Entries; public int Reborns = 2; public int KnownSkill;
+    public object Pure(string q) {
+        if (q.StartsWith("SELECT Reborns")) return Reborns;
+        if (q.StartsWith("SELECT bug FROM bugs")) return Entries[q.Contains("rebirth: 1;") ? 1 : 2];
+        if (q == "SELECT COUNT(*) FROM Skills WHERE Owner=@owner AND ID=@skill") return (long)KnownSkill + Log.FindAll(l => l.StartsWith("INSERT INTO Skills")).Count;
+        return Scalar(q);
+    }
     public List<string> Log = new List<string>(); public int Columns; public int Map = 1010; public int Packs; public int ItemRow; public int Used; public int Taken; public bool Done; public bool RolledBack; public bool RejectTimer; public string RejectRead; public int StackAmount; public bool RejectVirtue;
     public object Scalar(string q) {
         if (RejectRead != null && q.Contains(RejectRead)) return 0L; if (RejectTimer && q.Contains("AND ExpTimeExpires=@until")) return 0L;
@@ -352,7 +360,8 @@ public class FakeCommand : IDbCommand {
     FakeDb db; FakeParameters list = new FakeParameters(); public FakeCommand(FakeDb d) { db = d; }
     public string CommandText { get; set; } public int CommandTimeout { get; set; } public CommandType CommandType { get; set; } public IDbConnection Connection { get; set; } public IDbTransaction Transaction { get; set; } public UpdateRowSource UpdatedRowSource { get; set; }
     public IDataParameterCollection Parameters { get { return list; } } public void Cancel() {} public IDbDataParameter CreateParameter() { return new FakeParameter(); } public void Prepare() {} public void Dispose() {}
-    public int ExecuteNonQuery() { db.Log.Add(CommandText); if (CommandText.StartsWith("UPDATE Characters SET Spouse=CASE")) return db.MarriageRows; return db.RejectVirtue && CommandText.StartsWith("UPDATE Characters SET VirtuePoints") ? 0 : 1; } public object ExecuteScalar() { db.Log.Add(CommandText); return db.Scalar(CommandText); }
+    public int ExecuteNonQuery() { db.Log.Add(CommandText); if (db.Entries != null && CommandText.StartsWith("INSERT INTO bugs")) foreach (FakeParameter p in list) if (p.ParameterName == "@entry") { string line = (string)p.Value; db.Entries[line.StartsWith("rebirth: 1;") ? 1 : 2] = line; }
+        if (CommandText.StartsWith("UPDATE Characters SET Spouse=CASE")) return db.MarriageRows; return db.RejectVirtue && CommandText.StartsWith("UPDATE Characters SET VirtuePoints") ? 0 : 1; } public object ExecuteScalar() { db.Log.Add(CommandText); return db.Entries != null ? db.Pure(CommandText) : db.Scalar(CommandText); }
     public IDataReader ExecuteReader(CommandBehavior b) { return ExecuteReader(); }
     public IDataReader ExecuteReader() { db.Log.Add(CommandText); var t = new DataTable(); t.Columns.Add("UID", typeof(int)); t.Columns.Add("Amount", typeof(int)); if (CommandText.StartsWith("SELECT Money,CP")) t.Rows.Add(500, 1000); if (CommandText.Contains("FROM Accounts")) t.Rows.Add(10000043, 0); if (CommandText.StartsWith("SELECT UID,Amount FROM Items") && db.ItemRow != 0) t.Rows.Add(db.ItemRow, db.StackAmount); return t.CreateDataReader(); }
 }
@@ -3031,5 +3040,58 @@ try {
     $clearEV.Invoke($null,$null)
     $signupEX1.SetValue($null,$beforeSignupEV)
 }
+# PU1 the pure skill of who is reborn twice in one class.
+$pureAt = $plan.GetMethod('PureIndex',$all); $pureNo = $plan.GetMethod('PureRefusal',$all); $pureLesson = $plan.GetMethod('PureLesson',$all)
+$pureIds = $plan.GetField('PureSkills',$all).GetValue($null)
+function Pure-No([int]$index,[int]$count,[int]$first,[int]$previous,[int]$current) {
+    $pureNo.Invoke($null,[object[]]@($index,[byte]$count,[byte]$first,[byte]$previous,[byte]$current)) }
+foreach ($rowPU in @(@(10022,3,15,10315),@(10001,3,25,10311),@(400,3,45,10313),@(4972,3,55,6003),@(10000,4,135,30000),@(10000,4,145,10310))) {
+    $npcPU,$optionPU,$jobPU,$idPU = $rowPU
+    $indexPU = $pureAt.Invoke($null,[object[]]@([uint32]$npcPU,[uint32]$optionPU,[byte]$jobPU))
+    $otherPU = if ($jobPU -eq 15) { 25 } else { 15 }
+    Check "PU1 trainer $npcPU teaches $idPU to three lives of class $jobPU" ($pureIds[$indexPU] -eq $idPU -and
+        $null -eq (Pure-No $indexPU 2 $jobPU $jobPU ($jobPU-3)) -and
+        (Pure-No $indexPU 1 $jobPU 0 $jobPU) -like '*You need two rebirths.' -and
+        (Pure-No $indexPU 2 $otherPU $jobPU $jobPU) -like 'You are not a Pure *' -and
+        (Pure-No $indexPU 2 $jobPU $otherPU $jobPU) -like 'You are not a Pure *' -and
+        (Pure-No $indexPU 2 0 0 $jobPU) -like '*Ask a GM*')
+    Check "PU1 option $optionPU of $npcPU is no longer only a page" (-not $plan.GetMethod('ReadOnlyOption',$all).Invoke($null,
+        [object[]]@([uint32]$npcPU,[uint32]$optionPU,[byte]$jobPU,[byte]120)))
+}
+Check 'PU1 Water and Fire are different classes' ((Pure-No 4 2 145 135 135) -and (Pure-No 5 2 145 135 145) -and
+    $pureAt.Invoke($null,[object[]]@([uint32]8314,[uint32]3,[byte]65)) -eq -1)
+function Pure-Save($change,[string[]]$entries = @('','',''),[int]$reborns = 2,[int]$knownSkill = 0) {
+    $script:dbPU = New-Object FakeDb; $dbPU.Entries = $entries; $dbPU.Reborns = $reborns; $dbPU.KnownSkill = $knownSkill
+    $a = New-Object object[] 11; $a[0] = $dbPU.PSObject.BaseObject; $a[1] = [uint32]10000043
+    $a[2] = [uint32]500; $a[3] = [uint32]1000; $a[4] = [uint32]500; $a[5] = [uint32]1000
+    $a[6] = [Func[bool]]{ $true }; $a[8] = $change.PSObject.BaseObject; $a[10] = [uint32]0
+    "$($dbType.GetMethod('ExecuteCurrencyTransaction',$all).Invoke($null,$a))/$($dbPU.Done)/$($dbPU.RolledBack)"
+}
+$starPU = $pureLesson.Invoke($null,[object[]]@(2,[byte]41,[byte]15))
+Check 'PU1 a lesson is one saved skill and takes no money' ((Pure-Save $starPU) -eq 'Committed/True/False' -and
+    @($dbPU.Log | Where-Object { $_ -like 'INSERT INTO Skills*' }).Count -eq 1 -and -not @($dbPU.Log | Where-Object { $_ -like 'UPDATE *' }).Count)
+Check 'PU1 a skill that is already saved is not written twice' ((Pure-Save $starPU @('','','') 2 1) -eq 'Rejected/False/True')
+$historyPU = $plan.GetMethod('ForHistory',$all).Invoke($null,[object[]]@([byte]41,[byte]15,'Tester',[byte]45,[byte]45))
+Check 'PU1 missing past classes are written' ((Pure-Save $historyPU) -eq 'Committed/True/False' -and
+    $dbPU.Entries[1] -eq 'rebirth: 1;45;;' -and $dbPU.Entries[2] -eq 'rebirth: 2;45;;')
+$repairPU = New-Raw $playerType
+foreach ($linePU in $dbPU.Entries[1],$dbPU.Entries[2]) { [void]$alexLoad.Invoke($repairPU,[object[]]@($linePU)) }
+Check 'PU1 repaired classes are read at the next login' ((Find-Field $playerType 'FirstProfession').GetValue($repairPU) -eq 45 -and
+    (Find-Field $playerType 'PreviousProfession').GetValue($repairPU) -eq 45)
+Check 'PU1 a repair keeps old levels and skills' ((Pure-Save $historyPU @('','rebirth: 1;15;130;1045:9','rebirth: 2;25;120;1015:5;410:12')) -eq 'Committed/True/False' -and
+    $dbPU.Entries[1] -eq 'rebirth: 1;45;130;1045:9' -and $dbPU.Entries[2] -eq 'rebirth: 2;45;120;1015:5;410:12')
+Check 'PU1 no past classes for who is reborn once' ((Pure-Save $historyPU @('','','') 1) -eq 'Rejected/False/True')
+Check 'PU1 GM command has two classes and an optional name' ((Ask-Gm '/pastjobs 45 45') -eq 'Allowed' -and
+    (Ask-Gm '/pastjobs 45 45 Alex') -eq 'Allowed' -and (Ask-Gm '/pastjobs 45') -eq 'Usage' -and
+    (Ask-Gm '/pastjobs 45 46') -eq 'Usage' -and (Ask-Gm '/pastjobs 45 45' 'PM') -eq 'Denied')
+$keptPU = Plan-Rebirth 45 2 '10313:2'; $lostPU = Plan-Rebirth 45 0 '10313:2'
+Check 'PU1 rebirth in the same class keeps the pure skill and its rank' (-not (Ids $keptPU Removed) -and -not (Ids $keptPU Reset) -and
+    (Ids $lostPU Removed) -eq '10313:2')
+$ranksPU = $table73.GetMethod('AddPureRanks',$all); [void]$ranksPU.Invoke($null,$null)
+$heavenPU = $r73[[uint16]10310][[byte]0]; [void]$ranksPU.Invoke($null,$null)
+Check 'PU1 missing ranks are added once and existing ones stay' ([object]::ReferenceEquals($heavenPU,$r73[[uint16]10310][[byte]0]) -and
+    $heavenPU.Power -eq 2500 -and $heavenPU.UseMana -eq 100 -and $r73[[uint16]10310][[byte]1].Power -eq 3500 -and
+    $r73[[uint16]10313][[byte]0].Power -eq 30100 -and $r73[[uint16]10313][[byte]0].UseStamina -eq 50 -and
+    $r73[[uint16]30000][[byte]0].UseMana -eq 80 -and $r73[[uint16]10311][[byte]0].Sort -eq 41)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

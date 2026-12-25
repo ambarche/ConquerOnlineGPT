@@ -613,6 +613,12 @@ namespace Albetros.Game
         {
             if (classChange.Rebirth != null) { PublishRebirth(classChange.Rebirth); return; }
             if (classChange.Journal != null) return;
+            if (classChange.PastJobs != null)
+            {
+                FirstProfession = classChange.PastJobs[0];
+                PreviousProfession = classChange.PastJobs[1];
+                return;
+            }
             if (Profession!=classChange.OldProfession || Level!=classChange.Level)
                 throw new InvalidOperationException("Class publication snapshot changed");
             foreach(ushort id in classChange.Skills)
@@ -2742,22 +2748,49 @@ namespace Albetros.Game
             });
         }
 
-        internal bool TryNativeClassNpcChange(uint npc, uint option)
+        internal bool RestorePastJobs(byte first, byte previous)
         {
-            return RunNativeNpcItemMutation(npc, () =>
+            lock (persistenceGate)
+            {
+                if (!Kernel.ExclusiveItemWorldBoundaryHeld || Reborn != 2 || !OwnsSession()) return false;
+                return CommitNativeCurrency(_money,_cp,null,Database.ClassNpcChange.ForHistory(
+                    Profession,Level,Name,first,previous)) == Database.ItemMoveResult.Committed;
+            }
+        }
+
+        internal bool TryNativeClassNpcChange(uint npc, uint option, out string lesson)
+        {
+            string reply = null;
+            bool done = RunNativeNpcItemMutation(npc, () =>
             {
                 lock(persistenceGate)
                 {
                     if(!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
-                    var change=Database.ClassNpcChange.For(npc,option,Profession,Level,Skills);
+                    int index = Database.ClassNpcChange.PureIndex(npc,option,Profession);
+                    Database.ClassNpcChange change;
+                    if (index >= 0)
+                    {
+                        if (npc == 10000 && Profession / 10 != 13 && Profession / 10 != 14)
+                        { reply = "Only Pure Water Taoists and Pure Fire Taoists can learn these skills."; return false; }
+                        reply = Database.ClassNpcChange.PureRefusal(index,Reborn,FirstProfession,PreviousProfession,Profession);
+                        if (reply != null || !Database.ClassNpcChange.Eligible(npc,Profession)) return false;
+                        if (Skills.ContainsKey(Database.ClassNpcChange.PureSkills[index]))
+                        { reply = "You already know " + Database.ClassNpcChange.PureNames[index] + "."; return false; }
+                        change = Database.ClassNpcChange.PureLesson(index,Profession,Level);
+                    }
+                    else change=Database.ClassNpcChange.For(npc,option,Profession,Level,Skills);
                     if(change==null) return false;
                     foreach(ushort id in change.Skills)
                         if(!(change.SkillLevel==0 && Database.ClassNpcChange.KnifeLesson(npc,option,Profession,Level,id)) &&
                             (!SpellTable.SpellInformations.ContainsKey(id) ||
                             !SpellTable.SpellInformations[id].ContainsKey((byte)change.SkillLevel))) return false;
-                    return CommitNativeCurrency(_money,_cp,null,change)==Database.ItemMoveResult.Committed;
+                    if (CommitNativeCurrency(_money,_cp,null,change)!=Database.ItemMoveResult.Committed) return false;
+                    if (index >= 0) reply = "You've learned the Pure Skill, " + Database.ClassNpcChange.PureNames[index] + "!";
+                    return true;
                 }
             });
+            lesson = reply;
+            return done;
         }
 
         internal bool TryNativeFreeTravel(uint npc,uint option)

@@ -399,7 +399,8 @@ namespace Albetros.Game
                 Strength = stats[0], Vitality = stats[1], Agility = stats[2], Spirit = stats[3], Count = (byte)(second ? 2 : 1), Points = (ushort)(Points(job, level) + (second ? 52 : 0))
             };
             foreach (var skill in known.OrderBy(s => s.ID))
-                if (forgotten.Contains(skill.ID)) change.Removed.Add(skill);
+                if (job / 10 == Jobs[target] / 10 && skill.ID == Database.ClassNpcChange.PureSkills[target]) continue;
+                else if (forgotten.Contains(skill.ID)) change.Removed.Add(skill);
                 else if (again.Contains(skill.ID) || additions.Contains(skill.ID)) change.Reset.Add(skill);
                 else if (!KeepSkill(skill.ID, job / 10, Jobs[target] / 10, second)) change.Removed.Add(skill);
             foreach (ushort id in additions) if (!known.Any(s => s.ID == id)) change.Learned.Add(id);
@@ -1421,6 +1422,7 @@ namespace Albetros.Game
                                     menu.AddTextLine("Which training do you want?");
                                     menu.AddOption("Archer training and promotion",20);
                                     menu.AddOption("Assassin skills",21);
+                                    menu.AddOption("Learn Pure Skills",3);
                                 }
                                 else
                                 {
@@ -1442,10 +1444,11 @@ namespace Albetros.Game
                         }
                         if (!Database.ClassNpcChange.ReadOnlyOption(npcID,linkBack,user.Profession,user.Level))
                         {
-                            bool done=user.TryNativeClassNpcChange(npcID,linkBack);
+                            string lesson;
+                            bool done=user.TryNativeClassNpcChange(npcID,linkBack,out lesson);
                             if (!user.CanAcceptSessionInput()) return;
                             var page=new NpcTalk(user, npcID==10000?(byte)6:npcID==10001?(byte)8:(byte)10);
-                            page.AddTextLine(done?"Training completed.":"This training is unavailable. Check your class, level and learned skills.");
+                            page.AddTextLine(lesson ?? (done?"Training completed.":"This training is unavailable. Check your class, level and learned skills."));
                             if (done && npcID==10000 && user.Profession==101 && user.Level>=40)
                             { page.AddOption("Water Tao",2); page.AddOption("Fire Tao",3); }
                             page.AddOption("Thanks",255); page.SendFinal(); return;

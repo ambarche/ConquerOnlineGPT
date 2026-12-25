@@ -132,6 +132,31 @@ namespace Albetros.Game
             ranks.Add(0, bolt);
         }
 
+        // Canyon cq_magictype rows 10310..10314, using the SQL loader's distance and sector rules.
+        internal static void AddPureRanks()
+        {
+            AddMissingPureRank(new SpellInformation { ID=10313, Sort=38, CanKill=true, Percent=90,
+                Range=11, Sector=220, Distance=14, NeedExperience=250000, NeedLevel=40,
+                WeaponSubtype=500, OnlyWithThisWeaponSubtype=500, UseStamina=50 },30100);
+            AddMissingPureRank(new SpellInformation { ID=30000, Sort=6, Target=1, UseMana=80,
+                Percent=100, Distance=17, Status=94, NeedExperience=950, NeedLevel=40, UseStamina=30 },0);
+            AddMissingPureRank(new SpellInformation { ID=10310, Sort=1, CanKill=true, UseMana=100,
+                Percent=70, Distance=9, NeedExperience=28028389, NeedLevel=40, UseStamina=30 },2500);
+            AddMissingPureRank(new SpellInformation { ID=10310, Sort=1, Level=1, CanKill=true, UseMana=100,
+                Percent=70, Distance=11, NeedExperience=56976183, NeedLevel=50, UseStamina=30 },3500);
+            AddMissingPureRank(new SpellInformation { ID=10311, Sort=41, CanKill=true, Target=8, NeedXP=3 },0);
+        }
+
+        private static void AddMissingPureRank(SpellInformation spell, int power)
+        {
+            if (!SpellInformations.ContainsKey(spell.ID))
+                SpellInformations.Add(spell.ID,new Core.Util.SafeDictionary<byte,SpellInformation>(10));
+            var ranks = SpellInformations[spell.ID];
+            if (ranks.ContainsKey(spell.Level)) return;
+            spell.SetDatabasePower(power);
+            ranks.Add(spell.Level,spell);
+        }
+
         // Canyon cq_magictype 11650-11654, ProcessFanAsync uses Distance + 2.
         internal static void AddWaveRanks()
         {
@@ -313,6 +338,7 @@ namespace Albetros.Game
                 }
             }
             AddChainBoltRank();
+            AddPureRanks();
             AddTrojanRanks();
             AddWaveRanks();
             Kernel.WriteLine("Loaded a total of " + SpellInformations.Count + " spells from database");
