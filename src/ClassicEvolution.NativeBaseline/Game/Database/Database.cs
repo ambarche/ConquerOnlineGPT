@@ -1654,6 +1654,8 @@ namespace Albetros.Game
                 if (option != 3) return -1;
                 return npc == 400 ? 2 : npc == 10022 ? 0 : npc == 10001 ? 1 : npc == 4972 ? 3 : -1;
             }
+            // Canyon GameAction.cs 8323 (action 1094) compares all three profession families.
+            // cq_action 3548910 checks Fire (140), 3548970 Water (130), opposite to Rebirth.Jobs order.
             internal static string PureRefusal(int index, byte count, byte first, byte previous, byte current)
             {
                 string name = global::Albetros.Game.Rebirth.Names[index];

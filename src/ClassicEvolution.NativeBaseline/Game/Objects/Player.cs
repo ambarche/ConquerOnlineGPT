@@ -6156,7 +6156,7 @@ namespace Albetros.Game
         internal void EndPathOfShadow()
         {
             RemoveFlag3(Effect3.PathOfShadow | Effect3.BladeFlurry | Effect3.KineticSpark);
-            CancelFocus();
+            InterruptFocus();
         }
 
         // SpiritFocus: Status=28 in MagicEffect.ini 116700, Canyon StatusSet INTENSIFY. It is charged for the intone time of the
@@ -6164,6 +6164,8 @@ namespace Albetros.Game
         // focus (Canyon Role.ProcessOnMoveAsync 350-361); the next attack uses it up (Role 388).
         internal const Effect1 SpiritFocus = (Effect1)(1UL << 28);
         private long focusReady; // UTC ticks when the charge is complete, 0 without a charge
+        // Only players who charge need a gate. Movement must also win against a tick already finishing the charge.
+        private object focusGate;
         private int focusPower;
         private ushort focusX, focusY;
         private uint focusMap;
@@ -6171,14 +6173,28 @@ namespace Albetros.Game
         private bool FocusPlace { get { return X == focusX && Y == focusY && MapID == focusMap; } }
 
         // Percent of the damage while the focus is on, otherwise 0.
-        internal int FocusPower { get { return ContainsFlag1(SpiritFocus) && FocusPlace ? focusPower : 0; } }
+        internal int FocusPower { get { return ContainsFlag3(Effect3.PathOfShadow) && ContainsFlag1(SpiritFocus) && FocusPlace ? focusPower : 0; } }
 
         internal void BeginFocus(int milliseconds)
         {
-            focusX = X;
-            focusY = Y;
-            focusMap = MapID;
-            System.Threading.Interlocked.Exchange(ref focusReady, DateTime.UtcNow.AddMilliseconds(milliseconds).Ticks);
+            if (focusGate == null) System.Threading.Interlocked.CompareExchange(ref focusGate, new object(), null);
+            lock (focusGate)
+            {
+                focusX = X;
+                focusY = Y;
+                focusMap = MapID;
+                System.Threading.Interlocked.Exchange(ref focusReady, DateTime.UtcNow.AddMilliseconds(milliseconds).Ticks);
+            }
+        }
+
+        internal void InterruptFocus()
+        {
+            if (focusGate == null) return;
+            lock (focusGate)
+            {
+                CancelFocus();
+                EndFocus();
+            }
         }
 
         internal void CancelFocus()
@@ -6207,9 +6223,14 @@ namespace Albetros.Game
                 return;
             }
             long ready = System.Threading.Interlocked.Read(ref focusReady);
-            if (ready == 0 || DateTime.UtcNow.Ticks < ready ||
-                System.Threading.Interlocked.CompareExchange(ref focusReady, 0, ready) != ready) return;
-            AttackProcessor.FinishSpiritFocus(this);
+            if (ready == 0 || DateTime.UtcNow.Ticks < ready) return;
+            // Match TryTranslateNative -> InterruptFocus. SkillExp reenters persistenceGate on completion.
+            lock (persistenceGate)
+            lock (focusGate)
+            {
+                if (System.Threading.Interlocked.CompareExchange(ref focusReady, 0, ready) != ready) return;
+                if (Alive && FocusPlace) AttackProcessor.FinishSpiritFocus(this);
+            }
         }
         private ushort bonusHp, bonusMana = 0;
         #region Message Helpers

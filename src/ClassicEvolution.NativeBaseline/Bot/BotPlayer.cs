@@ -647,7 +647,8 @@ internal sealed class BotPlayer : IDisposable
         lock (World.Sync)
         {
             foreach (var t in World.Texts.Skip(texts)) answer.Append("text " + t.Channel + " " + t.From + ": " + t.Words + "\n");
-            foreach (var h in World.Hits.Skip(hits)) answer.Append("hit " + h.From + " to " + h.To + " action=" + h.Action + " skill=" + h.Skill + " damage=" + h.Damage + "\n");
+            foreach (var h in World.Hits.Skip(hits)) answer.Append("hit " + h.From + " to " + h.To + " action=" + h.Action + " skill=" + h.Skill + " damage=" + h.Damage +
+                (h.Skill == 11660 ? " activation=" + h.ActivationType : "") + "\n");
             if (words[0] == "npc" || words[0] == "answer")
             {
                 answer.Append("page " + World.Page.Text.Replace('\n', ' ') + "\n");

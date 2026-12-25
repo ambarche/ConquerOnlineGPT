@@ -492,11 +492,21 @@ partial class Program
                 foreach(string skill in new[]{"11650","11660","11670"}) act(0,"AS2 learn "+skill,null,new[]{"/skill "+skill+" 0"});
                 if(stake!=null)
                 {
-                    act(0,"AS2 MortalWound","^hit "+own+" to "+stake+" action=24 skill=11660 damage=[1-9]",cast("skill 11660 "+stake));
+                    // Compare the same rank and stake, removing MortalWound's independent 1.5x critical roll.
+                    Func<string,double> wound=step=>
+                    {
+                        string answer=players[0].Ask(cast("skill 11660 "+stake)[0],clock,stop);
+                        var hit=Regex.Match(answer,"^hit "+own+" to "+stake+@" action=24 skill=11660 damage=([1-9]\d*) activation=(\d+)\r?$",RegexOptions.Multiline);
+                        if(!note(BotGood(answer) && hit.Success,step,answer)) return 0;
+                        return UInt32.Parse(hit.Groups[1].Value)/(hit.Groups[2].Value=="4"?1.5:1.0);
+                    };
+                    double plain=wound("AS2 MortalWound");
                     act(0,"AS2 BlisteringWave","^hit "+own+" to "+stake+" action=24 skill=11650 damage=[1-9]",cast("skill 11650 "+stake));
                     act(0,"AS2 SpiritFocus begins",null,cast("skill 11670"));
                     act(0,"AS2 SpiritFocus after five seconds","^hit "+own+" to "+own+@" action=24 skill=11670 damage=1\r?$",new[]{"wait 6000"});
-                    act(0,"AS2 MortalWound with SpiritFocus","^hit "+own+" to "+stake+" action=24 skill=11660 damage=[1-9]",cast("skill 11660 "+stake));
+                    double focused=wound("AS2 MortalWound with SpiritFocus");
+                    // Rank zero is 2.5x. Allow different weapon rolls here, test the exact factor with fixed attack in Test-NativeItems.
+                    note(plain>0 && focused>plain*1.5,"AS2 SpiritFocus increases damage","plain="+plain+" focused="+focused);
                 }
                 takeOff("AS1 right knife off",knife,4);
                 shown("AS1 the form ends with the right knife",off);

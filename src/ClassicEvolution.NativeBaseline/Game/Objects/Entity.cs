@@ -48,13 +48,28 @@ namespace Albetros.Game
         public abstract uint LastAttack { get; set; }
         public DateTime SitAt = DateTime.Now;
         private Core.Space.Point _location;
-        public Core.Space.Point Location { get { return _location; } set { _location = value; } }
+        public Core.Space.Point Location
+        {
+            get { return _location; }
+            set
+            {
+                if (_location.X == value.X && _location.Y == value.Y) return;
+                _location = value;
+                PositionChanged();
+            }
+        }
+        private void PositionChanged()
+        {
+            var player = this as Player;
+            if (player != null) player.InterruptFocus();
+        }
         private Core.Space.IMap _map;
         public Core.Space.IMap Map { get { return _map; } set { _map = value; } }
+        private uint mapID;
         public uint MapID
         {
-            get;
-            set;
+            get { return mapID; }
+            set { if (mapID != value) { mapID = value; PositionChanged(); } }
         }
         public uint PreviousMap;
         public uint PreviousMapUSEINTOURNIES;
@@ -84,8 +99,8 @@ namespace Albetros.Game
         public DateTime KilledAt = DateTime.Now;
         public abstract void Kill(Entity killer);
         public abstract bool Alive { get; }
-        public ushort X { get { return (ushort)_location.X; } set { _location.X = value;}}
-        public ushort Y { get { return (ushort)_location.Y; } set { _location.Y = value; } }
+        public ushort X { get { return (ushort)_location.X; } set { if (_location.X != value) { _location.X = value; PositionChanged(); } } }
+        public ushort Y { get { return (ushort)_location.Y; } set { if (_location.Y != value) { _location.Y = value; PositionChanged(); } } }
         public uint UID { get { return _uid; } set { _uid = value; } }
         public abstract byte Level { get; set; }
         public abstract uint Health { get; set; }

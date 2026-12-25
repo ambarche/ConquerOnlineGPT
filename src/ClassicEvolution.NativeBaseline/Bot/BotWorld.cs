@@ -30,7 +30,7 @@ internal sealed class BotText
 
 internal sealed class BotHit
 {
-    internal uint From, To, Damage;
+    internal uint From, To, Damage, ActivationType;
     internal int Action, Skill;
     internal bool Struck;
 }
@@ -261,7 +261,7 @@ internal sealed class BotWorld
                 break;
             case 1105:
                 for (int i = 0; i < p[19]; ++i)
-                    Hits.Add(new BotHit { From = U32(p, 4), To = U32(p, 20 + 32 * i), Damage = U32(p, 24 + 32 * i), Action = 24, Skill = U16(p, 12), Struck = U32(p, 28 + 32 * i) != 0 });
+                    Hits.Add(new BotHit { From = U32(p, 4), To = U32(p, 20 + 32 * i), Damage = U32(p, 24 + 32 * i), Action = 24, Skill = U16(p, 12), Struck = U32(p, 28 + 32 * i) != 0, ActivationType = U32(p, 32 + 32 * i) });
                 if (p[19] == 0) Hits.Add(new BotHit { From = U32(p, 4), Action = 24, Skill = U16(p, 12) });
                 break;
         }

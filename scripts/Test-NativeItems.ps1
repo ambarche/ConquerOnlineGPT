@@ -3192,5 +3192,42 @@ Check 'AS2 an attack or skill ends the charge and uses the focus up, a buff and 
     $handlerAS2 -match 'spell\.Sort != SpellSort\.XP\) caller5987\.EndFocus\(\);' -and [regex]::Matches($handlerAS2,'else if \(user is Player\) \(\(Player\)user\)\.EndFocus\(\);').Count -eq 2)
 Check 'AS2 moving and death end charge and focus' ($playerAS1 -match '(?s)void TickFocus\(\)\s+\{\s+if \(!Alive \|\| !FocusPlace\)\s+\{\s+CancelFocus\(\);\s+EndFocus\(\);' -and
     $playerAS1 -match 'EndPathOfShadow\(\);\s+EndFocus\(\);\s+RemoveFlag1\(Effect1.Cyclone\)')
+# Exercise the actual position setters between ticks, including a return to the starting tile.
+$archerAS2 = New-Raw $playerType
+Set-Field $archerAS2 'effectGate' (New-Object object)
+$activeAS2 = (Find-Field $playerType 'ActiveStat1').FieldType
+$dictAS2 = $activeAS2.Assembly.GetType('Albetros.Core.Util.ThreadSafeDictionary`2',$true).MakeGenericType($activeAS2.GetGenericArguments())
+Set-Field $archerAS2 'ActiveStat1' ([Activator]::CreateInstance($dictAS2))
+Set-Field $archerAS2 'Equipment' (New-Raw (Find-Field $playerType 'Equipment').FieldType)
+Set-Field $archerAS2 '_attackMin' 100
+Set-Field $archerAS2 '_attackMax' 101
+$archerAS2._stateff3 = 131072
+$readyAS2 = Find-Field $playerType 'focusReady'
+$beginAS2 = $playerType.GetMethod('BeginFocus',$all)
+$startAS2 = $playerType.GetMethod('StartFocus',$all)
+$strikeAS2 = $damageAS2.GetMethod('MeleeDamage',[type[]]@($playerType,$game.GetType('Albetros.Game.SOB',$true),$woundRowAS2[[byte]0].GetType()))
+function Wound-AS2 { $strikeAS2.Invoke($null,[object[]]@($archerAS2.PSObject.BaseObject,$null,$woundRowAS2[[byte]0])) }
+Check 'AS2 ordinary rank zero MortalWound on a stake' ((Wound-AS2) -eq 400)
+foreach ($axisAS2 in 'X','Y','MapID','Location','form') {
+    $beginAS2.Invoke($archerAS2,[object[]]@(5000))
+    $startAS2.Invoke($archerAS2,[object[]]@(250,60))
+    $archerAS2.X = $archerAS2.X
+    Check "AS2 same tile keeps charge and 250 percent damage before $axisAS2" ($readyAS2.GetValue($archerAS2) -gt 0 -and (Wound-AS2) -eq 1000)
+    if ($axisAS2 -eq 'form') {
+        $playerType.GetMethod('EndPathOfShadow',$all).Invoke($archerAS2,$null)
+        Check 'AS2 form flag removed' ($archerAS2._stateff3 -eq 0)
+        $archerAS2._stateff3 = 131072
+    } elseif ($axisAS2 -eq 'Location') {
+        $pointAS2 = $archerAS2.Location
+        $archerAS2.Location = [Activator]::CreateInstance($pointAS2.GetType(),[object[]]@(1,2))
+        $archerAS2.Location = $pointAS2
+    } else {
+        $archerAS2.$axisAS2 = 1
+        $archerAS2.$axisAS2 = 0
+    }
+    Check "AS2 $axisAS2 round trip clears both before TickFocus" ($readyAS2.GetValue($archerAS2) -eq 0 -and $archerAS2._stateff1 -eq 0 -and (Wound-AS2) -eq 400)
+}
+$tickAS2 = [regex]::Match($player16, '(?ms)internal void TickFocus\(\).*?^        \}').Value
+Check 'AS2 TickFocus takes persistence before focus like native movement' ($tickAS2 -match 'lock \(persistenceGate\)\s*lock \(focusGate\)\s*\{[^}]*AttackProcessor\.FinishSpiritFocus\(this\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
