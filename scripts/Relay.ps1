@@ -155,8 +155,10 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
     $ask = "$rules`n`nThe work: $what"; $done = 'one part of a unit'; $saved = $false; $end = 'no agreement after all rounds'; $changes = 0; $again = 0; $left = $null
     for ($round = 1; $round -le $Rounds; $round++) {
         Say "round $round, $writer writes"; $answer = Ask $writer $ask -Write
-        if ($answer.Out -and $changes++ -lt 6) {
-            Say "$writer is used up in the middle."; $next = Get-Writer (Get-Other $writer)
+        # No answer is mostly a limit that was reached a moment before its reset: that must not end the run.
+        if (($answer.Out -or -not $answer.Ok) -and $changes++ -lt 6) {
+            if ($answer.Out) { Say "$writer is used up in the middle." } else { Say "No answer from $writer`: $($answer.Why)"; Start-Sleep -Seconds 60 }
+            $next = Get-Writer (Get-Other $writer)
             if (-not $next) { Say 'Both are used up. The change stays in the folder; go on later with begin -TakeOver.'; exit 2 }
             if ($next -ne $writer) { $ask += "`n`nAnother agent began this and had to stop in the middle. Its changes are in this folder (git diff). Go on from there." }
             $writer = $next; $round--; continue

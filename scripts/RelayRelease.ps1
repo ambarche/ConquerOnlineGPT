@@ -5,11 +5,11 @@ function Open-ReleaseLock($root, [switch]$Once) {
         catch [IO.IOException] { if ($Once) { return }; Start-Sleep -Milliseconds 250 }
     } while ($true)
 }
-function Get-ReleaseHash($path) {
-    $stream = [IO.File]::OpenRead($path)
+function Get-ReleaseHash($path,$held) {
+    $stream = if ($held -and $held.ContainsKey($path)) { $held[$path].Position = 0; $held[$path] } else { [IO.File]::OpenRead($path) }
     $sha = [Security.Cryptography.SHA256]::Create()
     try { [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
-    finally { $sha.Dispose(); $stream.Dispose() }
+    finally { $sha.Dispose(); if (!$held -or !$held.ContainsKey($path)) { $stream.Dispose() } }
 }
 function Remove-ReleaseFolder($root,$path) {
     $parent = [IO.Path]::GetFullPath("$root\.worker-state")
@@ -50,12 +50,12 @@ function Save-Release($root,[ValidatePattern('^[a-f0-9]{40}$')]$commit) {
         Remove-ReleaseFolder $root "$dir\release-$previous"
     } else { [IO.File]::Move("$marker.tmp",$marker) }
 }
-function Assert-Release($path,$pins) {
+function Assert-Release($path,$pins,$held) {
     foreach ($p in $pins.PSObject.Properties) {
-        if ((Get-ReleaseHash "$path\$($p.Name)") -ne $p.Value) { throw "Release pin mismatch $($p.Name)" }
+        if ((Get-ReleaseHash "$path\$($p.Name)" $held) -ne $p.Value) { throw "Release pin mismatch $($p.Name)" }
     }
 }
-function Assert-ProgramPins($path) {
+function Assert-ProgramPins($path,$held) {
     $native = "$path\ClassicEvolution.Native"
     $receipt = [IO.File]::ReadAllText("$native\Build.Result.json") | ConvertFrom-Json
     $files = @{
@@ -65,7 +65,7 @@ function Assert-ProgramPins($path) {
         botWindow='ClassicEvolution.BotWindow\ClassicEvolution.BotWindow.exe'
     }
     foreach ($key in $files.Keys) {
-        if ((Get-ReleaseHash "$path\$($files[$key])") -ne $receipt.($key+'Sha256')) { throw "Program pin mismatch $key" }
+        if ((Get-ReleaseHash "$path\$($files[$key])" $held) -ne $receipt.($key+'Sha256')) { throw "Program pin mismatch $key" }
     }
     $runtime = @{
         GameExe='Albetros.Game.exe'; LoginExe='Albetros.Login.exe'
@@ -78,23 +78,73 @@ function Assert-ProgramPins($path) {
     }
     $generated = [IO.File]::ReadAllText("$native\RuntimePins.Generated.cs")
     foreach ($key in $runtime.Keys) {
-        $hash = Get-ReleaseHash "$native\$($runtime[$key])"
+        $hash = Get-ReleaseHash "$native\$($runtime[$key])" $held
         if (!$generated.Contains($key+'="'+$hash+'"')) { throw "Runtime pin mismatch $key" }
     }
 }
-function Restore-Release($root,$client) {
+# Every program in build, held so that nobody can start it.
+function Open-ReleasePrograms($live) {
+    $held = @{}
+    try { foreach ($file in [IO.Directory]::GetFiles($live,'*.exe','AllDirectories')) { $held[$file] = [IO.File]::Open($file,'Open','ReadWrite','None') } }
+    catch { Close-ReleaseFiles $held; throw }
+    $held
+}
+function Close-ReleaseFiles($held) {
+    foreach ($stream in @($held.Values)) { $stream.Dispose() }
+    $held.Clear()
+}
+function Copy-ReleaseFile($from,$to,$held) {
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
+    if (!$held.ContainsKey($from)) { [IO.File]::Copy($from,$to,$true); return }
+    $out = [IO.File]::Create($to)
+    try { $held[$from].Position = 0; $held[$from].CopyTo($out) } finally { $out.Dispose() }
+}
+function Set-ReleaseFile($from,$to,$held) {
+    # A program that is new is held from its first byte on, like the others.
+    if ($to.EndsWith('.exe') -and !$held.ContainsKey($to)) {
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
+        $held[$to] = [IO.File]::Open($to,'OpenOrCreate','ReadWrite','None')
+    }
+    if ($held.ContainsKey($to)) {
+        $bytes = [IO.File]::ReadAllBytes($from)
+        $held[$to].SetLength(0)
+        $held[$to].Write($bytes,0,$bytes.Length)
+        $held[$to].Flush($true)
+        return
+    }
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
+    [IO.File]::Copy($from,$to,$true)
+}
+# Brings back what an interrupted or failed update has replaced. release-new names the files, release-old holds the ones of before.
+# A file that is neither the new nor the old one was changed by somebody since: a copy of it is kept in release-kept.
+function Restore-Release($root,$client,$held) {
     $dir = "$root\.worker-state"
-    $undo = "$dir\release-undo"
-    if (![IO.Directory]::Exists("$dir\release-old")) { return }
-    if ([IO.Directory]::Exists("$root\build")) {
-        [IO.Directory]::Move("$root\build","$dir\release-new")
-    }
-    foreach ($file in [IO.Directory]::EnumerateFiles($undo,'*','AllDirectories')) {
-        $target = "$client\" + $file.Substring($undo.Length+1)
-        if ($target.EndsWith('.absent')) { [IO.File]::Delete($target.Substring(0,$target.Length-7)) }
-        elseif ((Get-ReleaseHash $file) -ne (Get-ReleaseHash $target)) { [IO.File]::Copy($file,$target,$true) }
-    }
-    [IO.Directory]::Move("$dir\release-old","$root\build")
+    if (![IO.File]::Exists("$dir\installing")) { if ($held) { Close-ReleaseFiles $held }; return }
+    if (!$held -or !$held.Count) { $held = Open-ReleasePrograms "$root\build" }
+    try {
+        $commit = [IO.File]::ReadAllText("$dir\installing")
+        $jobs = @(foreach ($file in [IO.Directory]::GetFiles("$dir\release-new",'*','AllDirectories')) {
+            $rel = $file.Substring("$dir\release-new\".Length)
+            [pscustomobject]@{ Target="$root\build\$rel"; New=$file; Old="$dir\release-old\$rel"; Kept="build\$rel" }
+        }) + @(foreach ($file in [IO.Directory]::GetFiles("$dir\release-undo",'*','AllDirectories')) {
+            $rel = $file.Substring("$dir\release-undo\".Length) -replace '\.absent$',''
+            [pscustomobject]@{ Target="$client\$rel"; New="$dir\release-$commit\$rel"; Old="$dir\release-undo\$rel"; Kept="client\$rel" }
+        })
+        foreach ($job in $jobs) {
+            $was = [IO.File]::Exists($job.Old)
+            if ([IO.File]::Exists($job.Target)) {
+                $now = Get-ReleaseHash $job.Target $held
+                if ($was -and $now -eq (Get-ReleaseHash $job.Old)) { continue }
+                if (![IO.File]::Exists($job.New) -or $now -ne (Get-ReleaseHash $job.New)) {
+                    Copy-ReleaseFile $job.Target "$dir\release-kept\$(Get-Date -Format 'yyyyMMdd-HHmmss')\$($job.Kept)" $held
+                }
+            }
+            if ($was) { Set-ReleaseFile $job.Old $job.Target $held; continue }
+            if ($held.ContainsKey($job.Target)) { $held[$job.Target].SetLength(0); $held[$job.Target].Dispose(); $held.Remove($job.Target) } # empty, so it cannot be started in between
+            [IO.File]::Delete($job.Target)
+        }
+        [IO.File]::Delete("$dir\installing")
+    } finally { Close-ReleaseFiles $held }
 }
 function Install-Release($root,$client,$busy) {
     $ErrorActionPreference = 'Stop'
@@ -111,10 +161,7 @@ function Install-Release($root,$client,$busy) {
         $live = "$root\build"
         $next = "$dir\release-new"
         $undo = "$dir\release-undo"
-        if ([IO.File]::Exists("$dir\installing")) {
-            Restore-Release $root $client
-            [IO.File]::Delete("$dir\installing")
-        }
+        Restore-Release $root $client
         foreach ($name in 'old','new','undo') { Remove-ReleaseFolder $root "$dir\release-$name" }
         $pins = [IO.File]::ReadAllText("$source\pins.json") | ConvertFrom-Json
         Assert-Release $source $pins
@@ -134,27 +181,34 @@ function Install-Release($root,$client,$busy) {
             $writes[$rel] = "$source\$rel"
         }
         [void][IO.Directory]::CreateDirectory($undo)
+        $local = @{}
         foreach ($p in $pins.PSObject.Properties) {
             $rel = $p.Name
             if ($rel -like 'Client\*') { continue }
-            if ($rel -match '\.(cfg|cfg\.xml|dpapi|config)$|\\(update-key|new-generation-local)\.txt$' -and [IO.File]::Exists("$live\$rel")) { continue }
+            if ($rel -match '\.(cfg|cfg\.xml|dpapi|config)$|\\(update-key|new-generation-local)\.txt$' -and [IO.File]::Exists("$live\$rel")) { $local[$rel] = $p.Value; continue }
             [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName("$next\$rel"))
             [IO.File]::Copy("$source\$rel","$next\$rel")
         }
+        # What belongs to this PC stays and must be what the programs were tested with.
+        Assert-Release $live ([pscustomobject]$local)
         if (& $busy) { return }
-        [IO.File]::WriteAllText("$dir\installing",$commit)
+        # The folder build stays where it is: an Explorer window or a program that stands in it would forbid to rename it.
+        # Every program is held until its new bytes are in it, so nobody can start a half of two versions.
+        $held = @{}
         try {
-            [IO.Directory]::Move($live,"$dir\release-old")
-            if (& $busy) { throw 'Program opened during promotion' }
-            foreach ($file in [IO.Directory]::EnumerateFiles("$dir\release-old",'*','AllDirectories')) {
-                $rel = $file.Substring("$dir\release-old\".Length)
-                if ([IO.File]::Exists("$next\$rel")) {
-                    [IO.File]::Open($file,'Open','Read','None').Dispose()
-                    continue
-                }
-                [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName("$next\$rel"))
-                [IO.File]::Copy($file,"$next\$rel")
+            $held = Open-ReleasePrograms $live
+            foreach ($file in [IO.Directory]::GetFiles($live,'*','AllDirectories')) {
+                if (!$held.ContainsKey($file)) { [IO.File]::Open($file,'Open','Read','None').Dispose() }
             }
+            [void][IO.Directory]::CreateDirectory("$dir\release-old")
+            $fresh = [IO.Directory]::GetFiles($next,'*','AllDirectories')
+            foreach ($file in $fresh) {
+                $rel = $file.Substring("$next\".Length)
+                if (![IO.File]::Exists("$live\$rel")) { continue }
+                Copy-ReleaseFile "$live\$rel" "$dir\release-old\$rel" $held
+            }
+            [IO.File]::WriteAllText("$dir\installing",$commit)
+            foreach ($file in $fresh) { Set-ReleaseFile $file ("$live\" + $file.Substring("$next\".Length)) $held }
             # Back up the owner's originals before replacing any client file.
             foreach ($rel in ($writes.Keys | Sort-Object -Descending)) {
                 [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName("$client\$rel"))
@@ -163,6 +217,10 @@ function Install-Release($root,$client,$busy) {
                 [IO.File]::Copy($writes[$rel],$part,$true)
                 if ([IO.File]::Exists("$client\$rel")) {
                     [IO.File]::Replace($part,"$client\$rel","$undo\$rel")
+                    # Changed between the check above and this moment: the owner's edit is kept aside.
+                    if ($rel -like 'Client\*' -and (Get-ReleaseHash "$undo\$rel") -ne $before.([IO.Path]::GetFileName($rel))) {
+                        Copy-ReleaseFile "$undo\$rel" "$dir\release-kept\$(Get-Date -Format 'yyyyMMdd-HHmmss')\client\$rel" $held
+                    }
                 } else {
                     [IO.File]::WriteAllText("$undo\$rel.absent",'')
                     [IO.File]::Move($part,"$client\$rel")
@@ -172,17 +230,14 @@ function Install-Release($root,$client,$busy) {
                 $rel = "Client\ini\$name"
                 if ((Get-ReleaseHash "$client\$rel") -ne $pins.$rel) { throw "Client pin mismatch $name" }
             }
-            $programs = $pins.PSObject.Properties | Where-Object Name -NotLike 'Client\*'
             $installed = @{}
-            foreach ($p in $programs) { $installed[$p.Name] = $p.Value }
-            Assert-Release $next ([pscustomobject]$installed)
-            if ($pins.'ClassicEvolution.Native\Build.Result.json') { Assert-ProgramPins $next }
-            [IO.Directory]::Move($next,$live)
-            Assert-Release $live ([pscustomobject]$installed)
-            if ($pins.'ClassicEvolution.Native\Build.Result.json') { Assert-ProgramPins $live }
+            foreach ($p in $pins.PSObject.Properties) { if ($p.Name -notlike 'Client\*') { $installed[$p.Name] = $p.Value } }
+            Assert-Release $live ([pscustomobject]$installed) $held
+            if ($pins.'ClassicEvolution.Native\Build.Result.json') { Assert-ProgramPins $live $held }
+            [IO.File]::Delete("$dir\installing")
             [IO.File]::Delete($marker)
-        } catch { Restore-Release $root $client; throw }
-        finally { if (![IO.Directory]::Exists("$dir\release-old") -or ![IO.File]::Exists($marker)) { [IO.File]::Delete("$dir\installing") } }
-        foreach ($path in "$dir\release-old",$undo,$source) { Remove-ReleaseFolder $root $path }
+            Close-ReleaseFiles $held
+        } catch { Restore-Release $root $client $held; throw }
+        foreach ($path in "$dir\release-old",$next,$undo,$source) { Remove-ReleaseFolder $root $path }
     } finally { $guard.Dispose() }
 }
