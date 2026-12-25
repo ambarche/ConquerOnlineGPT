@@ -39,4 +39,22 @@ foreach ($writer in 'codex','claude') {
         }
     }
 }
+$state = "$repo\.worker-state"
+$dir = "$state\gemini-fixture"
+$fixture = @{Text="unit-source.txt:1: Daniel`nunit-source.txt:999999: invented`nAPPROVE"}
+$script:reads = 0
+$task = 'SP1: Sky Pass quest, NPC 30001 to 30055'
+if ((Get-GeminiPreparation $task $false $dir) -or $reads) { throw 'Ignored preparation quota' }
+$plan = Get-GeminiPreparation $task $true $dir
+if ($reads -ne 1 -or $plan -notmatch 'Daniel' -or $plan -match 'invented|APPROVE') { throw "Bad preparation $log" }
+$source = [IO.File]::ReadAllText("$dir\unit-source.txt")
+if (!$source.StartsWith($task) -or $source -notmatch 'Name=Sky Pass' -or $source -notmatch 'MissionId=6350') {
+    throw 'Missing task or client quest'
+}
+foreach ($id in '400017','400601','3591280') {
+    if ([regex]::Matches($source,"cq_task \['$id',").Count -ne 1) { throw "Missing or repeated answer $id" }
+}
+foreach ($id in '400516','401205','3591280') {
+    if ([regex]::Matches($source,"cq_action \['$id',").Count -ne 1) { throw "Missing or repeated action $id" }
+}
 'RELAY_GEMINI=PASS'

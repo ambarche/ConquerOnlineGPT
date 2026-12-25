@@ -232,6 +232,8 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         $what += "`nThe saved work is back in this folder. Resolve any overlapping changes, preserve intervening work and fix this refusal: $reason`n$resume"
     }
     $ask = "$rules`n`nThe work: $what"; $done = 'one part of a unit'; $saved = $false; $end = 'no agreement after all rounds'; $changes = 0; $again = 0; $left = $null
+    $preparation = Get-GeminiPreparation $what $geminiAvailable
+    if ($preparation) { $ask += "`n`n$preparation" }
     for ($round = 1; $round -le $Rounds; $round++) {
         if ($round -gt 1 -and $writer -eq 'claude' -and (Get-Reserve) -and !(Test-ReviewRoom (Get-Room | Where-Object { $_.Agent -eq 'claude' }))) {
             $writer = Get-Writer 'codex'
