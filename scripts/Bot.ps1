@@ -7,7 +7,7 @@ bot-result.txt (written by the server program), bot-fail-<time>.txt (a copy of a
 #>
 param([switch]$SelfTest)
 $botEvery = 5         # saved units between two tests
-$botMinutes = 30      # the test ends itself after 20 minutes and then locks its accounts
+$botMinutes = 35      # the test ends itself after 25 minutes and then locks its accounts
 $botUtf8 = New-Object Text.UTF8Encoding $false
 
 # Programs that the owner may have open. The test is never started beside them.

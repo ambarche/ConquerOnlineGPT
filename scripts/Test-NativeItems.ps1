@@ -3607,6 +3607,23 @@ Check 'AS3 no new XP circle while BladeFlurry works' ($playerAS1 -match 'if \(Al
     $handlerAS2 -match 'else if \(!role\.ContainsFlag3\(Effect3\.BladeFlurry\)\)[^\r\n]*\s+role\.XP\+\+;')
 Check 'AS3 only a throw of the server fragments, a click turns it on or off' ($handlerAS2 -match 'MagicType == 11590 && !plainAttack\) \{ ToggleKineticSpark\(caller5987\); return; \}' -and
     $handlerAS2 -match '(?s)if \(SparkFires\(attacker\)\)\s*\{.{0,400}?ProcessMagicAttack\(packet, user, true, 613\);\s*return;')
+$botAS3 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Bot/BotStart.cs')
+$skillsAS3 = if ($botAS3 -match '(?s)static void BotKnifeTargets\(.*?\r?\n    \}') { $Matches[0] } else { '' }
+Check 'AS3 the bot tries all six knife skills on a monster and on a player' (@('11660,null','11650,null','"skill 11670"','11610,\(\)','11600,\(\)','"skill 11590"' | Where-Object { $skillsAS3 -notmatch $_ }).Count -eq 0 -and
+    $skillsAS3 -match 'all\(" on a monster"' -and $skillsAS3 -match 'all\(" on a player"')
+Check 'AS3 the bot does the same after rebirth and takes it back' ([regex]::Matches($botAS3,'BotKnifeTargets\(players,').Count -eq 2 -and
+    $botAS3 -match 'SET Reborns=2 WHERE UID=@owner' -and $botAS3 -match 'SET Reborns=@reborns WHERE UID=@owner')
+$infoAS3 = $game.GetType('Albetros.Game.Packet.PlayerInfoPacket',$true)
+$stringsAS3 = $infoAS3.GetField('StringPacker',$all).FieldType
+$meAS3 = [Activator]::CreateInstance($infoAS3).PSObject.BaseObject
+$namesAS3 = [Activator]::CreateInstance($stringsAS3).PSObject.BaseObject
+foreach ($textAS3 in 'TestBot1','','None') { [void]$stringsAS3.GetMethod('AddString',[type[]]@([string])).Invoke($namesAS3,[object[]]@($textAS3)) }
+$infoAS3.GetField('StringPacker',$all).SetValue($meAS3,$namesAS3)
+$infoAS3.GetField('Metempsychosis',$all).SetValue($meAS3,[byte]2)
+[byte[]]$loginAS3 = $infoAS3.GetMethod('EncodeNative',$all).Invoke($null,[object[]]@($meAS3.PSObject.BaseObject,[uint32]100))
+$seenAS3 = [Activator]::CreateInstance($worldSK11,$true)
+[void]$worldSK11.GetMethod('Apply',$all).Invoke($seenAS3,[object[]](,$loginAS3))
+Check 'AS3 the bot reads two rebirths from the login' ($worldSK11.GetMethod('Names',$all).Invoke($seenAS3,$null) -match '(?m)^pk .* life=100 reborn=2$')
 & "$PSScriptRoot\Test-RelayGemini.ps1"
 Check 'TR1 tracker and foreign changes never stop Relay' ((& "$PSScriptRoot\Test-RelayTracker.ps1") -eq 'RELAY_TRACKER=PASS')
 "NATIVE_ITEMS=$count/$count PASS"

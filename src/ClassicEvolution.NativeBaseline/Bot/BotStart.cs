@@ -18,7 +18,7 @@ partial class Program
     static readonly int[] BotPlaces={2,6}; // places of ini\selectCharacter.ini: Trojan and Warrior
     const string BotRealm="Champions_EU"; // as ReadSettings
     const string BotMark=BotAccountRule.Mark;
-    const int BotLimit=20*60*1000;
+    const int BotLimit=25*60*1000;
     static bool BotTest; // Login and Game only on BindAddress, and Login takes only the test players
 
     // The standard input and output of one ClassicEvolution.Bot.exe --play. Each answer ends with a line that holds one point.
@@ -524,6 +524,9 @@ partial class Program
         internal int Job;
         internal long[] Stats;
         internal string Items;
+        internal int Reborns=-1; // before BeReborn; -1: not changed
+        internal uint Peer; // testbot2, once its vitality is changed
+        internal long PeerVitality;
         // What AS1 and HW1 make: knives, bow, blade, katana, spear, shield, arrows and the DragonBalls of the full bag.
         const string Fixtures="613019,500003,410003,601003,560003,900003,1050000,1088000";
 
@@ -567,6 +570,29 @@ partial class Program
             }
         }
 
+        // AS3: two rebirths for testbot1 while it is away. Class, skills and things stay; Restore takes the rebirths back.
+        internal void BeReborn(string password,uint owner)
+        {
+            using(var c=new MySqlConnection(Conn(User,password)))
+            {
+                c.Open(); Tls(c);
+                if(owner==0 || Convert.ToString(Query(c,"SELECT DATABASE()"))!=Db) throw new InvalidOperationException("Unexpected bot database or owner");
+                using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
+                using(var q=new MySqlCommand("",c,tx))
+                {
+                    q.CommandTimeout=10;
+                    if(BotCount(c,tx,"SELECT UID FROM accounts WHERE username=@name AND BINARY email=BINARY @mark",0)!=owner)
+                        throw new InvalidOperationException("Unexpected testbot1 account");
+                    q.Parameters.AddWithValue("@owner",owner);
+                    q.CommandText="SELECT Reborns FROM Characters WHERE UID=@owner";
+                    Reborns=Convert.ToInt32(q.ExecuteScalar());
+                    q.CommandText="UPDATE Characters SET Reborns=2 WHERE UID=@owner";
+                    q.ExecuteNonQuery();
+                    tx.Commit();
+                }
+            }
+        }
+
         // Only after server shutdown, with the marked account locked in the transaction.
         internal void Restore(MySqlCommand q,uint owner)
         {
@@ -581,6 +607,23 @@ partial class Program
             q.ExecuteNonQuery();
             q.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND "+attributes.Replace(","," AND ");
             if(Convert.ToInt32(q.ExecuteScalar())!=1) throw new InvalidOperationException("Archer attributes restore failed");
+            if(Reborns>=0)
+            {
+                q.Parameters.AddWithValue("@reborns",Reborns);
+                q.CommandText="UPDATE Characters SET Reborns=@reborns WHERE UID=@owner";
+                q.ExecuteNonQuery();
+                q.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Reborns=@reborns";
+                if(Convert.ToInt32(q.ExecuteScalar())!=1) throw new InvalidOperationException("Rebirth restore failed");
+            }
+            if(Peer!=0)
+            {
+                q.Parameters.AddWithValue("@peer",Peer);
+                q.Parameters.AddWithValue("@peerName",BotAccounts[1]);
+                q.Parameters.AddWithValue("@peerMark",BotMark);
+                q.Parameters.AddWithValue("@vitality",PeerVitality);
+                q.CommandText="UPDATE Characters c JOIN accounts a ON a.UID=c.UID SET c.Vitality=@vitality WHERE c.UID=@peer AND a.username=@peerName AND BINARY a.email=BINARY @peerMark";
+                q.ExecuteNonQuery();
+            }
 
             string keep=Keep(q);
             q.CommandText="DELETE FROM Items WHERE Owner=@owner AND ID IN ("+Fixtures+") AND Position IN (0,4,5) AND UID NOT IN ("+keep+")";
@@ -756,13 +799,7 @@ partial class Program
             act(0,step+", testbot1","^form "+own+" third="+value+@"\r?$",new[]{"form"});
             act(1,step+", testbot2","^sees "+own+" third="+value+@"\r?$",new[]{"form"});
         };
-        Func<string,uint,int,bool> wear=(step,type,place)=>
-        {
-            string mine=BotAnswer.NewBagItem(state.Items,look(0),type);
-            act(0,step,null,mine==null?new string[0]:new[]{"item 4 "+mine+" "+place});
-            string now=look(0);
-            return note(mine!=null && BotAnswer.Thing(now,type,place)==mine,step+": it is there",now);
-        };
+        Func<string,uint,int,bool> wear=(step,type,place)=>BotWear(act,look,note,state,step,type,place);
         Func<string,uint,int,bool> takeOff=(step,type,place)=>
         {
             string mine=BotAnswer.Thing(look(0),type,place);
@@ -838,6 +875,9 @@ partial class Program
                     act(0,"AS3 BladeFlurry begins",null,cast("skill 11610"));
                     shown("AS3 BladeFlurry is seen","393216");
                     act(0,"AS3 BladeFlurry hits",strikes+"11610 damage=[1-9]",cast("skill 11610"));
+                    BotKnifeTargets(players,act,look,note,clock,stop,state,own,"AS3 Archer");
+                    act(0,"AS3 strength again",null,new[]{"/str 275"});
+                    for(int i=0;i<2;i++) act(i,"AS3 back at the stake "+i,"^state .* map=1039 x="+spot.Replace(" "," y=")+" ",new[]{"/map "+spot+" 1039"});
                     act(0,"AS2 charge before changing weapons",null,cast("skill 11670"));
                     act(0,"AS2 ready before form exit","^hit "+own+" to "+own+@" action=24 skill=11670 damage=1\r?$",new[]{"wait 6000"});
                 }
@@ -880,6 +920,145 @@ partial class Program
         for(int i=0;i<2;i++) act(i,"AS1 return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
     }
 
+    // A thing that the test made goes from the bag to the hand.
+    static bool BotWear(Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,KnifeState state,string step,uint type,int place)
+    {
+        string mine=BotAnswer.NewBagItem(state.Items,look(0),type);
+        act(0,step,null,mine==null?new string[0]:new[]{"item 4 "+mine+" "+place});
+        string now=look(0);
+        return note(mine!=null && BotAnswer.Thing(now,type,place)==mine,step+": it is there",now);
+    }
+
+    // AS3: the six knife skills against a monster and against testbot2. testbot1 is in the form with two knives and stays in it.
+    // Afterwards both stand somewhere else and testbot1 has no strength.
+    static void BotKnifeTargets(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,string own,string label)
+    {
+        const ulong flurry=262144; // Effect3.BladeFlurry
+        Func<string,string> ask=line=>players[0].Ask(line,clock,stop);
+        Func<string,string> cast=line=>{ ask("wait 1000"); return ask(line); }; // 750 ms between two casts
+        Func<string,string,bool> has=(text,pattern)=>Regex.IsMatch(text,pattern,RegexOptions.Multiline);
+        act(0,label+": weak hits",null,new[]{"/str 0"}); // testbot2 must live through each of them
+
+        Action<string,Func<string>> all=(who,aim)=>
+        {
+            // A monster can walk away or fall before the hit, so each skill has three tries. ready comes after the aim and must show needed.
+            Action<string,int,Action,Func<string>,string,string> strike=(step,skill,before,ready,needed,hit)=>
+            {
+                string seen="";
+                for(int i=0;i<3;i++)
+                {
+                    if(before!=null) before();
+                    string target=aim();
+                    if(target==null) { seen+="no target\n"; continue; }
+                    string charged=ready==null?"":ready()+"\n";
+                    string answer=charged+cast("skill "+skill+" "+target);
+                    if(skill==11600) answer+="\n"+ask("wait 5000"); // two hits, the first after two seconds
+                    seen+=answer+"\n";
+                    if(BotGood(answer) && (needed==null || has(charged,needed)) && has(answer,hit.Replace("TARGET",target))) { note(true,step+who,answer); return; }
+                }
+                note(false,step+who,seen);
+            };
+            string mine="^hit "+own+" to TARGET action=24 skill=";
+            strike(label+": MortalWound",11660,null,null,null,mine+"11660 damage=[1-9]");
+            strike(label+": BlisteringWave",11650,null,null,null,mine+"11650 damage=[1-9]");
+            strike(label+": SpiritFocus and MortalWound",11660,null,()=>cast("skill 11670")+"\n"+ask("wait 6000"),
+                "^hit "+own+" to "+own+@" action=24 skill=11670 damage=1\r?$",mine+"11660 damage=[1-9]");
+            strike(label+": BladeFlurry",11610,()=>
+            {
+                var form=Regex.Match(ask("form"),"^form "+own+@" third=(\d+)\r?$",RegexOptions.Multiline);
+                if(form.Success && (UInt64.Parse(form.Groups[1].Value)&flurry)!=0) return; // 45 seconds
+                ask("/xp"); cast("skill 11610");
+            },null,null,mine+"11610 damage=[1-9]");
+            strike(label+": DaggerStorm",11600,()=>ask("wait 21000"),null,null,@"^hit 9\d{5} to TARGET action=2 skill=0 damage=[1-9]");
+
+            // At 22 percent 40 throws without a spark come once in 20000 runs. A throw kills a pheasant; testbot2 is healed before each.
+            string begun=cast("skill 11590"),thrown="",spark=null;
+            note(has(begun,"^hit "+own+" to "+own+@" action=24 skill=11590 damage=1\r?$"),label+": KineticSpark on"+who,begun);
+            for(int i=0;i<40 && spark==null;i++)
+            {
+                string target=aim();
+                if(target==null) continue;
+                string answer=ask("attack "+target)+"\n"+ask("wait 1500");
+                thrown+=answer+"\n";
+                if(BotGood(answer) && has(answer,"^hit "+own+" to "+target+" action=24 skill=11590 damage=[1-9]")) spark=answer;
+            }
+            note(spark!=null,label+": KineticSpark"+who,spark??thrown);
+            string over=cast("skill 11590"); // it also ends the throwing
+            note(has(over,"^hit "+own+" to "+own+@" action=24 skill=11590 damage=0\r?$"),label+": KineticSpark off"+who,over);
+        };
+
+        // The pheasants of the Chain Bolt steps. testbot1 goes beside a living one.
+        all(" on a monster",()=>
+        {
+            foreach(string spot in new[]{"302 404","328 414","352 408"})
+            {
+                if(!BotGood(ask("/map "+spot+" 1002"))) continue;
+                string now=look(0),mob=BotAnswer.Near(now,"monster",9);
+                if(mob==null) continue;
+                var at=Regex.Match(now,"^monster "+mob+@" .*?(\d+),(\d+) level=",RegexOptions.Multiline);
+                int x=Int32.Parse(at.Groups[1].Value),y=Int32.Parse(at.Groups[2].Value);
+                foreach(var side in BotSides)
+                {
+                    string there=ask("/map "+(x+side[0])+" "+(y+side[1])+" 1002");
+                    if(BotGood(there) && there.Contains(" x="+(x+side[0])+" y="+(y+side[1])+" ")) return mob;
+                }
+            }
+            return null;
+        });
+
+        // The arena: cq_map 1005 has only PkField, and Kernel.FreePk gives no PK points. The Job Center has PkDisable, which MortalWound obeys.
+        if(!act(0,label+": arena","^state .* map=1005 ",new[]{"/map 51 71 1005","/map 51 50 1005","/map 50 50 1005","/map 52 68 1005","/map 48 60 1005"})) return;
+        var place=Regex.Match(look(0),@" map=1005 x=(\d+) y=(\d+) ");
+        int px=Int32.Parse(place.Groups[1].Value),py=Int32.Parse(place.Groups[2].Value);
+        // Beside, not on the same tile: BlisteringWave needs a direction.
+        if(!act(1,label+": testbot2 beside testbot1","^state .* map=1005 (?!x="+px+" y="+py+" )",
+            BotSides.Select(side=>"/map "+(px+side[0])+" "+(py+side[1])+" 1005").ToArray())) return;
+        string peer=Regex.Match(players[1].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
+        var stats=BotAnswer.Stats(players[1].Ask("stats",clock,stop));
+        if(!note(peer.Length!=0 && stats!=null,label+": testbot2 is known",null)) return;
+        if(state.Peer==0) { state.PeerVitality=stats[2]; state.Peer=UInt32.Parse(peer); }
+        act(1,label+": testbot2 has much life",null,new[]{"/vit 275"});
+        act(0,label+": attack everybody",null,new[]{"pkmode 0"});
+        all(" on a player",()=>
+        {
+            if(BotAnswer.Life(players[1].Ask("pk",clock,stop))==0) { players[1].Ask("/revive",clock,stop); players[1].Ask("wait 5500",clock,stop); } // 5 seconds of protection
+            players[1].Ask("/heal",clock,stop);
+            return peer;
+        });
+        if(BotAnswer.Life(players[1].Ask("pk",clock,stop))==0) act(1,label+": testbot2 lives again","^state .* life=[1-9]",new[]{"/revive"});
+        act(1,label+": testbot2 vitality as before",null,new[]{"/vit "+state.PeerVitality});
+    }
+
+    // AS3: the way of the owner after two rebirths. testbot1 has learned the skills in BotKnives; Restore takes everything back.
+    static void BotReborn(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state)
+    {
+        const uint knife=613019,bow=500003;
+        const string label="AS3 reborn Archer";
+        string first=players[0].Ask("pk",clock,stop);
+        string own=Regex.Match(first,@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
+        if(!note(own.Length!=0 && Regex.IsMatch(first,@"^pk .* reborn=2\r?$",RegexOptions.Multiline),label+": two rebirths",first)) return;
+        Func<string,string[]> cast=line=>{ players[0].Ask("wait 1000",clock,stop); return new[]{line}; };
+        if(!act(0,label+": class","^state .* class=45 ",new[]{"/job 45"})) return;
+        for(int i=1;i<=2;i++) act(0,label+": knife "+i,null,new[]{"/itemid "+knife});
+        if(!BotWear(act,look,note,state,label+": knife in the right hand",knife,4) || !BotWear(act,look,note,state,label+": knife in the left hand",knife,5)) return;
+        if(act(0,label+": PathOfShadow on","^hit "+own+" to "+own+@" action=24 skill=11620 damage=1\r?$",cast("skill 11620")))
+        {
+            BotKnifeTargets(players,act,look,note,clock,stop,state,own,label);
+            act(0,label+": PathOfShadow off","^hit "+own+@" to 0 action=24 skill=11620 damage=0\r?$",cast("skill 11620"));
+        }
+        string left=BotAnswer.Thing(look(0),knife,5);
+        act(0,label+": left knife off",null,left==null?new string[0]:new[]{"item 6 "+left+" 5"});
+        act(0,label+": bow",null,new[]{"/itemid "+bow});
+        if(BotWear(act,look,note,state,label+": bow in the right hand",bow,4) && act(0,label+": Training Ground","^state .* map=1039 ",BotTraining))
+        {
+            string there=look(0),stake=BotAnswer.Near(there,"stake",1);
+            if(note(stake!=null,label+": a stake beside testbot1",there))
+                act(0,label+": a bow skill after the form","^hit "+own+" to "+stake+" action=24 skill=8001 damage=[1-9]",cast("skill 8001 "+stake));
+        }
+        for(int i=0;i<2;i++) act(i,label+": return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+    }
+
+    static readonly int[][] BotSides={new[]{1,0},new[]{-1,0},new[]{0,1},new[]{0,-1}};
     static readonly string[] BotTraining={"/map 473 522 1039","/map 472 523 1039","/map 477 518 1039","/map 476 519 1039","/map 481 514 1039"};
     static string BotWindowProgram { get { return Path.GetFullPath(Path.Combine(Runtime,@"..\ClassicEvolution.BotWindow\ClassicEvolution.BotWindow.exe")); } }
     static BotTalk BotGame; // the real game window of this run
@@ -1449,6 +1628,18 @@ partial class Program
                             leave(0,"HW1 logout testbot1");
                         }
                     }
+                    if(knifeState.Items!=null && players[0]==null)
+                    {
+                        Thread.Sleep(5000); // the server first saves the player who left
+                        last[0]=null; things[0]=null;
+                        knifeState.BeReborn(databasePassword,ids[0]);
+                        if(enter(0,"AS3 login of the reborn Archer") && (players[1]!=null || enter(1,"AS3 login of testbot2")))
+                        {
+                            BotReborn(players,act,look,note,clock,stop,knifeState);
+                            leave(1,"AS3 logout testbot2");
+                            leave(0,"AS3 logout testbot1");
+                        }
+                    }
                 }
             }
         }
@@ -1495,9 +1686,9 @@ partial class Program
                 {
                     if(HasIntegratedChildren) throw new InvalidOperationException("Server still running");
                     BotKnifeSkills(databasePassword,ids[0],knifeSkills,knifeState);
-                    note(true,"AS1/AS2 testbot1 skills, class, attributes and items restored",null);
+                    note(true,"AS1 to AS3 testbot1 skills, class, rebirths, attributes and items restored",null);
                 }
-                catch(Exception error) { note(false,"AS1/AS2 testbot1 restore",StopDiagnostic(error)); }
+                catch(Exception error) { note(false,"AS1 to AS3 testbot1 restore",StopDiagnostic(error)); }
             }
             if(mine) BotTest=false;
             string end="BOT_TEST "+(failed==0 && passed!=0?"PASS ":"FAIL ")+passed+"/"+(passed+failed);

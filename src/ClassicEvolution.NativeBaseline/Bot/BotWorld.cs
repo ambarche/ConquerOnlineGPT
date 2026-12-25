@@ -56,7 +56,7 @@ internal sealed class BotWorld
     internal uint Uid, Look;
     internal string Name;
     internal uint Map;
-    internal int X, Y, Profession, Corrections, Vigour, Pings;
+    internal int X, Y, Profession, Reborns, Corrections, Vigour, Pings;
     internal int UpgradeReplies, UpgradeAction;
     internal readonly Queue<Tuple<byte[], BotItem>> EmbedReplies = new Queue<Tuple<byte[], BotItem>>();
     internal uint UpgradeUid, UpgradeResult;
@@ -206,6 +206,7 @@ internal sealed class BotWorld
                 Values[PkPoints] = (ulong)U16(p, 72);
                 Values[Level] = p[74];
                 Profession = p[75];
+                Reborns = p[79]; // PlayerInfoPacket.EncodeNative
                 var own = Strings(p, 122);
                 if (own.Count == 0) throw new InvalidDataException("1006 without a name");
                 Name = own[0];
@@ -382,7 +383,7 @@ internal sealed class BotWorld
 
     internal string Names()
     {
-        return "pk " + Uid + " points=" + Value(PkPoints) + " name=" + Colour(Value(Effects)) + " life=" + Value(Hp) + "\n" +
+        return "pk " + Uid + " points=" + Value(PkPoints) + " name=" + Colour(Value(Effects)) + " life=" + Value(Hp) + " reborn=" + Reborns + "\n" +
             String.Concat(Roles.Values.Where(r => r.Kind == "player").Select(r => "sees " + r.Uid + " name=" + Colour(r.Flags) + "\n").ToArray());
     }
 
