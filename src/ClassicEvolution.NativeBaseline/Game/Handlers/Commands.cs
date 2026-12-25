@@ -160,7 +160,7 @@ namespace Albetros.Game
             {"freeze", "/freeze asks all players at once to join the Freeze War. It starts after one minute with at least 2 players.  Example: /freeze"},
             {"infect", "/infect asks all players at once to join the Infection. It starts after one minute with at least 2 players.  Example: /infect"},
             {"ctf", "/ctf asks all players at once to join Capture the Flag. It starts after one minute with at least 4 players.  Example: /ctf"},
-            {"event", "/event lists times. Use /event flame start or /event flame stop. Names: flame, ctf, tdm, freeze, infect. /event stop cancels signup or ends the only active match without a winner."},
+            {"event", "/event lists times. Use /event flame start or /event flame stop. Names: flame, elitepk, ctf, tdm, freeze, infect. /event stop cancels signup or ends the only active match without a winner."},
             {"goto", "/goto name takes you to a player, but never into or out of an event, a fight or the jail.  Example: /goto Alex"},
             {"call", "/call name brings a player to you, but never into or out of an event, a fight or the jail.  Example: /call Alex"},
             {"broadcast", "/broadcast text shows your text to all players in the middle of the screen.  Example: /broadcast The server stops in 5 minutes"},
@@ -202,6 +202,7 @@ namespace Albetros.Game
                 case "/event":
                     good = data.Length == 1 || data.Length == 2 && String.Equals(data[1], "stop", StringComparison.OrdinalIgnoreCase) ||
                         data.Length == 3 && (String.Equals(data[1], "flame", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(data[1], "elitepk", StringComparison.OrdinalIgnoreCase) ||
                         MatchNames.Contains(data[1], StringComparer.OrdinalIgnoreCase)) &&
                         (String.Equals(data[2], "start", StringComparison.OrdinalIgnoreCase) || String.Equals(data[2], "stop", StringComparison.OrdinalIgnoreCase));
                     break;
@@ -276,18 +277,43 @@ namespace Albetros.Game
         private static string signupName;
         private static readonly string[] MatchNames = { "ctf", "tdm", "freeze", "infect" };
 
+        private const int MatchInterval = 20;
         internal static string MatchAt(DateTime time)
         {
             if (time.Minute == 0) return time.Hour % 2 == 0 ? "ctf" : "tdm";
-            return time.Minute == 20 ? "freeze" : time.Minute == 40 ? "infect" : null;
+            return time.Minute == MatchInterval ? "freeze" : time.Minute == 2 * MatchInterval ? "infect" : null;
         }
 
         internal static DateTime NextMatch(DateTime now, string name)
         {
             if (name != null && !MatchNames.Contains(name)) throw new ArgumentException("Unknown match", "name");
-            DateTime next = now.Date.AddHours(now.Hour).AddMinutes(now.Minute / 20 * 20);
-            do { next = next.AddMinutes(20); } while (name != null && MatchAt(next) != name);
+            DateTime next = now.Date.AddHours(now.Hour).AddMinutes(now.Minute / MatchInterval * MatchInterval);
+            do { next = next.AddMinutes(MatchInterval); } while (name != null && MatchAt(next) != name);
             return next;
+        }
+
+        private static string MatchTitle(string name)
+        {
+            switch (name)
+            {
+                case "ctf": return "Capture the Flag";
+                case "tdm": return "Team Deathmatch";
+                case "freeze": return "Freeze War";
+                case "infect": return "Infection";
+                default: return "PvP";
+            }
+        }
+
+        internal static string MatchGuide(DateTime now)
+        {
+            DateTime next = NextMatch(now, null);
+            string open = Kernel.EventInProgress ? MatchTitle(signupName) + " signup is open! " : "";
+            return open + "Next: " + MatchTitle(MatchAt(next)) + " at " + next.ToString("HH:mm") +
+                ". Signup lasts one minute. " + MatchTitle(MatchAt(now.Date)) + " starts on even hours, " +
+                MatchTitle(MatchAt(now.Date.AddHours(1))) + " on odd hours. Every hour, " +
+                MatchTitle(MatchAt(now.Date.AddMinutes(MatchInterval))) + " at :" + MatchInterval + " and " +
+                MatchTitle(MatchAt(now.Date.AddMinutes(2 * MatchInterval))) + " at :" + (2 * MatchInterval) +
+                ". Capture the Flag needs 4 players. The others need 2.";
         }
 
         private static string MatchName(Handlers.Events.IEvent match)
@@ -347,9 +373,16 @@ namespace Albetros.Game
                     if (!Object.ReferenceEquals(closeSignup, close)) return;
                     closeSignup = null;
                     close();
+                    ClearMatchInvitations();
                     OpenMatch(start);
                 }
             };
+        }
+
+        private static void ClearMatchInvitations()
+        {
+            foreach (var p in Kernel.Clients.Values)
+                if (p.LastNPC == EventInvitation) p.LastNPC = 0;
         }
 
         internal static void ReturnWaitingPlayers()
@@ -370,6 +403,7 @@ namespace Albetros.Game
                         Kernel.CaptureTheFlag = null;
                     closeSignup();
                     closeSignup = null;
+                    ClearMatchInvitations();
                     ReturnWaitingPlayers();
                     return null;
                 }
@@ -531,12 +565,22 @@ namespace Albetros.Game
                     {
                         DateTime now = DateTime.Now;
                         user.SendSystemMsg("flame: " + NpcServices.FlameStatus(now, true));
+                        user.SendSystemMsg("elitepk: " + NpcServices.EliteStatus(now, 0));
                         foreach (string key in MatchNames)
                             user.SendSystemMsg("{0}: {1}, next {2}", key, MatchState(key), NextMatch(now, key).ToString("ddd HH:mm"));
                         return true;
                     }
                     string eventName = data[1].ToLowerInvariant();
                     bool startEvent = data.Length == 3 && data[2].ToLowerInvariant() == "start";
+                    if (eventName == "elitepk")
+                    {
+                        DateTime now = DateTime.Now;
+                        bool changed = NpcServices.ChangeElite(startEvent, now);
+                        string status = NpcServices.EliteStatus(now, 0);
+                        if (changed) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, status));
+                        user.SendSystemMsg(status);
+                        return changed;
+                    }
                     if (eventName == "flame")
                     {
                         DateTime now = DateTime.Now;

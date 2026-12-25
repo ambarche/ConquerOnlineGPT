@@ -14634,3 +14634,4 @@ Server source file inventory (logic ownership candidates),Packet,Albetros/Albetr
 Server source file inventory (logic ownership candidates),Structures,Albetros/Albetros.Game/Structures/Equipment.cs,2,EM1 Build-Original EquipItem 369-372 returns WeaponR to bag. BotFight and BotCheck verify exact UID and no spare materials,UNVERIFIED
 tooling,RL2,Owner 25 Dec 12:32 + Quota + RelayRelease,1,Test-RelayQuota limits reset refusal repair and release passed,UNVERIFIED
 Game,EV1,Build-Original Npc.cs 622 + Floor.cs + F65 and EX1,14,Named PvP controls and two-hour FlameLit window with rune sources,UNVERIFIED
+Game,EV1b,5987 Activity.ini 9-12 + Canyon ElitePkTournament + Albetros 8588.npc and Floor.cs,14,Manual Elite PK rooms and MonkZhen schedule with signup expiry,UNVERIFIED

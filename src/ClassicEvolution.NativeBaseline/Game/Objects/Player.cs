@@ -6539,6 +6539,7 @@ namespace Albetros.Game
             return false;
         }
         internal volatile uint EliteWaitingRoom;
+        internal DateTime EliteOpeningTime;
         internal ushort EliteReturnX, EliteReturnY;
 
         // Recorded positions already use the loaded map's coordinates.

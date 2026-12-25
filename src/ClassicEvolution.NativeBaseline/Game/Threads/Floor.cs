@@ -27,7 +27,7 @@ namespace Albetros.Game.Threads
                             Player player = entry.Value;
                             uint room = player.EliteWaitingRoom;
                             if (room == 0) continue;
-                            if (player.MapID != room || (NpcServices.EliteRoom(player.Level, DateTime.Now) != room
+                            if (player.MapID != room || (!NpcServices.StillWaitingElite(player, DateTime.Now)
                                 && player.ChangeMap(player.EliteReturnX, player.EliteReturnY, 1002)))
                                 player.EliteWaitingRoom = 0;
                         }

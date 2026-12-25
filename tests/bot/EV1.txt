@@ -7,3 +7,7 @@
 # With empty bags visit 4453..4462 and 4452 option 2. Match rune names to itemtype 729960..729970 and sources to preceding step.
 # Take 4452 option 3, exchange in order at 4453..4462 then 4452 option 2. Verify each replacement and one 1088000.
 # /event flame stop, confirm closed for both accounts and no new first rune. Repeat during Sunday window.
+# /event elitepk start outside Friday. Check /event and WorldFlag 8713 say waiting rooms only and WorldFlag explains /ctf.
+# Join at levels 70/100/120/130, verify maps 2075..2078. Stop and immediately restart. All four must return to their exact tiles.
+# Rejoin and let rooms expire after 11/9/7/5 minutes. Stop Friday signup and verify closed until another start or next Friday.
+# At 8588 check next match, rules and minimums. Start each PvP signup, join by name, stop and try the unanswered invitation on a second account.

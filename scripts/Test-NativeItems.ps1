@@ -2815,7 +2815,7 @@ $planVP2 = $barberVP2.GetMethod('ForAvatar',$all).Invoke($null,[object[]]@([byte
 $payVP2 = $barberVP2.GetMethod('ValidPayment',$all)
 Check 'VP2 avatar price and original balance threshold' ($payVP2.Invoke($planVP2,@([uint32]501,[uint32]1)) -and
     !$payVP2.Invoke($planVP2,@([uint32]500,[uint32]0)) -and !$payVP2.Invoke($planVP2,@([uint32]501,[uint32]501)))
-foreach ($nameEV in 'flame','ctf','tdm','freeze','infect') {
+foreach ($nameEV in 'flame','elitepk','ctf','tdm','freeze','infect') {
     foreach ($verbEV in 'start','stop') {
         $lineEV = "/event $nameEV $verbEV"
         Check "EV1 GM only $lineEV" ((Ask-Gm $lineEV) -eq 'Allowed' -and (Ask-Gm $lineEV Player) -eq 'Denied' -and (Ask-Gm $lineEV PM) -eq 'Denied')
@@ -2841,5 +2841,24 @@ foreach ($nEV in 1..11) {
     $fromEV = if ($nEV -eq 1) { 'FlameTaoist in Wind Plain' } else { "Flame Stone $($nEV-1)." }
     Check "EV1 rune $nEV source" ($hintEV.Contains("TestRune (rune $nEV of 11)") -and $hintEV.Contains($fromEV))
 }
+$guideEV = $rules.GetMethod('MatchGuide',$all).Invoke($null,@($atEV))
+Check 'EV1 MonkZhen at 03:48' ($guideEV.Contains('Capture the Flag at 04:00') -and $guideEV.Contains('Team Deathmatch on odd hours') -and
+    $guideEV.Contains('Freeze War at :20') -and $guideEV.Contains('Infection at :40') -and $guideEV.Contains('one minute') -and
+    $guideEV.Contains('4 players') -and $guideEV.Contains('need 2'))
+$eliteEV = $services.GetMethod('ChangeElite',$all)
+$earlyEV = $atEV.AddDays(-1).AddSeconds(37)
+Check 'EV1 off-day Elite PK opens once' ($eliteEV.Invoke($null,@($true,$earlyEV)) -and
+    !$eliteEV.Invoke($null,@($true,$earlyEV.AddMinutes(1))) -and $roomD1.Invoke($null,@(69,$earlyEV)) -eq 0)
+foreach ($bracketEV in @(@(70,2075,11),@(100,2076,9),@(120,2077,7),@(130,2078,5))) {
+    $levelEV,$mapEV,$lengthEV = $bracketEV
+    $closeEV = $earlyEV.AddMinutes($lengthEV)
+    Check "EV1 manual Elite PK level $levelEV" ($roomD1.Invoke($null,@($levelEV,$earlyEV)) -eq $mapEV -and
+        $roomD1.Invoke($null,@($levelEV,$closeEV.AddSeconds(-1))) -eq $mapEV -and $roomD1.Invoke($null,@($levelEV,$closeEV)) -eq 0)
+}
+Check 'EV1 Elite PK stop suppresses Friday window and allows manual restart' (
+    $eliteEV.Invoke($null,@($false,$openD1)) -and $roomD1.Invoke($null,@(70,$openD1.AddSeconds(1))) -eq 0 -and
+    $eliteEV.Invoke($null,@($true,$openD1.AddMinutes(1))) -and $roomD1.Invoke($null,@(130,$openD1.AddMinutes(5))) -eq 2078 -and
+    $eliteEV.Invoke($null,@($false,$openD1.AddMinutes(6))) -and $roomD1.Invoke($null,@(70,$openD1.AddMinutes(7))) -eq 0 -and
+    $roomD1.Invoke($null,@(70,$openD1.AddDays(7))) -eq 2075)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

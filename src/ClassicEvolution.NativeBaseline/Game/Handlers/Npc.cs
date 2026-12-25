@@ -430,7 +430,7 @@ namespace Albetros.Game
         // The Cross-Server CTF button sends no message: the client walks to this NPC (ini\info.ini, CrossFlagWar, Entrance=1002,228,241,8713,4).
         // No local source has its look, so it wears that of the GuildController 380 in cq_npc of Canyon 6090.
         internal const uint WorldFlag = 8713;
-        internal const string NoCrossServer = "The Cross-Server CTF Contest is not available. It needs guilds from at least two servers, and this world has only one.";
+        internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
         internal static bool Handles(uint npc) { return npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
@@ -448,21 +448,82 @@ namespace Albetros.Game
         // No page of 4452.npc leads to its option 3. The way there and its time are those of the handler in the original Npc.cs.
         // Activity.ini 9-12 resolves Canyon's overlap at level 100.
         // ElitePkTournament.WaitingMaps and ElitePkGroupTournament.StartupAsync.
+        private static readonly object eliteClock = new object();
+        private static DateTime manualElite, skipElite;
+
+        private static DateTime FridayOpening(DateTime now)
+        {
+            return now.Date.AddDays(((int)DayOfWeek.Friday - (int)now.DayOfWeek + 7) % 7).AddHours(19).AddMinutes(55);
+        }
+
+        private static DateTime EliteOpening(DateTime now)
+        {
+            if (manualElite <= now && now < manualElite.AddMinutes(11)) return manualElite;
+            DateTime friday = FridayOpening(now);
+            return friday != skipElite && friday <= now && now < friday.AddMinutes(11) ? friday : DateTime.MinValue;
+        }
+
+        internal static bool ChangeElite(bool start, DateTime now)
+        {
+            lock (eliteClock)
+            {
+                if ((EliteOpening(now) != DateTime.MinValue) == start) return false;
+                manualElite = start ? now : DateTime.MinValue;
+                DateTime friday = FridayOpening(now);
+                if (friday <= now && now < friday.AddMinutes(11)) skipElite = friday;
+                return true;
+            }
+        }
+
+        internal static string EliteStatus(DateTime now, int level)
+        {
+            lock (eliteClock)
+            {
+                DateTime opened = EliteOpening(now);
+                DateTime next = FridayOpening(now);
+                if (next <= now) next = next.AddDays(7);
+                string status = "Elite PK waiting rooms only. ";
+                if (opened == DateTime.MinValue) return status + "Closed. Next signup " + next.ToString("ddd HH:mm") + ".";
+                if (level == 0) return status + "Signup open. Last room closes at " + opened.AddMinutes(11).ToString("HH:mm") + ".";
+                if (level < 70) return status + "You need level 70.";
+                DateTime end = opened.AddMinutes(EliteMinutes(level));
+                return status + (now < end ? "Join before " + end.ToString("HH:mm") + ". You return here at closing."
+                    : "Your bracket is closed. Next signup " + next.ToString("ddd HH:mm") + ".");
+            }
+        }
+
+        private static int EliteGroup(int level) { return level < 100 ? 0 : level < 120 ? 1 : level < 130 ? 2 : 3; }
+        private static int EliteMinutes(int level) { return 11 - EliteGroup(level) * 2; }
+
         internal static uint EliteRoom(int level, DateTime now)
         {
-            if (level < 70 || now.DayOfWeek != DayOfWeek.Friday) return 0;
-            int group = level < 100 ? 0 : level < 120 ? 1 : level < 130 ? 2 : 3;
-            int minute = now.Hour * 60 + now.Minute;
-            return minute >= 1195 && minute < 1206 - group * 2 ? (uint)(2075 + group) : 0;
+            lock (eliteClock)
+            {
+                DateTime opened = EliteOpening(now);
+                return level >= 70 && opened != DateTime.MinValue && now < opened.AddMinutes(EliteMinutes(level))
+                    ? (uint)(2075 + EliteGroup(level)) : 0;
+            }
+        }
+
+        internal static bool StillWaitingElite(Player user, DateTime now)
+        {
+            lock (eliteClock)
+                return user.EliteOpeningTime == EliteOpening(now) && EliteRoom(user.Level, now) == user.EliteWaitingRoom;
         }
 
         private static void EliteSignup(Player user)
         {
-            uint room = EliteRoom(user.Level, DateTime.Now);
+            DateTime now = DateTime.Now, opened;
+            uint room;
+            lock (eliteClock)
+            {
+                opened = EliteOpening(now);
+                room = EliteRoom(user.Level, now);
+            }
             Structures.MapStatus map;
             if (room == 0 || !user.Alive || user.MapID != 1002)
             {
-                Page(user, 7, "Elite PK signup opens Friday at 19:55 for living players of level 70 and above. Check your bracket on the bulletin.", "OK", 255);
+                Page(user, 7, EliteStatus(now, user.Level) + " Join alive in Twin City at level 70 or above.", "OK", 255);
                 return;
             }
             if (Kernel.CQMAP.TryGetValue(room, out map)
@@ -474,6 +535,7 @@ namespace Albetros.Game
                 {
                     user.EliteReturnX = x;
                     user.EliteReturnY = y;
+                    user.EliteOpeningTime = opened;
                     user.EliteWaitingRoom = room;
                     return;
                 }
@@ -564,7 +626,7 @@ namespace Albetros.Game
             return true;
         }
 
-        private static void Page(Player user, byte face, string text, params object[] links)
+        internal static void Page(Player user, byte face, string text, params object[] links)
         {
             var page = new Handler.NpcTalk(user, face);
             for (int at = 0; at < text.Length; at += 200) page.AddTextLine(text.Substring(at, Math.Min(200, text.Length - at)));
@@ -580,7 +642,7 @@ namespace Albetros.Game
             switch (npc)
             {
                 case WorldFlag:
-                    if (option == 0) Page(user, 7, NoCrossServer + " Elite PK signup opens Friday at 19:55. Waiting rooms only. You return here at closing.", "Join Elite PK", 1, "I see.", 255);
+                    if (option == 0) Page(user, 7, NoCrossServer + " " + EliteStatus(DateTime.Now, user.Level), "Join Elite PK", 1, "I see.", 255);
                     else if (option == 1) EliteSignup(user);
                     return;
                 case Moon: TalkMoon(user, option); return; // 420001
@@ -1241,6 +1303,19 @@ namespace Albetros.Game
                         npcID==6701 || npcID==6702 || npcID==8588 || npcID==8589)
                     {
                         if(linkBack==255) return;
+                        // Keep the verified 8588 option 2 for saving the return tile and entering map 1616.
+                        if (npcID == 8588 && (linkBack < 2 || linkBack == 2 && (!Kernel.EventInProgress || !user.Alive || user.MapID == 1616)))
+                        {
+                            string guide = MatchGuide(DateTime.Now);
+                            if (linkBack == 1)
+                                guide = "Capture the Flag: bring their flag to your base. Team Deathmatch: score kills. Freeze War: freeze all opponents. Infection: turn opponents to your team. " + guide;
+                            if (!user.Alive) guide = "Revive before joining. " + guide;
+                            if (user.MapID == 1616) guide = "You are already waiting. " + guide;
+                            if (Kernel.EventInProgress && user.Alive && user.MapID != 1616)
+                                NpcServices.Page(user, 79, guide, "Join " + MatchTitle(signupName), 2, "How to play", 1, "Later", 255);
+                            else NpcServices.Page(user, 79, guide, "How to play", 1, "Later", 255);
+                            return;
+                        }
                         if((npcID==6701 || npcID==6702) && linkBack==2)
                         {
                             if(user.TryNativeGate(npcID) || !user.CanAcceptSessionInput()) return;
