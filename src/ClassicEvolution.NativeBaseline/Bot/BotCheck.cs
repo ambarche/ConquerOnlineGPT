@@ -460,6 +460,16 @@ internal static class BotCheck
                 Must(player.Jump(304, 281) && w.X == 304 && w.Y == 281, "jump");
                 Must(!player.Jump(330, 281) && w.X == 304 && w.Corrections == 1, "jump that is too far");
                 string seen = player.Do("state");
+                string oldBlade = "item 1484 type=410005 place=4 amount=0 plus=0";
+                string returnedBlade = BotAnswer.ReturnedWeapon(oldBlade);
+                string newBlade = oldBlade.Replace("1484", "2711");
+                string swapped = newBlade + "\n" + oldBlade.Replace("place=4", "place=0");
+                Must(BotAnswer.EmbedBagMatches(BotAnswer.ReturnedWeapon(""), newBlade) &&
+                    BotAnswer.EmbedBagMatches(returnedBlade, swapped) &&
+                    !BotAnswer.EmbedBagMatches(returnedBlade, newBlade) &&
+                    !BotAnswer.EmbedBagMatches(returnedBlade, swapped.Replace("1484", "1485")) &&
+                    !BotAnswer.EmbedBagMatches(returnedBlade, swapped + "\nitem 9 type=1088000 place=0 amount=0 plus=0"),
+                    "EM1 empty hand or exact returned weapon and no spare material");
                 Must(BotAnswer.Thing(seen, 1000000, 0) == Potion.ToString() && BotAnswer.Thing(seen, 1000000, 4) == null && BotAnswer.Thing(seen, 100000, 0) == null, "a thing in the state");
                 string potion = Potion + " 1000000 0 5 4", things = BotAnswer.Things(seen);
                 Must(things.Split('\n').Contains(potion) && BotAnswer.Things("state BotHero map=1002") == "", "the list of things");

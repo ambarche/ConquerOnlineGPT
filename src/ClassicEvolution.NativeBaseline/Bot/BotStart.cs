@@ -226,7 +226,8 @@ partial class Program
         const uint blade=410005,gate=1060020; // the blade of the first beginner pack; the gate to Twin City
         act(0,"empty bag","^state .* bag=0 ",new[]{"/clearinventory"});
         act(0,"command /itemid","^state .* bag=1 ",new[]{"/itemid "+blade});
-        string mine=BotAnswer.Thing(look(0),blade,0);
+        string before=look(0),mine=BotAnswer.Thing(before,blade,0);
+        string returned=BotAnswer.ReturnedWeapon(before);
         act(0,"EM1 six DragonBalls",null,new[]{"/items 1088000 6"});
         act(0,"EM1 bag gems",null,new[]{"/items 700011 2"});
         act(0,"EM1 repeat one socket in bag","^state .* bag=6 ",new[]{"embedbag"});
@@ -235,7 +236,10 @@ partial class Program
         note(mine!=null && BotAnswer.Thing(worn,blade,4)==mine,"the blade is in the right hand",worn);
         act(0,"EM1 worn Dragon Gems",null,new[]{"/items 700011 2"});
         act(0,"EM1 worn Phoenix Gems",null,new[]{"/items 700001 2"});
-        act(0,"EM1 repeat two sockets worn","^state .* bag=0 ",new[]{"embedworn"});
+        act(0,"EM1 repeat two sockets worn","^state .* bag="+(returned.Length==0?0:1)+" ",new[]{"embedworn"});
+        string embedded=look(0);
+        note(BotGood(embedded) && mine!=null && BotAnswer.Thing(embedded,blade,4)==mine &&
+            BotAnswer.EmbedBagMatches(returned,embedded),"EM1 only the replaced weapon returns to the bag",embedded);
         // The first row of stakes: 472,522 and every four steps to the north east (NewTwinCity.PlaceStake).
         act(0,"Training Ground","^state .* map=1039 ",BotTraining);
         string there=look(0),stake=BotAnswer.Near(there,"stake",1);

@@ -1,5 +1,5 @@
 # QUEUE (take the first OPEN unit) | LG1 UNVERIFIED. Duplicate-login bot and trade closure before death drops pending Relay.
-- T2 OPEN. Verify final damage, plus, display, persistence and refinery. EM1 UNVERIFIED. Bot repeats bag and worn gems. Trace Remove if no 1027 arrives.
+- T2 OPEN. Verify final damage, plus, display, persistence and refinery. EM1 UNVERIFIED. Bot checks the returned weapon after worn gem repeats.
 - T1 UNVERIFIED. Bot to check GM event invites, duplicate starts, combat and map restrictions, broadcast, named items and titles after login.
 - BOT3/BOT10 OPEN. Gate2 isolates closed-server checks during play. SharedReplay sale after reconnect awaits Relay, owner and storage/drop recovery.
 - BOT1/BOT2/BOT7/BOT8 [UNVERIFIED] Relay runs the bots after five saves and at the list end (scripts\Bot.ps1, -SelfTest and first run by Relay pending). Buttons Test with bots and Test with the game (real client, posted words and clicks, pictures; one address, only test accounts log in). The game test never ran live: press it once, fix what bot-window-result.txt shows; real mouse only if messages fail.

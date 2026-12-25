@@ -52,6 +52,19 @@ internal static class BotAnswer
         return m.Success?m.Groups[1].Value:null;
     }
 
+    // Albetros Equipment.EquipItem returns the previous right-hand weapon to the bag.
+    internal static string ReturnedWeapon(string before)
+    {
+        var weapon=Regex.Match(before,@"^item \d+ type=\d+ place=4 amount=\d+ plus=\d+",RegexOptions.Multiline);
+        return weapon.Value.Replace(" place=4 "," place=0 ");
+    }
+
+    internal static bool EmbedBagMatches(string returned,string after)
+    {
+        var bag=Regex.Matches(after,@"^item \d+ type=\d+ place=0 amount=\d+ plus=\d+",RegexOptions.Multiline);
+        return returned.Length==0 ? bag.Count==0 : bag.Count==1 && bag[0].Value==returned;
+    }
+
     // Every thing in the state, one line each: number, type, place, amount, plus.
     internal static string Things(string state)
     {
