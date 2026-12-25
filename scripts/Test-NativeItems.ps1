@@ -2666,5 +2666,33 @@ foreach ($stepUP1 in @(410015,10,2), @(410025,15,2), @(410035,20,2), @(410036,20
         $costUP1.Invoke($null,[object[]]@($nextUP1,[int]$stepUP1[1],$qualityUP1)) -eq $stepUP1[2])
     $bladeUP1 = $nextUP1
 }
+# UP1: the chances that the window of the client shows (item_value_type.dat), DragonBalls for high levels, quick compose.
+$rateUP1 = $rules.GetMethod('NativeUpgradeRate', $all); $loadUP1 = $rules.GetMethod('LoadUpgradeRates', $all); $ballsUP1 = $rules.GetMethod('LevelNeedsDragonBall', $all)
+function Rate-UP1([uint32]$type, [int]$level, [uint32]$next, [int]$nextLevel, [bool]$quality) { [int]$rateUP1.Invoke($null, [object[]]@($type, $level, $next, $nextLevel, $quality)) }
+[void]$loadUP1.Invoke($null, [object[]]@(, [string[]]@()))
+Check 'UP1 without a client row the number of Canyon counts' ((Rate-UP1 601077 70 601078 70 $true) -eq 2500 -and (Rate-UP1 410219 110 410229 110 $false) -eq 323)
+$unreadUP1 = $loadUP1.Invoke($null, [object[]]@(, [string[]]@('7 0 5 3000', '8 0 5 4000', '9 70 5 6000', 'x 1 2 3', '6 0 5 1')))
+Check 'UP1 the row of the item as it is now counts' ($unreadUP1 -eq 2 -and (Rate-UP1 410005 5 410015 10 $false) -eq 3000 -and (Rate-UP1 123003 5 123013 10 $false) -eq 4000 -and (Rate-UP1 601075 70 601076 70 $true) -eq 6000)
+[string[]]$linesUP1 = [IO.File]::ReadAllLines("$(Join-Path (Split-Path $game.Location) 'Misc')\Client5987UpgradeRates.txt")
+Check 'UP1 every chance of the client is read' ($linesUP1.Count -gt 100 -and $loadUP1.Invoke($null, [object[]]@(, $linesUP1)) -eq 0)
+# The bot upgrades this blade with these numbers; they have to be 100 percent in the window.
+foreach ($stepUP1 in @(410005,5,410015,10,2), @(410015,10,410025,15,2), @(410025,15,410035,20,2), @(410035,20,410036,20,1), @(410036,20,410037,20,2), @(410037,20,410038,20,4), @(410038,20,410039,20,5)) {
+    $gotUP1 = Rate-UP1 $stepUP1[0] $stepUP1[1] $stepUP1[2] $stepUP1[3] ($stepUP1[2] -eq $stepUP1[0] + 1)
+    Check "UP1 window chance $($stepUP1[0]) to $($stepUP1[2]) is $gotUP1, bot sends $($stepUP1[4])" ($gotUP1 * $stepUP1[4] -ge 10000)
+}
+Check 'UP1 armor from 9 and other gear from 22 takes DragonBalls' (((130089, 130099, 410219, 410229, 900099, 160219 | ForEach-Object { [string]$ballsUP1.Invoke($null, [object[]]@([uint32]$_)) }) -join ',') -eq 'False,True,False,True,True,False' -and (Rate-UP1 410229 110 410239 115 $false) -eq 10000)
+foreach ($rowUP1 in @(410229, 110), @(410239, 115)) { if (-not $types11.ContainsKey([uint32]$rowUP1[0])) { Add-Type11 ([uint32]$rowUP1[0]) ([byte]$rowUP1[1]) } }
+Check 'UP1 the high level takes the DragonBall and no Meteor' ((Refuse-P2 (New-P2 7001 410229) $ballP2 $false) -eq 'next 410239' -and (Refuse-P2 (New-P2 7001 410229) $meteorP2 $false) -like 'wrong material*')
+Check 'UP1 quick compose brings only the main item' ((Compose 4 @(7001)) -eq '4:7001' -and (Compose 5 @(7001)) -eq '5:7001' -and (Compose 4 @(7001, 7002)) -eq 'refused')
+$quickUP1 = $rules.GetMethod('TryPlanNativeQuickCompose', $all)
+function Quick-UP1([uint32]$points, [byte]$mode, [int]$roll, [uint32]$type = 601075) {
+    $gearUP1 = New-P2 7001 $type;$gearUP1.Plus = [byte]2; $gearUP1.Composition = $points
+    $argsUP1 = [object[]]@($gearUP1.PSObject.BaseObject, $mode, $roll, $null)
+    if (-not $quickUP1.Invoke($null, $argsUP1)) { return 'refused' }
+    [string](Find-Field $changeType 'Plus').GetValue($argsUP1[3]) + '/' + (Find-Field $changeType 'Progress').GetValue($argsUP1[3])
+}
+Check 'UP1 quick compose: 40 of 80 points are 50 percent and always used up' ((Quick-UP1 40 4 4999) -eq '3/0' -and (Quick-UP1 40 4 5000) -eq '2/0' -and (Quick-UP1 0 4 0) -eq 'refused' -and (Quick-UP1 40 5 0) -eq 'refused')
+if (-not $types11.ContainsKey([uint32]300000)) { Add-Type11 300000 0 }
+Check 'UP1 quick compose of a +2 mount counts against 90 points' ((Quick-UP1 45 5 4999 300000) -eq '3/0' -and (Quick-UP1 45 5 5000 300000) -eq '2/0' -and (Quick-UP1 45 4 0 300000) -eq 'refused')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

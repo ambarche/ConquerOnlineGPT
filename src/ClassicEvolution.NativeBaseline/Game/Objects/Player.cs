@@ -2439,6 +2439,29 @@ namespace Albetros.Game
             })));
         }
 
+        // raised stays false when the chance failed; the progress is gone in both cases.
+        internal bool TryNativeQuickCompose(uint uid, byte mode, out bool raised)
+        {
+            ForgeRefusal = null;
+            bool success = false;
+            bool saved = ForgeResult(RunNativeForge(uid, () => CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo item = NativeForgeItem(uid);
+                ForgeRefusal = !Alive ? "the player is dead" : global::Albetros.Game.Handler.NativeQuickComposeRefusal(item, mode);
+                if (ForgeRefusal != null) return null;
+                Database.ItemAttributeChange change;
+                if (!global::Albetros.Game.Handler.TryPlanNativeQuickCompose(item, mode, Kernel.RandomNext(10000), out change))
+                {
+                    ForgeRefusal = "the change is not valid";
+                    return null;
+                }
+                success = change.Plus > change.OldPlus;
+                return new[] { AttributeWrite(item, change) };
+            })));
+            raised = saved && success;
+            return saved;
+        }
+
         // Why the last composition or upgrade was refused; null after a success or an attempt that failed by chance.
         internal string ForgeRefusal;
         private bool ForgeResult(bool saved)
@@ -2459,7 +2482,7 @@ namespace Albetros.Game
             if (!NativeMaterialEligible(material)) return "material is locked, suspicious or without itemtype row";
             if (item.CurrentDura == 0) return "item is broken";
             if (Calculations.Items.ItemPosition(item.StaticID) == 0) return "item is no equipment";
-            if (quality ? material.StaticID != 1088000 && material.StaticID != 720028 :
+            if (quality || global::Albetros.Game.Handler.LevelNeedsDragonBall(item.StaticID) ? material.StaticID != 1088000 && material.StaticID != 720028 :
                 material.StaticID != 1088001 && material.StaticID != 1088002 && material.StaticID != 720027)
                 return "wrong material " + material.StaticID + " for " + (quality ? "quality" : "level");
             next = item.StaticID;
@@ -3201,24 +3224,26 @@ namespace Albetros.Game
                 Structures.ItemInfo item = NativeForgeItem(uid), material;
                 uint next = 0; Structures.Itemtype newType = default(Structures.Itemtype);
                 var writes = new List<Database.InventoryWrite>();
-                int spent = 0, needed = 0;
+                int spent = 0, needed = 0, rate = 0; bool dragonBalls = quality;
                 if (!Alive) { ForgeRefusal = "the player is dead"; return null; }
                 foreach (uint materialUid in materials)
                 {
                     if (!Inventory.TryGetValue(materialUid, out material)) continue;
                     ForgeRefusal = NativeUpgradeRefusal(item, material, quality, this, out next, out newType);
                     if (ForgeRefusal != null) return null;
-                    needed = NativeUpgradeCost(next, newType.Requirements.Level, quality);
+                    dragonBalls = quality || global::Albetros.Game.Handler.LevelNeedsDragonBall(item.StaticID);
+                    rate = global::Albetros.Game.Handler.NativeUpgradeRate(item.StaticID, item.ItemtypeData.Value.Requirements.Level, next, newType.Requirements.Level, quality);
+                    needed = 9999 / rate + 1;
                     writes.Add(new Database.InventoryWrite(material, material.Amount,
                         material.Amount > 1 ? (ushort?)(material.Amount - 1) : null));
                     spent += material.StaticID == 720027 || material.StaticID == 720028 ? 10 : 1;
                     if (spent < needed) continue;
                     for (int n = needed; n < spent; n++)
-                        if (!AppendNativeNpcReward(writes, quality ? 1088000u : 1088001u, material.Free)) return null;
+                        if (!AppendNativeNpcReward(writes, dragonBalls ? 1088000u : 1088001u, material.Free)) return null;
                     break;
                 }
                 if (spent == 0) { ForgeRefusal = "material not in the bag"; return null; }
-                bool success = spent >= needed || Kernel.RandomNext(needed) < spent;
+                bool success = spent >= needed || Kernel.RandomNext(10000) < spent * rate;
                 byte g1 = item.Gem1, g2 = item.Gem2;
                 if (success)
                 {

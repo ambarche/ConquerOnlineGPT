@@ -289,10 +289,13 @@ if not native_maps.verified(out/'Native5987Maps',maps_hash):
     if made!=maps_hash:raise RuntimeError('Maps of the client gave '+made+', Kernel.cs expects '+maps_hash)
 print('CLIENT_MAPS=PASS '+str(len((out/'Native5987Maps'/'maps.txt').read_text('ascii').splitlines())-1))
 # itemtype.dat: the cipher of the client, seed 9527 (docs/SOURCE_MAP.md), with a period of 128 bytes.
-raw=client_ini('itemtype.dat');plain=bytearray(len(raw));seed=9527
-for i in range(128):
-    seed=(seed*214013+2531011)&0xffffffff;k=((seed>>16)&0x7fff)%256;r=i%8
-    plain[i::128]=raw[i::128].translate(bytes((((c^k)<<(8-r))|((c^k)>>r))&255 for c in range(256)))
+def client_dat(name):
+    raw=client_ini(name);plain=bytearray(len(raw));seed=9527
+    for i in range(128):
+        seed=(seed*214013+2531011)&0xffffffff;k=((seed>>16)&0x7fff)%256;r=i%8
+        plain[i::128]=raw[i::128].translate(bytes((((c^k)<<(8-r))|((c^k)>>r))&255 for c in range(256)))
+    return plain
+plain=client_dat('itemtype.dat')
 kinds={138,139,144,145,148,511,611,612,613,617}
 wanted={i for v in more.values() for i in v}
 rows=[l for l in plain.decode('gbk','replace').splitlines() if l.split('@@',1)[0].isdigit() and
@@ -303,6 +306,10 @@ if len(rows)<2800:raise RuntimeError('The item types of the client could not be 
 additions=[l for l in client_ini('ItemAdd.ini').decode('ascii').splitlines() if l[:6].isdigit() and int(l[:3]) in kinds-{511}]
 if len(additions)!=3960:raise RuntimeError('The plus bonus of the client could not be read: '+str(len(additions)))
 (out/'Misc'/'Client5987ItemAdditions.txt').write_text('\n'.join(additions)+'\n',encoding='ascii')
+# Chances of the Forging window, "id@@kind@@level@@quality@@hundredths of a percent": 7 and 8 level, 9 quality (Composition.cs).
+rates=[l.split('@@')[1:5] for l in client_dat('item_value_type.dat').decode('latin1').splitlines() if re.match(r'\d+@@[789]@@\d+@@\d+@@\d+',l)]
+if {r[0] for r in rates}!={'7','8','9'}:raise RuntimeError('The upgrade chances of the client could not be read: '+str(len(rates)))
+(out/'Misc'/'Client5987UpgradeRates.txt').write_text(''.join(' '.join(str(int(re.match(r'\d+',v).group())) for v in r)+'\n' for r in rates),encoding='ascii')
 print('CLIENT_SHOPS=PASS shops='+str(sum(1 for v in more.values() if v))+' items='+str(len(wanted))+' types='+str(len(rows)))
 # The owner authorized deletion of EXACTLY these five staged files.
 # Derive from the existing SHA-qualified V10 manifest, never from an untrusted

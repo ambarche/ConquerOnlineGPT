@@ -89,7 +89,7 @@
       "group": "Game",
       "file": "Game/Database/ShopFile.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Database\\ShopFile.cs",
-      "sha256": "665C76CE36F6298CFCEAFEF7AF338B31C54813BBDF6E51F1DAD783B8744F178D"
+      "sha256": "5BD2CDDCAB47D2D04DA22A9B70B3CA5CF070B23877A2F3AD49A2F46A5DEED394"
     },
     {
       "group": "Game",
@@ -203,7 +203,7 @@
       "group": "Game",
       "file": "Game/Handlers/Items/Composition.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Items\\Composition.cs",
-      "sha256": "3F928FCE963DD403F2746BC27CF6D361D467357FD8FFA47D637FA64C347E0BC6"
+      "sha256": "E30D2081051026CEF1DBFFEED4AB10908A6992223491170C7B2BA80C74BB0C18"
     },
     {
       "group": "Game",
@@ -695,7 +695,7 @@
       "group": "Game",
       "file": "Game/Objects/Player.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Player.cs",
-      "sha256": "B37538F89F9B0A850B9D040F40AD5368C9F1D8542C2C01143C7796AFDC137ADC"
+      "sha256": "2C14265587AC5913F1D601CD60142548F70C863F3966D9396B9B49B188F33CD1"
     },
     {
       "group": "Game",

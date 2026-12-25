@@ -108,7 +108,74 @@ namespace Albetros.Game
             return true;
         }
 
-        // 5987 builders 0x76DD7D and 0x76DE0B: mode 4, count 5, main item 8, then the items that are used up.
+        // Chances of the 5987 window in hundredths of a percent for one Meteor or DragonBall (ini\item_value_type.dat, reader
+        // 0x73B7DE, lookup 0x7399C2). The key is (kind * 1000 + level) * 10 + quality, always of the item as it is now:
+        // kind 8 armor and 7 other gear with the level digits of the type, 9 quality with the required level.
+        private static Dictionary<uint, int> upgradeRates = new Dictionary<uint, int>();
+        internal static int LoadUpgradeRates(IEnumerable<string> lines)
+        {
+            var rates = new Dictionary<uint, int>(); int unreadable = 0;
+            foreach (string line in lines)
+            {
+                var p = line.Split(' '); var v = new uint[4];
+                bool good = p.Length == 4;
+                for (int i = 0; good && i < 4; i++) good = uint.TryParse(p[i], out v[i]);
+                if (!good || v[0] < 7 || v[0] > 9 || v[1] > 999 || v[2] > 9) { unreadable++; continue; }
+                rates[(v[0] * 1000 + v[1]) * 10 + v[2]] = (int)Math.Max(1u, Math.Min(10000u, v[3]));
+            }
+            upgradeRates = rates;
+            return unreadable;
+        }
+
+        // 0x482D65: the kinds whose level upgrades the client counts as armor.
+        private static bool IsLevelArmor(uint type)
+        {
+            uint kind = type % 1000000 / 1000;
+            return kind >= 111 && kind <= 114 || kind == 117 || kind == 118 || kind == 123 || kind == 130 || kind == 131 ||
+                kind >= 133 && kind <= 136 || kind == 138 || kind == 139 || kind >= 141 && kind <= 145 || kind == 148 || kind == 900;
+        }
+
+        // 0x482A59: from here on the window takes one DragonBall and no Meteors (Canyon: IsMeteorLevelUpgrade).
+        internal static bool LevelNeedsDragonBall(uint type)
+        {
+            return type % 1000 / 10 >= (IsLevelArmor(type) ? 9 : 22);
+        }
+
+        // A row that the client does not have falls back to the number of Canyon.
+        internal static int NativeUpgradeRate(uint type, int requiredLevel, uint next, int nextLevel, bool quality)
+        {
+            if (!quality && LevelNeedsDragonBall(type)) return 10000;
+            uint kind = quality ? 9u : IsLevelArmor(type) ? 8u : 7u, level = quality ? (uint)requiredLevel : type % 1000 / 10;
+            int rate;
+            return upgradeRates.TryGetValue((kind * 1000 + level) * 10 + Math.Max(5, type % 10), out rate) ? rate :
+                9999 / Player.NativeUpgradeCost(next, nextLevel, quality) + 1;
+        }
+
+        // Quick compose, modes 4 (gear) and 5 (mount): the chance is progress / needed points, and the progress is cleared
+        // either way (STR_COMPOSE_IMMEDIATELY of the client, Canyon MsgDataArray QuickCompose). The roll is 0 to 9999.
+        internal static string NativeQuickComposeRefusal(Structures.ItemInfo item, byte mode)
+        {
+            if (item == null || !item.ItemtypeData.HasValue) return "item not in the bag and not worn, or suspicious";
+            if (item.Location != 0 && !Database.IsItemEquipmentPosition(item.Location)) return "item is in the wrong place";
+            if (item.Suspicious) return "item is suspicious";
+            if (mode != 4 && mode != 5) return "unknown mode " + mode;
+            if ((mode == 5) != (item.StaticID == 300000) || Calculations.Items.ItemPosition(item.StaticID) == 0) return "wrong kind of item for mode " + mode;
+            if (item.Plus >= 9) return "item is already +" + item.Plus;
+            return item.Composition == 0 ? "item has no progress" : null;
+        }
+        internal static bool TryPlanNativeQuickCompose(Structures.ItemInfo item, byte mode, int roll, out Database.ItemAttributeChange change)
+        {
+            change = null;
+            if (NativeQuickComposeRefusal(item, mode) != null) return false;
+            // Canyon GetAddLevelExp: only the quick compose of a +2 mount counts against 90 points, everything else as in PlusRequirements.
+            uint needed = mode == 5 && item.Plus == 2 ? 90u : PlusRequirements(item.Plus);
+            bool success = (ulong)item.Composition * 10000 > (ulong)roll * needed;
+            change = new Database.ItemAttributeChange(item, (byte)(item.Plus + (success ? 1 : 0)), 0, item.SocketProgress);
+            return change.Valid(item);
+        }
+
+        // 5987 builders 0x76DD19, 0x76DD7D and 0x76DE0B: mode 4, count 5, main item 8, then the items that are used up.
+        // Builder 0x76DDC9 sends a mode with the main item alone (12 bytes): quick compose.
         // Modes 6 (0x741934) and 7 (0x7418DB) have a number at 12 (callers 0x48335B, 0x4833AA, 0x53D3D5: ten times one
         // counter plus another). It is no item; their materials, at most 40, begin at 16.
         internal static bool TryDecodeNativeComposition(byte[] frame, out byte mode, out uint[] items)
@@ -133,9 +200,9 @@ namespace Albetros.Game
         // What is wrong with the layout of a message 2036; null when it can be read.
         internal static string NativeCompositionFault(byte[] frame)
         {
-            if (frame == null || frame.Length < 24 || BitConverter.ToUInt16(frame, 2) != 2036) return "not a complete message 2036";
-            int count = frame[5]; bool upgrade = frame[4] == 6 || frame[4] == 7;
-            if (count < (upgrade ? 3 : 2) || count > (upgrade ? 42 : 40)) return "wrong count " + count;
+            if (frame == null || frame.Length < 20 || BitConverter.ToUInt16(frame, 2) != 2036) return "not a complete message 2036";
+            int count = frame[5]; bool upgrade = frame[4] == 6 || frame[4] == 7, quick = frame[4] == 4 || frame[4] == 5;
+            if (count < (quick ? 1 : upgrade ? 3 : 2) || count > (quick ? 1 : upgrade ? 42 : 40)) return "wrong count " + count;
             if (frame.Length != 16 + 4 * count || BitConverter.ToUInt16(frame, 0) != 8 + 4 * count) return "size does not fit count " + count;
             uint[] items = NativeCompositionItems(frame);
             return items.Any(i => i == 0) ? "an item number is zero" : items.Distinct().Count() != items.Length ? "the same item twice" : null;
@@ -183,6 +250,12 @@ namespace Albetros.Game
                     user.Handler.EndUpgrade(items[0], mode == 7, success);
                     if (user.ForgeRefusal != null) PlayJournal.Write(user, "compose", NativeCompositionReport(mode, items, user.ForgeRefusal, user.NativeForgeItem));
                     return;
+                }
+                if (mode == 4 || mode == 5)
+                {
+                    bool raised;
+                    if (user.TryNativeQuickCompose(items[0], mode, out raised))
+                        user.SendSystemMsg(raised ? "Quick composition succeeded!" : "Quick composition failed. The composition points were reset.");
                 }
                 for (int i = 1; i < items.Length; i++)
                     if (!user.TryNativeComposition(items[0], items[i], mode)) break;

@@ -82,7 +82,7 @@ namespace Albetros.Game
 
         internal const uint LifePotion = 1000040;
 
-        // Two files that the build takes out of the owner's client (ini\Shop.dat, ini\emoneyShopV2.ini, ini\itemtype.dat):
+        // Files that the build takes out of the owner's client (ini\Shop.dat, ini\emoneyShopV2.ini, ini\itemtype.dat):
         // what it shows in shops that also exist here but the original lists of 2011 do not have, and the item types behind
         // them. "shop item item ..." and the rows of itemtype.dat, whose first 58 columns are those of the itemtype table.
         internal static void AddClientItems(Dictionary<uint, Shop> shops, IEnumerable<string> lines, Func<uint, bool> definedItem)
@@ -152,6 +152,8 @@ namespace Albetros.Game
                 Kernel.WriteLine("Added " + (Kernel.Itemtypes.Count - before) + " item types of the client, unreadable " + unreadable);
                 Kernel.WriteLine("Loaded the plus bonus of the item kinds of the client, unreadable " +
                     Structures.ItemAddition.LoadClientRows(File.ReadLines(client + "ItemAdditions.txt")));
+                Kernel.WriteLine("Loaded the upgrade chances of the client, unreadable " +
+                    Handler.LoadUpgradeRates(File.ReadLines(client + "UpgradeRates.txt")));
             }
             Shops = ParseShops(
                 File.ReadAllLines(Application.StartupPath + "//misc/shop.dat"),

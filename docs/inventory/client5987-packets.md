@@ -33,7 +33,8 @@ npc u32 @4, action u8 @8 (1 put in, 2 take out), type u8 @9, u16 @10 zero, item 
 tick u32 @4, player u32 @8, item uid u32 @12, gem uid u32 @16, socket u16 @20 (1 or 2), action u16 @22 (0 insert, 1 remove with gem uid 0).
 
 ## 2036 composition, 8 + 4 x count bytes, client sends
-mode u8 @4, count u8 @5 (includes the main item), main uid u32 @8, first minor u32 @12, more minors from @16. Builder 76DD7D: mode 0, two items. Builder 76DE0B: modes 0, 2, 6, 7. In modes 6 (741934) and 7 (7418DB) @12 is a number, ten times one counter plus another (48335B, 4833AA, 53D3D5), not an item; the materials start at @16, at most 40.
+mode u8 @4, count u8 @5 (includes the main item), main uid u32 @8, first minor u32 @12, more minors from @16. Builder 76DD7D: mode 0, two items. Builder 76DE0B: modes 0, 2, 6, 7. In modes 6 (741934) and 7 (7418DB) @12 is a number, ten times one counter plus another (48335B, 4833AA, 53D3D5), not an item; the materials start at @16, at most 40. Builder 76DDC9: a mode with the main item alone, count 1, 12 bytes (quick compose; that its modes are 4 and 5 is from Canyon). Builder 76DD19: any mode with a list from @8.
+Chance in the window: ini\item_value_type.dat (cipher of itemtype.dat), id@@kind@@level@@quality@@hundredths of a percent for one Meteor or DragonBall; kind 8 armor, 7 other gear (level digits of the type), 9 quality (required level), always of the item as it is now. Level window: armor from 9 and others from 22 take one DragonBall (482A59). The window takes nothing more at 100%.
 
 ## 10010 general data, 42 bytes, client sends (750910 and 750C27). The present decoder in [10010] Data.cs reads id @4 and action @20, which does not fit.
 | tick | uid | data1 | timestamp | action | direction | x | y | data4 | data5 |
