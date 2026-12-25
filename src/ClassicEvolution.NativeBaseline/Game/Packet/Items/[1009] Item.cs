@@ -133,6 +133,7 @@ namespace Albetros.Game.Packet
                 action != (uint)ItemAction.BoothAdd && action != (uint)ItemAction.BoothAddCP &&
                 action != (uint)ItemAction.BoothDelete && action != (uint)ItemAction.BoothBuy &&
                 // Forging, receiver 0x75AEAD: at 12 the result, 1 or 0; for Enchant the item at 8 and the HP that came out at 12.
+                action != (uint)ItemAction.Improve && action != (uint)ItemAction.Uplev &&
                 action != (uint)ItemAction.Enchant && action != (uint)ItemAction.SocketEquipment &&
                 action != GemCompose && action != BlessItem) return null;
             bool display = action == (uint)ItemAction.DisplayGears;

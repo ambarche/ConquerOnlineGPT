@@ -2448,7 +2448,6 @@ namespace Albetros.Game
             return saved;
         }
 
-        internal const string ScrollRefusal = "a scroll must be opened first";
         // The rules of an upgrade in one place; the wearer counts only for an item that is worn.
         internal static string NativeUpgradeRefusal(Structures.ItemInfo item, Structures.ItemInfo material, bool quality, Player wearer,
             out uint next, out Structures.Itemtype newType)
@@ -2460,8 +2459,8 @@ namespace Albetros.Game
             if (!NativeMaterialEligible(material)) return "material is locked, suspicious or without itemtype row";
             if (item.CurrentDura == 0) return "item is broken";
             if (Calculations.Items.ItemPosition(item.StaticID) == 0) return "item is no equipment";
-            if (material.StaticID == 720027 || material.StaticID == 720028) return ScrollRefusal;
-            if (quality ? material.StaticID != 1088000 : (material.StaticID != 1088001 && material.StaticID != 1088002))
+            if (quality ? material.StaticID != 1088000 && material.StaticID != 720028 :
+                material.StaticID != 1088001 && material.StaticID != 1088002 && material.StaticID != 720027)
                 return "wrong material " + material.StaticID + " for " + (quality ? "quality" : "level");
             next = item.StaticID;
             if (quality)
@@ -2833,12 +2832,12 @@ namespace Albetros.Game
         }
 
         // Server-derived recipe output, with the existing compatible stack predicate.
-        private bool AppendNativeNpcReward(List<Database.InventoryWrite> writes, uint type)
+        private bool AppendNativeNpcReward(List<Database.InventoryWrite> writes, uint type, bool bound = false)
         {
             if (!Kernel.Itemtypes.ContainsKey(type)) return false;
             var reward = new Structures.ItemInfo(type);
             reward.Plus = reward.Bless = reward.Enchant = reward.Gem1 = reward.Gem2 = 0;
-            reward.Free = false; reward.AdditionData = null;
+            reward.Free = bound; reward.AdditionData = null;
             if (!reward.ItemtypeData.HasValue || reward.Location != 0 || reward.Amount > 1) return false;
             if (reward.Amount == 1 && reward.ItemtypeData.Value.StackLimit > 1)
             {
@@ -3169,33 +3168,74 @@ namespace Albetros.Game
             return saved;
         }
 
-        internal bool TryNativeUpgrade(uint uid, uint materialUid, bool quality)
+        // Canyon Item.GetUpgradeGemAmount / GetUpEpQualityInfo and MsgDataArray modes 6/7.
+        internal static int NativeUpgradeCost(uint next, int requiredLevel, bool quality)
+        {
+            int q = (int)(next % 10), rate;
+            if (quality)
+            {
+                rate = q == 7 ? 50 : q == 8 ? 33 : q == 9 ? 20 : 100;
+                if (requiredLevel > 70) rate = Math.Max(1, rate * (170 - requiredLevel) / 100);
+                return (99 / rate) + 1;
+            }
+            int kind = (int)(next / 1000), level = (int)(next % 1000 / 10);
+            bool armor = kind / 10 == 11 || kind == 123 || kind / 10 == 13 || kind / 10 == 14 || kind == 900;
+            bool neck = kind >= 120 && kind < 123;
+            if (armor)
+                rate = level >= 6 && level <= 9 ? 110 - level * 10 : 500;
+            else if (neck || (kind >= 150 && kind <= 152) || kind == 160)
+                rate = level < 13 || level > 22 ? 500 : level <= 14 ? 90 : level <= 16 ? (neck ? 90 : 80) :
+                    level <= 18 ? 70 : level <= 20 ? 60 : level == 21 ? (neck ? 60 : 50) : kind == 152 ? 50 : 45;
+            else
+                rate = level < 12 || level > 22 ? 500 : level == 22 ? 45 : 150 - level / 2 * 10;
+            int factor = q == 6 ? 90 : q == 7 ? (armor ? 70 : 80) : q == 8 ? 30 : q == 9 ? 10 : 100;
+            rate = rate * factor / 100;
+            return Math.Max(2, (100 / rate + 1) * 12 / 10);
+        }
+
+        internal bool TryNativeUpgrade(uint uid, uint[] materials, bool quality)
         {
             ForgeRefusal = null;
             return ForgeResult(RunNativeForge(uid, () => CommitNativeInventoryWrites(() =>
             {
                 Structures.ItemInfo item = NativeForgeItem(uid), material;
-                Inventory.TryGetValue(materialUid, out material);
-                uint next; Structures.Itemtype newType;
-                ForgeRefusal = NativeUpgradeRefusal(item, material, quality, this, out next, out newType);
-                if (!Alive) ForgeRefusal = "the player is dead";
-                if (ForgeRefusal != null) return null;
-                bool success = Calculations.Damage.PercentSuccess(quality ? Calculations.Items.QualityChance(item.StaticID) :
-                    Calculations.Items.Chance(item.StaticID));
+                uint next = 0; Structures.Itemtype newType = default(Structures.Itemtype);
+                var writes = new List<Database.InventoryWrite>();
+                int spent = 0, needed = 0;
+                if (!Alive) { ForgeRefusal = "the player is dead"; return null; }
+                foreach (uint materialUid in materials)
+                {
+                    if (!Inventory.TryGetValue(materialUid, out material)) continue;
+                    ForgeRefusal = NativeUpgradeRefusal(item, material, quality, this, out next, out newType);
+                    if (ForgeRefusal != null) return null;
+                    needed = NativeUpgradeCost(next, newType.Requirements.Level, quality);
+                    writes.Add(new Database.InventoryWrite(material, material.Amount,
+                        material.Amount > 1 ? (ushort?)(material.Amount - 1) : null));
+                    spent += material.StaticID == 720027 || material.StaticID == 720028 ? 10 : 1;
+                    if (spent < needed) continue;
+                    for (int n = needed; n < spent; n++)
+                        if (!AppendNativeNpcReward(writes, quality ? 1088000u : 1088001u, material.Free)) return null;
+                    break;
+                }
+                if (spent == 0) { ForgeRefusal = "material not in the bag"; return null; }
+                bool success = spent >= needed || Kernel.RandomNext(needed) < spent;
                 byte g1 = item.Gem1, g2 = item.Gem2;
                 if (success)
                 {
                     // Original chances. Its second roll could open socket 2 while socket 1 was closed; here it opens socket 1.
-                    bool second = Calculations.Damage.PercentSuccess(quality ? .9 : .3);
-                    if (g1 == 0) { if (second || Calculations.Damage.PercentSuccess(quality ? 1.5 : .5)) g1 = 255; }
-                    else if (g2 == 0 && second) g2 = 255;
+                    if (g1 == 0 && Calculations.Damage.PercentSuccess(quality ? 1.5 : .5)) g1 = 255;
+                    else if (g2 == 0 && Calculations.Damage.PercentSuccess(quality ? .9 : .3))
+                    {
+                        if (g1 == 0) g1 = 255;
+                        else g2 = 255;
+                    }
                 }
                 var change = new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
                     type: success ? next : item.StaticID, gem1: g1, gem2: g2,
                     dura: success ? (quality ? item.CurrentDura : newType.Amount) : (ushort)(item.CurrentDura / 2),
                     maxDura: success && !quality ? newType.AmountLimit : item.MaximumDura);
-                return new[] { AttributeWrite(item, change), new Database.InventoryWrite(material, material.Amount,
-                    material.Amount > 1 ? (ushort?)(material.Amount - 1) : null) };
+                writes.Add(AttributeWrite(item, change));
+                return writes.ToArray();
             })));
         }
 

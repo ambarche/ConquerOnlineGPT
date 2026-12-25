@@ -655,12 +655,19 @@ namespace Albetros.Game
 
         // Same rules, chances and messages as the original upgrade; the item and the material change in one transaction.
         // Returns true only when the attempt was made and failed, so that the next material may be tried.
-        internal bool UpgradeNativeItem(uint uid, uint material, bool quality)
+        internal void EndUpgrade(uint uid, bool quality, bool success)
+        {
+            if (!user.FinishedLogin || !user.CanAcceptSessionInput()) return;
+            user.Send(new ItemPacket { Action = quality ? ItemAction.Improve : ItemAction.Uplev, Id = uid, Data1 = success ? 1u : 0u });
+        }
+
+        internal bool UpgradeNativeItem(uint uid, uint[] materials, bool quality)
         {
             var item = user.NativeForgeItem(uid);
             if (!user.Alive || item == null)
             {
                 user.ForgeRefusal = item == null ? "item not in the bag and not worn, or suspicious" : "the player is dead";
+                user.SendSystemMsg(item == null ? "Please select your equipment again." : "Revive before upgrading equipment.");
                 return false;
             }
             if (!quality && item.ItemtypeData.Value.Requirements.Level >= 120)
@@ -671,19 +678,19 @@ namespace Albetros.Game
             }
             uint before = item.StaticID; byte gem1 = item.Gem1, gem2 = item.Gem2;
             string name = item.ItemtypeData.Value.Name;
-            if (!user.TryNativeUpgrade(uid, material, quality))
+            if (!user.TryNativeUpgrade(uid, materials, quality))
             {
                 if (!user.CanAcceptSessionInput()) user.Disconnect(false);
                 else user.SendSystemMsg(quality && before % 10 == 9 ? "This item already has the best quality." :
-                    user.ForgeRefusal == Player.ScrollRefusal ? "Please open the scroll first and use what is in it." :
-                    item.Location != 0 && !quality ? "You are not strong enough to wear the next level. Take the item off first." : "This item cannot be upgraded with that.");
+                    user.ForgeRefusal == "material not in the bag" ? "Please select materials from your bag again." :
+                    "Check the equipment, materials and free space in your bag.");
                 return false;
             }
             if (item.Gem1 != gem1) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " is so lucky to make the first socket in his/her " + name));
             else if (item.Gem2 != gem2) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " is so lucky to make the second socket in his/her " + name));
             user.SendMessage("SYSTEM", user.Name, item.StaticID == before ? "Failure! Your item failed to upgrade" :
                 quality ? "SUCCESS! Your item's quality has been upgraded" : "Success! Your item's level has been upgraded", uint.MaxValue, ChatType.System);
-            return item.StaticID == before;
+            return item.StaticID != before;
         }
 
         private void OpenNativeSocket(uint uid, uint[] materials)

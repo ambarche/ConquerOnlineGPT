@@ -610,7 +610,7 @@ function Change($i, $plus, $bless, $enchant) { [bool]$valid.Invoke($changes.Invo
 $sword = (Item 1 410339 12 $false $false $false).PSObject.BaseObject
 Check 'bless and HP only go up, and a +12 item stays as it is' ((Change $sword 12 ([byte]1) $null) -and (Change $sword 12 $null ([byte]200)) -and -not (Change $sword 12 ([byte]8) $null) -and -not (Change $sword 12 $null $null) -and -not (Change $sword 13 $null $null) -and
     -not (Change (Gear 410339 0 0 5) 0 ([byte]3) $null))
-foreach ($kind in 28, 39, 40, 43) {
+foreach ($kind in 19, 20, 28, 39, 40, 43) {
     [byte[]]$reply = New-Object byte[] 92; [BitConverter]::GetBytes([uint16]84).CopyTo($reply, 0); [BitConverter]::GetBytes([uint16]1009).CopyTo($reply, 2)
     [BitConverter]::GetBytes([uint32]77).CopyTo($reply, 4); [BitConverter]::GetBytes([uint32]1).CopyTo($reply, 8); [BitConverter]::GetBytes([uint32]$kind).CopyTo($reply, 12)
     [byte[]]$sent = $boothReply.Invoke($null, [object[]]@($reply, [uint32]5)); Check "forging reply $kind" ($sent.Length -eq 100 -and [BitConverter]::ToUInt32($sent, 8) -eq 77 -and [BitConverter]::ToUInt32($sent, 12) -eq 1 -and [BitConverter]::ToUInt16($sent, 16) -eq $kind)
@@ -2118,7 +2118,7 @@ Check 'W10 the rewards of another event are not answered as empty' ($null -eq $r
 # P2: modes 6 and 7 of 2036 have a number at 12 that is no item (client 0x741934, 0x7418DB); their materials begin at 16.
 Check 'P2 level and quality read the materials behind the number' ((Compose 6 @(7001, 5, 7002, 7003)) -eq '6:7001,7002,7003' -and (Compose 7 @(7001, 0, 7002)) -eq '7:7001,7002' -and (Compose 7 @(7001, 7002, 7002)) -eq '7:7001,7002')
 Check 'P2 all 40 materials of the window are read' ((Compose 6 ([uint32[]](@(7001, 40) + (8001..8040)))) -eq ('6:7001,' + ((8001..8040) -join ',')) -and (Compose 6 ([uint32[]](@(7001, 41) + (8001..8041)))) -eq 'refused')
-Check 'P2 an upgrade without a material, with an empty or a double one is refused' ((Compose 6 @(7001, 5)) -eq 'refused' -and (Compose 7 @(7001, 1, 0)) -eq 'refused' -and (Compose 6 @(7001, 2, 7002, 7002)) -eq 'refused' -and (Compose 6 @(7001, 1, 7001)) -eq 'refused')
+Check 'UP1 count each material once and reject empty or self references' ((Compose 6 @(7001, 5)) -eq 'refused' -and (Compose 7 @(7001, 1, 0)) -eq 'refused' -and (Compose 6 @(7001, 2, 7002, 7002)) -eq '6:7001,7002' -and (Compose 6 @(7001, 1, 7001)) -eq 'refused')
 foreach ($rowP2 in @(601075, 70), @(601076, 70), @(601085, 80), @(1088000, 0), @(1088001, 0), @(720028, 0)) { if (-not $types11.ContainsKey([uint32]$rowP2[0])) { Add-Type11 ([uint32]$rowP2[0]) ([byte]$rowP2[1]) } }
 function New-P2([uint32]$uid, [uint32]$type) {
     $madeP2 = [Activator]::CreateInstance($itemType, [object[]]@($type))
@@ -2137,9 +2137,9 @@ function Refuse-P2($gearP2, $materialP2, [bool]$quality) {
 $swordP2 = New-P2 7001 601075; $ballP2 = New-P2 7002 1088000; $meteorP2 = New-P2 7003 1088001
 Check 'P2 a Meteor raises the level and a DragonBall the quality' ((Refuse-P2 $swordP2 $meteorP2 $false) -eq 'next 601085' -and (Refuse-P2 $swordP2 $ballP2 $true) -eq 'next 601076')
 Check 'P2 every refusal has its reason' ((Refuse-P2 $swordP2 $null $true) -eq 'material not in the bag' -and (Refuse-P2 $swordP2 $meteorP2 $true) -eq 'wrong material 1088001 for quality' -and
-    (Refuse-P2 $swordP2 (New-P2 7004 720028) $true) -eq 'a scroll must be opened first' -and (Refuse-P2 $null $ballP2 $true) -like 'item not in the bag*')
+    (Refuse-P2 $swordP2 (New-P2 7004 720028) $false) -eq 'wrong material 720028 for level' -and (Refuse-P2 $null $ballP2 $true) -like 'item not in the bag*')
 $sourceP2 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Items/Composition.cs')
-Check 'P2 a refused message goes to the log and to a GM' ($sourceP2 -match 'PlayJournal\.Write\(user, "compose", text\);' -and $sourceP2 -match 'PlayerPermission\.GM && user\.CanAcceptSessionInput' -and [regex]::Matches($sourceP2, 'TellCompositionRefusal\(user, ').Count -eq 4)
+Check 'UP1 technical refusals stay in the log' ($sourceP2 -match 'PlayJournal\.Write\(user, "compose", text\);' -and $sourceP2 -notmatch 'text.Substring|PlayerPermission\.GM' -and $sourceP2 -match 'Please check the equipment')
 # W8 static evidence only. Check the client writes, never execute the client.
 $clientW8='D:\CQ GPT\ClientCandidates\5987-ReadOnlyQualification\Conquer.exe'
 if (Test-Path -LiteralPath $clientW8) {
@@ -2642,6 +2642,17 @@ foreach ($meshEX1 in 98,99) {
         $playerType.GetMethod('NativeTradeWindow',$all).Invoke($victim,@([uint32]0,[int][Enum]::Parse($kind,'Close')))
         Check 'LG1 death clears the trade guard on both inventories' ($null -eq $victim.Trade -and $null -eq $partner.Trade)
     } finally { $socket.Dispose() }
+}
+Check 'UP1 DragonBall scroll for quality' ((Refuse-P2 $swordP2 (New-P2 7004 720028) $true) -eq 'next 601076')
+$costUP1 = $playerType.GetMethod('NativeUpgradeCost', $all)
+foreach ($rowUP1 in @(123033,30,0,2), @(123093,90,0,7), @(410229,110,0,31), @(601076,70,1,1), @(601077,70,1,2), @(601078,70,1,4), @(601079,70,1,5), @(601079,120,1,10)) {
+    Check "UP1 Canyon cost $rowUP1" ($costUP1.Invoke($null,[object[]]@([uint32]$rowUP1[0],[int]$rowUP1[1],[bool]$rowUP1[2])) -eq $rowUP1[3])
+}
+foreach ($actionUP1 in 19,20) {
+    [byte[]]$failureUP1 = New-Object byte[] 92
+    $failureUP1[0]=84; $failureUP1[2]=241; $failureUP1[3]=3; $failureUP1[4]=77; $failureUP1[12]=$actionUP1
+    [byte[]]$sentUP1 = $boothReply.Invoke($null,[object[]]@($failureUP1,[uint32]5))
+    Check "UP1 refusal $actionUP1" ($sentUP1.Length -eq 100 -and [BitConverter]::ToUInt32($sentUP1,8) -eq 77 -and [BitConverter]::ToUInt32($sentUP1,12) -eq 0 -and [BitConverter]::ToUInt16($sentUP1,16) -eq $actionUP1)
 }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -125,7 +125,9 @@ namespace Albetros.Game
         {
             var sent = new uint[frame[5]];
             Buffer.BlockCopy(frame, 8, sent, 0, 4 * sent.Length);
-            return frame[4] == 6 || frame[4] == 7 ? sent.Where((id, place) => place != 1).ToArray() : sent;
+            if (frame[4] != 6 && frame[4] != 7) return sent;
+            var seen = new HashSet<uint>();
+            return sent.Where((id, place) => place == 0 || (place >= 2 && seen.Add(id))).ToArray();
         }
 
         // What is wrong with the layout of a message 2036; null when it can be read.
@@ -153,10 +155,8 @@ namespace Albetros.Game
         private static void TellCompositionRefusal(Player user, string text)
         {
             PlayJournal.Write(user, "compose", text);
-            // Sent directly: SendMessage drops a second line within half a second.
-            if (user.Permission == Core.Enum.PlayerPermission.GM && user.CanAcceptSessionInput())
-                user.Send(new Packet.TalkPacket("SYSTEM", user.Name, text.Length > 200 ? text.Substring(0, 200) + ".." : text,
-                    string.Empty, 0x00ff0000u, Core.Enum.ChatType.Talk));
+            if (user.FinishedLogin && user.CanAcceptSessionInput())
+                user.SendSystemMsg("Please check the equipment and select the materials again.");
         }
 
         public static void CompositionHandler(byte[] packet, Player user)
@@ -166,6 +166,8 @@ namespace Albetros.Game
                 byte mode; uint[] items;
                 if (!TryDecodeNativeComposition(packet, out mode, out items))
                 {
+                    if (packet != null && packet.Length >= 20 && (packet[4] == 6 || packet[4] == 7))
+                        user.Handler.EndUpgrade(BitConverter.ToUInt32(packet, 8), packet[4] == 7, false);
                     TellCompositionRefusal(user, "refused reason=" + NativeCompositionFault(packet) + " frame=" + PlayJournal.WithoutText(packet));
                     return;
                 }
@@ -177,10 +179,9 @@ namespace Albetros.Game
                 user.ForgeRefusal = null;
                 if (mode == 6 || mode == 7)
                 {
-                    // Level (6) and quality (7) upgrade: one original attempt per material, until one succeeds.
-                    for (int i = 1; i < items.Length; i++)
-                        if (!user.Handler.UpgradeNativeItem(items[0], items[i], mode == 7)) break;
-                    if (user.ForgeRefusal != null) TellCompositionRefusal(user, NativeCompositionReport(mode, items, user.ForgeRefusal, user.NativeForgeItem));
+                    bool success = user.Handler.UpgradeNativeItem(items[0], items.Skip(1).ToArray(), mode == 7);
+                    user.Handler.EndUpgrade(items[0], mode == 7, success);
+                    if (user.ForgeRefusal != null) PlayJournal.Write(user, "compose", NativeCompositionReport(mode, items, user.ForgeRefusal, user.NativeForgeItem));
                     return;
                 }
                 for (int i = 1; i < items.Length; i++)
