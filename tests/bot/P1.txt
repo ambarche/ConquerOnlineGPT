@@ -2,3 +2,6 @@
 # Save a disconnected test bot at 1616 (62,100) with previous map 1011. Restart and log in.
 # Expect the free Phoenix Castle return point and one location message. Reconnect there without another message.
 # Repeat with previous map 1616. Expect Twin City (300,278) and one location message.
+# At startup require LOGIN_PLACES_CHECKED rows > 0 and failed=0, plus LOGIN_PLACE_CHECK uid=10000044 valid=True for the owner's fixture.
+# Enter 1616 via the event NPC, use the portal and compare the exact map and tile with the pre-entry snapshot.
+# Walk three steps onto an unlisted portal. Expect PORTAL_UNKNOWN with the server tile and a correction back along the path.

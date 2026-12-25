@@ -483,6 +483,7 @@ namespace Albetros.Game
                  BroadcastThread = new Thread(new Threads.Broadcast().Run);
                 BroadcastThread.Start();
                 Database.LoadEventSpawns();
+                if (Handlers.NewTwinCity.Active) PacketHandler.CheckTestLoginPlaces();
                 GuildWar.DelayedActions.AddAction(DelayedActionType.UpdateGWScores, GuildWar.UpdateScoreTable, 10000);
                 WriteLine("Started accepting connections");
 

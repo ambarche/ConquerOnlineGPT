@@ -6344,6 +6344,10 @@ namespace Albetros.Game
         internal volatile uint EliteWaitingRoom;
         internal ushort EliteReturnX, EliteReturnY;
 
+        // Recorded positions already use the loaded map's coordinates.
+        internal bool ChangeMapToRecordedPlace(ushort x, ushort y, uint map)
+        { return ChangeMapCore(x, y, map, false); }
+
         public bool ChangeMap (ushort x, ushort y, uint map)
         { global::Albetros.Game.Handlers.NewTwinCity.Arrive(map, ref x, ref y); return ChangeMapCore(x, y, map, false); }
 

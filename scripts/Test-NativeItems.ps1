@@ -2359,7 +2359,10 @@ function State-FX12([bool]$alive, [bool]$trading, [bool]$vending, [bool]$near) {
 Check 'FX12 dead, trading, selling and far away each have their own line' ($null -eq (State-FX12 $true $false $false $true) -and
     @((State-FX12 $false $false $false $true), (State-FX12 $true $true $false $true), (State-FX12 $true $false $true $true), (State-FX12 $true $false $false $false) | Where-Object { $_ } | Select-Object -Unique).Count -eq 4)
 $npcFX12 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Npc.cs')
-Check 'FX12 the pages say the reason' ([regex]::Matches($npcFX12, 'user\.NpcRefusal').Count -eq 5 -and $loginFX1 -match 'mapId = Handlers\.WayBack\.Find\(player\.PreviousMap')
+Check 'FX12 the pages say the reason' ([regex]::Matches($npcFX12, 'user\.NpcRefusal').Count -eq 5)
+Check 'FX12 login passes the previous map through the shared resolver to WayBack' (
+    $loginFX1 -match 'ResolveLoginPlace\(ref mapId, ref x, ref y, player\.PreviousMap, out reason\)' -and
+    $loginFX1 -match 'mapId = Handlers\.WayBack\.Find\(previous, out x, out y\)')
 Check 'FX12 every journey keeps the place before by the one rule' ([regex]::Matches($playerFX1, 'WayBack\.Next\(').Count -eq 6 -and $playerFX1 -notmatch 'previous = MapID')
 # FX14. Load the original cq_map columns as Database.LoadMapInfo does, including Twin City arrivals.
 $mapsFX12.Clear()
@@ -2403,9 +2406,23 @@ function Test-LoginPlaceP1([uint32]$map, [uint16]$x, [uint16]$y, [uint32]$previo
 }
 Check 'P1 waiting room portal with no return point' ((Test-LoginPlaceP1 1616 62 100 1616) -eq 'moved 1002 300 278')
 Check 'P1 waiting room honors a valid previous map' ((Test-LoginPlaceP1 1616 62 100 1011) -eq "moved $(Find-FX12 1011)")
+Check 'FX12 waiting room login after Guild War uses the safe return point' ((Test-LoginPlaceP1 1616 62 100 1038) -eq 'moved 1002 300 278')
 Check 'P1 unknown map and blocked tile recover' ((Test-LoginPlaceP1 4294967295 1 1 0) -eq 'moved 1002 300 278' -and
     (Test-LoginPlaceP1 1015 192 212 0) -eq 'moved 1002 300 278')
 Check 'P1 valid login stays put without a notice' ((Test-LoginPlaceP1 1002 300 278 1011) -eq '1002 300 278')
+$exitP1 = $handlerFX14.GetMethod('WaitingRoomExit', $all)
+function Test-WaitingExitP1([uint32]$from, [uint16]$x, [uint16]$y) {
+    $p = New-Raw $playerType
+    $p.MapID = 1616; $p.X = 62; $p.Y = 100
+    $p.PreviousMapUSEINTOURNIES = $from; $p.PreviousX = $x; $p.PreviousY = $y
+    $a = [object[]]@($p.PSObject.BaseObject, [uint32]0, [uint16]0, [uint16]0)
+    if (!$exitP1.Invoke($null, $a) -or !(Free-On $a[1] $a[2] $a[3])) { return 'invalid' }
+    "$($a[1]) $($a[2]) $($a[3])"
+}
+$phoenixP1 = (Find-FX12 1011) -split ' '
+Check 'P1 portal returns to the recorded event origin' ((Test-WaitingExitP1 1011 $phoenixP1[1] $phoenixP1[2]) -eq "1011 $($phoenixP1[1]) $($phoenixP1[2])")
+Check 'P1 portal rejects missing, recursive and blocked origins' ((Test-WaitingExitP1 0 0 0) -eq '1002 300 278' -and
+    (Test-WaitingExitP1 1616 62 100) -eq '1002 300 278' -and (Test-WaitingExitP1 1015 192 212) -eq '1002 300 278')
 foreach ($row in $mapsFX12.Values) {
     Check "P1 map $($row.MapID) has a stable walkable login" ((Test-LoginPlaceP1 $row.MapID $row.StartX $row.StartY 0) -notin 'invalid','unstable')
     $a = [object[]]@($row.MapID, [uint32]0, [uint16]0, [uint16]0)

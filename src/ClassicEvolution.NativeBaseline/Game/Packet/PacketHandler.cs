@@ -262,7 +262,7 @@ namespace Albetros.Game
             DMapLoader.DMap map;
             if (!Kernel.DmapHandler.Maps.TryGetValue((int)user.MapID, out map) || map == null ||
                 !IsWalkableSpawn(map.Width, map.Height, jump.Data1Low, jump.Data1High, map.Check) ||
-                !user.TryTranslateNative(new Point(jump.Data1Low, jump.Data1High)))
+                !MoveWithPortalHistory(new Point(jump.Data1Low, jump.Data1High)))
             { CorrectNativePosition("jump_rejected_map", jump.Data1Low, jump.Data1High); return; }
             if (ride != 0) { user.Vigor -= ride; user.Send(Packet.SteedVigor.Create(user.Vigor)); }
             SetNativeAway(false); nativeJumpSeen = true;
@@ -1120,19 +1120,27 @@ namespace Albetros.Game
             return IsNativeRecoveryTile(mapId, x, y) ? null : "unwalkable";
         }
 
-        private static bool ValidateWorldSpawn(Player player)
+        private static bool ResolveLoginPlace(ref uint mapId, ref ushort x, ref ushort y, uint previous, out string reason)
         {
-            string reason = InvalidLoginPlace(player.MapID, player.X, player.Y);
+            reason = InvalidLoginPlace(mapId, x, y);
             if (reason == null) return true;
-
-            ushort x, y;
-            uint mapId = Handlers.WayBack.Find(player.PreviousMap, out x, out y);
+            mapId = Handlers.WayBack.Find(previous, out x, out y);
             if (InvalidLoginPlace(mapId, x, y) != null)
             {
                 mapId = Handlers.NewTwinCity.MapId;
                 x = 300; y = 278;
                 if (InvalidLoginPlace(mapId, x, y) != null) return false;
             }
+            return true;
+        }
+
+        private static bool ValidateWorldSpawn(Player player)
+        {
+            uint mapId = player.MapID;
+            ushort x = player.X, y = player.Y;
+            string reason;
+            if (!ResolveLoginPlace(ref mapId, ref x, ref y, player.PreviousMap, out reason)) return false;
+            if (reason == null) return true;
             Console.WriteLine("WORLD_SPAWN_RECOVERED uid={0} map={1} x={2} y={3} reason={4} to={5},{6},{7}",
                 player.UID, player.MapID, player.X, player.Y, reason, mapId, x, y);
             player.LoginLocationNotice = string.Format("Your saved location was unavailable. You are now at {0} ({1}, {2}).",
@@ -1140,6 +1148,91 @@ namespace Albetros.Game
             player.MapID = mapId; player.X = x; player.Y = y;
             return true;
         }
+        // Replay only the location decision, without loading accounts or changing saved positions.
+        internal static void CheckTestLoginPlaces()
+        {
+            try
+            {
+                using (var connection = Database.OpenGroundConnection())
+                {
+                    if (connection.Database != "ce_cp03_native5987_test") return;
+                    connection.Open();
+                    int rows = 0, failed = 0, recovered = 0;
+                    using (var query = connection.CreateCommand())
+                    {
+                        query.CommandText = "SELECT UID,Map,X,Y,PreviousMap FROM characters";
+                        using (var reader = query.ExecuteReader())
+                        while (reader.Read())
+                        {
+                            rows++;
+                            uint map = Convert.ToUInt32(reader[1]);
+                            ushort x = Convert.ToUInt16(reader[2]), y = Convert.ToUInt16(reader[3]);
+                            string reason;
+                            bool valid = ResolveLoginPlace(ref map, ref x, ref y, Convert.ToUInt32(reader[4]), out reason)
+                                && InvalidLoginPlace(map, x, y) == null;
+                            if (!valid) failed++;
+                            else if (reason != null) recovered++;
+                            if (!valid || Convert.ToUInt32(reader[0]) == 10000044)
+                                Console.WriteLine("LOGIN_PLACE_CHECK uid={0} valid={1} to={2},{3},{4}", reader[0], valid, map, x, y);
+                        }
+                    }
+                    Console.WriteLine("LOGIN_PLACES_CHECKED rows={0} recovered={1} failed={2}", rows, recovered, failed);
+                }
+            }
+            catch (Exception ex) { Console.WriteLine("LOGIN_PLACES_CHECK_FAILED " + ex.GetType().Name); }
+        }
+
+        private static bool WaitingRoomExit(Player player, out uint map, out ushort x, out ushort y)
+        {
+            map = player.PreviousMapUSEINTOURNIES;
+            x = player.PreviousX;
+            y = player.PreviousY;
+            if (!Handler.NativeMeetMapClosed(map) && InvalidLoginPlace(map, x, y) == null) return true;
+            map = Handlers.NewTwinCity.MapId;
+            x = 300; y = 278;
+            return InvalidLoginPlace(map, x, y) == null;
+        }
+
+        // A portal request cannot choose a new tile. Retrace up to three accepted moves.
+        private readonly Queue<Point> portalTrail = new Queue<Point>();
+        private IMap trailMap;
+        private ushort trailX, trailY;
+
+        private bool MoveWithPortalHistory(Point destination)
+        {
+            var origin = new Point(user.X, user.Y);
+            var map = user.Map;
+            if (!user.TryTranslateNative(destination)) return false;
+            if (trailMap != map || trailX != origin.X || trailY != origin.Y) portalTrail.Clear();
+            portalTrail.Enqueue(origin);
+            if (portalTrail.Count > 3) portalTrail.Dequeue();
+            trailMap = map; trailX = user.X; trailY = user.Y;
+            return true;
+        }
+
+        private bool RetreatFromPortal()
+        {
+            Console.WriteLine("PORTAL_UNKNOWN map={0} x={1} y={2}", user.MapID, user.X, user.Y);
+            if (user.Map == trailMap && user.X == trailX && user.Y == trailY)
+            {
+                while (portalTrail.Count > 0)
+                {
+                    Point back = portalTrail.Dequeue();
+                    ushort px, py;
+                    if ((back.X == user.X && back.Y == user.Y) ||
+                        !IsNativeRecoveryTile(user.MapID, (ushort)back.X, (ushort)back.Y) ||
+                        Handlers.Portal.FindNearby(user.MapID, (ushort)back.X, (ushort)back.Y, out px, out py) ||
+                        !user.TryTranslateNative(back)) continue;
+                    portalTrail.Clear();
+                    user.SendToScreen(DataPacket.CreateNativePositionCorrection(user.UID, user.MapID, user.X, user.Y, user.Direction), true);
+                    user.UpdateBroadcastSet();
+                    return true;
+                }
+            }
+            CorrectNativePosition("portal_no_trail");
+            return false;
+        }
+
         internal static bool CanReadCreationFrame(byte[] packet)
         {
             return packet != null && packet.Length >= 100 &&
@@ -3847,7 +3940,7 @@ namespace Albetros.Game
                                         (receive.Mode == MoveMode.Mount && !RidePassable(nativeMap.Width, nativeMap.Height, user.X, user.Y, newX, newY, nativeMap.Check)))
                                     { CorrectNativePosition("walk_rejected_map", newX, newY); return; }
                                 }
-                                if (user.UsesNative5987Game ? user.TryTranslateNative(new Point(newX, newY)) : user.Map.Translate(user, new Point(newX, newY)))
+                                if (user.UsesNative5987Game ? MoveWithPortalHistory(new Point(newX, newY)) : user.Map.Translate(user, new Point(newX, newY)))
                                 {
                                     if (user.UsesNative5987Game) { user.LastWalk = Native.timeGetTime(); SetNativeAway(false); dir %= 8; }
                                     if (user.UsesNative5987Game && user.ContainsFlag1(Effect1.Riding))
@@ -3878,6 +3971,7 @@ namespace Albetros.Game
                             {
                                 if (BitConverter.ToUInt16(packet, 0) < 37) return;
                                 DataPacket receive;
+                                bool knownNativePortal = false;
                                 if (user.UsesNative5987Game)
                                 {
                                     Player registered;
@@ -3915,7 +4009,7 @@ namespace Albetros.Game
                                         // The original handler expects the portal's own tile here.
                                         if (receive.Action == DataAction.ChangeMap &&
                                             Handlers.Portal.FindNearby((uint)user.Map.ID, user.X, user.Y, out portalX, out portalY))
-                                        { receive.Data1Low = portalX; receive.Data1High = portalY; }
+                                        { receive.Data1Low = portalX; receive.Data1High = portalY; knownNativePortal = true; }
                                     }
                                     else if (!DataPacket.TryDecodeNativeLogin(packet, user.UID, out receive))
                                     {
@@ -4266,20 +4360,27 @@ namespace Albetros.Game
                                             if (!user.ContainsFlag1(Effect1.Vortex))
                                                 user.AttackPacket = null;
                                             bool accepted = false;
-                                            if (IsQualifiedPortalRequest(user, receive.Data1Low, receive.Data1High))
+                                            bool nativePortal = user.UsesNative5987Game;
+                                            bool unlisted = nativePortal && !knownNativePortal;
+                                            if (IsQualifiedPortalRequest(user, unlisted ? user.X : receive.Data1Low,
+                                                unlisted ? user.Y : receive.Data1High))
                                             {
                                                 uint destinationMap;
                                                 ushort destinationX, destinationY;
-                                                if (Handlers.Portal.FindPortal((uint)user.Map.ID,
-                                                    receive.Data1Low, receive.Data1High,
-                                                    out destinationMap, out destinationX, out destinationY) &&
-                                                    destinationMap > 0 && destinationMap <= Int32.MaxValue &&
-                                                    Kernel.DmapHandler.Maps.ContainsKey((int)destinationMap) &&
-                                                    Kernel.DmapHandler.Maps[(int)destinationMap].Check(destinationX, destinationY))
+                                                ushort px = receive.Data1Low, py = receive.Data1High;
+                                                if (user.MapID == 1616)
+                                                    accepted = WaitingRoomExit(user, out destinationMap, out destinationX, out destinationY)
+                                                        && user.ChangeMapToRecordedPlace(destinationX, destinationY, destinationMap);
+                                                else if (!unlisted &&
+                                                    Handlers.Portal.FindPortal((uint)user.Map.ID, px, py,
+                                                        out destinationMap, out destinationX, out destinationY) &&
+                                                    destinationMap > 0 && IsNativeRecoveryTile(destinationMap, destinationX, destinationY))
                                                     accepted = user.ChangeMap(destinationX, destinationY, destinationMap);
+                                                else if (nativePortal) accepted = RetreatFromPortal();
+                                                if (accepted) portalTrail.Clear();
                                             }
                                             if (!accepted)
-                                                Console.WriteLine("PORTAL_REQUEST_REJECTED");
+                                                Console.WriteLine("PORTAL_REQUEST_REJECTED map={0} x={1} y={2}", user.MapID, user.X, user.Y);
                                             break;
                                         }
                                     #endregion
