@@ -126,6 +126,6 @@ def prepare(task, state, root):
 
 if __name__ == '__main__':
     target = Path(sys.argv[1]).resolve()
-    state = target.parent.parent
+    state = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else target.parent.parent
     evidence = prepare(target.read_text(encoding='utf-8-sig'), state, state.parent.parent)
     target.write_text(evidence, encoding='utf8')

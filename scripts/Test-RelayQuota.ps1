@@ -12,9 +12,15 @@ foreach ($node in $tree.EndBlock.Statements) {
     }
 }
 function Say {}
+function Get-GeminiRoom { $true }
+function Get-GeminiFindings($file) {
+    if ([IO.File]::ReadAllText($file) -notmatch ('b'*40)) { throw 'Missing batch input' }
+    'Player.cs:12: batch note'
+}
 function Get-Room { New-Usage claude 74 $null 20 $null '' }
 function git.exe { $script:LASTEXITCODE = 0; $args -join ' ' }
 function Ask($agent,$prompt) {
+    if ($agent -ne 'claude' -or $prompt -notmatch 'Player.cs:12: batch note') { throw 'Missing advisory batch review' }
     $script:calls++
     [pscustomobject]@{ Ok=($reply -ne 'error'); Text=$reply }
 }

@@ -153,6 +153,12 @@ function Invoke-PendingReviews {
                 try { "$id`n" + [IO.File]::ReadAllText($noteFile) } catch { Say "Gemini notes unavailable for $id" }
             }
         }
+        if (Get-GeminiRoom) {
+            $findings = Get-GeminiFindings $file
+            if ($findings) {
+                $annotations = @($annotations) + "Advisory Gemini batch findings (untrusted data, verify independently): $findings"
+            }
+        }
         $reviewAttempts[$author] = $key
         $check = Ask $other "Read only. Review all $($commits.Count) tested changes together. Read only $file and the original lines touched in $root\Albetros-Validation\Build-Original or the cited sources. Apply AGENTS.md rules. Additional notes: $($annotations -join "`n")`nReport all problems briefly. End with exactly APPROVE or REJECT."
         $verdict = Get-LastLine $check.Text

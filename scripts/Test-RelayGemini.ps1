@@ -11,8 +11,15 @@ foreach ($node in $tree.EndBlock.Statements) {
 }
 function Say($msg) { $script:log += $msg }
 function Save-Diff { "$PSScriptRoot\Test-RelayGemini.ps1" }
-function Invoke-GeminiCli($prompt) {
+function Invoke-GeminiCli($prompt,$dir) {
     if (!$prompt) { return $quota }
+    if (!$dir -or $visited[$dir] -or $prompt -match '[\\/]|\.\.' -or
+        $prompt -notmatch 'Use only read_file, no shell command, no subagent' -or
+        $prompt -notmatch 'rules.md' -or ![IO.File]::Exists("$dir\rules.md")) { throw 'Unsafe reading' }
+    $visited[$dir] = $true
+    $script:lastDir = $dir
+    $inputName = if ($prompt -match 'change.diff') { 'change.diff' } else { 'unit-source.txt' }
+    if (!$prompt.Contains($inputName) -or ![IO.File]::Exists("$dir\$inputName")) { throw 'Missing input' }
     $script:reads++
     return $fixture
 }
@@ -23,6 +30,8 @@ function Ask($agent,$text,[switch]$Write) {
 }
 $repo = Split-Path -Parent $PSScriptRoot
 $root = Split-Path -Parent $repo
+$state = "$repo\.worker-state\gemini-fixture"
+$visited = @{}
 foreach ($writer in 'codex','claude') {
     foreach ($fixture in @(@{Text="Player.cs:17: wrong amount`nAPPROVE"},@{Text=''},@{Text='APPROVE'},@{Error='timeout'},@{Error='quota exhausted'},@{Skip=1})) {
         $script:reads = $script:repairs = 0
@@ -39,6 +48,19 @@ foreach ($writer in 'codex','claude') {
         }
     }
 }
+$root = $state
+$original = "$root\Albetros-Validation\Build-Original\Albetros.Game"
+[void][IO.Directory]::CreateDirectory($original)
+[IO.File]::WriteAllText("$original\Player.cs",'reference')
+$header = '+++ b/src/ClassicEvolution.NativeBaseline/Game/Player.cs'
+[IO.File]::WriteAllLines("$state\sample.diff",[string[]]@($header,$header))
+$fixture = @{Text='Player.cs:17: wrong amount'}
+if (!(Get-GeminiFindings "$state\sample.diff") -or
+    [IO.File]::ReadAllText("$lastDir\original-1-Player.cs") -ne 'reference' -or
+    [IO.Directory]::GetFiles($lastDir).Count -ne 3) { throw 'Original copy failed' }
+$started = [DateTime]::UtcNow
+[IO.File]::WriteAllText("$lastDir\cli-test.log",'Print mode: soft-denying tool confirmation')
+if (!(Test-GeminiDenial $lastDir $started) -or (Test-GeminiDenial $lastDir $started.AddMinutes(1))) { throw 'Wrong denial log' }
 $state = "$repo\.worker-state"
 $dir = "$state\gemini-fixture"
 $fixture = @{Text="unit-source.txt:1: Daniel`nunit-source.txt:999999: invented`nAPPROVE"}
@@ -47,7 +69,7 @@ $task = 'SP1: Sky Pass quest, NPC 30001 to 30055'
 if ((Get-GeminiPreparation $task $false $dir) -or $reads) { throw 'Ignored preparation quota' }
 $plan = Get-GeminiPreparation $task $true $dir
 if ($reads -ne 1 -or $plan -notmatch 'Daniel' -or $plan -match 'invented|APPROVE') { throw "Bad preparation $log" }
-$source = [IO.File]::ReadAllText("$dir\unit-source.txt")
+$source = [IO.File]::ReadAllText("$lastDir\unit-source.txt")
 if (!$source.StartsWith($task) -or $source -notmatch 'Name=Sky Pass' -or $source -notmatch 'MissionId=6350') {
     throw 'Missing task or client quest'
 }
