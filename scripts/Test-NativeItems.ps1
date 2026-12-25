@@ -2967,5 +2967,23 @@ try {
     $redEV.Score = 5
     Check 'EV1 CTF cancelled match rejects late win' (!$finishEV.Invoke($ctfEV.PSObject.BaseObject,[object[]]@($redEV.PSObject.BaseObject)))
 } finally { $activeEV.SetValue($null,$previousEV) }
+$roundTypeEV = $game.GetType('Albetros.Game.Handlers.Events.EliminationMatch',$true)
+$roundAwardEV = $roundTypeEV.GetMethod('AwardOnce',$all)
+foreach ($modeEV in 'Freeze_War','Infection') {
+    $roundEV = [Activator]::CreateInstance($game.GetType("Albetros.Game.Handlers.Events.$modeEV.Handler",$true))
+    $paidRoundEV = [System.Collections.Generic.HashSet[uint32]]::new()
+    $baseEV = if ($modeEV -eq 'Freeze_War') { 300 } else { 0 }
+    Check "EV1 $modeEV final team bonus and participation once per UID" (
+        $roundAwardEV.Invoke($roundEV.PSObject.BaseObject,[object[]]@($paidRoundEV,[uint32]11,$true)) -eq (300 + $baseEV) -and
+        $roundAwardEV.Invoke($roundEV.PSObject.BaseObject,[object[]]@($paidRoundEV,[uint32]11,$false)) -eq 0 -and
+        $roundAwardEV.Invoke($roundEV.PSObject.BaseObject,[object[]]@($paidRoundEV,[uint32]12,$false)) -eq $baseEV -and
+        $roundAwardEV.Invoke($roundEV.PSObject.BaseObject,[object[]]@($paidRoundEV,[uint32]12,$true)) -eq 0)
+    $pendingEV = $roundTypeEV.GetField('eliminated',$all).GetValue($roundEV.PSObject.BaseObject)
+    [void]$pendingEV.Add([uint32]12)
+    $roundEV.Destroy()
+    $roundEV.Destroy()
+    Check "EV1 $modeEV cancellation clears deferred awards and rejects late wins" (
+        !$pendingEV.Count -and !$roundEV.DelayedActions -and !$roundEV.WinConditions($null))
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

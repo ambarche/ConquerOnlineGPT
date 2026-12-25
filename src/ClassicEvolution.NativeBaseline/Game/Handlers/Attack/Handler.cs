@@ -1863,44 +1863,10 @@ namespace Albetros.Game
                         if (user is Player)
                         {
                             Player p1 = user as Player;
-                            if (p1.Event != null && p1.Tournament == TournamentType.FreezeTourny)
+                            var elimination = p1.Event as Handlers.Events.EliminationMatch;
+                            if (elimination != null && t.Who is Player)
                             {
-
-                                if (t.Who is Player)
-                                {
-                                    Player p2 = t.Who as Player;
-                                    var eventTeam = p2.EventTeam as Handlers.Events.Freeze_War.Team;
-                                    if (p2.Event == p1.Event)
-                                    {
-                                        if (p1.EventTeam != p2.EventTeam)
-                                        {
-                                            p2.AddFlag1(Effect1.IceBlock);
-                                            p1.Event.WinConditions(p2.EventTeam);
-
-                                        }
-                                        else
-                                        {
-                                            p2.RemoveFlag1(Effect1.IceBlock);
-                                        }
-                                    }
-                                    ToSend.AddTarget(t.Who.UID, (uint)t.Dmg, true, t.ActivationType, t.ActivationValue);
-                                    continue;
-                                }
-                            }
-                            else if(p1.Event != null && p1.Tournament == TournamentType.Infection)
-                            {
-                                if(t.Who is Player)
-                                {
-                                    Player p2 = t.Who as Player;
-                                    var eventteam = p2.EventTeam as Handlers.Events.Infection.Team;
-                                    if(p1.EventTeam != p2.EventTeam)
-                                    {
-                                        if(p2.EventTeam.Members.Contains(p2))
-                                            p2.EventTeam.Members.Remove(p2);
-                                        (p1.EventTeam as Handlers.Events.Infection.Team).MemberChange(p2);
-                                        p1.Event.WinConditions(p1.EventTeam);
-                                    }
-                                }
+                                elimination.Hit(p1, (Player)t.Who);
                                 ToSend.AddTarget(t.Who.UID, (uint)t.Dmg, true, t.ActivationType, t.ActivationValue);
                                 continue;
                             }

@@ -5201,6 +5201,8 @@ namespace Albetros.Game
             if (!TryBeginDisconnect(ref disconnectStarted)) return false;
             Kernel.SessionLifecycle.EndCreation(UID, this);
             if (!OwnsSession()) { CleanupStep("socket", () => Client.Close()); return false; }
+            var elimination = Event as Handlers.Events.EliminationMatch;
+            if (elimination != null) CleanupStep("event_leave", () => elimination.Leave(this));
             var deathmatch = Event as Handlers.Events.TDM.Handler;
             if (deathmatch != null) CleanupStep("tdm_leave", () => deathmatch.Leave(this));
             var flagTeam = CtfTeam;
@@ -5248,7 +5250,7 @@ namespace Albetros.Game
                 if (UsesNative5987Game) CleanupStep("enemies", () => TellEnemies(false));
                 if (Shop != null && Shop.Vending)
                     Shop.StopVending();
-                if (deathmatch == null && EventTeam != null)
+                if (deathmatch == null && elimination == null && EventTeam != null)
                 {
                     EventTeam.Members.Remove(this);
                     Event.WinConditions(EventTeam);

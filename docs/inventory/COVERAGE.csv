@@ -14638,3 +14638,4 @@ Game,EV1b,5987 Activity.ini 9-12 + Canyon ElitePkTournament + Albetros 8588.npc 
 Game,EV1c,Build-Original GuildWar.StartRound + Attack.Handler 1606/1767 + 5987 Activity.ini,14,GM Guild War stop and restart preserving holder plus bulletin-only names,UNVERIFIED
 Game,EV1e,Build-Original Capture The Flag Handler.Win + E2 Player.SaveCore,14,CTF winner 600 and participant 300 exp-ball units once per UID with no payout on stop,UNVERIFIED
 Game,EV1d,Build-Original ArenaQualifier.cs DoSignup + DoStart + Destroy and EX1 return,14,GM solo Arena pause and resume with no ranked result on cancellation,UNVERIFIED
+Game,EV1f,Build-Original Freeze War Team.cs:90 + Handler.cs:183 and Infection Handler.cs:193 + E2,14,Save Freeze 600/300 and Infection 300 once per online UID on victory only,UNVERIFIED

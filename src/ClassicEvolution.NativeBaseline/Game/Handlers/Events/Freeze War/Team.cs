@@ -79,15 +79,12 @@ namespace Albetros.Game.Handlers.Events.Freeze_War
         }
         public void Destroy()
         {
-            if (!Kernel.AutomaticEventSettlementQualified) Console.WriteLine("FREEZE_PARTICIPATION_REWARD_WITHHELD_UNQUALIFIED");
             foreach (Player p in Members.ToArray())
             {
                 Player.CleanupStep("event_colour", () => p.RemoveFlag1(Effect1.BlueName));
                 Player.CleanupStep("freeze_thaw", () => p.RemoveFlag1(Effect1.IceBlock));
                 Player.CleanupStep("event_garment", () => p.SetDisguiseGarment(0));
                 Player.CleanupStep("event_return", p.LeaveEvent);
-                if (Kernel.AutomaticEventSettlementQualified)
-                    Player.CleanupStep("freeze_reward", () => p.GainExpBall(300, true));
                 p.Event = null;
                 p.EventTeam = null;
                 p.Tournament = TournamentType.None;

@@ -7,7 +7,7 @@ using Albetros.Core;
 
 namespace Albetros.Game.Handlers.Events.Infection
 {
-    public class Handler: IEvent
+    public class Handler : EliminationMatch
     {
         public Handler()
         {
@@ -18,65 +18,20 @@ namespace Albetros.Game.Handlers.Events.Infection
         public Team White;
         public Team Black;
         public EventLocation Map;
-        public GenericActionList<DelayedActionType> DelayedActions { get; set; }
-        public bool WinConditions(ITeam team)
+        protected override ITeam[] Teams { get { return new ITeam[] { Red, Blue, White, Black }; } }
+        protected override string EventName { get { return "infection"; } }
+        protected override bool Eliminated(ITeam team)
         {
-
-            try
-            {
-
-                if (Red != null && Red.Members.Count > 0)
-                    foreach (Player p in Red.Members.ToArray())
-                        if (!p.Client.Connected)
-                            Red.Members.Remove(p);
-                if (Blue != null && Blue.Members.Count > 0)
-                    foreach (Player p in Blue.Members.ToArray())
-                        if (!p.Client.Connected)
-                            Blue.Members.Remove(p);
-                if (White != null && White.Members.Count > 0)
-                    foreach (Player p in White.Members.ToArray())
-                        if (!p.Client.Connected)
-                            White.Members.Remove(p);
-                if (Black != null && Black.Members.Count > 0)
-                    foreach (Player p in Black.Members.ToArray())
-                        if (!p.Client.Connected)
-                            Black.Members.Remove(p);
-                if (Red != null && Red.Members.Count() == 0)
-                    Red.Destroy();
-                else if (Blue != null && Blue.Members.Count() == 0)
-                    Blue.Destroy();
-                else if (White != null && White.Members.Count() == 0)
-                    White.Destroy();
-                else if (Black != null && Black.Members.Count() == 0)
-                    Black.Destroy();
-
-                var teamcount = 0;
-                if (Red != null)
-                    teamcount++;
-                if (Blue != null)
-                    teamcount++;
-                if (White != null)
-                    teamcount++;
-                if (Black != null)
-                    teamcount++;
-
-                if (teamcount == 1)//winner found!
-                {
-                    if (Red != null)
-                        Red.Win();
-                    else if (Blue != null)
-                        Blue.Win();
-                    else if (White != null)
-                        White.Win();
-                    else if (Black != null)
-                        Black.Win();
-                    return true;
-                }
-            }
-            catch (Exception P) { Console.WriteLine(P); }
-             return false;
+            team.Members.RemoveAll(p => !p.Client.Connected);
+            return team.Members.Count == 0;
         }
-        public List<Player> AllUsers
+        protected override void ApplyHit(Player attacker, Player target)
+        {
+            if (attacker.EventTeam == target.EventTeam) return;
+            if (target.EventTeam.Members.Remove(target))
+                ((Team)attacker.EventTeam).MemberChange(target);
+        }
+        public override List<Player> AllUsers
         {
             get
             {
@@ -99,7 +54,7 @@ namespace Albetros.Game.Handlers.Events.Infection
                 return all;
             }
         }      
-        public void StartEvent()
+        protected override void StartRound()
         {
             try
             {
@@ -188,48 +143,5 @@ namespace Albetros.Game.Handlers.Events.Infection
             catch (Exception P) { Console.WriteLine(P); }
         }
         public bool WaitingPeriod = false;
-        public void EndEvent(ITeam winner)
-        {try{
-            if (Kernel.AutomaticEventSettlementQualified)
-            {
-                //award
-                if(winner != null)
-                    foreach (Player p in winner.Members)
-                    {
-                        p.GainExpBall(300, true);//half exp ball
-                    }
-            }
-            else
-            {
-                Console.WriteLine("INFECTION_REWARD_WITHHELD_UNQUALIFIED");
-            }
-            //Grats
-            if(winner != null)
-            Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, winner.ToString() + " team has emerged the winners in the infection event! Congrats!"));
-            else
-                Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center,  "The infection event has ended with no winner!"));
-
-            //Destroy handler and teams
-            Destroy();
-        }
-        catch (Exception P) { Console.WriteLine(P); }
-        }
-        public void Destroy()
-        {
-            try
-            {
-                DelayedActions.RemoveAction(DelayedActionType.ArenaMatchTimeout);
-            DelayedActions = null;
-            if (Red != null)
-                Red.Destroy();
-            if (Blue != null)
-                Blue.Destroy();
-            if (White != null)
-                White.Destroy();
-            if (Black != null)
-                Black.Destroy();
-        }
-        catch (Exception P) { Console.WriteLine(P); }
-        }
     }
 }

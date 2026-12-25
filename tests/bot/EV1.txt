@@ -19,3 +19,5 @@
 # Check all Activity.ini names in /event. Try monthlypk start and stop during another signup. Expect not made yet and signup intact.
 # /event arena stop with two waiting and two fighting. Verify original positions, health, blue names and unchanged records. Repeat stop and try joining while closed.
 # /event arena start twice, check /event and rejoin with the same pair. Old countdown and fight timeout must not end the new match.
+# With full bags below cap, finish Freeze War and Infection. Relog and verify Freeze winners 600, eliminated 300, Infection final team (including converts) 300 XP-ball units once.
+# Repeat with four teams. Stop after the first elimination, send a late hit, relog and verify no XP change for any UID and all players returned.

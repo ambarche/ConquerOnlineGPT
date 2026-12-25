@@ -7,7 +7,7 @@ using Albetros.Core;
 
 namespace Albetros.Game.Handlers.Events.Freeze_War
 {
-    public class Handler: IEvent
+    public class Handler : EliminationMatch
     {
         public Handler()
         {
@@ -18,57 +18,16 @@ namespace Albetros.Game.Handlers.Events.Freeze_War
         public Team White;
         public Team Black;
         public EventLocation Map;
-        public GenericActionList<DelayedActionType> DelayedActions { get; set; }
-        public bool WinConditions(ITeam team)
+        protected override ITeam[] Teams { get { return new ITeam[] { Red, Blue, White, Black }; } }
+        protected override string EventName { get { return "freeze"; } }
+        protected override int Participation { get { return 300; } }
+        protected override bool Eliminated(ITeam team) { return ((Team)team).AllFrozen(); }
+        protected override void ApplyHit(Player attacker, Player target)
         {
-            //This is the team that is being HURT. We want to check if they are all frozen. if so we destroy their team.            
-            //If only 1 team is remaining not nulled out then that team must be the winner!
-            if (Red != null)
-            {
-                if (Red.AllFrozen())
-                    Red.Destroy();
-            }
-             if (Blue != null)
-            {
-                if (Blue.AllFrozen())
-                    Blue.Destroy();
-            }
-             if (White != null)
-            {
-                if (White.AllFrozen())
-                    White.Destroy();
-            }
-             if (Black != null)
-            {
-                if (Black.AllFrozen())
-                    Black.Destroy();
-            }
-
-            var teamcount = 0;
-            if (Red != null)
-                teamcount++;
-            if (Blue != null)
-                teamcount++;
-            if (White != null)
-                teamcount++;
-            if (Black != null)
-                teamcount++;
-
-            if (teamcount == 1)//winner found!
-            {
-                if (Red != null)
-                    Red.Win();
-                 if (Blue != null)
-                    Blue.Win();
-                 if (White != null)
-                    White.Win();
-                 if (Black != null)
-                    Black.Win();
-                return true;
-            }
-            else return false;
+            if (attacker.EventTeam == target.EventTeam) target.RemoveFlag1(Effect1.IceBlock);
+            else target.AddFlag1(Effect1.IceBlock);
         }
-        public List<Player> AllUsers
+        public override List<Player> AllUsers
         {
             get
             {
@@ -89,7 +48,7 @@ namespace Albetros.Game.Handlers.Events.Freeze_War
                 return all;
             }
         }      
-        public void StartEvent()
+        protected override void StartRound()
         {try{
             Kernel.EventInProgress = false;
             Map = Kernel.EventMaps[Kernel.RandomNext(0, Kernel.EventMaps.Count - 1)];
@@ -177,50 +136,6 @@ namespace Albetros.Game.Handlers.Events.Freeze_War
             catch (Exception P) { Console.WriteLine(P); }
         }
         public bool WaitingPeriod = false;
-        public void EndEvent(ITeam winner)
-        {
-            try{
-            if (Kernel.AutomaticEventSettlementQualified)
-            {
-                //award
-                if(winner != null)
-                    foreach (Player p in winner.Members)
-                    {
-                        p.GainExpBall(300, true);//EXTRA half exp ball. Messy but works.
-                    }
-            }
-            else
-            {
-                Console.WriteLine("FREEZE_WIN_REWARD_WITHHELD_UNQUALIFIED");
-            }
-            //Grats
-            if(winner != null)
-            Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, winner.ToString() + " team have emerged the winners in the freeze event! Congrats!"));
-            else
-                Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center,  "The freeze event has ended with no winner!"));
-        }
-        catch (Exception P) { Console.WriteLine(P); }
-
-        //Destroy handler and teams
-        Destroy();
-        }
-        public void Destroy()
-        {
-            try
-            {
-                DelayedActions.RemoveAction(DelayedActionType.ArenaMatchTimeout);
-                DelayedActions = null;
-                if (Red != null)
-                    Red.Destroy();
-                if (Blue != null)
-                    Blue.Destroy();
-                if (White != null)
-                    White.Destroy();
-                if (Black != null)
-                    Black.Destroy();
-            }
-            catch (Exception P) { Console.WriteLine(P); }
-        }
         public void SendToAll(byte[] data)
         {
             foreach (Player p in AllUsers)
