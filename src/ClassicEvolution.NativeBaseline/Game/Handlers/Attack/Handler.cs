@@ -426,6 +426,7 @@ namespace Albetros.Game
             if (player == null) return;
             player.AttackPacket = null;
             player.SendSystemMsg("This skill is not ready yet.");
+            global::Albetros.Game.Handler.PlayJournal.Write(player, "skill_refused", "reason=not ready");
         }
 
         private static bool RejectSkill(Entity user, ushort skill)
@@ -487,6 +488,45 @@ namespace Albetros.Game
         internal static bool KnifeCastAllowed(bool learned, uint right, uint left)
         {
             return learned && (right / 1000 == 613 || left / 1000 == 613);
+        }
+
+        // The client lets the other six be cast only in the form (MagicEffect.ini NeedStatus=145), and no skill of the bow
+        // in it (text of 116200; the rows with weapon 500 in Canyon cq_magictype). Null means the cast goes on.
+        internal static string KnifeRefusal(ushort skill, bool learned, uint right, uint left, bool form)
+        {
+            if (System.Array.IndexOf(global::Albetros.Game.Database.ClassNpcChange.KnifeLessons, skill) < 0)
+                return form && (skill == 8000 || skill == 8001 || skill == 8002 || skill == 8003 || skill == 8030 ||
+                    skill == 9000 || skill == 10313) ? "You cannot use bow skills in this form. Use PathOfShadow again to end it." : null;
+            if (!learned) return "You have not learned this skill.";
+            if (skill == 11620) return right / 1000 == 613 ? null : "Put a Throwing Knife in your right hand first.";
+            if (!KnifeCastAllowed(learned, right, left)) return "Equip a Throwing Knife first.";
+            return form ? null : "Use PathOfShadow first.";
+        }
+
+        // Canyon MagicDataProcessing 1342-1393: a second cast ends the form. The start carries the uid of the caster
+        // where other skills have X and Y; the end has no target.
+        internal static Packet.UseSpell PathOfShadowEffect(uint uid, ushort x, ushort y, bool start)
+        {
+            var shown = new Packet.UseSpell { AttackerID = uid, SpellID = 11620,
+                TargetX = start ? (ushort)(uid & 0xFFFF) : x, TargetY = start ? (ushort)(uid >> 16) : y };
+            if (start) shown.AddTarget(uid, 1, false, 0, uid, x, y);
+            return shown;
+        }
+
+        private static void TogglePathOfShadow(Player user)
+        {
+            user.AttackPacket = null;
+            if (!user.Alive || !user.CanAcceptSessionInput())
+            {
+                global::Albetros.Game.Handler.PlayJournal.Write(user, "skill_refused", "id=11620 reason=dead or busy");
+                return;
+            }
+            bool start = !user.ContainsFlag3(Effect3.PathOfShadow);
+            if (!start) user.EndPathOfShadow();
+            user.SendToScreen(PathOfShadowEffect(user.UID, user.X, user.Y, start), true);
+            if (start) user.AddFlag3(Effect3.PathOfShadow);
+            user.NextAttack = DateTime.Now.AddMilliseconds(750);
+            global::Albetros.Game.Handler.PlayJournal.Write(user, "path_of_shadow", start ? "on" : "off");
         }
 
         private static int WeaponRange(Player player)
@@ -640,16 +680,21 @@ namespace Albetros.Game
                     caller5987.SendSystemMsg("You cannot use skills in this shape.");
                     return;
                 }
-                if (caller5987 != null && System.Array.IndexOf(global::Albetros.Game.Database.ClassNpcChange.KnifeLessons, (ushort)packet.MagicType) >= 0)
+                if (caller5987 != null)
                 {
                     var rightKnife = caller5987.Equipment.WeaponR;
                     var leftKnife = caller5987.Equipment.WeaponL;
-                    if (!KnifeCastAllowed(caller5987.Skills.ContainsKey(packet.MagicType),
-                        rightKnife == null ? 0u : rightKnife.StaticID, leftKnife == null ? 0u : leftKnife.StaticID))
+                    string refusal = KnifeRefusal(packet.MagicType, caller5987.Skills.ContainsKey(packet.MagicType),
+                        rightKnife == null ? 0u : rightKnife.StaticID, leftKnife == null ? 0u : leftKnife.StaticID,
+                        caller5987.ContainsFlag3(Effect3.PathOfShadow));
+                    if (refusal != null)
                     {
                         caller5987.AttackPacket = null;
+                        caller5987.SendSystemMsg(refusal);
+                        global::Albetros.Game.Handler.PlayJournal.Write(caller5987, "skill_refused", "id=" + packet.MagicType + " reason=" + refusal);
                         return;
                     }
+                    if (packet.MagicType == 11620) { TogglePathOfShadow(caller5987); return; }
                 }
                 if (packet.MagicType == 1051) { ProcessDash(packet, caller5987); return; }
                 uint nextSpellDelay = 750;

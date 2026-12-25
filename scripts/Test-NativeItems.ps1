@@ -156,6 +156,13 @@ Check 'another player keeps direction, action, reborn, level and colours' ($n[10
     (U2 147) -eq 5 -and (U2 149) -eq 6 -and $n[155] -eq 7 -and (U4 161) -eq 123456 -and (U4 204) -eq 801 -and (U4 216) -eq 804)
 [byte[]]$bad = $old.Clone(); $bad[219] = 0
 Check 'a player without a name is not sent' ($null -eq $spawnType.GetMethod('EncodeNativePlayer', $all).Invoke($null, [object[]]@(, $bad)))
+# AS1: the third field of the status bits, for one who comes onto the screen later.
+Put 'Effect3' 131072
+[byte[]]$oldAS1 = $spawnType.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implicit' -and $_.ReturnType -eq [byte[]] } | ForEach-Object { , $_.Invoke($null, [object[]]@($box)) }
+[byte[]]$newAS1 = $spawnType.GetMethod('EncodeNativePlayer', $all).Invoke($null, [object[]]@(, $oldAS1))
+Check 'AS1 another player is sent with status 145 and nothing else moves' ($newAS1.Length -eq $n.Length -and [BitConverter]::ToUInt64($newAS1, 42) -eq 131072 -and [BitConverter]::ToUInt64($n, 42) -eq 0 -and
+    ($newAS1[50..($n.Length - 9)] -join ',') -eq ($n[50..($n.Length - 9)] -join ',') -and ($newAS1[8..41] -join ',') -eq ($n[8..41] -join ','))
+Put 'Effect3' 0
 Check 'the name is the first string and the length fits' ($n[257] -eq 3 -and $n[258] -eq 6 -and [Text.Encoding]::ASCII.GetString($n, 259, 6) -eq 'Tester' -and (U2 0) -eq $n.Length - 8)
 
 # General actions (10010, builders 0x750910 and 0x750C27).
@@ -3093,5 +3100,57 @@ Check 'PU1 missing ranks are added once and existing ones stay' ([object]::Refer
     $heavenPU.Power -eq 2500 -and $heavenPU.UseMana -eq 100 -and $r73[[uint16]10310][[byte]1].Power -eq 3500 -and
     $r73[[uint16]10313][[byte]0].Power -eq 30100 -and $r73[[uint16]10313][[byte]0].UseStamina -eq 50 -and
     $r73[[uint16]30000][[byte]0].UseMana -eq 80 -and $r73[[uint16]10311][[byte]0].Sort -eq 41)
+# AS1: PathOfShadow, the third status field and the rows of the knives.
+$updateAS1 = $game.GetType('Albetros.Game.Packet.UpdatePacket',$true)
+$addAS1 = $updateAS1.GetMethods($all) | Where-Object { $_.Name -eq 'AddUpdate' -and $_.GetParameters().Count -eq 4 }
+$bytesAS1 = $updateAS1.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implicit' -and $_.ReturnType -eq [byte[]] }
+function Status-AS1([uint64[]]$thirds) {
+    $u = $updateAS1.GetMethod('Create',[type[]]@([uint32])).Invoke($null,[object[]]@([uint32]10000048))
+    foreach ($t in $thirds) { [void]$addAS1.Invoke($u,[object[]]@([Enum]::ToObject($addAS1.GetParameters()[0].ParameterType,25),[uint64]3,[uint64]5,$t)) }
+    [byte[]]$legacy = $bytesAS1.Invoke($null,[object[]]@($u))
+    $script:legacyAS1 = $legacy.Length
+    $frames = $updateAS1.GetMethod('EncodeNativeUpdates',$all).Invoke($null,(,$legacy))
+    [byte[]]$frames[0]
+}
+$onAS1 = Status-AS1 @(0,131072)
+Check 'AS1 the third value of an update stands at 20 of its 28 bytes' ($onAS1.Length -eq 80 -and [BitConverter]::ToUInt32($onAS1,12) -eq 2 -and
+    [BitConverter]::ToUInt64($onAS1,36) -eq 0 -and [BitConverter]::ToUInt32($onAS1,44) -eq 25 -and [BitConverter]::ToUInt64($onAS1,48) -eq 3 -and
+    [BitConverter]::ToUInt64($onAS1,56) -eq 5 -and [BitConverter]::ToUInt64($onAS1,64) -eq 131072)
+$offAS1 = Status-AS1 @(0)
+Check 'AS1 an update without it stays as it was and clears it' ($legacyAS1 -eq 40 -and $offAS1.Length -eq 52 -and [BitConverter]::ToUInt64($offAS1,36) -eq 0)
+$flagAS1 = $game.GetType('Albetros.Game.Effect3',$true)
+Check 'AS1 client numbers 145 to 147' ([uint64][Enum]::Parse($flagAS1,'PathOfShadow') -eq 131072 -and [uint64][Enum]::Parse($flagAS1,'BladeFlurry') -eq 262144 -and [uint64][Enum]::Parse($flagAS1,'KineticSpark') -eq 524288)
+$refuseAS1 = $attackV1.GetMethod('KnifeRefusal',$all)
+function Refuse-AS1([uint16]$skill,[bool]$learned,[uint32]$right,[uint32]$left,[bool]$form) { $refuseAS1.Invoke($null,[object[]]@($skill,$learned,$right,$left,$form)) }
+Check 'AS1 the form needs a knife in the right hand and can always be ended' ($null -eq (Refuse-AS1 11620 $true 613019 613019 $false) -and $null -eq (Refuse-AS1 11620 $true 613019 0 $true) -and
+    (Refuse-AS1 11620 $true 0 613019 $false) -like '*right hand*' -and (Refuse-AS1 11620 $true 500229 0 $false) -like '*right hand*' -and (Refuse-AS1 11620 $false 613019 0 $false) -like '*not learned*')
+foreach ($idAS1 in 11590,11600,11610,11650,11660,11670) {
+    Check "AS1 $idAS1 only in the form" ((Refuse-AS1 $idAS1 $true 613019 613019 $false) -eq 'Use PathOfShadow first.' -and $null -eq (Refuse-AS1 $idAS1 $true 613019 613019 $true) -and
+        (Refuse-AS1 $idAS1 $true 500229 0 $false) -like 'Equip a Throwing Knife*')
+}
+Check 'AS1 bow skills are closed only in the form, others never' (-not @(8000,8001,8002,8003,8030,9000,10313 | Where-Object { -not (Refuse-AS1 $_ $true 613019 0 $true) -or (Refuse-AS1 $_ $true 500229 0 $false) }) -and
+    $null -eq (Refuse-AS1 1045 $true 613019 0 $true))
+$effectAS1 = $attackV1.GetMethod('PathOfShadowEffect',$all)
+$useAS1 = $game.GetType('Albetros.Game.Packet.UseSpell',$true)
+function Effect-AS1([bool]$start) {
+    $e = $effectAS1.Invoke($null,[object[]]@([uint32]10000048,[uint16]300,[uint16]278,$start))
+    [byte[]]$legacy = ($useAS1.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implicit' }).Invoke($null,[object[]]@($e))
+    [byte[]]$useAS1.GetMethod('EncodeNative',$all).Invoke($null,[object[]](,$legacy))
+}
+$startAS1 = Effect-AS1 $true; $endAS1 = Effect-AS1 $false
+Check 'AS1 the start names the caster, value and place' ($startAS1[19] -eq 1 -and [BitConverter]::ToUInt32($startAS1,8) -eq 10000048 -and [BitConverter]::ToUInt16($startAS1,12) -eq 11620 -and
+    [BitConverter]::ToUInt32($startAS1,20) -eq 10000048 -and [BitConverter]::ToUInt32($startAS1,24) -eq 1 -and [BitConverter]::ToUInt32($startAS1,28) -eq 0 -and
+    [BitConverter]::ToUInt32($startAS1,36) -eq 10000048 -and [BitConverter]::ToUInt32($startAS1,40) -eq 300 -and [BitConverter]::ToUInt32($startAS1,44) -eq 278)
+Check 'AS1 the end has no target' ($endAS1[19] -eq 0 -and [BitConverter]::ToUInt16($endAS1,8) -eq 300 -and [BitConverter]::ToUInt16($endAS1,10) -eq 278)
+$table73.GetMethod('AddKnifeRanks',$all).Invoke($null,$null)
+$rowsAS1 = foreach ($idAS1 in 11590,11600,11610,11620,11660,11670) {
+    $setAS1 = $r73[[uint16]$idAS1]; $topAS1 = $setAS1[[byte]($setAS1.Count - 1)]
+    "$idAS1 $($setAS1.Count) $($setAS1[[byte]0].Power)-$($topAS1.Power) $($setAS1[[byte]0].Percent)-$($topAS1.Percent) $($topAS1.UseStamina) $($topAS1.NeedXP) $($topAS1.Distance)"
+}
+Check 'AS1 rows of the six other knife skills' (($rowsAS1 -join '|') -eq '11590 5 0-0 22-30 0 0 12|11600 5 30140-30180 100-100 0 0 10|11610 1 30300-30300 100-100 0 1 20|11620 1 0-0 100-100 0 0 0|11660 5 30400-30500 100-100 15 2 15|11670 5 30250-30320 100-100 0 2 15')
+$playerAS1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Objects/Player.cs')
+Check 'AS1 the form ends at death, without the right knife and in another class' ($playerAS1 -match '(?s)override void Kill\(Entity killer\).{0,400}?EndPathOfShadow\(\);' -and
+    $playerAS1 -match '(?s)void Recalculate\(\).{0,300}?StaticID / 1000 != 613\)\) EndPathOfShadow\(\);' -and $playerAS1 -match 'if \(otherClass\) EndPathOfShadow\(\);' -and
+    $playerAS1 -match 'RemoveFlag3\(Effect3.PathOfShadow \| Effect3.BladeFlurry \| Effect3.KineticSpark\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

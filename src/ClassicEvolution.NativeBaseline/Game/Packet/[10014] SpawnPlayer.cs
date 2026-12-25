@@ -66,6 +66,7 @@ namespace Albetros.Game.Packet
         public uint Unknown18;
         public ulong Effect1;
         public ulong Effect2;
+        public ulong Effect3;
         public uint HelmetType;
         public uint GarmentType;
         public uint ArmorType;
@@ -209,6 +210,7 @@ namespace Albetros.Game.Packet
             packet.GuildRank = entity.GuildRank;
             packet.Effect1 = entity.StatusEffect1;
             packet.Effect2 = entity.StatusEffect2;
+            packet.Effect3 = entity.StatusEffect3;
             if (entity.Equipment.Headgear != null)
             {
                 packet.HelmetType = entity.Equipment.Headgear.StaticID;
@@ -337,13 +339,16 @@ namespace Albetros.Game.Packet
             System.Buffer.BlockCopy(System.BitConverter.GetBytes(System.Environment.TickCount), 0, frame, 4, 4);
             for (int i = 0; i < NativePlayerFields.GetLength(0); i++)
                 System.Buffer.BlockCopy(legacy, NativePlayerFields[i, 0], frame, NativePlayerFields[i, 1], NativePlayerFields[i, 2]);
+            // Third of the 24 flag bytes (Canyon MsgPlayer +42). It stands behind the strings, only when it is set.
+            if (legacy.Length - 8 - (218 + strings) >= 8)
+                System.Buffer.BlockCopy(legacy, legacy.Length - 16, frame, 42, 8);
             System.Buffer.BlockCopy(legacy, 218, frame, 257, strings);
             return frame;
         }
 
         public static implicit operator byte[](SpawnPlayerPacket packet)
         {//216
-            var buffer = new byte[220 + packet.Strings.Length + 8];
+            var buffer = new byte[220 + packet.Strings.Length + (packet.Effect3 != 0 ? 8 : 0) + 8];
             fixed (byte* ptr = buffer)
             {
                 PacketBuilder.AppendHeader(ptr, buffer.Length, 10014);
@@ -393,6 +398,7 @@ namespace Albetros.Game.Packet
                 *((uint*)(ptr + 194)) = packet.WeaponRArtifactType;
                 *((byte*)(ptr + 210)) = packet.Profession;
                 PacketBuilder.AppendNetStringPacker(ptr + 218, packet.Strings);
+                if (packet.Effect3 != 0) *((ulong*)(ptr + buffer.Length - 16)) = packet.Effect3;
             }
             return buffer;
         }

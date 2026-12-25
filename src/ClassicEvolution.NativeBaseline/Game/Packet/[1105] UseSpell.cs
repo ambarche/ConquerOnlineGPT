@@ -12,14 +12,15 @@ namespace Albetros.Game.Packet
             public uint TargetID, Damage;
             public bool Hit;
             public uint ActivationType, ActivationValue;
+            public int X, Y;
         }
-        public void AddTarget(uint id, uint dmg, bool hit = true, uint actType = 0, uint actValue = 0)
+        public void AddTarget(uint id, uint dmg, bool hit = true, uint actType = 0, uint actValue = 0, int x = 0, int y = 0)
         {
             if (Targets == null)            
                 Targets = new List<Target>();
             if (TargetCount > 28)
                 return;
-            Targets.Add(new Target { TargetID = id, Damage = dmg, Hit = hit, ActivationType = actType, ActivationValue = actValue});
+            Targets.Add(new Target { TargetID = id, Damage = dmg, Hit = hit, ActivationType = actType, ActivationValue = actValue, X = x, Y = y});
         }
         public uint AttackerID;
         public ushort TargetX;
@@ -70,6 +71,9 @@ namespace Albetros.Game.Packet
                     Offset += 4;
                     *((uint*)(ptr + Offset)) = t.ActivationType; Offset += 4;
                     *((uint*)(ptr + Offset)) = t.ActivationValue; 
+                    // Canyon MsgMagicEffect: place of the target at 20 and 24 of its 32 bytes.
+                    *((int*)(ptr + Offset + 4)) = t.X;
+                    *((int*)(ptr + Offset + 8)) = t.Y;
                     Offset += 16;
                 }
             }

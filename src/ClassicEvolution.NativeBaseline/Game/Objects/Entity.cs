@@ -33,6 +33,14 @@ namespace Albetros.Game
             Remove = remove;
         }
     }
+    // Status bits 128 to 191. Numbers of the 5987 client (MagicEffect.ini 116200 Status=145, Canyon StatusSet 720-722).
+    [Flags]
+    public enum Effect3 : ulong
+    {
+        PathOfShadow = 1UL << (145 - 128),
+        BladeFlurry = 1UL << (146 - 128),
+        KineticSpark = 1UL << (147 - 128)
+    }
     public abstract class Entity : Core.Space.ILocatableObject, IUniqueObject
     {
         public abstract uint LastJump { get; set; }
@@ -196,16 +204,41 @@ namespace Albetros.Game
             if (ContainsFlag2(flag))            
                 StatusEffect2 &= ~(ulong)flag;            
         }
-        public ulong _stateff1, _stateff2 = 0;
+        public bool ContainsFlag3(Effect3 flag)
+        {
+            return (_stateff3 & (ulong)flag) != 0;
+        }
+        public void AddFlag3(Effect3 flag)
+        {
+            if (!ContainsFlag1(Core.Enum.Effect1.Dead) && !ContainsFlag1(Core.Enum.Effect1.Ghost))
+                StatusEffect3 |= (ulong)flag;
+        }
+        public void RemoveFlag3(Effect3 flag)
+        {
+            if (ContainsFlag3(flag))
+                StatusEffect3 &= ~(ulong)flag;
+        }
+        private void ShowStatus()
+        {
+            Packet.UpdatePacket update = Packet.UpdatePacket.Create(UID);
+            update.AddUpdate(UpdateType.StatusEffect, _stateff1, _stateff2, _stateff3);
+            SendToScreen(update, true);
+        }
+        public ulong _stateff1, _stateff2 = 0, _stateff3 = 0;
+        public ulong StatusEffect3
+        {
+            get { return _stateff3; }
+            set { _stateff3 = value; ShowStatus(); }
+        }
         public ulong StatusEffect1
         {
             get { return _stateff1; }
-            set { _stateff1 = value; Packet.UpdatePacket update = Packet.UpdatePacket.Create(UID); update.AddUpdate(UpdateType.StatusEffect, _stateff1, _stateff2);SendToScreen(update, true); }
+            set { _stateff1 = value; ShowStatus(); }
         }
         public ulong StatusEffect2
         {
             get { return _stateff2; }
-            set { _stateff2 = value; Packet.UpdatePacket update = Packet.UpdatePacket.Create(UID); update.AddUpdate(UpdateType.StatusEffect, _stateff1, _stateff2); SendToScreen(update, true); }
+            set { _stateff2 = value; ShowStatus(); }
         }
         #region Stats
         public abstract bool FinishedLogin { get; set; }

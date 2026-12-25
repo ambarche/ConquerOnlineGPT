@@ -103,6 +103,8 @@ namespace Albetros.Game
 
         internal uint NativeWeaponSubtype;
         internal int NativeStatusData0;
+        // Canyon cq_magictype intone_speed, active_times, data, delay_ms, coldtime. Times in milliseconds.
+        internal int NativeIntone, NativeActiveTimes, NativeData, NativeDelay, NativeColdTime;
         public ushort WeaponSubtype;
         public ushort OnlyWithThisWeaponSubtype;
         public ushort NextSpellID;
@@ -178,6 +180,39 @@ namespace Albetros.Game
                 wave.SetDatabasePower(powers[i]);
                 ranks.Add(i, wave);
             }
+        }
+
+        // Canyon cq_magictype 11590-11594, 11600-11604, 11610, 11620, 11660-11664, 11670-11674. Distance as in the row, like the Wave.
+        // Status is the number of Canyon, one above the client's; its row of BladeFlurry repeats 146.
+        internal static void AddKnifeRanks()
+        {
+            uint[] buffExp = { 37056, 66011, 116140, 192800, 0 }, hitExp = { 900000, 3500000, 8000000, 12000000, 0 };
+            byte[] spark = { 50, 60, 70, 80, 0 }, storm = { 100, 105, 110, 115, 0 }, mortal = { 40, 60, 80, 100, 0 }, focus = { 90, 95, 100, 110, 0 };
+            int[] targets = { 4, 4, 5, 5, 6 }, mortalPower = { 30400, 30430, 30450, 30480, 30500 };
+            int[] focusPower = { 30250, 30260, 30280, 30300, 30320 }, focusTime = { 60, 80, 100, 120, 150 };
+            AddKnifeRank(new SpellInformation { ID = 11620, Sort = 6, Target = 2, Percent = 100, Status = 146, NeedLevel = 40 }, 0);
+            AddKnifeRank(new SpellInformation { ID = 11610, Sort = 68, CanKill = true, OnlyGround = true, Multi = true, Percent = 100,
+                Duration = 45, Range = 12, Distance = 20, Status = 146, NeedLevel = 40, NeedXP = 1,
+                NativeStatusData0 = 30200, NativeData = 50, NativeColdTime = 1000 }, 30300);
+            for (byte i = 0; i < 5; i++)
+            {
+                AddKnifeRank(new SpellInformation { ID = 11590, Level = i, Sort = 67, Target = 2, Percent = (byte)(22 + 2 * i),
+                    Duration = 1000000, Range = 5, Distance = 12, Status = 147, NeedExperience = buffExp[i], NeedLevel = spark[i],
+                    NativeActiveTimes = targets[i], NativeData = 80 }, 0);
+                AddKnifeRank(new SpellInformation { ID = 11600, Level = i, Sort = 21, CanKill = true, OnlyGround = true, Percent = 100,
+                    Range = 4, Distance = 10, NeedExperience = hitExp[i], NeedLevel = storm[i],
+                    NativeData = 1058, NativeDelay = 500, NativeColdTime = 20000 }, 30140 + 10 * i);
+                AddKnifeRank(new SpellInformation { ID = 11660, Level = i, Sort = 1, CanKill = true, Percent = 100, Distance = 15,
+                    UseStamina = 15, NeedXP = 2, NeedExperience = hitExp[i], NeedLevel = mortal[i] }, mortalPower[i]);
+                AddKnifeRank(new SpellInformation { ID = 11670, Level = i, Sort = 6, Target = 2, Percent = 100, Duration = focusTime[i],
+                    Distance = 15, Status = 29, NeedXP = 2, NeedExperience = buffExp[i], NeedLevel = focus[i], NativeIntone = 5000 }, focusPower[i]);
+            }
+        }
+
+        private static void AddKnifeRank(SpellInformation spell, int power)
+        {
+            spell.NativeWeaponSubtype = 613;
+            AddMissingPureRank(spell, power);
         }
 
         internal static void AddTrojanRanks()
@@ -341,6 +376,7 @@ namespace Albetros.Game
             AddPureRanks();
             AddTrojanRanks();
             AddWaveRanks();
+            AddKnifeRanks();
             Kernel.WriteLine("Loaded a total of " + SpellInformations.Count + " spells from database");
         }
     }

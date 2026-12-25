@@ -11,6 +11,7 @@ namespace Albetros.Game.Packet
         public UpdateType Type;
         public ulong Data1;
         public ulong Data2;
+        public ulong Data3; // third field of 64 status bits, 5987 only
         public uint Data1Low
         {
             get { return (uint)Data1; }
@@ -121,6 +122,16 @@ namespace Albetros.Game.Packet
             return true;
         }
 
+        public bool AddUpdate(UpdateType type, ulong data1, ulong data2, ulong data3)
+        {
+            if (!(type >= UpdateType.HP)) return false;
+
+            _values.Add(new UpdateData { Type = type, Data1 = data1, Data2 = data2, Data3 = data3 });
+            AttributeCount++;
+
+            return true;
+        }
+
         public bool AddUpdate(UpdateType type, long data1)
         {
             return AddUpdate(type, data1, 0);
@@ -137,7 +148,8 @@ namespace Albetros.Game.Packet
         }
 
         // Pinned 5987 receiver 0x7C6AAD / 0x7C6B8F: identity +8, count +12,
-        // 28-byte entries at +16; existing 16-byte values plus 8 reserved bytes.
+        // 28-byte entries at +16: type and three values of 8 bytes (Canyon MsgUserAttrib).
+        // The third values stand behind the old 20-byte entries, and only when one of them is set.
         internal static byte[][] EncodeNativeUpdates(byte[] legacy)
         {
             if (legacy == null || legacy.Length < 20 ||
@@ -146,7 +158,8 @@ namespace Albetros.Game.Packet
                 return new byte[0][];
             uint count = BitConverter.ToUInt32(legacy, 8);
             if (count == 0 || count > (uint)((legacy.Length - 20) / 20) ||
-                legacy.Length != 20 + count * 20) return new byte[0][];
+                (legacy.Length != 20 + count * 20 && legacy.Length != 20 + count * 28)) return new byte[0][];
+            bool third = legacy.Length == 20 + count * 28;
             var packets = new List<byte[]>();
             for (int first = 0; first < (int)count; first += 35)
             {
@@ -158,7 +171,10 @@ namespace Albetros.Game.Packet
                 Buffer.BlockCopy(legacy, 4, frame, 8, 4);
                 Buffer.BlockCopy(BitConverter.GetBytes(n), 0, frame, 12, 4);
                 for (int i = 0; i < n; i++)
+                {
                     Buffer.BlockCopy(legacy, 12 + (first + i) * 20, frame, 16 + i * 28, 20);
+                    if (third) Buffer.BlockCopy(legacy, 12 + (int)count * 20 + (first + i) * 8, frame, 36 + i * 28, 8);
+                }
                 packets.Add(frame);
             }
             return packets.ToArray();
@@ -182,7 +198,8 @@ namespace Albetros.Game.Packet
 
         public static implicit operator byte[](UpdatePacket packet)
         {
-            var buffer = new byte[12 + packet.AttributeCount * UpdateData.SIZE + 8];
+            bool third = packet._values.Exists(v => v.Data3 != 0);
+            var buffer = new byte[12 + packet.AttributeCount * (UpdateData.SIZE + (third ? 8 : 0)) + 8];
             fixed (byte* ptr = buffer)
             {
                 PacketBuilder.AppendHeader(ptr, buffer.Length, 10017);
@@ -194,6 +211,7 @@ namespace Albetros.Game.Packet
                     *((UpdateType*) (ptr + 12 + i * UpdateData.SIZE)) = data.Type;
                     *((ulong*) (ptr + 16 + i * UpdateData.SIZE)) = data.Data1;
                     *((ulong*) (ptr + 24 + i * UpdateData.SIZE)) = data.Data2;
+                    if (third) *((ulong*) (ptr + 12 + packet.AttributeCount * UpdateData.SIZE + i * 8)) = data.Data3;
                 }
             }
             return buffer;

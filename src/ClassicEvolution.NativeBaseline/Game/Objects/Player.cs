@@ -5443,6 +5443,7 @@ namespace Albetros.Game
             RemoveFlag1(Effect1.Riding);
             RemoveFlag1(Effect1.StartXp);
             RemoveFlag2(Effect2.ChainBoltActive);
+            EndPathOfShadow();
             RemoveFlag1(Effect1.Cyclone);
             RemoveFlag1(Effect1.Superman);
             RemoveFlag1(Effect1.FatalStrike);
@@ -6142,10 +6143,18 @@ namespace Albetros.Game
         /// </summary>
         public void Recalculate()
         {
+            // Canyon UserPackage 560: without the knife in the right hand the form ends.
+            if (ContainsFlag3(Effect3.PathOfShadow) &&
+                (Equipment.WeaponR == null || Equipment.WeaponR.StaticID / 1000 != 613)) EndPathOfShadow();
             RecalculateAttack();
             CalculateMaxLife();
             CalculateMaxMana();
             CalculateBattlePower();
+        }
+        // Canyon MagicDataProcessing 1344: the two states that need the form end with it.
+        internal void EndPathOfShadow()
+        {
+            RemoveFlag3(Effect3.PathOfShadow | Effect3.BladeFlurry | Effect3.KineticSpark);
         }
         private ushort bonusHp, bonusMana = 0;
         #region Message Helpers
@@ -6480,7 +6489,13 @@ namespace Albetros.Game
         public byte Profession
         {
             get { return _profession; }
-            set { _profession = value; SetUpdate(UpdateType.Job, value, SynchroType.True); }
+            set
+            {
+                bool otherClass = _profession / 10 != value / 10;
+                _profession = value;
+                SetUpdate(UpdateType.Job, value, SynchroType.True);
+                if (otherClass) EndPathOfShadow();
+            }
         }
 
         public ProfessionSort ProfessionSort
