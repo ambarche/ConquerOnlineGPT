@@ -3794,6 +3794,13 @@ Check 'HW1 both hands commit with the corrected history' ((Pure-Save $historyPU)
 $roadSV1 = Get-Content -Raw -LiteralPath "$sourceSV1/LauncherRoad.cs"
 $lifeSV1 = Get-Content -Raw -LiteralPath "$sourceSV1/IntegratedAlbetrosLifecycle.cs"
 Check 'SV1 consent runs inside the Play deadline' ($roadSV1 -match '(?s)var ended=Task.Run\(.{1,150}Process.Start\(info\).{1,400}Passage.AwaitAddresses')
-Check 'SV1 pin follows the elevated script through exit' ($lifeSV1 -match '(?s)on -NoPrompt -Silent.{1,100}Verb="runas"' -and
-    $lifeSV1 -match '(?s)var worker=new Thread\(.{1,150}Process.Start\(info\).{1,500}process.Kill\(\).{1,400}process.WaitForExit\(\);.{1,350}finally \{ held.Dispose\(\);')
+Check 'SV1 consent pins the script and helper cleanup has a deadline' ($lifeSV1 -match '(?s)on -NoPrompt -Silent.{1,100}Verb="runas"' -and
+    $lifeSV1 -match '(?s)var worker=new Thread\(.{1,150}Process.Start\(info\).{1,300}Thread.CurrentThread.IsBackground=true;.{1,300}process.Kill\(\).{1,400}process.WaitForExit\(5000\);\s+return;.{1,350}finally \{ held.Dispose\(\);')
+Check 'SV1 no indefinite wait after denied termination' ($lifeSV1 -notmatch 'process\.WaitForExit\(\s*\)')
+Check 'HW1 swapping one or both hands checks arrows before committing' (
+    (Get-Content -Raw -LiteralPath "$sourcePT1/Structures/Equipment.cs") -match
+    'var left = slots\.ContainsKey\(25\) \? slots\[25\] : WeaponL;\s+if \(!NativeHandsFit\(right, left\)\) return null;\s+return moves\.ToArray\(\);')
+Check 'Status refresh keeps the third word just like direct effect changes' (
+    (Get-Content -Raw -LiteralPath "$sourcePT1/Objects/Entity.cs") -match
+    'case UpdateType\.StatusEffect:\s*\{\s*if \(!packet\.AddUpdate\(type, StatusEffect1, StatusEffect2, StatusEffect3\)\)')
 "NATIVE_ITEMS=$count/$count PASS"

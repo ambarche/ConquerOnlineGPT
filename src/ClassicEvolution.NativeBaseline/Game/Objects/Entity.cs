@@ -333,7 +333,7 @@ namespace Albetros.Game
                     }
                 case UpdateType.StatusEffect:
                     {
-                        if (!packet.AddUpdate(type, StatusEffect1, StatusEffect2))
+                        if (!packet.AddUpdate(type, StatusEffect1, StatusEffect2, StatusEffect3))
                             return;
                         break;
                     }

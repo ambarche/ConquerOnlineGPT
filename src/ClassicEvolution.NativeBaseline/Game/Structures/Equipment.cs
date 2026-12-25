@@ -951,10 +951,10 @@ namespace Albetros.Game
                             if (a != null) moves.Add(new Database.ItemPositionMove(a.UniqueID, main, alt, a.CurrentDura));
                         }
                         if (moves.Count == 0) return null;
-                        // Cross-slot two-hand/offhand and skill eligibility require separate native qualification.
+                        // Validate the resulting pair even when only one hand changes.
                         var right = slots.ContainsKey(24) ? slots[24] : WeaponR;
                         var left = slots.ContainsKey(25) ? slots[25] : WeaponL;
-                        if (left != null && !Calculations.Items.IsArrow(left.StaticID) && !NativeHandsFit(right, left)) return null;
+                        if (!NativeHandsFit(right, left)) return null;
                         return moves.ToArray();
                     }, () =>
                     {

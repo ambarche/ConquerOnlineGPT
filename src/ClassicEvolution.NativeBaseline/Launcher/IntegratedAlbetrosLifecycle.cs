@@ -110,13 +110,16 @@ partial class Program
                 using(var process=Process.Start(info))
                 {
                     if(process==null) { ended.TrySetResult(false); return; }
+                    // Keep the pin through consent, but a running helper must not hold up shutdown.
+                    Thread.CurrentThread.IsBackground=true;
                     if(!process.WaitForExit(limit) && !process.WaitForExit(5000))
                     {
                         ended.TrySetResult(false);
                         try { process.Kill(); }
                         catch(System.ComponentModel.Win32Exception) { /* elevation can deny termination */ }
                         catch(InvalidOperationException) { /* already exited */ }
-                        process.WaitForExit();
+                        process.WaitForExit(5000);
+                        return;
                     }
                     ended.TrySetResult(process.ExitCode==0);
                 }
