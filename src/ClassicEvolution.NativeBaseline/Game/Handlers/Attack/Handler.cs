@@ -722,8 +722,10 @@ namespace Albetros.Game
             var elimination = owner.Event as Handlers.Events.EliminationMatch;
             foreach (var role in storm.Map.QueryScreen(storm.Trap).OfType<Entity>().ToArray())
             {
+                if (!storm.OnOriginalMap) break;
                 if (!StormTarget(role) || Calculations.Movement.Distance(storm.Trap, role) > StormReach || role.ContainsFlag1(Effect1.Fly) || !ValidTarget(owner, role)) continue;
                 var hit = KnifeHit(owner, role, storm.Spell, 0);
+                if (!storm.OnOriginalMap) break;
                 role.SendToScreen(new Packet.InteractPacket { Action = InteractAction.Attack, SenderId = storm.Trap.UID, TargetId = role.UID,
                     PositionX = storm.Trap.X, PositionY = storm.Trap.Y, Effect = (uint)hit.Dmg, ActivationType = hit.ActivationType }, true);
                 if (elimination != null && role is Player) { elimination.Hit(owner, (Player)role); continue; }

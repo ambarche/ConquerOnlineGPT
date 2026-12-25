@@ -106,10 +106,40 @@ internal static partial class Launcher
     }
 
     // For the internal loopback interface only, so no other PC sees these addresses, and not stored: a restart of Windows removes them.
-    static string AddressCommand(string netsh,IEnumerable<string> addresses)
+    const int PlayLimit=30000;
+    static int PlayLoopback(string id,string started)
     {
-        return "/d /c \""+String.Join(" & ",addresses.Select(x=>"\""+netsh+"\" interface ipv4 add address name="+
-            System.Net.NetworkInformation.NetworkInterface.LoopbackInterfaceIndex+" address="+x+" mask=255.255.255.255 store=active skipassource=true"))+"\"";
+        Guid token;
+        int tick;
+        if(!Guid.TryParseExact(id,"N",out token) || !Int32.TryParse(started,out tick)) return 5;
+        try
+        {
+            return ApplyPlayAddresses(token,tick,Passage.IsAddressOfThisPc,info=>{
+                using(var child=Process.Start(info))
+                    return child!=null && child.WaitForExit(PlayLimit) && child.ExitCode==0;
+            });
+        }
+        catch(Exception) { return 5; }
+    }
+    static int ApplyPlayAddresses(Guid token,int tick,Func<string,bool> present,Func<ProcessStartInfo,bool> run)
+    {
+        EventWaitHandle active;
+        if(!EventWaitHandle.TryOpenExisting("ClassicEvolutionPlay"+token.ToString("N"),out active)) return 5;
+        using(active)
+        {
+            // Only the two pinned addresses can reach netsh, never command-line input.
+            foreach(string address in new[]{OriginalClientPin.EndpointAddress,NewGenerationPrivateAddress().ToString()})
+            {
+                if(present(address)) continue;
+                var info=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"netsh.exe"),
+                    "interface ipv4 add address name="+System.Net.NetworkInformation.NetworkInterface.LoopbackInterfaceIndex+
+                    " address="+address+" mask=255.255.255.255 store=active skipassource=true") {
+                    UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Environment.SystemDirectory };
+                if(!active.WaitOne(0) || unchecked((uint)(Environment.TickCount-tick))>=PlayLimit) return 5;
+                if(!run(info)) return 1;
+            }
+            return 0;
+        }
     }
     static void GiveAddresses(string[] addresses)
     {
@@ -118,20 +148,29 @@ internal static partial class Launcher
         if(missing.Length==0) return;
         Progress("Windows asks for administrator rights now. Answer Yes, so that the game finds the server.\nThis is needed once after each start of the PC.",0);
         string system=Environment.SystemDirectory;
-        var info=new ProcessStartInfo(Path.Combine(system,"cmd.exe"),AddressCommand(Path.Combine(system,"netsh.exe"),missing)) {
+        string id=Guid.NewGuid().ToString("N");
+        string request="ClassicEvolutionPlay"+id;
+        var info=new ProcessStartInfo(typeof(Launcher).Assembly.Location,"--play-loopback "+id+" "+Environment.TickCount) {
             UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=system };
-        const int limit=30000;
-        // Shell execution can block on the consent dialog itself.
-        var ended=Task.Run(()=>
+        const int limit=PlayLimit;
+        using(var active=new EventWaitHandle(true,EventResetMode.ManualReset,request))
         {
             try
             {
-                using(var process=Process.Start(info))
-                    return process==null || (process.WaitForExit(limit) && process.ExitCode==0);
+                // Shell execution can block on the consent dialog itself.
+                var ended=Task.Run(()=>
+                {
+                    try
+                    {
+                        using(var process=Process.Start(info))
+                            return process==null || (process.WaitForExit(limit) && process.ExitCode==0);
+                    }
+                    catch(System.ComponentModel.Win32Exception) { return false; }
+                });
+                Require(Passage.AwaitAddresses(()=>missing.All(Passage.IsAddressOfThisPc),ended,limit,CancellationToken.None),refused);
             }
-            catch(System.ComponentModel.Win32Exception) { return false; }
-        });
-        Require(Passage.AwaitAddresses(()=>missing.All(Passage.IsAddressOfThisPc),ended,limit,CancellationToken.None),refused);
+            finally { active.Reset(); }
+        }
         Note("ROAD_ADDRESS PASS");
     }
 

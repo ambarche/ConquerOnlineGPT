@@ -1401,9 +1401,21 @@ try {
     try { $raw5.ReceiveTimeout = 8000; $hello5 = [Text.Encoding]::ASCII.GetBytes("GET / HT"); $raw5.GetStream().Write($hello5, 0, 8); $said5 = $raw5.GetStream().ReadByte() } catch { $said5 = -1 } finally { $raw5.Close() }
     $door5.Dispose(); $door5 = $null
     Check 'S5 the door says nothing to other programs, and closed it lets nobody in' ($said5 -eq -1 -and -not (Answers5 $road5 $port5))
-    $command5 = [string]$launcher3.GetMethod('AddressCommand', $all).Invoke($null, [object[]]@('C:\W\netsh.exe', [string[]]@('184.175.115.24', '169.254.68.168')))
-    Check 'S5 the launcher asks Windows only for the two addresses, inside this PC and until the restart' ([regex]::Matches($command5, 'netsh\.exe').Count -eq 2 -and
-        [regex]::Matches($command5, "add address name=$([Net.NetworkInformation.NetworkInterface]::LoopbackInterfaceIndex) address=(184\.175\.115\.24|169\.254\.68\.168) mask=255\.255\.255\.255 store=active skipassource=true").Count -eq 2)
+    $applyPlay5 = $launcher3.GetMethod('ApplyPlayAddresses',$all)
+    $absent5 = [Func[string,bool]]{param($address) return $false}
+    $calls5 = New-Object 'System.Collections.Generic.List[System.Diagnostics.ProcessStartInfo]'
+    $record5 = [Func[Diagnostics.ProcessStartInfo,bool]]{param($info) $calls5.Add($info); return $true}
+    $id5 = [Guid]::NewGuid()
+    $event5 = [Threading.EventWaitHandle]::new($true,[Threading.EventResetMode]::ManualReset,('ClassicEvolutionPlay'+$id5.ToString('N')))
+    try {
+        $result5 = $applyPlay5.Invoke($null,[object[]]@($id5,[Environment]::TickCount,$absent5,$record5))
+        $prefix5 = "interface ipv4 add address name=$([Net.NetworkInformation.NetworkInterface]::LoopbackInterfaceIndex) address="
+        $suffix5 = ' mask=255.255.255.255 store=active skipassource=true'
+        Check 'S5 the launcher asks Windows only for the two addresses, inside this PC and until the restart' (
+            $result5 -eq 0 -and $calls5.Count -eq 2 -and
+            @($calls5 | Where-Object { $_.FileName -ne (Join-Path ([Environment]::SystemDirectory) 'netsh.exe') -or $_.UseShellExecute }).Count -eq 0 -and
+            $calls5[0].Arguments -eq ($prefix5+'184.175.115.24'+$suffix5) -and $calls5[1].Arguments -eq ($prefix5+'169.254.68.168'+$suffix5))
+    } finally { $event5.Dispose() }
 }
 finally {
     foreach ($open5 in $way5, $door5, $on3) { if ($open5) { $open5.Dispose() } }; foreach ($open5 in $client5, $taken5) { if ($open5) { $open5.Close() } }
@@ -3912,5 +3924,25 @@ Check 'HW1 orphan remains visible by slot and UID without combat benefits' (
 $gearHW1.WeaponR = New-Raw $itemType
 $gearHW1.WeaponR.StaticID = 410239
 Check 'HW1 compatible right hand restores the same left item' ($activeHW1.GetValue($gearHW1,$null).UniqueID -eq 721)
+Check 'AS3 each storm target checks the original visit before targeting and after damage calculation' (
+    $handlerAS2 -match 'foreach \(var role in storm\.Map\.QueryScreen[^\r\n]+\s*\{\s*if \(!storm\.OnOriginalMap\) break;\s*if \(!StormTarget[^\r\n]+\s*var hit = KnifeHit[^\r\n]+\s*if \(!storm\.OnOriginalMap\) break;')
+Check 'SV1 Play revokes consent even when the address wait throws' (
+    $roadSV1 -match 'Passage\.AwaitAddresses[^\r\n]+\s*\}\s*finally \{ active\.Reset\(\); \}')
+$playIdSV1 = [Guid]::NewGuid()
+$playEventSV1 = [Threading.EventWaitHandle]::new($true,[Threading.EventResetMode]::ManualReset,('ClassicEvolutionPlay'+$playIdSV1.ToString('N')))
+try {
+    foreach ($stateSV1 in 'late','between','expired','closed') {
+        $calls5.Clear()
+        $tickSV1 = [Environment]::TickCount
+        $runSV1 = $record5
+        if ($stateSV1 -eq 'late') { $tickSV1 = $tickSV1 -bxor 1073741824 }
+        if ($stateSV1 -eq 'between') {
+            $runSV1 = [Func[Diagnostics.ProcessStartInfo,bool]]{param($info) $calls5.Add($info); [void]$playEventSV1.Reset(); return $true}
+        }
+        if ($stateSV1 -eq 'closed') { $playEventSV1.Dispose() }
+        $resultSV1 = $applyPlay5.Invoke($null,[object[]]@($playIdSV1,$tickSV1,$absent5,$runSV1))
+        Check "SV1 Play consent $stateSV1" ($resultSV1 -eq 5 -and $calls5.Count -eq [int]($stateSV1 -eq 'between'))
+    }
+} finally { $playEventSV1.Dispose() }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -315,6 +315,11 @@ internal static partial class Launcher {
  #endif
     }
     [STAThread] static int Main(string[] args){
+#if ORIGINAL_NEW_GENERATION
+        // The requesting launcher still owns launcher.lock during consent.
+        if(args.Length==3 && args[0]=="--play-loopback")
+            return PlayLoopback(args[1],args[2]);
+#endif
         try{
 #if ORIGINAL_NEW_GENERATION_PORTABLE
             NewGenerationInstallation.VerifyStateDirectory(Root);
