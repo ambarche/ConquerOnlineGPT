@@ -3768,9 +3768,9 @@ foreach ($lineJM1 in '1012 522 528 229 195 171 145 157 134 156 166 91 86 156 166
 Check 'HW1 full stores reserve the inactive slot and one free bag space permits recovery' (
     -not (Plan-HW1 '2:5:5000' 39 $true $true) -and -not (Plan-HW1 '2:5:0' 39 $true $true) -and
     -not (Plan-HW1 '3:0:5' 39 $true $true) -and (Plan-HW1 '2:5:0' 38 $true $true))
-Check 'HW1 full storage detaches invalid gear for this login only' (
+Check 'HW1 full storage keeps both slots and reports the inactive item without sending removal' (
     (Get-Content -Raw -LiteralPath "$sourcePT1/Structures/Equipment.cs") -match
-    '(?s)if \(!losingPerseverance && Owner.Inventory.Count == 40 && Owner.Warehouses.FirstFreePosition\(\) == 0\)\s*\{\s*SetSlot\(null, slot\);.{1,900}?continue;\s*\}\s*if \(!MoveNativeEquipment')
+    '(?s)if \(!losingPerseverance && Owner.Inventory.Count == 40 && Owner.Warehouses.FirstFreePosition\(\) == 0\)\s*\{\s*Owner.Send\(new Packet.TalkPacket\([^;]+;\s*continue;\s*\}\s*if \(!MoveNativeEquipment')
 Check 'HW1 action 75 loads skills before gear and action 76 sends them' (
     $handlerPT1 -match '(?s)case DataAction.GetItemSet:.{1,900}?!NativeLoginSkills\(false\).{1,900}?Database.LoadGears\(user\).{1,1300}?SeparateNativeHands\(\)' -and
     $handlerPT1 -match '(?s)case DataAction.GetGoodFriend:.{1,550}?!NativeLoginSkills\(true\)' -and
@@ -3851,5 +3851,32 @@ Check 'AS3 same map reinsertion preserves storm' ($sameAS3.GetValue($stormAS3,$n
 $ownerAS3.Map = New-Raw $floorMap
 $ownerAS3.Map = $homeAS3
 Check 'AS3 leaving and returning between hits cancels storm' (!$sameAS3.GetValue($stormAS3,$null))
+$targetAS3 = $attackV1.GetMethod('StormTarget',$all)
+$mobAS3 = New-Raw $game.GetType('Albetros.Game.Monster',$true)
+$stakeAS3 = New-Raw $game.GetType('Albetros.Game.SOB',$true)
+$duelistAS3 = New-Raw $game.GetType('Albetros.Game.AI',$true)
+Check 'AS3 DaggerStorm accepts duel bots and excludes structures before damage and experience' (
+    $targetAS3.Invoke($null,[object[]]@($duelistAS3)) -and
+    $targetAS3.Invoke($null,[object[]]@($ownerAS3)) -and $targetAS3.Invoke($null,[object[]]@($mobAS3)) -and
+    !$targetAS3.Invoke($null,[object[]]@($stakeAS3)) -and $handlerAS2 -match 'if \(!StormTarget\(role\) \|\| [^\r\n]+continue;\s*var hit = KnifeHit')
+$bonusAS3 = $program1.GetMethod('BotFocusedWound',$all)
+Check 'AS3 opposite knife rolls pass only with Focus and a baseline' (
+    !$bonusAS3.Invoke($null,[object[]]@(556.0,688.0)) -and !$bonusAS3.Invoke($null,[object[]]@(0.0,1390.0)) -and
+    $bonusAS3.Invoke($null,[object[]]@(688.0,1390.0)) -and $skillsAS3 -match '!BotFocusedWound\(plainWound,damage\)')
+$ownerHW1 = New-Raw $playerType
+Set-Field $ownerHW1 nativeCryptographer (New-Raw (Find-Field $playerType nativeCryptographer).FieldType)
+$gearHW1 = New-Raw $equipType
+Set-Field $gearHW1 Owner $ownerHW1
+$leftHW1 = New-Raw $itemType
+$leftHW1.StaticID = 410239
+$leftHW1.UniqueID = 721
+$gearHW1.WeaponL = $leftHW1
+$activeHW1 = $equipType.GetProperty('ActiveWeaponL',$all)
+Check 'HW1 orphan remains visible by slot and UID without combat benefits' (
+    $gearHW1.GetItemBySlot([Enum]::Parse($slotType,'WeaponL')).UniqueID -eq 721 -and
+    $gearHW1.GetItemByUID(721).UniqueID -eq 721 -and $null -eq $activeHW1.GetValue($gearHW1,$null))
+$gearHW1.WeaponR = New-Raw $itemType
+$gearHW1.WeaponR.StaticID = 410239
+Check 'HW1 compatible right hand restores the same left item' ($activeHW1.GetValue($gearHW1,$null).UniqueID -eq 721)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

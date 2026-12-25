@@ -26,11 +26,11 @@ namespace Albetros.Game.Calculations
                 if (user is Player)
                 {
                     Player role = user as Player;
-                    if (role.Equipment.WeaponL == null)
+                    if (role.Equipment.ActiveWeaponL == null)
                     { role.ReloadArrows(); return false; }
-                    if (!Calculations.Items.IsArrow(role.Equipment.WeaponL.StaticID))
+                    if (!Calculations.Items.IsArrow(role.Equipment.ActiveWeaponL.StaticID))
                         return false;
-                    if (role.Equipment.WeaponL.CurrentDura < spell.UseArrows)
+                    if (role.Equipment.ActiveWeaponL.CurrentDura < spell.UseArrows)
                     { role.ReloadArrows(); return false; }
                 }
             if (spell.NeedXP == 1 && !user.ContainsFlag1(Core.Enum.Effect1.StartXp))
@@ -50,7 +50,7 @@ namespace Albetros.Game.Calculations
                     user.Mana < spell.UseMana || user.Stamina < spell.UseStamina) return false;
                 if (spell.UseArrows > 0)
                 {
-                    if (native.Equipment.WeaponL == null || native.Equipment.WeaponL.CurrentDura < spell.UseArrows)
+                    if (native.Equipment.ActiveWeaponL == null || native.Equipment.ActiveWeaponL.CurrentDura < spell.UseArrows)
                     { native.ReloadArrows(); return false; }
                     if (!native.TryConsumeNativeArrows((uint)spell.UseArrows)) return false;
                 }
@@ -73,17 +73,17 @@ namespace Albetros.Game.Calculations
                 if (user is Player)
                 {
                     Player role = user as Player;
-                    if (role.Equipment.WeaponL == null)
+                    if (role.Equipment.ActiveWeaponL == null)
                     { role.ReloadArrows(); return false; }
-                    if (!Calculations.Items.IsArrow(role.Equipment.WeaponL.StaticID))
+                    if (!Calculations.Items.IsArrow(role.Equipment.ActiveWeaponL.StaticID))
                         return false;
-                    if (role.Equipment.WeaponL.CurrentDura < spell.UseArrows)
+                    if (role.Equipment.ActiveWeaponL.CurrentDura < spell.UseArrows)
                     { role.ReloadArrows(); return false; }
-                    role.Equipment.WeaponL.CurrentDura -= spell.UseArrows;
-                    role.Send(Packet.ItemInfoPacket.Create(role.Equipment.WeaponL, 3));
-                    if (role.Equipment.WeaponL.CurrentDura < 1)
+                    role.Equipment.ActiveWeaponL.CurrentDura -= spell.UseArrows;
+                    role.Send(Packet.ItemInfoPacket.Create(role.Equipment.ActiveWeaponL, 3));
+                    if (role.Equipment.ActiveWeaponL.CurrentDura < 1)
                     {
-                        Structures.ItemInfo store = role.Equipment.WeaponL;
+                        Structures.ItemInfo store = role.Equipment.ActiveWeaponL;
                         if (!store.Unequip(role) && role.UsesNative5987Game) return false;
                         role.RemoveItem(store);
                         role.ReloadArrows();

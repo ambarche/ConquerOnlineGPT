@@ -712,34 +712,26 @@ namespace Albetros.Game
 
         // Canyon ProcessTrapBombAsync: the trap is the sender of each hit, the caster gets the experience and answers for it.
         // It leaves out standing NPCs; the text of the client says all targets, and the other skills of the original hit them.
+        // Canyon MapTrap accepts characters and monsters only.
+        internal static bool StormTarget(Entity role) { return role is Player || role is AI || role is Monster; }
+
         private static void StormHit(Storm storm)
         {
             var owner = storm.Owner;
-            ulong levelGain = 0, skillGain = 0;
+            ulong gain = 0;
             var elimination = owner.Event as Handlers.Events.EliminationMatch;
             foreach (var role in storm.Map.QueryScreen(storm.Trap).OfType<Entity>().ToArray())
             {
-                if (Calculations.Movement.Distance(storm.Trap, role) > StormReach || role.ContainsFlag1(Effect1.Fly) || !ValidTarget(owner, role)) continue;
+                if (!StormTarget(role) || Calculations.Movement.Distance(storm.Trap, role) > StormReach || role.ContainsFlag1(Effect1.Fly) || !ValidTarget(owner, role)) continue;
                 var hit = KnifeHit(owner, role, storm.Spell, 0);
                 role.SendToScreen(new Packet.InteractPacket { Action = InteractAction.Attack, SenderId = storm.Trap.UID, TargetId = role.UID,
                     PositionX = storm.Trap.X, PositionY = storm.Trap.Y, Effect = (uint)hit.Dmg, ActivationType = hit.ActivationType }, true);
                 if (elimination != null && role is Player) { elimination.Hit(owner, (Player)role); continue; }
-                if (role is Monster)
-                {
-                    ulong earned = Calculations.Experience.GiveExp(role, owner, (uint)hit.Dmg);
-                    levelGain += earned;
-                    skillGain += earned;
-                }
-                else if (role is SOB)
-                {
-                    uint levelAward;
-                    skillGain += StructureExp(owner.Map.ID, role.UID, role.Health, (uint)hit.Dmg, out levelAward);
-                    levelGain += levelAward;
-                }
+                if (role is Monster) gain += Calculations.Experience.GiveExp(role, owner, (uint)hit.Dmg);
                 ApplyHit(new Packet.InteractPacket { SenderId = owner.UID }, owner, role, (uint)hit.Dmg, "11600/" + storm.Spell.Level, hit.ActivationType == 4, false);
             }
-            if (levelGain > 0 && owner.Level < 140) owner.GainExp(levelGain);
-            if (skillGain > 0) owner.SkillExp(11600, (uint)Math.Min(skillGain, uint.MaxValue));
+            if (gain > 0 && owner.Level < 140) owner.GainExp(gain);
+            if (gain > 0) owner.SkillExp(11600, (uint)Math.Min(gain, uint.MaxValue));
         }
 
         // The client shows the five seconds itself (IntoneDuration=5000 in MagicEffect.ini 116700); the server only waits.
@@ -781,7 +773,7 @@ namespace Albetros.Game
 
         private static int WeaponRange(Player player)
         {
-            return player == null ? KnifeRange(0, 0) : KnifeRange(WeaponReach(player.Equipment.WeaponR), WeaponReach(player.Equipment.WeaponL));
+            return player == null ? KnifeRange(0, 0) : KnifeRange(WeaponReach(player.Equipment.WeaponR), WeaponReach(player.Equipment.ActiveWeaponL));
         }
 
         // Message 1022 action 27 as the client reads it (0x76A70B): damage in 24 bits, then 4 bits of direction, then 4 bits
@@ -933,7 +925,7 @@ namespace Albetros.Game
                 if (caller5987 != null)
                 {
                     var rightKnife = caller5987.Equipment.WeaponR;
-                    var leftKnife = caller5987.Equipment.WeaponL;
+                    var leftKnife = caller5987.Equipment.ActiveWeaponL;
                     string refusal = KnifeRefusal(packet.MagicType, caller5987.Skills.ContainsKey(packet.MagicType),
                         rightKnife == null ? 0u : rightKnife.StaticID, leftKnife == null ? 0u : leftKnife.StaticID,
                         caller5987.ContainsFlag3(Effect3.PathOfShadow));
@@ -2361,30 +2353,30 @@ namespace Albetros.Game
                     {
                         if (!role.CanAcceptSessionInput() || !role.Alive || role.Equipment.WeaponR == null ||
                             Calculations.Movement.Distance(user, targ) > 15) { role.AttackPacket = null; return; }
-                        if (role.Equipment.WeaponL == null || role.Equipment.WeaponL.CurrentDura == 0)
+                        if (role.Equipment.ActiveWeaponL == null || role.Equipment.ActiveWeaponL.CurrentDura == 0)
                         { role.ReloadArrows(); return; }
-                        if (!Calculations.Items.IsArrow(role.Equipment.WeaponL.StaticID)) return;
+                        if (!Calculations.Items.IsArrow(role.Equipment.ActiveWeaponL.StaticID)) return;
                         if (role.MapID != 1039 && !role.TryConsumeNativeArrows(1)) return;
                     }
                     else
                     {
-                    if (role.Equipment.WeaponL == null)
+                    if (role.Equipment.ActiveWeaponL == null)
                     { role.ReloadArrows(); return; }
-                    if (!Calculations.Items.IsArrow(role.Equipment.WeaponL.StaticID))
+                    if (!Calculations.Items.IsArrow(role.Equipment.ActiveWeaponL.StaticID))
                         return;
                     if (role.Equipment.WeaponR == null)
                         return;
-                    if (role.Equipment.WeaponL.CurrentDura < 1)
+                    if (role.Equipment.ActiveWeaponL.CurrentDura < 1)
                     {
-                        Structures.ItemInfo store = role.Equipment.WeaponL;
+                        Structures.ItemInfo store = role.Equipment.ActiveWeaponL;
                         if (!store.Unequip(role) && role.UsesNative5987Game) return;
                         role.RemoveItem(store);
                         { role.ReloadArrows();  }
                     }
                     else if(role.MapID != 1039)
                     {
-                        role.Equipment.WeaponL.CurrentDura -= 1;
-                        user.Send(Packet.ItemInfoPacket.Create(role.Equipment.WeaponL, 3));
+                        role.Equipment.ActiveWeaponL.CurrentDura -= 1;
+                        user.Send(Packet.ItemInfoPacket.Create(role.Equipment.ActiveWeaponL, 3));
                     }                   
                     if (Calculations.Movement.Distance(user, targ) > 15)
                     { role.AttackPacket = null; return; }
@@ -2548,7 +2540,7 @@ namespace Albetros.Game
                     if (UsesNativeKnife(attacker))
                     {
                         var right = attacker.Equipment.WeaponR;
-                        var left = attacker.Equipment.WeaponL;
+                        var left = attacker.Equipment.ActiveWeaponL;
                         dist = KnifeRange(right.ItemtypeData.Value.AttackRange,
                             left != null && left.StaticID / 1000 == 613 ? left.ItemtypeData.Value.AttackRange : 0);
                     }
@@ -2596,9 +2588,9 @@ namespace Albetros.Game
                     }
                     #endregion
                     #region Left
-                    if (attacker.Equipment.WeaponL != null && !attacker.Shaped)
+                    if (attacker.Equipment.ActiveWeaponL != null && !attacker.Shaped)
                     {
-                        ushort subtype = (ushort)(attacker.Equipment.WeaponL.StaticID / 1000);
+                        ushort subtype = (ushort)(attacker.Equipment.ActiveWeaponL.StaticID / 1000);
                         wep2Type = subtype;
                         if (subtype == 421)
                             subtype--;

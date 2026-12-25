@@ -3786,7 +3786,7 @@ namespace Albetros.Game
             _blessedPercent= _moonPercent = _violetPercent= _phoenixPercent = _dragonPercent = _rainbowPercent = _tortisePercent = 0;
             for (var i = ItemLocation.Head; i <= ItemLocation.Steed; i++)
             {
-                var item = Equipment.GetItemBySlot((ItemLocation)i);
+                var item = i == ItemLocation.WeaponL ? Equipment.ActiveWeaponL : Equipment.GetItemBySlot((ItemLocation)i);
                 if (item == null) continue;
                 if (item.ItemtypeData == null) continue;
                 bool fan = i == ItemLocation.Fan;
@@ -4939,7 +4939,7 @@ namespace Albetros.Game
         // True when the left hand took the loss or holds nothing that can wear.
         internal bool TryWearLeftHand(int loss)
         {
-            var item = Equipment.WeaponL;
+            var item = Equipment.ActiveWeaponL;
             if (item == null || WornDurability(item.StaticID, item.CurrentDura, loss) == item.CurrentDura) return true;
             if (UsesNative5987Game)
             {
@@ -4962,7 +4962,7 @@ namespace Albetros.Game
             {
                 lock (persistenceGate)
                 {
-                    var item = Equipment.WeaponL;
+                    var item = Equipment.ActiveWeaponL;
                     Func<bool> owns = () => Kernel.ExclusiveItemWorldBoundaryHeld && UsesNative5987Game &&
                         FinishedLogin && Alive && Map != null && OwnsSession() && CanAcceptSessionInput() &&
                         (!arrows || (Trade == null && (Shop == null || !Shop.Vending))) && item != null &&

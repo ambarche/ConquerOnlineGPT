@@ -47,6 +47,17 @@ namespace Albetros.Game
             /// Slot 5
             /// </summary>
             public ItemInfo WeaponL;
+
+            // Keep the occupied slot visible to the client and to position transactions.
+            // A compatible right-hand change can make the item usable immediately.
+            internal ItemInfo ActiveWeaponL
+            {
+                get
+                {
+                    var left = WeaponL;
+                    return left == null || !Owner.UsesNative5987Game || NativeHandsFit(WeaponR, left) ? left : null;
+                }
+            }
             /// <summary>
             /// Slot 6
             /// </summary>
@@ -612,13 +623,8 @@ namespace Albetros.Game
                         // ValidItemPositionPlan rejects a second item in that slot meanwhile.
                         if (!losingPerseverance && Owner.Inventory.Count == 40 && Owner.Warehouses.FirstFreePosition() == 0)
                         {
-                            SetSlot(null, slot);
-                            Owner.Send(new Packet.ItemPacket { Id = left.UniqueID, Action = ItemAction.Unequip, Data1Low = (ushort)slot });
-                            Owner.Send(new Packet.ItemPacket { Id = left.UniqueID, Action = ItemAction.Remove });
-                            ShowOthersGear(slot);
-                            DisplayGears();
                             Owner.Send(new Packet.TalkPacket("SYSTEM", Owner.Name,
-                                "Your left-hand item is inactive. Free a bag slot and log in again to recover it.",
+                                "Your left-hand item is inactive. Free a bag slot to take it off or log in again after making room.",
                                 string.Empty, uint.MaxValue, ChatType.System));
                             continue;
                         }
@@ -928,7 +934,7 @@ namespace Albetros.Game
             {
                 for (var i = ItemLocation.Head; i <= ItemLocation.Crop; i++)
                 {
-                    var equip = GetItemBySlot((ItemLocation)i);
+                    var equip = i == ItemLocation.WeaponL ? ActiveWeaponL : GetItemBySlot((ItemLocation)i);
                     if (equip != null)
                     {
                         action(equip);
