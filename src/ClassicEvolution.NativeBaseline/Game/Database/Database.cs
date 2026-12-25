@@ -1547,26 +1547,29 @@ namespace Albetros.Game
                 Structures.ProficiencySpellStructure? priorProgress = null,
                 Structures.ProficiencySpellStructure? nextProgress = null, bool isProficiency = false, ushort? oldBody = null, ushort? newBody = null)
             { OldBody=oldBody; NewBody=newBody; OldProfession=oldJob; NewProfession=newJob; Level=level; Skills=skills; SkillLevel=skillLevel; OldSkill=oldSkill; OldHair=oldHair; NewHair=newHair; PriorProgress=priorProgress; NextProgress=nextProgress; IsProficiency=isProficiency; }
-            // Original NPC10002 links, not arbitrary client-provided hairstyles.
+            // NPC10002 order intersected with NewGeneration armet.ini [b119css]
+            // for all four bodies and all seven dye colours.
+            private static readonly ushort[] BarberStyles = {
+                10,11,12,13,14, 15,16,17,21,22, 23,24,25,30,31,
+                32,33,34,35,36, 37,38,39,40,41, 42,43,44,45,46, 47,48,49,50,51
+            };
+            internal static ushort NativeHair(ushort hair)
+            {
+                int style=hair%100, nearest=BarberStyles[0];
+                foreach(ushort candidate in BarberStyles)
+                    if(Math.Abs(candidate-style)<Math.Abs(nearest-style)) nearest=candidate;
+                return (ushort)(Math.Max(3,Math.Min(9,hair/100))*100+nearest);
+            }
             internal static ushort BarberStyle(uint option)
             {
-                ushort[][] pages = {
-                    new ushort[]{10,11,12,13,14}, new ushort[]{15,16,17,21,22},
-                    new ushort[]{23,24,25,30,31}, new ushort[]{32,33,34,35,36},
-                    new ushort[]{37,38,39,40,41}, new ushort[]{42,43,44,45,46},
-                    new ushort[]{47,48,49,50,51}, new ushort[]{52,53,54,55,56},
-                    new ushort[]{60,61,62,63,64}, new ushort[]{65,70,71,72,73,74}
-                };
-                // Link 64 advertises style 74; the original writer mistakenly uses 65.
-                if(option==64) return 74;
-                if(option<5 || option>63 || (option-5)%6>=5) return 0;
-                return pages[(option-5)/6][(option-5)%6];
+                if(option<5 || option>45 || (option-5)%6>=5) return 0;
+                return BarberStyles[(option-5)/6*5+(option-5)%6];
             }
             internal static bool BarberMenu(uint option, byte level)
             {
                 if(option==0 || option==3) return true;
                 if(option==1 || option==2) return level<10;
-                return option>=4 && option<=58 && (option-4)%6==0;
+                return option>=4 && option<=40 && (option-4)%6==0;
             }
             internal static ClassNpcChange ForBarber(uint option, byte job, byte level, ushort hair)
             {
@@ -3122,7 +3125,8 @@ namespace Albetros.Game
 
                 user.Body = reader.ReadUInt16("Mesh");
                 user.Face = reader.ReadUInt16("Avatar");
-                user.Hair = reader.ReadUInt16("Hair");
+                ushort storedHair = reader.ReadUInt16("Hair");
+                user.Hair = user.UsesNative5987Game ? ClassNpcChange.NativeHair(storedHair) : storedHair;
 
                 user.Title = (PlayerTitle) reader.ReadByte("Title");
                 user.LastPatch = reader.ReadUInt16("LastPatch");

@@ -2752,5 +2752,32 @@ foreach ($rowUP1 in @(121249,126), @(121259,131), @(121269,136)) {
     if (-not $types11.ContainsKey([uint32]$rowUP1[0])) { Add-Type11 $rowUP1[0] $rowUP1[1] }
 }
 Check 'UP1 Sunshine to VioletBag to NiftyBag' ((Refuse-P2 (New-P2 7001 121249) $ballP2 $false) -eq 'next 121259' -and (Refuse-P2 (New-P2 7001 121259) $ballP2 $false) -eq 'next 121269')
+$barberVP2 = $game.GetType('Albetros.Game.Database+ClassNpcChange',$true)
+$styleVP2 = $barberVP2.GetMethod('BarberStyle',$all)
+$menuVP2 = $barberVP2.GetMethod('BarberMenu',$all)
+$repairVP2 = $barberVP2.GetMethod('NativeHair',$all)
+$stylesVP2 = @(10..17) + @(21..25) + @(30..51)
+$seenVP2 = foreach ($linkVP2 in 0..255) {
+    $sVP2 = $styleVP2.Invoke($null,[object[]]@([uint32]$linkVP2))
+    if ($sVP2) { $sVP2 }
+    $pageVP2 = $menuVP2.Invoke($null,[object[]]@([uint32]$linkVP2,[byte]10))
+    Check "VP2 page $linkVP2" ($pageVP2 -eq ($linkVP2 -in 0,3,4,10,16,22,28,34,40))
+}
+Check 'VP2 all 35 armet styles once' (($seenVP2 -join ',') -eq ($stylesVP2 -join ','))
+foreach ($colourVP2 in 3..9) {
+    foreach ($sVP2 in $stylesVP2) {
+        $hairVP2 = [uint16]($colourVP2*100+$sVP2)
+        Check "VP2 preserve $hairVP2" ($repairVP2.Invoke($null,@($hairVP2)) -eq $hairVP2)
+    }
+}
+foreach ($pairVP2 in @(372,351),@(954,951),@(418,417),@(520,521),@(628,630)) {
+    Check "VP2 repair $pairVP2" ($repairVP2.Invoke($null,[object[]]@([uint16]$pairVP2[0])) -eq $pairVP2[1])
+}
+$cutVP2 = $barberVP2.GetMethod('ForBarber',$all).Invoke($null,[object[]]@([uint32]26,[byte]10,[byte]30,[uint16]731))
+Check 'VP2 link 26 preserves dye' ($barberVP2.GetField('NewHair',$all).GetValue($cutVP2) -eq 735)
+$hairRawVP2 = $game.GetType('Albetros.Game.Player',$true).GetMethod('HairUpdate',$all).Invoke($null,[object[]]@([uint32]10000052,[uint16]735))
+$framesVP2 = $game.GetType('Albetros.Game.Packet.UpdatePacket',$true).GetMethod('EncodeNativeUpdates',$all).Invoke($null,(,$hairRawVP2))
+Check 'VP2 5987 hair update for self and observers' ($framesVP2.Length -eq 1 -and [BitConverter]::ToUInt16($framesVP2[0],2) -eq 10017 -and
+    [BitConverter]::ToUInt32($framesVP2[0],8) -eq 10000052 -and [BitConverter]::ToUInt32($framesVP2[0],16) -eq 26 -and [BitConverter]::ToUInt64($framesVP2[0],20) -eq 735)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

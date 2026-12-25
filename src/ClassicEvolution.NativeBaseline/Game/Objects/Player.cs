@@ -634,7 +634,11 @@ namespace Albetros.Game
                     throw new InvalidOperationException("Hair publication snapshot changed");
                 _hair=classChange.NewHair.Value;
                 // Do not call Hair setter: it queues a second, nontransactional write.
-                Send(Packet.UpdatePacket.Create(UID,UpdateType.Hair,_hair));
+                // 5987 switch 0x7C94AC[26] -> 0x7C7C02 updates the role and
+                // refreshes its look. Self-spawns are ignored by this client.
+                byte[] hairUpdate=HairUpdate(UID,_hair);
+                Send(hairUpdate);
+                SendToScreen(hairUpdate,false);
             }
             if(classChange.OldBody.HasValue)
             {
@@ -2687,6 +2691,11 @@ namespace Albetros.Game
                 // The original script consumes exactly one sword; no item/EXP/currency grant exists.
                 return AppendNativeMaterials(writes,710837,1,0) ? writes.ToArray() : null;
             }));
+        }
+
+        internal static byte[] HairUpdate(uint uid, ushort hair)
+        {
+            return Packet.UpdatePacket.Create(uid,UpdateType.Hair,hair);
         }
 
         internal bool TryNativeBarber(uint npc, uint option)
@@ -6634,7 +6643,7 @@ namespace Albetros.Game
             Body = packet.Model;
             Face = (Body / 1000) % 2 == 0 ? (ushort) 201 : (ushort) 1;//add in randomized face? Makes people look more unique. Not important
             var color = Kernel.RandomNext(3, 9);
-            var style = Kernel.RandomNext(30, 56);
+            var style = Kernel.RandomNext(30, UsesNative5987Game ? 52 : 56);
             Hair = (ushort) (color * 100 + style);
 
             // TODO: real values <.<

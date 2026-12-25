@@ -1243,11 +1243,36 @@ namespace Albetros.Game
                                 hairPage.AddTextLine("The hairstyle could not be changed.");
                                 hairPage.AddOption("Thanks",255); hairPage.SendFinal(); return;
                             }
-                            linkBack=0;
+                            // Reopen the same five choices after a committed cut.
+                            linkBack=4+(linkBack-5)/6*6;
                         }
                         if(!Database.ClassNpcChange.BarberMenu(linkBack,user.Level)) return;
-                        using(var hairReader=new StreamReader(new MemoryStream(script))) code=hairReader.ReadToEnd();
-                        goto RUNSCRIPT;
+                        // Keep the original novice face and warehouse conversation.
+                        if(user.Level<10 && linkBack<3)
+                        {
+                            using(var hairReader=new StreamReader(new MemoryStream(script))) code=hairReader.ReadToEnd();
+                            goto RUNSCRIPT;
+                        }
+                        var salon=new NpcTalk(user,111);
+                        string hint=user.Equipment.GetItemBySlot(ItemLocation.Head)!=null
+                            ? " Take off your helmet to see your hair." : "";
+                        if(linkBack<4)
+                        {
+                            salon.AddTextLine("All hairstyles are free. Choose a group to try them on."+hint);
+                            salon.AddOption("Hairstyles 10 - 31",4);
+                            salon.AddOption("Hairstyles 32 - 46",22);
+                            salon.AddOption("Hairstyles 47 - 51",40);
+                        }
+                        else
+                        {
+                            salon.AddTextLine("Current style "+user.HairStyle+". Try another for free."+hint);
+                            for(byte choice=(byte)(linkBack+1); choice<=linkBack+5; choice++)
+                                salon.AddOption("Hairstyle "+Database.ClassNpcChange.BarberStyle(choice),choice);
+                            salon.AddOption(linkBack==4 ? "Groups" : "Previous",linkBack==4 ? (byte)3 : (byte)(linkBack-6));
+                            salon.AddOption(linkBack==40 ? "Groups" : "Next",linkBack==40 ? (byte)3 : (byte)(linkBack+6));
+                        }
+                        salon.AddOption("Keep this style",255);
+                        salon.SendFinal(); return;
                     }
                     if (Database.ClassNpcChange.IsClassNpc(npcID))
                     {

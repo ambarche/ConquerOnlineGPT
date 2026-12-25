@@ -32,6 +32,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 | 17 | Server program and Launcher | UNVERIFIED | L12, S1-S6, M1 in use; L13 OPEN; second PC, first full package run; S6 address WAITING OWNER. |
 | 18 | Custom features | N/A (parked) | Only after original parity and approval of the owner. |
 ## Open units
+- VP2 UNVERIFIED. Free repeat cuts and dye broadcasts. Canyon VIP4 styles 70-74 lack 5987 armet entries. Resolve visuals and VIP avatars.
 - W2 [OPEN] B1 repair, B2 solo and B3 team travel UNVERIFIED. Verify flags, /vip, warehouses and team acceptance. Next perks and help.
 - W3/C1 [OPEN] Yesterday, daily honor, watching, reset, logout recovery. Verify atomic purchases, signup, 2206, 2207 and relogin.
 - W4 [OPEN] Capture the Flag: list, flags, scoring, prize. W5 [OPEN] Team Qualifier: signup, fights, storage, lists.
