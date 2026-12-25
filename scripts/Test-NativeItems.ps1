@@ -3613,7 +3613,10 @@ function Plan-HW1([string]$moves, [int]$others = 0, [bool]$right = $true, [bool]
 }
 Check 'HW1 only a full bag allows direct left-hand storage' ((Plan-HW1 '2:5:5000' 39) -and
     -not (Plan-HW1 '2:5:5000' 38) -and -not (Plan-HW1 '1:4:5000' 39) -and -not (Plan-HW1 '2:5:5007' 39))
-Check 'HW1 past jobs check hands before losing Perseverance' ((Get-Content -Raw "$sourcePT1/Objects/Player.cs") -match 'InvalidPureSkills\(\).Contains\(Structures.Equipment.Perseverance\)\s+&&\s+!Equipment.SeparateNativeHands\(true\)\) return false;')
+Check 'HW1 past jobs check space without moving gear before commit' (
+    $playerAS1 -match '(?s)internal bool RestorePastJobs.{1,500}?InvalidPureSkills\(\).Contains\(Structures.Equipment.Perseverance\)\s+&&\s+!Equipment.CanSeparateWithoutPerseverance\(\)\) return false;\s+return CommitNativeCurrency' -and
+    $playerAS1 -match '(?s)private void PublishClassChange.{1,800}?Skills.Remove\(id\);.{1,300}?!Equipment.SeparateNativeHands\(true\)\)\s+throw' -and
+    [regex]::Matches($playerAS1,'Equipment\.SeparateNativeHands\(true\)').Count -eq 1)
 Check 'HW1 one transaction takes both one-handers off' ((Plan-HW1 '3:0:4 1:4:0 2:5:0') -and (Plan-HW1 '3:0:4 1:4:0 2:5:0' 38) -and (Plan-HW1 '3:0:4 2:5:0' 0 $false))
 Check 'HW1 a full bag and a half plan are refused' (-not (Plan-HW1 '3:0:4 1:4:0 2:5:0' 39) -and -not (Plan-HW1 '3:0:4 2:5:0') -and -not (Plan-HW1 '3:0:5 2:5:0 1:4:0') -and (Plan-HW1 '3:0:4 1:4:0' 39))
 # AS3: KineticSpark, BladeFlurry and DaggerStorm. Canyon MagicDataProcessing 1090, 1967, 4234-4390, MapTrap.cs, cq_traptype 1058.
@@ -3709,9 +3712,9 @@ try {
     Check 'SV1 the script is free when it has ended' (Freed-SV1 $doneSV1.File)
     $lateSV1 = Ask-SV1 'late' $sleepSV1 3000 { $false }
     Check 'SV1 timeout ends the wait but protects the running script' ($lateSV1.Answer -eq 'False' -and $lateSV1.Time -ge 2900 -and $lateSV1.Time -lt 20000 -and (-not (Free-SV1 $lateSV1.File)))
-    Stop-Process -Id ([int][IO.File]::ReadAllText("$folderSV1\late.ps1.pid")) -Force
+    $lateIdSV1 = [int][IO.File]::ReadAllText("$folderSV1\late.ps1.pid")
+    Check 'SV1 a hung helper exits and releases the script within the cleanup budget' ((Freed-SV1 $lateSV1.File) -and -not (Get-Process -Id $lateIdSV1 -ErrorAction SilentlyContinue))
     Remove-Item -LiteralPath "$folderSV1\late.ps1.pid"
-    Check 'SV1 the timed out script is released on exit' (Freed-SV1 $lateSV1.File)
     $noSV1 = Ask-SV1 'no' 'exit 1' 60000 { $false }
     Check 'SV1 a No of Windows is told at once, not at the limit' ($noSV1.Answer -eq 'False' -and $noSV1.Time -lt 50000)
     $stopSV1 = New-Object Threading.CancellationTokenSource; $stopSV1.CancelAfter(1000)
@@ -3726,7 +3729,7 @@ try {
 }
 $scriptSV1 = Get-Content -Raw -LiteralPath "$PSScriptRoot\Client-Address.ps1"
 Check 'SV1 the administrator window is hidden and writes nothing' ($scriptSV1 -match '-Verb RunAs -WindowStyle Hidden -PassThru' -and $scriptSV1 -match '\$Action -NoPrompt -Silent"' -and
-    $scriptSV1 -match 'if \(\$NoPrompt\) \{ \$admin\.WaitForExit\(\)' -and $scriptSV1 -notmatch '-Wait\b' -and -not (& "$PSHOME\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Client-Address.ps1" status -Silent))
+    $scriptSV1 -match 'if \(\$NoPrompt\) \{ if \(-not \$admin\.WaitForExit\(130000\)\) \{ exit 1 \}' -and $scriptSV1 -notmatch '-Wait\b' -and -not (& "$PSHOME\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Client-Address.ps1" status -Silent))
 $sourceSV1 = Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Launcher'
 $windowSV1 = Get-Content -Raw -LiteralPath "$sourceSV1/ServerWindow.cs"
 Check 'SV1 the window says what Windows asks and can be closed meanwhile' ($windowSV1 -match 'status\.Text="Windows asks for administrator rights\. Answer Yes\.";' -and
@@ -3763,4 +3766,15 @@ Check 'HW1 action 75 loads skills before gear and action 76 sends them' (
     $handlerPT1 -match '(?s)case DataAction.GetItemSet:.{1,900}?!NativeLoginSkills\(false\).{1,900}?Database.LoadGears\(user\).{1,1300}?SeparateNativeHands\(\)' -and
     $handlerPT1 -match '(?s)case DataAction.GetGoodFriend:.{1,550}?!NativeLoginSkills\(true\)' -and
     $handlerPT1 -match '(?s)if \(!skillsLoaded\).{1,150}?Database.PullSkills\(user, false\).{1,180}?if \(send && !skillsSent\)')
+$stateHW1 = $playerType.GetMethod('ItemMoveStateAllows', $all)
+Check 'HW1 past jobs validate the recipient before reserving space for a hand move' (
+    (Get-Content -Raw -LiteralPath "$sourcePT1/Structures/Equipment.cs") -match
+    '(?s)internal bool CanSeparateWithoutPerseverance\(\)[^}]+if \(moves == 0\) return true;\s+if \(!Owner.CanMoveNativeItems\(\)\) return false;[^}]+FreePosition' -and
+    $playerAS1 -match 'CanMoveNativeItems\(bool deathRemoval = false\)\s*\{\s*return ItemMoveStateAllows\(deathRemoval \? [^:]+: Alive,\s*Map != null, Trade != null, Shop != null && Shop.Vending\)' -and
+    $playerAS1 -match 'FinishedLogin && CanMoveNativeItems\(deathRemoval\)')
+Check 'HW1 ready recipient' ($stateHW1.Invoke($null, [object[]]@($true,$true,$false,$false)))
+Check 'HW1 dead recipient' (-not $stateHW1.Invoke($null, [object[]]@($false,$true,$false,$false)))
+Check 'HW1 recipient off map' (-not $stateHW1.Invoke($null, [object[]]@($true,$false,$false,$false)))
+Check 'HW1 trading recipient' (-not $stateHW1.Invoke($null, [object[]]@($true,$true,$true,$false)))
+Check 'HW1 vending recipient' (-not $stateHW1.Invoke($null, [object[]]@($true,$true,$false,$true)))
 "NATIVE_ITEMS=$count/$count PASS"

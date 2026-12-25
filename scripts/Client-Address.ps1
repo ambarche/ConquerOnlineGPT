@@ -12,8 +12,8 @@ if ($Action -ne 'status') {
     if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
         # Hidden, because a click into a console window stops its output and with it the script.
         $admin = Start-Process "$PSHOME\powershell.exe" -Verb RunAs -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" $Action -NoPrompt -Silent"
-        # AskWindows times out independently. Keep its verified file handle alive through elevation.
-        if ($NoPrompt) { $admin.WaitForExit() }
+        # The launcher also bounds the lifetime of this helper, including consent time.
+        if ($NoPrompt) { if (-not $admin.WaitForExit(130000)) { exit 1 } }
         else {
             $until = (Get-Date).AddSeconds(130)
             while (-not $admin.WaitForExit(500) -and (Get-Date) -lt $until -and [bool](Find-Address) -ne ($Action -eq 'on')) { }

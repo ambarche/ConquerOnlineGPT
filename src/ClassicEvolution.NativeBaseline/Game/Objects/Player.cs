@@ -623,6 +623,9 @@ namespace Albetros.Game
                     Skills.Remove(id);
                     Send(new DataPacket { Action = DataAction.DropMagic, Id = UID, Data1 = id });
                 }
+                if (classChange.InvalidPureSkills().Contains(Structures.Equipment.Perseverance) &&
+                    !Equipment.SeparateNativeHands(true))
+                    throw new InvalidOperationException("Hand repair requires reconciliation after history change");
                 return;
             }
             if (Profession!=classChange.OldProfession || Level!=classChange.Level)
@@ -2770,7 +2773,7 @@ namespace Albetros.Game
                 if (!Kernel.ExclusiveItemWorldBoundaryHeld || Reborn != 2 || !OwnsSession()) return false;
                 var change = Database.ClassNpcChange.ForHistory(Profession,Level,Name,first,previous);
                 if (change.InvalidPureSkills().Contains(Structures.Equipment.Perseverance) &&
-                    !Equipment.SeparateNativeHands(true)) return false;
+                    !Equipment.CanSeparateWithoutPerseverance()) return false;
                 return CommitNativeCurrency(_money,_cp,null,change) == Database.ItemMoveResult.Committed;
             }
         }
@@ -4747,6 +4750,17 @@ namespace Albetros.Game
         private int disconnectStarted;
         private int itemPositionUncertain;
 
+        private static bool ItemMoveStateAllows(bool lifeMatches, bool onMap, bool trading, bool vending)
+        {
+            return lifeMatches && onMap && !trading && !vending;
+        }
+
+        internal bool CanMoveNativeItems(bool deathRemoval = false)
+        {
+            return ItemMoveStateAllows(deathRemoval ? !Alive && ContainsFlag1(Effect1.Dead) : Alive,
+                Map != null, Trade != null, Shop != null && Shop.Vending);
+        }
+
         // A future exclusive dispatch must build and publish the plan while
         // holding this boundary. The existing read-locked receive path cannot use it.
         internal Database.ItemMoveResult CommitNativeItemPositionPlan(
@@ -4757,9 +4771,8 @@ namespace Albetros.Game
             lock (persistenceGate)
             {
                 Func<bool> owns = () => Kernel.ExclusiveItemWorldBoundaryHeld &&
-                    UsesNative5987Game && FinishedLogin && (deathRemoval ? !Alive && ContainsFlag1(Effect1.Dead) : Alive) && Map != null &&
-                    OwnsSession() && CanAcceptSessionInput() && Trade == null &&
-                    (Shop == null || !Shop.Vending);
+                    UsesNative5987Game && FinishedLogin && CanMoveNativeItems(deathRemoval) &&
+                    OwnsSession() && CanAcceptSessionInput();
                 if (!owns()) return Database.ItemMoveResult.Rejected;
                 var plan = buildPlan();
                 if (plan == null || (deathRemoval && (plan.Length != 1 || !plan[0].Delete)))

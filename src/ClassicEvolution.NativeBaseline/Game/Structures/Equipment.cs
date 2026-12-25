@@ -523,7 +523,19 @@ namespace Albetros.Game
                 }
             }
 
-            // Validate both sets on login and before a history change removes Perseverance.
+            // Reserve capacity for both sets under the caller's exclusive item boundary.
+            internal bool CanSeparateWithoutPerseverance()
+            {
+                int moves = 0;
+                if (WeaponR != null && WeaponL != null && !HandsFit(WeaponR.StaticID, WeaponL.StaticID, false)) moves++;
+                if (ALTWeaponR != null && ALTWeaponL != null && !HandsFit(ALTWeaponR.StaticID, ALTWeaponL.StaticID, false)) moves++;
+                if (moves == 0) return true;
+                if (!Owner.CanMoveNativeItems()) return false;
+                int required = Owner.Inventory.Count + moves - 40;
+                return required <= 0 || Owner.Warehouses.FreePosition(required) != 0;
+            }
+
+            // Validate both sets on login and after a history change removes Perseverance.
             internal bool SeparateNativeHands(bool losingPerseverance = false)
             {
                 if (!losingPerseverance && NativeHandsFit(WeaponR, WeaponL) && NativeHandsFit(ALTWeaponR, ALTWeaponL)) return true;

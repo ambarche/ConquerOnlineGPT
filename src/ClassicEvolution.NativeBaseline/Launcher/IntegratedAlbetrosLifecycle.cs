@@ -102,10 +102,20 @@ partial class Program
         try { RequireHash(script,hash); process=Process.Start(info); }
         catch { held.Dispose(); throw; }
         var ended=new TaskCompletionSource<bool>();
-        // Not a background thread: when the window closes meanwhile, the program stays without a window until the question is over.
+        // Keep the verified file pinned during consent, with a bounded grace period for the helper to exit.
         new Thread(()=>
         {
-            try { process.WaitForExit(); ended.TrySetResult(process.ExitCode==0); }
+            try
+            {
+                if(!process.WaitForExit(limit) && !process.WaitForExit(5000))
+                {
+                    ended.TrySetResult(false);
+                    process.Kill();
+                    process.WaitForExit(1000);
+                    return;
+                }
+                ended.TrySetResult(process.ExitCode==0);
+            }
             catch(Exception) { ended.TrySetResult(true); /* only the address counts then */ }
             finally { process.Dispose(); held.Dispose(); }
         }) { IsBackground=false }.Start();

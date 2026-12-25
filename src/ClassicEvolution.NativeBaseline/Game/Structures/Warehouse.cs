@@ -105,12 +105,16 @@ namespace Albetros.Game
                 }
                 return false;
             }
-            internal ushort FirstFreePosition()
+            internal ushort FirstFreePosition() { return FreePosition(1); }
+            internal ushort FreePosition(int required)
             {
                 for (ushort position = 5000; position <= 5006; position++)
                 {
                     Dictionary<uint, ItemInfo> stored;
-                    if (!mItems.TryGetValue(PosToWH(position), out stored) || stored.Count < MaxSize) return position;
+                    int used = mItems.TryGetValue(PosToWH(position), out stored) ? stored.Count : 0;
+                    if (used >= MaxSize) continue;
+                    required -= MaxSize - used;
+                    if (required <= 0) return position;
                 }
                 return 0;
             }

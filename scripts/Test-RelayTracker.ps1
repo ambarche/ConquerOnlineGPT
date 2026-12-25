@@ -97,6 +97,14 @@ try {
         Expect ((Invoke-FixtureGit rev-parse HEAD) -eq (Invoke-FixtureGit rev-parse origin/main)) 'did not upload the tracker'
     }
 
+    Write-Fixture 'TRACKER.md' 'Portal PLANNED label PLANNED'
+    Save-Tracker
+    Write-Fixture 'TRACKER.md' 'Portal TESTED OK label PLANNED'
+    Expect (-not (& "$repo\scripts\TrackerState.ps1" $repo)) 'description change counted as state'
+    Write-Fixture 'TRACKER.md' 'Portal TESTED OK label IN WORK'
+    Expect (-not (& "$repo\scripts\TrackerState.ps1" $repo)) 'mixed description and state edit counted as state'
+    Write-Fixture 'TRACKER.md' 'Portal PLANNED label IN WORK'
+    Expect (& "$repo\scripts\TrackerState.ps1" $repo) 'state word in unchanged description prevented a state edit'
     Write-Fixture 'TRACKER.md' 'Portal PLANNED'
     Save-Tracker
     $answer = Invoke-Work begin -Agent codex -Text portal
