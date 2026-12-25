@@ -3,7 +3,7 @@
 - T1 UNVERIFIED. Bot to check GM invites, duplicate starts, combat and map restrictions, broadcast, named items and titles after login. EV1 UNVERIFIED. Flame, PvP, Elite rooms, MonkZhen, Guild War, solo Arena, bulletin list and XP including offline Freeze participation pending Relay. EV1h-i decline, signup entry and stop notices UNVERIFIED. Remote popup close OPEN.
 - BOT3/BOT10 OPEN. Gate2 isolates closed-server checks during play. SharedReplay sale after reconnect awaits Relay, owner and storage/drop recovery.
 - BOT1/BOT2/BOT7/BOT8 [UNVERIFIED] Relay runs the bots after five saves and at the list end (scripts\Bot.ps1, -SelfTest and first run by Relay pending). Buttons Test with bots and Test with the game (real client, posted words and clicks, pictures; one address, only test accounts log in). The game test never ran live: press it once, fix what bot-window-result.txt shows; real mouse only if messages fail.
-1. P7/V3 [OPEN] Lessons and AS1/AS2 UNVERIFIED. PU1 and knife sources checked. SpiritFocus ends on movement or form exit, lock order and damage checks pending Relay. Next AS3 BladeFlurry, KineticSpark, DaggerStorm.
+1. P7/V3 [OPEN] Lessons and AS1/AS2 UNVERIFIED. SpiritFocus concurrent hit and bot skill restore pending Relay. Canyon/client parity unverified. Next AS3 BladeFlurry, KineticSpark, DaggerStorm.
 2. W2 [OPEN] 1129, /vip, warehouse, B1 repair, B2 solo and B3 team UNVERIFIED. Check 5987 prompts, timers and arrivals. Next perks and help.
 3. W3/C1 [OPEN] Result, signup, fight pages, ranks and atomic silver purchase UNVERIFIED. Open: yesterday, daily honor, watching, reset, logout recovery.
 4. W5 [OPEN] Team Qualifier: first points (2245) UNVERIFIED. Open: signup, fights, storage, lists.

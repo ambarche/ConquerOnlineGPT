@@ -3229,5 +3229,55 @@ foreach ($axisAS2 in 'X','Y','MapID','Location','form') {
 }
 $tickAS2 = [regex]::Match($player16, '(?ms)internal void TickFocus\(\).*?^        \}').Value
 Check 'AS2 TickFocus takes persistence before focus like native movement' ($tickAS2 -match 'lock \(persistenceGate\)\s*lock \(focusGate\)\s*\{[^}]*AttackProcessor\.FinishSpiritFocus\(this\)')
+# Hold AddEffect1 after the real tick claims the deadline. A concurrent hit must
+# wait for publication, see the bonus and consume it before returning.
+Add-Type -TypeDefinition @'
+using System;
+using System.Reflection;
+using System.Threading;
+public static class FocusRaceAS2 {
+    public static bool Run(object player, object effects, FieldInfo ready) {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        Type type = player.GetType();
+        Exception tickError = null, hitError = null;
+        int power = 0;
+        Thread tick = new Thread(() => {
+            try { type.GetMethod("TickFocus", flags).Invoke(player, null); }
+            catch (Exception ex) { tickError = ex; }
+        });
+        Thread hit = new Thread(() => {
+            try {
+                type.GetMethod("CancelFocus", flags).Invoke(player, null);
+                power = (int)type.GetProperty("FocusPower", flags).GetValue(player, null);
+                type.GetMethod("EndFocus", flags).Invoke(player, null);
+            } catch (Exception ex) { hitError = ex; }
+        });
+        tick.IsBackground = hit.IsBackground = true;
+        bool claimed, waiting = false;
+        lock (effects) {
+            tick.Start();
+            claimed = SpinWait.SpinUntil(() => (long)ready.GetValue(player) == 0L, 5000);
+            if (claimed) {
+                hit.Start();
+                SpinWait.SpinUntil(() => !hit.IsAlive || (hit.ThreadState & ThreadState.WaitSleepJoin) != 0, 5000);
+                waiting = hit.IsAlive && (hit.ThreadState & ThreadState.WaitSleepJoin) != 0;
+            }
+        }
+        if (!tick.Join(5000) || (claimed && !hit.Join(5000))) return false;
+        if (tickError != null) throw tickError;
+        if (hitError != null) throw hitError;
+        return claimed && waiting && power == 250;
+    }
+}
+'@
+Set-Field $archerAS2 'persistenceGate' (New-Object object)
+Set-Field $archerAS2 '_health' ([uint32]100)
+$skillsAS2 = [Activator]::CreateInstance((Find-Field $playerType '_skills').FieldType)
+$skillsAS2.Add([uint16]11670,[Activator]::CreateInstance($progress,[object[]]@([uint16]11670,[uint16]0,[uint32]0)))
+Set-Field $archerAS2 '_skills' $skillsAS2
+$effectsAS2 = (Find-Field $playerType 'effectGate').GetValue($archerAS2)
+$beginAS2.Invoke($archerAS2,[object[]]@(-1))
+Check 'AS2 a hit during completion sees and consumes the claimed charge' ([FocusRaceAS2]::Run($archerAS2.PSObject.BaseObject,$effectsAS2,$readyAS2) -and
+    $archerAS2._stateff1 -eq 0 -and (Wound-AS2) -eq 400)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -6199,7 +6199,14 @@ namespace Albetros.Game
 
         internal void CancelFocus()
         {
-            if (System.Threading.Interlocked.Exchange(ref focusReady, 0) != 0)
+            // An attack must see the completed effect if the tick already claimed the charge.
+            // A zero deadline alone does not mean StartFocus has finished.
+            object gate = System.Threading.Volatile.Read(ref focusGate);
+            if (gate == null) return;
+            bool interrupted;
+            lock (gate)
+                interrupted = System.Threading.Interlocked.Exchange(ref focusReady, 0) != 0;
+            if (interrupted)
                 global::Albetros.Game.Handler.PlayJournal.Write(this, "skill_refused", "id=11670 reason=charge interrupted");
         }
 

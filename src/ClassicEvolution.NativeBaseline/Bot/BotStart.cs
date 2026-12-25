@@ -433,6 +433,52 @@ partial class Program
         return points;
     }
 
+    // Snapshot before the lessons. Restore after logout and server shutdown, including on a failed step.
+    static Dictionary<int,Tuple<int,uint>> BotKnifeSkills(string password,uint owner,Dictionary<int,Tuple<int,uint>> before)
+    {
+        var rows=new Dictionary<int,Tuple<int,uint>>();
+        using(var c=new MySqlConnection(Conn(User,password)))
+        {
+            c.Open(); Tls(c);
+            if(owner==0 || Convert.ToString(Query(c,"SELECT DATABASE()"))!=Db) throw new InvalidOperationException("Unexpected bot database or owner");
+            using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
+            using(var q=new MySqlCommand("",c,tx))
+            {
+                q.CommandTimeout=10;
+                if(BotCount(c,tx,"SELECT UID FROM accounts WHERE username=@name AND BINARY email=BINARY @mark",0)!=owner ||
+                    BotCount(c,tx,"SELECT COUNT(*) FROM accounts a JOIN accounts b ON a.UID=b.UID WHERE a.username=@name",0)!=1)
+                    throw new InvalidOperationException("Unexpected testbot1 account");
+                foreach(int id in new[]{11620,8001,11650,11660,11670})
+                {
+                    const string where=" WHERE Owner=@owner AND ID=@id";
+                    q.Parameters.Clear();
+                    q.Parameters.AddWithValue("@owner",owner);
+                    q.Parameters.AddWithValue("@id",id);
+                    Tuple<int,uint> prior=null;
+                    if(before!=null)
+                    {
+                        if(before.TryGetValue(id,out prior))
+                        {
+                            q.CommandText="UPDATE Skills SET Level=@level,Exp=@exp"+where;
+                            q.Parameters.AddWithValue("@level",prior.Item1);
+                            q.Parameters.AddWithValue("@exp",prior.Item2);
+                        }
+                        else q.CommandText="DELETE FROM Skills"+where;
+                        q.ExecuteNonQuery();
+                    }
+                    q.CommandText="SELECT Level,Exp FROM Skills"+where;
+                    using(var r=q.ExecuteReader())
+                        while(r.Read()) rows.Add(id,Tuple.Create(Convert.ToInt32(r[0]),Convert.ToUInt32(r[1])));
+                    Tuple<int,uint> current;
+                    rows.TryGetValue(id,out current);
+                    if(before!=null && !Object.Equals(prior,current)) throw new InvalidOperationException("Skill restore failed for "+id);
+                }
+                tx.Commit();
+            }
+        }
+        return rows;
+    }
+
     // AS1: an Archer with two knives turns PathOfShadow on and off. testbot2 arrives while it is on (10014) and stays for the changes (10017).
     // The Training Ground asks for no arrows. Afterwards testbot1 has its class, its attributes and its blade again.
     static void BotKnives(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop)
@@ -794,6 +840,8 @@ partial class Program
             return good;
         };
         bool accounts=false,mine=false; // mine: the servers are those of this test, not those of the owner
+        var ids=new uint[BotAccounts.Length];
+        Dictionary<int,Tuple<int,uint>> knifeSkills=null;
         var last=new string[BotAccounts.Length];
         var things=new string[BotAccounts.Length]; // null: not known since the last action
         var players=new BotTalk[BotAccounts.Length];
@@ -818,7 +866,6 @@ partial class Program
             stop.ThrowIfCancellationRequested();
             var passwords=BotPasswords();
             accounts=true; // from here on they are locked again at the end
-            var ids=shared?new uint[BotAccounts.Length]:null;
             SetBotAccounts(databasePassword,passwords,true,ids);
             var placed=new bool[BotAccounts.Length];
             if(mine)
@@ -999,6 +1046,7 @@ partial class Program
                     }
                     for(int i=0;i<2;i++)
                         act(i,"Chain Bolt return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+                    knifeSkills=BotKnifeSkills(databasePassword,ids[0],null);
                     BotKnives(players,act,look,note,clock,stop);
                     pk=BotPk(players,act,note,clock,stop);
                     trader=Regex.Match(players[0].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
@@ -1106,6 +1154,16 @@ partial class Program
                     }
                 }
                 catch(Exception error) { note(false,"the accounts of the test players were not locked or checked",StopDiagnostic(error)); }
+            }
+            if(knifeSkills!=null && mine)
+            {
+                try
+                {
+                    if(HasIntegratedChildren) throw new InvalidOperationException("Server still running");
+                    BotKnifeSkills(databasePassword,ids[0],knifeSkills);
+                    note(true,"AS1/AS2 testbot1 skills restored",null);
+                }
+                catch(Exception error) { note(false,"AS1/AS2 testbot1 skills restore",StopDiagnostic(error)); }
             }
             if(mine) BotTest=false;
             string end="BOT_TEST "+(failed==0 && passed!=0?"PASS ":"FAIL ")+passed+"/"+(passed+failed);
