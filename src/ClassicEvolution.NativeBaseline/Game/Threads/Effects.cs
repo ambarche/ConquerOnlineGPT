@@ -22,6 +22,7 @@ namespace Albetros.Game.Threads
                         {
                             role.TickBless();
                             role.TickFocus();
+                            role.TickBladeFlurry();
                             role.EndRefineries();
                             if (Core.Native.timeGetTime() > role.CycloneStarted + role.CycloneDuration && role.ContainsFlag1(Core.Enum.Effect1.Cyclone))
                             {

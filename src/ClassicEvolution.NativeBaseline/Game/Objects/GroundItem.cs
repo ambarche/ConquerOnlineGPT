@@ -63,6 +63,20 @@ namespace Albetros.Game
             RemoveAt = DateTime.Now.AddSeconds(25);
             _map.Insert(this);
         }
+        // A trap of a skill (DaggerStorm): seen like an item, never picked up. The attack thread takes it away;
+        // the floor thread does it after "until" if that failed.
+        internal GroundItem(uint uid, uint look, Point where, Map map, uint owner, DateTime until)
+        {
+            _uid = uid;
+            TrapLook = look;
+            _map = map;
+            _location = where;
+            OwnerID = owner;
+            DroppedAt = DateTime.Now;
+            RemoveAt = until;
+            _map.Insert(this);
+        }
+        internal readonly uint TrapLook; // 0 for an item
         public bool CanLoot(uint looterUID)
         {
             return (OwnerID == 0 || looterUID == OwnerID || DateTime.Now > DroppedAt.AddSeconds(20));

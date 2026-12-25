@@ -238,7 +238,8 @@ namespace Albetros.Game
         internal static uint StepPause(bool fast) { return fast ? 60u : 150u; }
         private bool FastNow(uint now)
         {
-            return FastMoves(user.ContainsFlag1(Effect1.Cyclone), user.ContainsFlag2(Effect2.Oblivion), now, user.CycloneEnded);
+            // BladeFlurry: the client itself moves 50 percent faster with status 146.
+            return FastMoves(user.ContainsFlag1(Effect1.Cyclone) || user.ContainsFlag3(Effect3.BladeFlurry), user.ContainsFlag2(Effect2.Oblivion), now, user.CycloneEnded);
         }
 
         internal static bool NativeJumpAllowed(int x, int y, int originX, int originY, int targetX, int targetY,
@@ -806,7 +807,7 @@ namespace Albetros.Game
                 !user.FinishedLogin || !user.CanAcceptSessionInput() || user.Map == null) return;
             if (!user.ContainsFlag1(Effect1.Vortex)) user.AttackPacket = null;
             var ground = user.Map.Search<GroundItem>(uid);
-            if (ground == null || ground.SettlementPending) return;
+            if (ground == null || ground.SettlementPending || ground.TrapLook != 0) return;
             if (!ground.CanLoot(user.UID))
             {
                 user.SendMessage("SYSTEM", user.Name, "This item is not yours. Please wait a while before picking it up.", 0xffffff, ChatType.System);
@@ -2876,7 +2877,7 @@ namespace Albetros.Game
                                     var groundItem = user.Map.Search<GroundItem>(receive.UID);
                                     if (groundItem != null)
                                     {
-                                        if (groundItem.Escrow != null || groundItem.SettlementPending) return;
+                                        if (groundItem.Escrow != null || groundItem.SettlementPending || groundItem.TrapLook != 0) return;
                                         if(!groundItem.CanLoot(user.UID))                                        
                                         {
                                             user.SendMessage("SYSTEM", user.Name, "This item is not yours. Please wait a while before picking it up.", 0xffffff, ChatType.System);

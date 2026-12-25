@@ -17,6 +17,7 @@ namespace Albetros.Game.Threads
                 try
                 {
                     AttackProcessor.ProcessToxicFogs();
+                    AttackProcessor.ProcessDaggerStorms();
                     if (Kernel.Clients.Count > 0)
                     {
                         var players =

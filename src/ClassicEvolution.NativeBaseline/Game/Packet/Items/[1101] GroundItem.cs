@@ -21,20 +21,22 @@ namespace Albetros.Game.Packet
         {
             var packet = new GroundItem();
             packet.UID = item.UID;
-            packet.ID = item.Information.StaticID;
+            packet.ID = item.TrapLook != 0 ? item.TrapLook : item.Information.StaticID;
             packet.X = item.X;
             packet.Y = item.Y;
-            packet.Unknown1 = 3;
-            packet.DropType = droptype;
+            packet.Unknown1 = (ushort)(item.TrapLook != 0 ? 0 : 3);
+            packet.DropType = item.TrapLook != 0 ? (ushort)(droptype == 2 ? 12 : 11) : droptype;
             return packet;
         }
+        // Traps (Canyon MsgMapItem SynchroTrap 11, DropTrap 12): the receiver at 0x7B54D9 has 11 at 0x7B5866, which takes the uid
+        // at 8, the look at 12 and the place at 16 and 18, and 12 at 0x7B582B, which removes the uid.
         // 5987 layout (client receiver 0x7B54D9, builder 0x7B52BA): the legacy fields moved by a 4-byte tick,
         // and an 8-bit action at 22. The remaining bytes stay zero.
         internal static byte[] EncodeNative(byte[] legacy, uint tick)
         {
             if (legacy == null || legacy.Length != 32 || BitConverter.ToUInt16(legacy, 0) != 24 ||
                 BitConverter.ToUInt16(legacy, 2) != 1101 || BitConverter.ToUInt32(legacy, 4) == 0 ||
-                legacy[18] < 1 || legacy[18] > 3 || legacy[19] != 0) return null;
+                (legacy[18] < 1 || legacy[18] > 3) && legacy[18] != 11 && legacy[18] != 12 || legacy[19] != 0) return null;
             var frame = new byte[40];
             Buffer.BlockCopy(BitConverter.GetBytes((ushort)32), 0, frame, 0, 2);
             Buffer.BlockCopy(legacy, 2, frame, 2, 2);

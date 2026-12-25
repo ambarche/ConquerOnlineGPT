@@ -188,6 +188,7 @@ internal sealed class BotWorld
         Roles.Clear();
         Ground.Clear();
         GroundPlace.Clear();
+        Traps.Clear();
     }
 
     void Read(int id, byte[] p)
@@ -356,7 +357,13 @@ internal sealed class BotWorld
             GroundPlace[uid] = new[] { U16(p, 16), U16(p, 18) };
         }
         else if (p[22] == 2) { Ground.Remove(uid); GroundPlace.Remove(uid); }
+        else if (p[22] == 11) Traps[uid] = "trap " + uid + " look=" + U32(p, 12) + " x=" + U16(p, 16) + " y=" + U16(p, 18) + "\n";
+        else if (p[22] == 12) Traps.Remove(uid);
     }
+
+    // Traps of skills that lie on the screen now, DaggerStorm has look 50.
+    readonly Dictionary<uint, string> Traps = new Dictionary<uint, string>();
+    internal string Storms() { return "traps " + Traps.Count + "\n" + String.Concat(Traps.Values.ToArray()); }
 
     void Dialog(byte[] p)
     {

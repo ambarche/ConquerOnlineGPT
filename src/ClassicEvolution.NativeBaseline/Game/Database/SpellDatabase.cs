@@ -103,6 +103,13 @@ namespace Albetros.Game
 
         internal uint NativeWeaponSubtype;
         internal int NativeStatusData0;
+        // BladeFlurry: 300 percent on monsters, status_data0 = 30200 on players (text of the client, MagicEffect.ini 116100).
+        internal SpellInformation AgainstPlayers()
+        {
+            var other = (SpellInformation)MemberwiseClone();
+            if (NativeStatusData0 > 0) other.SetDatabasePower(NativeStatusData0);
+            return other;
+        }
         // Canyon cq_magictype intone_speed, active_times, data, delay_ms, coldtime. Times in milliseconds.
         internal int NativeIntone, NativeActiveTimes, NativeData, NativeDelay, NativeColdTime;
         public ushort WeaponSubtype;

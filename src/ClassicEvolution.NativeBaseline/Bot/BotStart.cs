@@ -612,7 +612,7 @@ partial class Program
                 if(BotCount(c,tx,"SELECT UID FROM accounts WHERE username=@name AND BINARY email=BINARY @mark",0)!=owner ||
                     BotCount(c,tx,"SELECT COUNT(*) FROM accounts a JOIN accounts b ON a.UID=b.UID WHERE a.username=@name",0)!=1)
                     throw new InvalidOperationException("Unexpected testbot1 account");
-                foreach(int id in new[]{11620,8001,11650,11660,11670,8000,10311})
+                foreach(int id in new[]{11620,8001,11650,11660,11670,8000,10311,11590,11600,11610})
                 {
                     const string where=" WHERE Owner=@owner AND ID=@id";
                     q.Parameters.Clear();
@@ -818,6 +818,26 @@ partial class Program
                     note(plain%4==0 && plain>=low*4 && plain<=high*4 &&
                         focused%10==0 && focused>=low*10 && focused<=high*10,
                         "AS2 SpiritFocus increases damage","plain="+plain+" focused="+focused);
+                    // AS3: the three others. 655360 is the form with KineticSpark, 393216 the form with BladeFlurry.
+                    foreach(string skill in new[]{"11590","11600","11610"}) act(0,"AS3 learn "+skill,null,new[]{"/skill "+skill+" 0"});
+                    string strikes="^hit "+own+" to "+stake+" action=24 skill=";
+                    act(0,"AS3 KineticSpark on","^hit "+own+" to "+own+@" action=24 skill=11590 damage=1\r?$",cast("skill 11590"));
+                    shown("AS3 KineticSpark is seen","655360");
+                    // The throw goes on by itself, one a second. At 22 percent 40 throws without a spark come once in 20000 runs.
+                    string thrown=players[0].Ask(cast("attack "+stake)[0],clock,stop);
+                    for(int i=0;i<5 && !Regex.IsMatch(thrown,strikes+"11590 damage=[1-9]",RegexOptions.Multiline);i++) thrown+="\n"+players[0].Ask("wait 8000",clock,stop);
+                    note(BotGood(thrown) && Regex.IsMatch(thrown,strikes+"11590 damage=[1-9]",RegexOptions.Multiline),"AS3 a throw fragments",thrown);
+                    act(0,"AS3 KineticSpark off","^hit "+own+" to "+own+@" action=24 skill=11590 damage=0\r?$",cast("skill 11590"));
+                    shown("AS3 KineticSpark is over",on);
+                    act(0,"AS3 DaggerStorm","^hit "+own+@" to 0 action=24 skill=11600 damage=0\r?$",cast("skill 11600 "+stake));
+                    act(1,"AS3 testbot2 sees the storm",@"^trap 9\d{5} look=50 ",new[]{"traps"});
+                    act(0,"AS3 DaggerStorm hits",@"^hit 9\d{5} to "+stake+" action=2 skill=0 damage=[1-9]",new[]{"wait 5000"});
+                    act(1,"AS3 the storm is over",@"^traps 0\r?$",new[]{"traps"});
+                    act(0,"AS3 DaggerStorm waits 20 seconds",@"^text 2005 SYSTEM: DaggerStorm is ready again in \d+ seconds\.",cast("skill 11600 "+stake));
+                    act(0,"AS3 full XP circle",null,new[]{"/xp"});
+                    act(0,"AS3 BladeFlurry begins",null,cast("skill 11610"));
+                    shown("AS3 BladeFlurry is seen","393216");
+                    act(0,"AS3 BladeFlurry hits",strikes+"11610 damage=[1-9]",cast("skill 11610"));
                     act(0,"AS2 charge before changing weapons",null,cast("skill 11670"));
                     act(0,"AS2 ready before form exit","^hit "+own+" to "+own+@" action=24 skill=11670 damage=1\r?$",new[]{"wait 6000"});
                 }

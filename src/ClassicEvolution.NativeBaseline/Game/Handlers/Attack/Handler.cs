@@ -544,12 +544,196 @@ namespace Albetros.Game
             global::Albetros.Game.Handler.PlayJournal.Write(user, "skill_refused", "id=" + skill + " reason=" + sentence);
         }
 
-        private static SpellInformation SpiritFocusRank(Player user)
+        private static SpellInformation KnifeRank(Player user, ushort skill)
         {
             Structures.ProficiencySpellStructure learned;
-            if (!user.Skills.TryGetValue(11670, out learned) || learned.Level > byte.MaxValue) return null;
-            var ranks = SpellTable.SpellInformations[11670];
+            if (!user.Skills.TryGetValue(skill, out learned) || learned.Level > byte.MaxValue) return null;
+            var ranks = SpellTable.SpellInformations[skill];
             return ranks != null && ranks.ContainsKey((byte)learned.Level) ? ranks[(byte)learned.Level] : null;
+        }
+
+        private static SpellInformation SpiritFocusRank(Player user) { return KnifeRank(user, 11670); }
+
+        // Without a rank, dead or busy: no sentence, only the line in the log, as with the other two.
+        private static bool KnifeReady(Player user, ushort skill, SpellInformation spell)
+        {
+            user.AttackPacket = null;
+            if (spell != null && user.Alive && user.CanAcceptSessionInput()) return true;
+            global::Albetros.Game.Handler.PlayJournal.Write(user, "skill_refused", "id=" + skill + " reason=" + (spell == null ? "no rank" : "dead or busy"));
+            return false;
+        }
+
+        private static Targ KnifeHit(Player caster, Entity target, SpellInformation spell, int hop)
+        {
+            var hit = new Targ(target, SparkDamage(Calculations.Damage.MeleeDamage(caster, target, spell), hop));
+            if (Calculations.Damage.PercentSuccess(caster.CriticalChance))
+            {
+                hit.Dmg = (int)(hit.Dmg * 1.5);
+                hit.ActivationType = 4;
+            }
+            return hit;
+        }
+
+        // KineticSpark: a click turns it on, the next one off (Canyon MagicDataProcessing 4234-4256, value 1 and 0).
+        internal static Packet.UseSpell KineticSparkEffect(uint uid, ushort x, ushort y, ushort level, bool on)
+        {
+            var shown = new Packet.UseSpell { AttackerID = uid, SpellID = 11590, SpellLevel = level, TargetX = x, TargetY = y };
+            shown.AddTarget(uid, on ? 1u : 0u);
+            return shown;
+        }
+
+        private static void ToggleKineticSpark(Player user)
+        {
+            var spell = KnifeRank(user, 11590);
+            if (!KnifeReady(user, 11590, spell)) return;
+            bool on = !user.ContainsFlag3(Effect3.KineticSpark);
+            if (on) user.AddFlag3(Effect3.KineticSpark); else user.RemoveFlag3(Effect3.KineticSpark);
+            user.SendToScreen(KineticSparkEffect(user.UID, user.X, user.Y, spell.Level, on), true);
+            user.NextAttack = DateTime.Now.AddMilliseconds(750);
+            global::Albetros.Game.Handler.PlayJournal.Write(user, "kinetic_spark", on ? "on" : "off");
+        }
+
+        // The client text gives the chance to fragment. Canyon 4265 rolls it a second time and the wrong way round.
+        private static bool SparkFires(Player user)
+        {
+            if (!user.ContainsFlag3(Effect3.KineticSpark) || user.Shaped || !UsesNativeKnife(user)) return false;
+            var spell = KnifeRank(user, 11590);
+            return spell != null && Calculations.Damage.PercentSuccess(spell.Percent);
+        }
+
+        // 20 percent less for each further target, never below 20 (Canyon 4313).
+        internal static int SparkDamage(int damage, int hop)
+        {
+            return hop <= 0 ? damage : Math.Max(1, (int)((long)damage * Math.Max(20, 100 - 20 * hop) / 100));
+        }
+
+        // Canyon 4287-4362: the one who was hit first, then always the nearest one within the range of the row.
+        private static void SparkTargets(Player caster, Entity first, SpellInformation spell, ThreadSafeList<Targ> hits)
+        {
+            var remaining = caster.Map.QueryScreen(caster).OfType<Entity>()
+                .Where(e => e.UID != caster.UID && e.UID != first.UID && e.Alive).ToList();
+            Entity current = first;
+            for (int hop = 0; hop < spell.NativeActiveTimes && current != null; hop++)
+            {
+                hits.Add(KnifeHit(caster, current, spell, hop));
+                var previous = current;
+                var next = remaining.Where(e => Calculations.Movement.Distance(previous, e) <= spell.Range)
+                    .OrderBy(e => Calculations.Movement.Distance(previous, e)).ThenBy(e => e.UID)
+                    .FirstOrDefault(e => ValidTarget(caster, e));
+                if (next != null) remaining.Remove(next);
+                current = next;
+            }
+        }
+
+        // BladeFlurry: the XP circle only starts the 45 seconds, without a trace (Canyon 355-383). Each cast in them throws.
+        private static void BeginBladeFlurry(Player user)
+        {
+            var spell = KnifeRank(user, 11610);
+            if (!KnifeReady(user, 11610, spell)) return;
+            if (!Calculations.Damage.CanUseSkill(spell, user) || !Calculations.Damage.TakeCost(spell, user))
+            { RefuseKnife(user, 11610, "Your XP circle is not full yet."); return; }
+            user.RemoveFlag1(Effect1.StartXp);
+            user.XP = 0;
+            user.StartBladeFlurry(spell.Duration);
+            user.NextAttack = DateTime.Now.AddMilliseconds(750);
+            global::Albetros.Game.Handler.PlayJournal.Write(user, "blade_flurry", "on seconds=" + spell.Duration);
+        }
+
+        // DaggerStorm lays the trap 1058. Canyon cq_traptype: look 50 ([Type50] in MapMagicItem.ini of the 5987 client), a hit
+        // every 2000 ms, two times, size 13. MapTrap.ProcessTrapBombAsync hits within half of the size.
+        internal const uint StormLook = 50;
+        internal const int StormPause = 2000, StormTimes = 2, StormReach = 13 / 2;
+        private const uint FirstStorm = 900001, LastStorm = 989999; // Canyon IdentityManager.MAGICTRAPID
+        private static uint lastStorm = FirstStorm - 1;
+        private sealed class Storm
+        {
+            internal Player Owner; internal Map Map; internal GroundItem Trap; internal SpellInformation Spell;
+            internal int Left = StormTimes; internal DateTime Next = DateTime.Now.AddMilliseconds(StormPause);
+        }
+        private static readonly List<Storm> storms = new List<Storm>();
+
+        // Canyon ProcessLayTrapAsync: no target, and the uid of the caster where other skills have X and Y.
+        internal static Packet.UseSpell DaggerStormEffect(uint uid, ushort level)
+        {
+            return new Packet.UseSpell { AttackerID = uid, SpellID = 11600, SpellLevel = level,
+                TargetX = (ushort)(uid & 0xFFFF), TargetY = (ushort)(uid >> 16) };
+        }
+
+        private static void CastDaggerStorm(Player user, SpellInformation spell, ushort x, ushort y)
+        {
+            if (!KnifeReady(user, 11600, spell)) return;
+            var map = user.Map as Map;
+            if (map == null) return;
+            double wait = (user.StormReady - DateTime.Now).TotalSeconds;
+            if (wait > 0) { RefuseKnife(user, 11600, "DaggerStorm is ready again in " + (int)Math.Ceiling(wait) + " seconds."); return; }
+            if (!Calculations.Damage.CanUseSkill(spell, user) || !Calculations.Damage.TakeCost(spell, user))
+            { RefuseKnife(user, 11600, "You cannot use this skill now."); return; }
+            user.StormReady = DateTime.Now.AddMilliseconds(spell.NativeColdTime);
+            user.ConsumeFocus();
+            user.SendToScreen(DaggerStormEffect(user.UID, spell.Level), true);
+            uint uid;
+            lock (storms) uid = lastStorm = lastStorm >= LastStorm ? FirstStorm : lastStorm + 1;
+            var trap = new GroundItem(uid, StormLook, new Point(x, y), map, user.UID, DateTime.Now.AddMilliseconds(StormPause * (StormTimes + 2)));
+            lock (storms) storms.Add(new Storm { Owner = user, Map = map, Spell = spell, Trap = trap });
+            // Map.Insert only notes it for who is there; who comes later gets it from UpdateBroadcastSet.
+            foreach (var near in map.QueryScreen(trap).OfType<Player>()) near.Send(Packet.GroundItem.Create(trap, 1));
+            user.SkillExp(11600, 1);
+            user.NextAttack = DateTime.Now.AddMilliseconds(Math.Max(750, spell.NativeDelay));
+            global::Albetros.Game.Handler.PlayJournal.Write(user, "dagger_storm", "at " + x + "," + y);
+        }
+
+        // Only the attack thread calls this, inside its combat boundary.
+        internal static void ProcessDaggerStorms()
+        {
+            Storm[] due;
+            lock (storms) due = storms.Where(s => DateTime.Now >= s.Next).ToArray();
+            foreach (var storm in due)
+            {
+                storm.Next = storm.Next.AddMilliseconds(StormPause);
+                bool over = --storm.Left <= 0;
+                try
+                {
+                    // The rules of who may be hit ask the map of the owner, so the storm ends when the owner leaves it.
+                    if (storm.Owner.Client.Connected && object.ReferenceEquals(storm.Owner.Map, storm.Map)) StormHit(storm);
+                    else over = true;
+                }
+                catch (Exception P) { Console.WriteLine(P); }
+                if (!over) continue;
+                lock (storms) storms.Remove(storm);
+                storm.Map.Remove(storm.Trap, true);
+            }
+        }
+
+        // Canyon ProcessTrapBombAsync: the trap is the sender of each hit, the caster gets the experience and answers for it.
+        // It leaves out standing NPCs; the text of the client says all targets, and the other skills of the original hit them.
+        private static void StormHit(Storm storm)
+        {
+            var owner = storm.Owner;
+            ulong levelGain = 0, skillGain = 0;
+            var elimination = owner.Event as Handlers.Events.EliminationMatch;
+            foreach (var role in storm.Map.QueryScreen(storm.Trap).OfType<Entity>().ToArray())
+            {
+                if (Calculations.Movement.Distance(storm.Trap, role) > StormReach || role.ContainsFlag1(Effect1.Fly) || !ValidTarget(owner, role)) continue;
+                var hit = KnifeHit(owner, role, storm.Spell, 0);
+                role.SendToScreen(new Packet.InteractPacket { Action = InteractAction.Attack, SenderId = storm.Trap.UID, TargetId = role.UID,
+                    PositionX = storm.Trap.X, PositionY = storm.Trap.Y, Effect = (uint)hit.Dmg, ActivationType = hit.ActivationType }, true);
+                if (elimination != null && role is Player) { elimination.Hit(owner, (Player)role); continue; }
+                if (role is Monster)
+                {
+                    ulong earned = Calculations.Experience.GiveExp(role, owner, (uint)hit.Dmg);
+                    levelGain += earned;
+                    skillGain += earned;
+                }
+                else if (role is SOB)
+                {
+                    uint levelAward;
+                    skillGain += StructureExp(owner.Map.ID, role.UID, role.Health, (uint)hit.Dmg, out levelAward);
+                    levelGain += levelAward;
+                }
+                ApplyHit(new Packet.InteractPacket { SenderId = owner.UID }, owner, role, (uint)hit.Dmg, "11600/" + storm.Spell.Level, hit.ActivationType == 4, false);
+            }
+            if (levelGain > 0 && owner.Level < 140) owner.GainExp(levelGain);
+            if (skillGain > 0) owner.SkillExp(11600, (uint)Math.Min(skillGain, uint.MaxValue));
         }
 
         // The client shows the five seconds itself (IntoneDuration=5000 in MagicEffect.ini 116700); the server only waits.
@@ -756,6 +940,16 @@ namespace Albetros.Game
                     }
                     if (packet.MagicType == 11620) { TogglePathOfShadow(caller5987, rightKnife.UniqueID); return; }
                     if (packet.MagicType == 11670) { BeginSpiritFocus(caller5987); return; }
+                    if (packet.MagicType == 11590 && !plainAttack) { ToggleKineticSpark(caller5987); return; }
+                    if (packet.MagicType == 11610)
+                    {
+                        if (!caller5987.ContainsFlag3(Effect3.BladeFlurry)) { BeginBladeFlurry(caller5987); return; }
+                        if (!KnifeReady(caller5987, 11610, KnifeRank(caller5987, 11610))) return;
+                        // Client text: in all directions around the caster, wherever the click was.
+                        packet.TargetId = 0;
+                        packet.PositionX = user.X;
+                        packet.PositionY = user.Y;
+                    }
                 }
                 if (packet.MagicType == 1051) { ProcessDash(packet, caller5987); return; }
                 uint nextSpellDelay = 750;
@@ -835,7 +1029,7 @@ namespace Albetros.Game
                         (user as Player).AttackPacket = null;
                     return;
                 }
-                if ((spellID == 11650 || spellID == 11660 || spellID == 10309) && Target != user)
+                if ((spellID == 11650 || spellID == 11660 || spellID == 10309 || spellID == 11590 || spellID == 11600) && Target != user)
                 {
                     packet.PositionX = Target.X;
                     packet.PositionY = Target.Y;
@@ -1498,6 +1692,32 @@ namespace Albetros.Game
                             break;
                         }
                     #endregion
+                    #region KineticSpark, BladeFlurry, DaggerStorm
+                    case 11590: // only from ProcessMeleeAttack: the throw fragments
+                        {
+                            if (caller5987 == null || !ValidTarget(user, Target)) return;
+                            SparkTargets(caller5987, Target, spell, SpellTargets);
+                            nextSpellDelay = (uint)Kernel.RandomNext(800, 1000); // the pace of the throw it replaces
+                            break;
+                        }
+                    case 11610:
+                        {
+                            if (caller5987 == null) return;
+                            var onPlayers = spell.AgainstPlayers();
+                            foreach (var role in user.Map.QueryScreen(user).OfType<Entity>().ToArray())
+                            {
+                                // Canyon ProcessBombAsync 1093 and 4670: range + the size of both.
+                                if (Calculations.Movement.Distance(user, role) > spell.Range + 2 || role.ContainsFlag1(Effect1.Fly) ||
+                                    !ValidTarget(user, role)) continue;
+                                SpellTargets.Add(KnifeHit(caller5987, role, role is Player || role is AI ? onPlayers : spell, 0));
+                            }
+                            nextSpellDelay = (uint)spell.NativeColdTime;
+                            break;
+                        }
+                    case 11600:
+                        if (caller5987 != null) CastDaggerStorm(caller5987, spell, packet.PositionX, packet.PositionY);
+                        return;
+                    #endregion
                     #region Mortal Wound
                     // Canyon ProcessAttackAsync 677: one target, also one that flies (only Twofold Blades refuse it).
                     case 11660:
@@ -1838,7 +2058,7 @@ namespace Albetros.Game
                             {
                                 if (member == null || member == caller || !member.Alive || member.Map != caller.Map ||
                                     Calculations.Movement.GetDistance(user.X, user.Y, member.X, member.Y) > 36) continue;
-                                if (!member.ContainsFlag1(Effect1.StartXp))
+                                if (!member.ContainsFlag1(Effect1.StartXp) && !member.ContainsFlag3(Effect3.BladeFlurry))
                                 {
                                     member.XP = (byte)Math.Min(100, member.XP + 20);
                                     if (member.XP >= 100) member.AddEffect1(Effect1.StartXp, 20000);
@@ -2081,6 +2301,7 @@ namespace Albetros.Game
                 {
                     var r = user as Player;
                     if (expGain > 0 && user.Level < 140) r.GainExp(expGain);
+                    if (spellID == 11590) skillGain = 1; // one for each use (Canyon AWARDEXP_BY_TIMES)
                     if (skillGain > 0) r.SkillExp(spellID, (uint)Math.Min(skillGain, uint.MaxValue));
                     if (procWeapon != 0 && weaponGain > 0) r.ProfExp(procWeapon, (uint)Math.Min(weaponGain, uint.MaxValue));
                     if (user.ContainsFlag1(Effect1.Cyclone))
@@ -2090,6 +2311,8 @@ namespace Albetros.Game
                     r.NextAttack = DateTime.Now.AddMilliseconds(nextSpellDelay);
 
                     if (spellID == 10309 && (plainAttack || user.Map.ID == 1039))
+                        r.AttackPacket = BoltRepeat(packet);
+                    else if (spellID == 11590)
                         r.AttackPacket = BoltRepeat(packet);
                     else if (user.Map.ID == 1039)
                         (user as Player).AttackPacket = packet;
@@ -2332,6 +2555,14 @@ namespace Albetros.Game
                     }
                     if (Calculations.Movement.Distance(user, targ) > dist)
                     { CombatDiagnostic.Mark("VALIDATE", "out_of_range"); attacker.AttackPacket = null; return; }
+                    if (SparkFires(attacker))
+                    {
+                        packet.Action = InteractAction.MagicAttack;
+                        packet.Effect = 0;
+                        packet.MagicType = 11590;
+                        ProcessMagicAttack(packet, user, true, 613);
+                        return;
+                    }
                     #region Right
                     // In another shape the weapon does no skill of its own (Canyon AutoSkillAttackAsync).
                     if (attacker.Equipment.WeaponR != null && !attacker.Shaped)
@@ -2739,7 +2970,7 @@ namespace Albetros.Game
                             }
                             #endregion
                         }
-                        else
+                        else if (!role.ContainsFlag3(Effect3.BladeFlurry)) // Canyon Character 1289: no new circle in these 45 seconds
                             role.XP++;
                         if (attacked is Player)
                         {  

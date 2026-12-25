@@ -644,6 +644,7 @@ internal sealed class BotPlayer : IDisposable
             case "pk": good = Settle(); break;
             case "form": good = Settle(); break;
             case "hands": good = Settle(); break;
+            case "traps": good = Settle(); break;
             case "pkmode": wire.Send(Data(World.Uid, 96, Number(words, 1, 0), 0, 0, 0)); Settle(); break; // original PkMode: 0 everybody, 3 only blue and black names
             case "attack": Attack(Number(words, 1, 0), false); Settle(); break;
             case "shoot": Attack(Number(words, 1, 0), true); Settle(); break;
@@ -683,6 +684,7 @@ internal sealed class BotPlayer : IDisposable
             if (words[0] == "pk") answer.Append(World.Names());
             if (words[0] == "form") answer.Append(World.Forms());
             if (words[0] == "hands") answer.Append(World.Hands());
+            if (words[0] == "traps") answer.Append(World.Storms());
             if (words[0] == "stats" || words[0] == "points") answer.Append(World.Attributes());
             if (words[0] == "state")
             {

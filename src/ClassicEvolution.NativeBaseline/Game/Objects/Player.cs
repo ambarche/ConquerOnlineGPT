@@ -5578,7 +5578,7 @@ namespace Albetros.Game
 
         internal bool TryNativeGroundPickup(GroundItem ground)
         {
-            if (ground == null) return false;
+            if (ground == null || ground.TrapLook != 0) return false;
             bool committed = false;
             Action execute = () =>
             {
@@ -6193,11 +6193,28 @@ namespace Albetros.Game
         // Canyon MagicDataProcessing 1344: the two states that need the form end with it.
         internal void EndPathOfShadow()
         {
+            // The client may still be fast for a moment, as after Cyclone.
+            if (ContainsFlag3(Effect3.BladeFlurry)) CycloneEnded = Native.timeGetTime();
             RemoveFlag3(Effect3.PathOfShadow | Effect3.BladeFlurry | Effect3.KineticSpark);
             // The form is required to finish charging, not to spend INTENSIFY (Canyon 713-719).
             object gate = System.Threading.Volatile.Read(ref focusGate);
             if (gate != null)
                 lock (gate) CancelFocus();
+        }
+
+        internal DateTime StormReady = DateTime.MinValue; // DaggerStorm: 20 seconds between two casts
+        private long flurryEnds; // UTC ticks
+        internal void StartBladeFlurry(int seconds)
+        {
+            System.Threading.Interlocked.Exchange(ref flurryEnds, DateTime.UtcNow.AddSeconds(seconds).Ticks);
+            AddFlag3(Effect3.BladeFlurry);
+        }
+
+        internal void TickBladeFlurry()
+        {
+            if (!ContainsFlag3(Effect3.BladeFlurry) || DateTime.UtcNow.Ticks < System.Threading.Interlocked.Read(ref flurryEnds)) return;
+            CycloneEnded = Native.timeGetTime();
+            RemoveFlag3(Effect3.BladeFlurry);
         }
 
         // SpiritFocus: Status=28 in MagicEffect.ini 116700, Canyon StatusSet INTENSIFY. It is charged for the intone time of the
@@ -6637,7 +6654,7 @@ namespace Albetros.Game
         {try{
             if (!Client.Connected)
                 return;
-            if (Alive && !ContainsFlag1(Effect1.StartXp))
+            if (Alive && !ContainsFlag1(Effect1.StartXp) && !ContainsFlag3(Effect3.BladeFlurry))
             {
                 _xp = (byte)Math.Min(_xp + 1, 100);
                 if (_xp >= 100)

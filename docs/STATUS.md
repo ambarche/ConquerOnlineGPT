@@ -3,7 +3,7 @@
 - T1 UNVERIFIED. Bot to check GM invites, duplicate starts, combat and map restrictions, broadcast, named items and titles after login. EV1 UNVERIFIED. Flame, PvP, Elite rooms, MonkZhen, Guild War, solo Arena, bulletin list and XP including offline Freeze participation pending Relay. EV1h-i decline, signup entry and stop notices UNVERIFIED. Remote popup close OPEN. MZ1 UNVERIFIED. MonkZhen explains each event on its own page, bot and 5987 window pending.
 - BOT3/BOT10 OPEN. Gate2 isolates closed-server checks during play. SharedReplay sale after reconnect awaits Relay, owner and storage/drop recovery.
 - BOT1/BOT2/BOT7/BOT8 [UNVERIFIED] Relay runs the bots after five saves and at the list end (scripts\Bot.ps1, -SelfTest and first run by Relay pending). Buttons Test with bots and Test with the game (real client, posted words and clicks, pictures; one address, only test accounts log in). The game test never ran live: press it once, fix what bot-window-result.txt shows; real mouse only if messages fail.
-1. P7/V3 [OPEN] PU1/AS1/AS2 UNVERIFIED. Relay pending for right knife swaps, MortalWound pre-launch Focus retention, Focus overlap, RapidFire and gear restore. 5987 static 5/5, display pending. Next AS3 BladeFlurry, KineticSpark, DaggerStorm.
+1. P7/V3 [OPEN] PU1/AS1/AS2/AS3 UNVERIFIED. Relay pending for right knife swaps, MortalWound pre-launch Focus retention, Focus overlap, RapidFire, gear restore, KineticSpark, BladeFlurry and DaggerStorm. 5987 static 5/5, display pending (also damage numbers of the storm).
 2. W2 [OPEN] 1129, /vip, warehouse, B1 repair, B2 solo and B3 team UNVERIFIED. Check 5987 prompts, timers and arrivals. Next perks and help.
 3. W3/C1 [OPEN] Result, signup, fight pages, ranks and atomic silver purchase UNVERIFIED. Open: yesterday, daily honor, watching, reset, logout recovery.
 4. W5 [OPEN] Team Qualifier: first points (2245) UNVERIFIED. Open: signup, fights, storage, lists.
@@ -13,14 +13,13 @@
 8. F68 [OPEN] Guild War: pole score and six leaders UNVERIFIED. Open: ownership and NPC parity. Also left: Freeze War, Infection.
 9. F06/F72 [OPEN] 1134 empty. E1-E3 [UNVERIFIED] Test 31 duel and 10 exit, LoveStone to 2 and two-client wedding save, 2005 opening only (original has no quest actions).
 10. F73 [OPEN] New skills: 28 Trojan ranks UNVERIFIED. Open: lessons, combat, the other classes (docs/F73.md).
-11. F08/F71 [OPEN] Guild and clan UNVERIFIED. Open: BP sharing (upgrades warn), clan war. Paid ranks and arsenal are not in the original.
+11. F08/F51/F71 [OPEN] Guild and clan UNVERIFIED. Clan tables are there (server log 25 Dec: CLANS=4 MEMBERS=5). Open: BP sharing (upgrades warn), clan war. Paid ranks and arsenal are not in the original.
 12. F16 [OPEN] Compare the messages 1019 friends, 1023 and 1026 team, 1109.
 13. F10/W10 [OPEN] 2220 PK record (date format, kill storage missing), 1067 (window unknown); then check all 164 uses of UsesNative5987Game.
 14. F11 [OPEN] Other normal monster drops, chat reply, keyboard input, away, partial teleport (CP03 step 6).
 15. L13 [OPEN] Launcher beside the game with a shortcut (NewGenerationInstallation.cs, switched off), then a package from src, not from the old v4 launcher.
 # WAITING OWNER
 - L5 [NOW] Play-test: round 1 (shops, warehouse, drop, gates, saving) passed; round 2, gear and fighting, runs. Log: one PLAY line a request; NOTHING_CHANGED = it failed.
-- F51 Clans: run Add-ClanTables.cmd once (backup first, he types the root password)? Recommended: yes. Until then NPC 5533 says so.
 - S6 Which address goes into the player package: VPN, or home address with port 18766 opened by him in router and firewall? Recommended: a VPN first.
 # Smaller open points
 - UP1 UNVERIFIED. Bot accepts unstackable stones. Relay checks Super blade, armor and hood to 140 and class armor at 125. F47 blessed rebirth and F60 EvilAbyss remain open.

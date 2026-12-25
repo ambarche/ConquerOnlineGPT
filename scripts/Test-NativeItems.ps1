@@ -3554,6 +3554,59 @@ function Plan-HW1([string]$moves, [int]$others = 0, [bool]$right = $true) {
 }
 Check 'HW1 one transaction takes both one-handers off' ((Plan-HW1 '3:0:4 1:4:0 2:5:0') -and (Plan-HW1 '3:0:4 1:4:0 2:5:0' 38) -and (Plan-HW1 '3:0:4 2:5:0' 0 $false))
 Check 'HW1 a full bag and a half plan are refused' (-not (Plan-HW1 '3:0:4 1:4:0 2:5:0' 39) -and -not (Plan-HW1 '3:0:4 2:5:0') -and -not (Plan-HW1 '3:0:5 2:5:0 1:4:0') -and (Plan-HW1 '3:0:4 1:4:0' 39))
+# AS3: KineticSpark, BladeFlurry and DaggerStorm. Canyon MagicDataProcessing 1090, 1967, 4234-4390, MapTrap.cs, cq_traptype 1058.
+$sparkAS3 = $attackV1.GetMethod('SparkDamage',$all)
+Check 'AS3 each further target takes 20 percent less, never below 20' ((@(0..5 | ForEach-Object { $sparkAS3.Invoke($null,[object[]]@(1000,[int]$_)) }) -join ',') -eq '1000,800,600,400,200,200')
+$flurryAS3 = $r73[[uint16]11610][[byte]0]
+$onPlayersAS3 = $flurryAS3.GetType().GetMethod('AgainstPlayers',$all).Invoke($flurryAS3,$null)
+Check 'AS3 BladeFlurry has 300 percent on monsters and 200 on players' ($flurryAS3.PowerPercent -eq 3 -and $onPlayersAS3.PowerPercent -eq 2 -and $flurryAS3.Duration -eq 45)
+function Wire-AS3($effect) {
+    [byte[]]$legacy = ($useAS1.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implicit' }).Invoke($null,[object[]]@($effect.PSObject.BaseObject))
+    , [byte[]]$useAS1.GetMethod('EncodeNative',$all).Invoke($null,[object[]](,$legacy))
+}
+foreach ($onAS3 in $true,$false) {
+    $wireAS3 = Wire-AS3 ($attackV1.GetMethod('KineticSparkEffect',$all).Invoke($null,[object[]]@([uint32]10000048,[uint16]300,[uint16]278,[uint16]4,$onAS3)))
+    Check "AS3 KineticSpark on $onAS3 names the caster and its value" ($wireAS3[19] -eq 1 -and [BitConverter]::ToUInt16($wireAS3,12) -eq 11590 -and [BitConverter]::ToUInt16($wireAS3,14) -eq 4 -and
+        [BitConverter]::ToUInt32($wireAS3,20) -eq 10000048 -and [BitConverter]::ToUInt32($wireAS3,24) -eq [int]$onAS3)
+}
+$wireAS3 = Wire-AS3 ($attackV1.GetMethod('DaggerStormEffect',$all).Invoke($null,[object[]]@([uint32]10000048,[uint16]2)))
+Check 'AS3 DaggerStorm has no target and carries the uid of the caster' ($wireAS3[19] -eq 0 -and [BitConverter]::ToUInt16($wireAS3,12) -eq 11600 -and [BitConverter]::ToUInt32($wireAS3,8) -eq 10000048)
+$constAS3 = 'StormLook','StormPause','StormTimes','StormReach' | ForEach-Object { $attackV1.GetField($_,$all).GetRawConstantValue() }
+Check 'AS3 the trap 1058 hits twice in four seconds within six steps' (($constAS3 -join ',') -eq '50,2000,2,6')
+# The storm on the ground: 11 to show it, 12 to take it away, as the receiver at 0x7B54D9 reads them.
+$trapAS3 = New-Raw $game.GetType('Albetros.Game.GroundItem',$true)
+Set-Field $trapAS3 '_uid' ([uint32]900001)
+Set-Field $trapAS3 'TrapLook' ([uint32]50)
+Set-Field $trapAS3 '_location' ([Activator]::CreateInstance((Find-Field $trapAS3.GetType() '_location').FieldType,[object[]]@(439,384)))
+$groundAS3 = $game.GetType('Albetros.Game.Packet.GroundItem',$true)
+foreach ($modeAS3 in @(1,11),@(2,12)) {
+    $sentAS3 = $groundAS3.GetMethod('Create',$all).Invoke($null,[object[]]@($trapAS3.PSObject.BaseObject,[uint16]$modeAS3[0]))
+    [byte[]]$oldAS3 = ($groundAS3.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implicit' -and $_.ReturnType -eq [byte[]] }).Invoke($null,[object[]]@($sentAS3))
+    [byte[]]$newAS3 = $groundAS3.GetMethod('EncodeNative',$all).Invoke($null,[object[]]@($oldAS3,[uint32]55))
+    Check "AS3 the storm is sent with action $($modeAS3[1])" ($newAS3.Length -eq 40 -and $newAS3[22] -eq $modeAS3[1] -and [BitConverter]::ToUInt32($newAS3,8) -eq 900001 -and
+        [BitConverter]::ToUInt32($newAS3,12) -eq 50 -and [BitConverter]::ToUInt16($newAS3,16) -eq 439 -and [BitConverter]::ToUInt16($newAS3,18) -eq 384)
+}
+function Bytes-AS3([int]$va,[int]$count) { ($imageAS[($va-0x400C00)..($va-0x400C00+$count-1)] | ForEach-Object { $_.ToString('X2') }) -join ' ' }
+function Call-AS3([int]$va) { $va + 5 + [BitConverter]::ToInt32($imageAS,($va-0x400C00+1)) }
+Check 'AS3 the 5987 client dispatches the trap actions 10, 11 and 12' ((Bytes-AS3 0x7B54DD 3) -eq '83 F9 0A' -and (Bytes-AS3 0x7B57C7 12) -eq '83 E9 0B 0F 84 96 00 00 00 49 74 58')
+Check 'AS3 action 11 lays the same trap as 10 from type, uid, x and y' ((Bytes-AS3 0x7B587A 8) -eq '0F B7 70 10 0F B7 78 12' -and (Bytes-AS3 0x7B588D 10) -eq '57 56 FF 72 08 8B C8 FF 72 0C' -and
+    (Call-AS3 0x7B5897) -eq 0x7DED7D -and (Call-AS3 0x7B57BD) -eq 0x7DED7D)
+$itemsAS3 = Get-Content -Raw -LiteralPath (Join-Path $stageAS 'ini\MapMagicItem.ini')
+Check 'AS3 look 50 is the rain of daggers' ($itemsAS3 -match '(?m)^\[Type50\]\s+Start=Ia_Cir\.TME')
+# The 45 seconds: over only when they are over, and the form stays.
+Set-Field $archerAS2 'flurryEnds' ([DateTime]::UtcNow.AddMinutes(1).Ticks)
+$archerAS2._stateff3 = 393216
+$tickAS3 = $playerType.GetMethod('TickBladeFlurry',$all)
+$tickAS3.Invoke($archerAS2,$null)
+Check 'AS3 BladeFlurry goes on until its time is over' ($archerAS2._stateff3 -eq 393216)
+Set-Field $archerAS2 'flurryEnds' ([long]1)
+$tickAS3.Invoke($archerAS2,$null)
+Check 'AS3 BladeFlurry ends alone' ($archerAS2._stateff3 -eq 131072 -and $archerAS2.CycloneEnded -ne 0)
+$archerAS2._stateff3 = 0
+Check 'AS3 no new XP circle while BladeFlurry works' ($playerAS1 -match 'if \(Alive && !ContainsFlag1\(Effect1\.StartXp\) && !ContainsFlag3\(Effect3\.BladeFlurry\)\)' -and
+    $handlerAS2 -match 'else if \(!role\.ContainsFlag3\(Effect3\.BladeFlurry\)\)[^\r\n]*\s+role\.XP\+\+;')
+Check 'AS3 only a throw of the server fragments, a click turns it on or off' ($handlerAS2 -match 'MagicType == 11590 && !plainAttack\) \{ ToggleKineticSpark\(caller5987\); return; \}' -and
+    $handlerAS2 -match '(?s)if \(SparkFires\(attacker\)\)\s*\{.{0,400}?ProcessMagicAttack\(packet, user, true, 613\);\s*return;')
 & "$PSScriptRoot\Test-RelayGemini.ps1"
 Check 'TR1 tracker and foreign changes never stop Relay' ((& "$PSScriptRoot\Test-RelayTracker.ps1") -eq 'RELAY_TRACKER=PASS')
 "NATIVE_ITEMS=$count/$count PASS"
