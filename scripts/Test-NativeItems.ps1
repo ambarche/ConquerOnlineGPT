@@ -2930,5 +2930,42 @@ foreach ($pEV in $pairEV) {
         !$pEV.ArenaStats.Opponent -and !$pEV.ArenaStats.AcceptBox -and $pEV.ArenaStats.ArenaPoints -eq 900 -and
         !$pEV.ArenaStats.WinsTotal -and !$pEV.ArenaStats.LossesTotal)
 }
+# EV1 CTF uses Albetros exp-ball units and one roster per completed match.
+$ctfTypeEV = $game.GetType('Albetros.Game.Capture_The_Flag.Handler',$true)
+$ctfEV = [Activator]::CreateInstance($ctfTypeEV)
+$awardEV = $ctfTypeEV.GetMethod('AwardOnce',$all)
+$paidEV = [System.Collections.Generic.HashSet[uint32]]::new()
+$redEV = New-Raw $teamType69
+$blueEV = New-Raw $teamType69
+$roleEV = New-Raw $playerType
+$roleEV.UID = 71
+$roleEV.CtfTeam = $redEV
+Check 'EV1 CTF no prize for cancellation or stale roster' (
+    $awardEV.Invoke($ctfEV.PSObject.BaseObject,[object[]]@($paidEV,$null,$redEV.PSObject.BaseObject,$roleEV.PSObject.BaseObject)) -eq 0 -and
+    $awardEV.Invoke($ctfEV.PSObject.BaseObject,[object[]]@($paidEV,$redEV.PSObject.BaseObject,$blueEV.PSObject.BaseObject,$roleEV.PSObject.BaseObject)) -eq 0 -and !$paidEV.Count)
+Check 'EV1 CTF winner paid once' (
+    $awardEV.Invoke($ctfEV.PSObject.BaseObject,[object[]]@($paidEV,$redEV.PSObject.BaseObject,$redEV.PSObject.BaseObject,$roleEV.PSObject.BaseObject)) -eq 600 -and
+    $awardEV.Invoke($ctfEV.PSObject.BaseObject,[object[]]@($paidEV,$redEV.PSObject.BaseObject,$redEV.PSObject.BaseObject,$roleEV.PSObject.BaseObject)) -eq 0)
+$roleEV.UID = 72
+$roleEV.CtfTeam = $blueEV
+Check 'EV1 CTF participation paid once' (
+    $awardEV.Invoke($ctfEV.PSObject.BaseObject,[object[]]@($paidEV,$redEV.PSObject.BaseObject,$blueEV.PSObject.BaseObject,$roleEV.PSObject.BaseObject)) -eq 300 -and
+    $awardEV.Invoke($ctfEV.PSObject.BaseObject,[object[]]@($paidEV,$redEV.PSObject.BaseObject,$blueEV.PSObject.BaseObject,$roleEV.PSObject.BaseObject)) -eq 0)
+$activeEV = $kernel.GetField('CaptureTheFlag',$all)
+$previousEV = $activeEV.GetValue($null)
+try {
+    $activeEV.SetValue($null,$ctfEV.PSObject.BaseObject)
+    $ctfEV.ScoreLimit = 5
+    $ctfEV.Red = $redEV
+    $redEV.Score = 4
+    $finishEV = $ctfTypeEV.GetMethod('Finish',$all)
+    Check 'EV1 CTF below limit cannot settle' (!$finishEV.Invoke($ctfEV.PSObject.BaseObject,[object[]]@($redEV.PSObject.BaseObject)))
+    $ctfEV.Red = $null
+    Check 'EV1 CTF cancellation closes only once' ($ctfEV.Destroy() -and !$ctfEV.Destroy() -and !$activeEV.GetValue($null))
+    $activeEV.SetValue($null,$ctfEV.PSObject.BaseObject)
+    $ctfEV.Red = $redEV
+    $redEV.Score = 5
+    Check 'EV1 CTF cancelled match rejects late win' (!$finishEV.Invoke($ctfEV.PSObject.BaseObject,[object[]]@($redEV.PSObject.BaseObject)))
+} finally { $activeEV.SetValue($null,$previousEV) }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

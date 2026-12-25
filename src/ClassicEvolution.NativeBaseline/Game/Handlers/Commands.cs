@@ -364,7 +364,7 @@ namespace Albetros.Game
                 {
                     var flags = Kernel.CaptureTheFlag;
                     if (flags == null || flags.Red == null) return "CTF has ended.";
-                    flags.Destroy();
+                    if (!flags.Destroy()) return "CTF has ended.";
                     Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Capture the Flag ended without a winner."));
                 }
                 else
@@ -428,7 +428,7 @@ namespace Albetros.Game
                 if (count == 0) return "No event is running.";
                 if (count > 1) return "Several events are running. Wait until only one remains.";
                 if (matches.Length == 1) matches[0].EndEvent(null);
-                else flags.Destroy();
+                else if (!flags.Destroy()) return "CTF has ended.";
                 return null;
             }
         }

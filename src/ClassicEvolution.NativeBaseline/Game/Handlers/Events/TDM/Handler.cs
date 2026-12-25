@@ -232,7 +232,7 @@ namespace Albetros.Game.Handlers.Events.TDM
                 {
                     int amount = AwardOnce(paid, p.UID);
                     if (amount != 0)
-                        Player.CleanupStep("tdm_reward_save", () => p.AwardDeathmatch(amount));
+                        Player.CleanupStep("tdm_reward_save", () => p.AwardMatchExperience(amount));
                 }
                 //Grats
                 if (winner != null)

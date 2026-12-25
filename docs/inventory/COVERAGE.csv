@@ -14636,4 +14636,5 @@ tooling,RL2,Owner 25 Dec 12:32 + Quota + RelayRelease,1,Test-RelayQuota limits r
 Game,EV1,Build-Original Npc.cs 622 + Floor.cs + F65 and EX1,14,Named PvP controls and two-hour FlameLit window with rune sources,UNVERIFIED
 Game,EV1b,5987 Activity.ini 9-12 + Canyon ElitePkTournament + Albetros 8588.npc and Floor.cs,14,Manual Elite PK rooms and MonkZhen schedule with signup expiry,UNVERIFIED
 Game,EV1c,Build-Original GuildWar.StartRound + Attack.Handler 1606/1767 + 5987 Activity.ini,14,GM Guild War stop and restart preserving holder plus bulletin-only names,UNVERIFIED
+Game,EV1e,Build-Original Capture The Flag Handler.Win + E2 Player.SaveCore,14,CTF winner 600 and participant 300 exp-ball units once per UID with no payout on stop,UNVERIFIED
 Game,EV1d,Build-Original ArenaQualifier.cs DoSignup + DoStart + Destroy and EX1 return,14,GM solo Arena pause and resume with no ranked result on cancellation,UNVERIFIED

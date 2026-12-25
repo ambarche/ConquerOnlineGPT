@@ -2,6 +2,8 @@
 # Deny /event and each named start and stop for ordinary players. As GM list before and after each action.
 # For ctf, tdm, freeze and infect start outside schedule, check signup by name and accept invitations.
 # Try another start and wrong-name stop. Require original signup intact. Stop it and verify exact returns after 61 seconds.
+# Finish CTF with full bags below level 140. Compare XP to GainExpBall(600) on winners and (300) on others after reconnect and restart.
+# Race final capture with /event ctf stop and logout. Require one outcome, no repeated XP, no award after cancellation or to earlier departures.
 # Repeat with four entrants for CTF and two for each other match. Stop during combat. Check EX1.txt returns, no reward, flags removed.
 # Outside Sunday hours check 4452 shows next opening and only GM sees command. /event flame start, check end two hours away.
 # With empty bags visit 4453..4462 and 4452 option 2. Match rune names to itemtype 729960..729970 and sources to preceding step.

@@ -37,7 +37,15 @@ namespace Albetros.Game.Capture_The_Flag
             DelayedActions.AddAction(DelayedActionType.CTFStart,
                 Albetros.Game.Handler.MatchTimer(Start, () => WaitingPeriod = false), 60000);
         }
-        public void Destroy()
+        internal readonly object Settlement = new object();
+        internal bool Ended { get; private set; }
+
+        public bool Destroy()
+        {
+            return Finish(null);
+        }
+
+        private void RemoveFlags()
         {
             if (Red != null)
             {
@@ -60,7 +68,7 @@ namespace Albetros.Game.Capture_The_Flag
                 Map.Remove(Black.GroundFlag, true);
             }
             DelayedActions.RemoveAction(DelayedActionType.CTFStart);
-            End();
+
         }
         public void Start()
         {
@@ -203,61 +211,48 @@ namespace Albetros.Game.Capture_The_Flag
             }
         }
 
-        public void End()
+        internal int AwardOnce(HashSet<uint> paid, Team winner, Team team, Player role)
         {
-            ReturnTeam(Red);
-            ReturnTeam(Blue);
-            ReturnTeam(White);
-            ReturnTeam(Black);
-            Red = null;
-                Blue = null;
-                White = null;
-                Black = null;
-                Kernel.CaptureTheFlag = null;
-           
+            if (winner == null || team == null || role.CtfTeam != team || !paid.Add(role.UID)) return 0;
+            return team == winner ? 600 : 300;
         }
-        public void Win(Team winner)
+
+        internal bool Finish(Team winner)
         {
-            try
+            lock (Settlement)
             {
-                if (Kernel.AutomaticEventSettlementQualified)
+                if (Ended || Kernel.CaptureTheFlag != this) return false;
+                var teams = new[] { Red, Blue, White, Black };
+                if (winner != null && (!teams.Contains(winner) || ScoreLimit <= 0 || winner.Score < ScoreLimit))
+                    return false;
+                Ended = true;
+                try
                 {
-                    if (Red != null && Red.Members.Count > 0)
-                        foreach (Player p in Red.Members)
-                            if (Red == winner)
-                                p.GainExpBall(600, true);
-                            else
-                                p.GainExpBall(300, true);
-    
-                    if (Blue != null && Blue.Members.Count > 0)
-                        foreach (Player p in Blue.Members)
-                            if (Blue == winner)
-                                p.GainExpBall(600, true);
-                            else
-                                p.GainExpBall(300, true);
-    
-                    if (White != null && White.Members.Count > 0)
-                        foreach (Player p in White.Members)
-                            if (White == winner)
-                                p.GainExpBall(600,true);
-                            else
-                                p.GainExpBall(300, true);
-    
-                    if (Black != null && Black.Members.Count > 0)
-                        foreach (Player p in Black.Members)
-                            if (Black == winner)
-                                p.GainExpBall(600, true);
-                            else
-                                p.GainExpBall(300, true);
+                    if (winner != null)
+                    {
+                        var paid = new HashSet<uint>();
+                        foreach (var team in teams)
+                        {
+                            if (team == null) continue;
+                            foreach (var role in team.Members.ToArray())
+                            {
+                                int amount = AwardOnce(paid, winner, team, role);
+                                if (amount > 0)
+                                    Player.CleanupStep("ctf_reward_save", () => role.AwardMatchExperience(amount));
+                            }
+                        }
+                        Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "The " + winner.TeamName + " team is victorious! CTF has ended"));
+                    }
                 }
-                else
+                finally
                 {
-                    Console.WriteLine("CTF_REWARD_WITHHELD_UNQUALIFIED");
+                    Player.CleanupStep("ctf_flags", RemoveFlags);
+                    foreach (var team in teams) ReturnTeam(team);
+                    Red = Blue = White = Black = null;
+                    if (Kernel.CaptureTheFlag == this) Kernel.CaptureTheFlag = null;
                 }
-                Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "The " + winner.TeamName + " team is victorious! CTF has ended"));
-                Destroy();
+                return true;
             }
-            catch { }
         }
     }
 }

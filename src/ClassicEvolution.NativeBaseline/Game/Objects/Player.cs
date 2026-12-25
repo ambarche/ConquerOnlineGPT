@@ -769,13 +769,13 @@ namespace Albetros.Game
         }
         // Leave and EndEvent serialize before final_save, even after disconnectStarted.
         // Retry only the absolute snapshot on write failure, never the XP increment.
-        internal void AwardDeathmatch(int amount)
+        internal void AwardMatchExperience(int amount)
         {
             lock (persistenceGate)
             {
                 if (!OwnsSession() || !FinishedLogin || JustCreated ||
                     System.Threading.Volatile.Read(ref itemPositionUncertain) != 0)
-                    throw new InvalidOperationException("Invalid TDM session");
+                    throw new InvalidOperationException("Invalid match session");
                 if (GainExpBall(amount, true)) SaveCore();
             }
         }
@@ -5203,6 +5203,8 @@ namespace Albetros.Game
             if (!OwnsSession()) { CleanupStep("socket", () => Client.Close()); return false; }
             var deathmatch = Event as Handlers.Events.TDM.Handler;
             if (deathmatch != null) CleanupStep("tdm_leave", () => deathmatch.Leave(this));
+            var flagTeam = CtfTeam;
+            if (flagTeam != null) CleanupStep("ctf_logout", () => flagTeam.Leave(this));
             uint cleanupUid = UID;
             bool fenced = Kernel.SessionLifecycle.TryBeginCleanup(cleanupUid, this);
             bool complete = fenced && System.Threading.Volatile.Read(ref itemPositionUncertain) == 0;
@@ -5258,24 +5260,6 @@ namespace Albetros.Game
                     Duelist = null;
                 if (!UsesNative5987Game && Equipment.WeaponL != null)
                     Database.ModifyItem(Equipment.WeaponL.CurrentDura, "Dura", Equipment.WeaponL.UniqueID);
-                if (MapID == 2060 && ContainsFlag2(Effect2.CaryingFlag) && Kernel.CaptureTheFlag != null)
-                {
-                    switch (CaptureFlagOwner)
-                    {
-                        case Capture_The_Flag.TeamType.Blue:
-                            Kernel.CaptureTheFlag.Blue.ReturnFlag();
-                            break;
-                        case Capture_The_Flag.TeamType.Red:
-                            Kernel.CaptureTheFlag.Red.ReturnFlag();
-                            break;
-                        case Capture_The_Flag.TeamType.White:
-                            Kernel.CaptureTheFlag.White.ReturnFlag();
-                            break;
-                        case Capture_The_Flag.TeamType.Black:
-                            Kernel.CaptureTheFlag.Black.ReturnFlag();
-                            break;
-                    }
-                }
             }
             catch (Exception error) { complete = false; Console.WriteLine("SESSION_CLEANUP_FAIL gameplay " + Albetros.Game.Kernel.Failure(error)); }
             finally
@@ -5285,12 +5269,6 @@ namespace Albetros.Game
                     if (object.ReferenceEquals(UserManager.GetUser(UID), this))
                         throw new InvalidOperationException("Session still in user registry");
                 });
-                var flagTeam = CtfTeam;
-                if (flagTeam != null)
-                    CleanupStep("ctf_logout", () => {
-                        Capture_The_Flag.Handler.ReleaseMember(flagTeam, this);
-                        flagTeam.Members.Remove(this);
-                    });
                 DelayedActions = null;
                 complete &= TryCleanupStep("map", () => {
                     if (Map != null && Map.Objects != null && Map.Objects.Contains(this))

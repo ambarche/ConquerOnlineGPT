@@ -53,34 +53,62 @@ namespace Albetros.Game.Capture_The_Flag
         }
         public void ReturnFlag()
         {
-            Flag.Health = Flag.MaxHealth;
-            CTF.Map.Insert(Flag);
+            lock (CTF.Settlement)
+            {
+                if (CTF.Ended || Kernel.CaptureTheFlag != CTF) return;
+                Flag.Health = Flag.MaxHealth;
+                CTF.Map.Insert(Flag);
+            }
         }
+
+        private Team FlagSource(Player user)
+        {
+            switch (user.CaptureFlagOwner)
+            {
+                case TeamType.Blue: return CTF.Blue;
+                case TeamType.Red: return CTF.Red;
+                case TeamType.White: return CTF.White;
+                case TeamType.Black: return CTF.Black;
+                default: return null;
+            }
+        }
+
+        internal void Leave(Player user)
+        {
+            lock (CTF.Settlement)
+            {
+                if (user.CtfTeam != this) return;
+                try
+                {
+                    if (user.MapID == 2060 && user.ContainsFlag2(Effect2.CaryingFlag))
+                    {
+                        var source = FlagSource(user);
+                        if (source != null) source.ReturnFlag();
+                    }
+                }
+                finally
+                {
+                    Handler.ReleaseMember(this, user);
+                    Members.Remove(user);
+                }
+            }
+        }
+
         public void Capture(Player user)
         {
-           try{ switch (user.CaptureFlagOwner)
+            lock (CTF.Settlement)
             {
-                case TeamType.Blue:
-                    CTF.Blue.ReturnFlag();
-                    break;
-                case TeamType.Red:
-                    CTF.Red.ReturnFlag();
-                    break;
-                case TeamType.White:
-                    CTF.White.ReturnFlag();
-                    break;
-                case TeamType.Black:
-                    CTF.Black.ReturnFlag();
-                    break;
-
+                if (CTF.Ended || Kernel.CaptureTheFlag != CTF || user.CtfTeam != this ||
+                    !Members.Contains(user) || !user.ContainsFlag2(Effect2.CaryingFlag)) return;
+                var source = FlagSource(user);
+                if (source == null || source == this) return;
+                source.ReturnFlag();
+                user.CaptureFlagOwner = TeamType.NONE;
+                user.RemoveFlag2(Effect2.CaryingFlag);
+                Score++;
+                Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " scored for the " + TeamName + " team. Score: " + Score));
+                if (Score >= CTF.ScoreLimit) CTF.Finish(this);
             }
-            user.RemoveFlag2(Effect2.CaryingFlag);
-            Score++;
-            Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " scored for the " + TeamName + " team. Score: " + Score));
-            if (Score >= CTF.ScoreLimit)
-                CTF.Win(this);
-           }
-           catch { }
         }
         public SOB GroundFlag;
         public SOB Flag;

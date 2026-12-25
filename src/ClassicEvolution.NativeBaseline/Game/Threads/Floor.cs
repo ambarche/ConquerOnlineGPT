@@ -36,12 +36,11 @@ namespace Albetros.Game.Threads
                         string scheduledMatch = Handler.MatchAt(matchTime);
                         if (scheduledMatch != null && matchTime.Second == 0 && !Kernel.EventInProgress)
                         {
-                            if (scheduledMatch == "ctf" && Kernel.CaptureTheFlag != null &&
-                                Handler.FlagsTimedOut(Kernel.CaptureTheFlag.Opened, matchTime))
+                            var flags = Kernel.CaptureTheFlag;
+                            if (scheduledMatch == "ctf" && flags != null && Handler.FlagsTimedOut(flags.Opened, matchTime))
                             {
-                                Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Capture the flag is ending due to timeout"));
-                                Kernel.CaptureTheFlag.Destroy();
-                                Kernel.CaptureTheFlag = null;
+                                if (flags.Destroy())
+                                    Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Capture the flag is ending due to timeout"));
                             }
                             else Handler.StartScheduledEvent("/" + scheduledMatch);
                             Thread.Sleep(1100);
