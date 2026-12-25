@@ -3451,4 +3451,5 @@ foreach ($newFirstAS2 in $false,$true) {
     Check "AS2 old hit cannot spend new charge, new first $newFirstAS2" ((Wound-AS2) -eq $remainingAS2)
     $playerType.GetMethod('EndFocus',$all).Invoke($archerAS2,$null)
 }
+& "$PSScriptRoot\Test-RelayGemini.ps1"
 "NATIVE_ITEMS=$count/$count PASS"

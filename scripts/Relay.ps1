@@ -13,6 +13,7 @@ param([int]$Units = 5, [string]$Unit, [ValidateSet('codex', 'claude')][string]$F
 . (Join-Path $PSScriptRoot 'Quota.ps1')
 . (Join-Path $PSScriptRoot 'Bot.ps1')
 . (Join-Path $PSScriptRoot 'RelayRelease.ps1')
+. (Join-Path $PSScriptRoot 'RelayGemini.ps1')
 $repo = Split-Path -Parent $PSScriptRoot; $root = Split-Path -Parent $repo; $state = Join-Path $repo '.worker-state'
 $tools = Join-Path $env:USERPROFILE '.local\share\frenemy\2.0.0\tools'; $ps32 = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
 $usedUp = 'usage limit|session limit|weekly limit|hit your limit|limit reached|used up'
@@ -127,8 +128,14 @@ function Invoke-PendingReviews {
             if ($LASTEXITCODE) { throw "Cannot read pending change $id" }
         }
         [IO.File]::WriteAllText($file,($diff -join "`n"))
+        $annotations = foreach ($id in $commits) {
+            $noteFile = "$state\gemini\$id.txt"
+            if ([IO.File]::Exists($noteFile)) {
+                try { "$id`n" + [IO.File]::ReadAllText($noteFile) } catch { Say "Gemini notes unavailable for $id" }
+            }
+        }
         $reviewAttempts[$author] = $key
-        $check = Ask $other "Read only. Review all $($commits.Count) tested changes together. Read only $file and the original lines touched in $root\Albetros-Validation\Build-Original or the cited sources. Apply AGENTS.md rules. Report all problems briefly. End with exactly APPROVE or REJECT."
+        $check = Ask $other "Read only. Review all $($commits.Count) tested changes together. Read only $file and the original lines touched in $root\Albetros-Validation\Build-Original or the cited sources. Apply AGENTS.md rules. Additional notes: $($annotations -join "`n")`nReport all problems briefly. End with exactly APPROVE or REJECT."
         $verdict = Get-LastLine $check.Text
         if (!$check.Ok -or $verdict -cnotin 'APPROVE','REJECT') {
             Say "Still pending ($commits): $($check.Text)"
@@ -216,6 +223,7 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
     $answer = Invoke-Work begin -Agent $writer -Text $name
     if ($answer -notmatch '(?m)^STARTED') { Say $answer; break }
     $driver = $writer; $refused = $false
+    $geminiAvailable = Get-GeminiRoom
     $retry = $null
     if ($stash) {
         $resume = Invoke-Work resume -Agent $driver -Text $stash
@@ -240,6 +248,11 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         }
         if (-not $answer.Ok) { $end = "No answer from $writer`: $($answer.Why)"; $go = $false; break }
         $last = Get-LastLine $answer.Text
+        if ($last -match '^DONE:\s*\S') {
+            $advice = Invoke-GeminiReview $writer $answer $what $rules $geminiAvailable
+            $answer = $advice.Answer
+            $last = Get-LastLine $answer.Text
+        }
         if ($last -match '^NOTHING:\s*(.+)') {
             $end = $last
             if ((& git.exe -C $repo status --porcelain) -and $again++ -lt 2) {
@@ -255,7 +268,7 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         if ($left -match '^(?:Relay|The owner|The bots?|Owner)\b') { [IO.File]::AppendAllText("$state\checks.txt", "$name | $left`r`n"); Say "Only checks are left: $left"; $left = $null }
         $bad = Test-Unit
         if ($bad) { $end = ($bad -split "`n")[0]; Say $bad; $ask = "$rules`n`nThe work: $what`n`nThe change is in this folder (git diff). It did not pass:`n$bad`n`nFind the cause and put it right."; continue }
-        $reviewer = Get-Other $writer; $review = 'pending'
+        $reviewer = $advice.Reviewer; $review = 'pending'
         $deadline = (Get-Date).AddMinutes(20)
         while ($true) {
             $usage = @(Get-Room | Where-Object { $_.Agent -eq $reviewer }); $room = Test-ReviewRoom $usage[0]
@@ -265,7 +278,7 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
             Wait-Until (Get-Date).AddSeconds(30)
         }
         if ($room) {
-            $check = Ask $reviewer "Read only, change nothing. Short answer; the last line must be exactly APPROVE or REJECT.`nCheck the change of the other agent. Read only the diff in $(Save-Diff) and the original lines it touches. The work was: $what`nThe writer says: $done`nBuild and all tests passed, do not repeat them. $thrift`nCompare what it touches with the original source in $root\Albetros-Validation\Build-Original; for things the original does not have, with what the change names as its source. The rules: original behavior wins; no guessed packets, offsets or formulas (uncertain ones are marked UNVERIFIED); nothing is removed, stubbed or switched off for the NewGeneration client; money and items change in one transaction; no credentials or game files in the repo; docs\STATUS.md, docs\INTEGRATION_BACKLOG.md and docs\inventory\COVERAGE.csv have a line about it. Name everything at once. Reject only for something that a player can really meet and that does real harm, or that breaks one of these rules."
+            $check = Ask $reviewer "Read only, change nothing. Short answer; the last line must be exactly APPROVE or REJECT.`nCheck the change of the other agent. Read only the diff in $(Save-Diff) and the original lines it touches. The work was: $what`nThe writer says: $done`n$($advice.Notes)`nBuild and all tests passed, do not repeat them. $thrift`nCompare what it touches with the original source in $root\Albetros-Validation\Build-Original; for things the original does not have, with what the change names as its source. The rules: original behavior wins; no guessed packets, offsets or formulas (uncertain ones are marked UNVERIFIED); nothing is removed, stubbed or switched off for the NewGeneration client; money and items change in one transaction; no credentials or game files in the repo; docs\STATUS.md, docs\INTEGRATION_BACKLOG.md and docs\inventory\COVERAGE.csv have a line about it. Name everything at once. Reject only for something that a player can really meet and that does real harm, or that breaks one of these rules."
             if ($check.Ok -and (Get-LastLine $check.Text) -ceq 'APPROVE') { $review = $reviewer }
             elseif ($check.Ok) { $refused = $true; $reason = ($check.Text -replace '\s+',' ').Trim(); $end = "$reviewer refused it"; Say "$reviewer`: $($check.Text)"; $ask = "$rules`n`nThe work: $what`n`nThe change is in this folder (git diff). The other agent refused it:`n$($check.Text)`n`nPut it right, or say with file and line why a point is wrong."; continue }
         }
@@ -273,6 +286,12 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         Say "Checked by: $review"
         $answer = Invoke-Work finish -Agent $driver -Text $done -Writer $writer -Review $review -RelayTested $script:testedPins -RepairAuthor $repair
         Say $answer
+        if ($review -eq 'pending' -and $advice.Notes -and $answer -match '(?m)^SAVED') {
+            try {
+                $id = (Get-PendingRelease $repo).Commit
+                if ($id) { [IO.File]::WriteAllText("$state\gemini\$id.txt",$advice.Notes) }
+            } catch { Say 'Could not retain Gemini notes for pending review' }
+        }
         $saved = $answer -match '(?m)^SAVED'; if (-not $saved) { $end = 'Nothing was saved.'; $go = $answer -match '(?m)^RELEASED' }
         break
     }
