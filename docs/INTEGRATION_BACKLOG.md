@@ -1,5 +1,5 @@
 # Classic Evolution integration backlog (Albetros / Native5987)
-- P1 UNVERIFIED. Startup checks saved places, 1616 returns to entry or Twin City, unknown portals retrace movement. Verify FX12 and 12345 after restart.
+- P1 UNVERIFIED. BotStart checks restart rows, 12345 and two 1616 landings. Verify notices and live portal returns in tests/bot/P1.txt.
 - SK11 UNVERIFIED. 10309 now repeats as a plain attack; Relay to compare its hits on both bots, owner to check animation. Default casts 9000, 1060, 3050, 3080, 4000/10/20/30/40/50/60/70/75/76, 5000/2, 5100, 6003, 7002/3, 7011, 8031-36, 10315/62/69/70, 11960/70/80/90.
 - RUN2 UNVERIFIED. Both windows show pending updates. Relay promotes tested programs and INIs together and requeues stalled reviews.
 - BOT10 OPEN. Gate2 uses closed loopback during play. Verify repeat Market sales with Relay and owner, then recover warehouse and ground moves in BotStart.cs.

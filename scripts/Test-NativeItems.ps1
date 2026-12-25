@@ -2420,6 +2420,13 @@ function Test-WaitingExitP1([uint32]$from, [uint16]$x, [uint16]$y) {
     "$($a[1]) $($a[2]) $($a[3])"
 }
 $phoenixP1 = (Find-FX12 1011) -split ' '
+foreach ($previousP1 in 1011,1616) {
+    $landingP1 = (Test-LoginPlaceP1 1616 62 100 $previousP1) -split ' '
+    Check "P1 fresh login after recovery from 1616 via $previousP1 needs no second notice" (
+        $landingP1.Count -eq 4 -and $landingP1[0] -eq 'moved' -and
+        (Test-LoginPlaceP1 $landingP1[1] $landingP1[2] $landingP1[3] $previousP1) -eq ($landingP1[1..3] -join ' '))
+}
+Check 'P1 all three login stages validate the saved place' ([regex]::Matches($loginFX1,'!ValidateWorldSpawn\(user\)').Count -eq 3)
 Check 'P1 portal returns to the recorded event origin' ((Test-WaitingExitP1 1011 $phoenixP1[1] $phoenixP1[2]) -eq "1011 $($phoenixP1[1]) $($phoenixP1[2])")
 Check 'P1 portal rejects missing, recursive and blocked origins' ((Test-WaitingExitP1 0 0 0) -eq '1002 300 278' -and
     (Test-WaitingExitP1 1616 62 100) -eq '1002 300 278' -and (Test-WaitingExitP1 1015 192 212) -eq '1002 300 278')

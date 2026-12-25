@@ -318,6 +318,48 @@ partial class Program
         note(last!=null && last.Take(5).SequenceEqual(first.Take(5)),"attributes as before the test",show(last));
     }
 
+    // Game prints these before WORLD_READY on the same stream.
+    static string loginRows, loginFixture;
+    static void CaptureLoginCheck(object sender,DataReceivedEventArgs e)
+    {
+        string line=e.Data;
+        if(line==null) return;
+        if(line.StartsWith("LOGIN_PLACES_CHECKED ",StringComparison.Ordinal) ||
+           line.StartsWith("LOGIN_PLACES_CHECK_FAILED ",StringComparison.Ordinal)) loginRows=line;
+        if(line.StartsWith("LOGIN_PLACE_CHECK uid=10000044 ",StringComparison.Ordinal)) loginFixture=line;
+    }
+
+    // Before the isolated headless start only. A new account has no character until its first login.
+    static int PrepareLoginCheck(string password,bool[] placed)
+    {
+        using(var c=new MySqlConnection(Conn(User,password)))
+        {
+            c.Open(); Tls(c);
+            if(Convert.ToString(Query(c,"SELECT DATABASE()"))!=Db) throw new InvalidOperationException("Unexpected database");
+            using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
+            {
+                for(int i=0;i<placed.Length;i++)
+                {
+                    const string target=" characters c JOIN accounts a ON a.UID=c.UID ";
+                    const string filter=" WHERE a.username=@name AND BINARY a.email=BINARY @mark AND BINARY c.Name=BINARY @player AND c.UID<>10000044 AND c.Health>0";
+                    using(var q=new MySqlCommand("UPDATE"+target+"SET c.Map=1616,c.X=62,c.Y=100,c.PreviousMap=@previous"+filter,c,tx))
+                    {
+                        q.CommandTimeout=10;
+                        q.Parameters.AddWithValue("@name",BotAccounts[i]);
+                        q.Parameters.AddWithValue("@mark",BotMark);
+                        q.Parameters.AddWithValue("@player",BotNames[i]);
+                        q.Parameters.AddWithValue("@previous",i==0?1011:1616);
+                        q.ExecuteNonQuery();
+                        q.CommandText="SELECT COUNT(*) FROM"+target+filter+" AND c.Map=1616 AND c.X=62 AND c.Y=100 AND c.PreviousMap=@previous";
+                        placed[i]=Convert.ToInt32(q.ExecuteScalar())==1;
+                    }
+                }
+                tx.Commit();
+            }
+            return Count(c,"SELECT COUNT(*) FROM characters");
+        }
+    }
+
     // The two test players begin without PK points; those of the last run would hide the first kill.
     static void ClearBotPk(string databasePassword)
     {
@@ -671,12 +713,24 @@ partial class Program
             accounts=true; // from here on they are locked again at the end
             var ids=shared?new uint[BotAccounts.Length]:null;
             SetBotAccounts(databasePassword,passwords,true,ids);
+            var placed=new bool[BotAccounts.Length];
             if(mine)
             {
                 if(!window) ClearBotPk(databasePassword);
+                loginRows=loginFixture=null;
+                int expected=window?0:PrepareLoginCheck(databasePassword,placed);
                 Log("BOT_TEST_ON 127.0.0.1");
                 if(show!=null) show.Report("Test with bots: starting Login and Game on 127.0.0.1...");
                 StartServerPair(databasePassword,BotRealm,"520",true);
+                if(!window)
+                {
+                    note(placed.All(value=>value),"P1 both living bots saved at 1616",
+                        "testbot1="+placed[0]+" testbot2="+placed[1]+" (new characters need a second run)");
+                    note(expected>0 && Regex.IsMatch(loginRows??"", "^LOGIN_PLACES_CHECKED rows="+expected+@" recovered=\d+ failed=0$"),
+                        "P1 every saved place resolves","expected "+expected+"\n"+loginRows);
+                    note(Regex.IsMatch(loginFixture??"", @"^LOGIN_PLACE_CHECK uid=10000044 valid=True to=\d+,\d+,\d+$"),
+                        "P1 saved place of 12345",loginFixture);
+                }
             }
             Func<int,string,bool> enter=(who,step)=>
             {
@@ -685,6 +739,13 @@ partial class Program
                 if(shared && !IntegratedReady()) throw new InvalidOperationException("The private servers stopped answering.");
                 players[who]=new BotTalk(who,passwords[who],shared);
                 string answer=players[who].Answer(clock,stop);
+                if(placed[who])
+                {
+                    placed[who]=false;
+                    string destination=who==0?@"1011 x=\d+ y=\d+":"1002 x=300 y=278";
+                    note(BotGood(answer) && Regex.IsMatch(answer,@"^ENTERED state \w+ map="+destination+" ",RegexOptions.Multiline),
+                        "P1 waiting room login "+BotAccounts[who],answer);
+                }
                 last[who]=BotPossessions(answer) ?? last[who];
                 return note(BotGood(answer) && answer.Contains("ENTERED "),step,answer);
             };

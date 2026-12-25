@@ -134,6 +134,7 @@ partial class Program {
   if(role=="Login"&&Realm!=null){info.EnvironmentVariables["ALBETROS_NATIVE5987_ENABLED"]="1";info.EnvironmentVariables["ALBETROS_NATIVE5987_REALM"]=Realm;info.EnvironmentVariables["ALBETROS_NATIVE5987_CHALLENGE_SIZE"]=ChallengeSize;}
   var p=new Process{StartInfo=info};
   DataReceivedEventHandler h=(sender,e)=>{if(e.Data!=null){if(role=="Game"&&e.Data.StartsWith("GRACEFUL_STOP_FAILED ",StringComparison.Ordinal))StopFailure=e.Data;if(role=="Game"&&e.Data=="GRACEFUL_STOP_PASS")Interlocked.Exchange(ref GameStopConfirmed,1);if(role=="Game"&&e.Data=="CP03_GAME_STAGE WORLD_READY")Interlocked.Exchange(ref WorldReady,1);if(role=="Game"&&e.Data.StartsWith("CP03_GAME_EXCEPTION_",StringComparison.Ordinal))Interlocked.CompareExchange(ref GameFailure,e.Data,null);try{Log(role+": "+e.Data.Replace(conn,"[redacted]").Replace(password,"[redacted]"));}catch(IOException){}}};
+  if(role=="Game" && BotTest) p.OutputDataReceived+=CaptureLoginCheck;
   p.OutputDataReceived+=h;p.ErrorDataReceived+=h;
   if(!p.Start())throw new InvalidOperationException("Failed to start "+role);
   Children.Add(p);if(role=="Game")GameChild=p;p.BeginOutputReadLine();p.BeginErrorReadLine();Log(role+" PID "+p.Id);return p;
