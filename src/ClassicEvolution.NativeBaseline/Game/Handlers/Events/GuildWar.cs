@@ -51,7 +51,46 @@ namespace Albetros.Game
     {
         public static Structures.Guild CurrentWinner;
         public static GenericActionList<DelayedActionType> DelayedActions = new GenericActionList<DelayedActionType>();
-        public static bool Running = true;
+        public static volatile bool Running = true;
+        internal static readonly object RoundLock = new object();
+
+        internal static bool IsObjective(uint map, uint uid)
+        {
+            return map == 1038 && uid >= 6700 && uid <= 6702;
+        }
+
+        internal static bool ChangeRunning(bool start)
+        {
+            lock (RoundLock)
+            {
+                if (Running == start) return false;
+                if (!start)
+                {
+                    foreach (var player in Kernel.Clients.Values)
+                    {
+                        var attack = player.AttackPacket;
+                        if (attack.HasValue && IsObjective(player.MapID, attack.Value.TargetId))
+                            player.AttackPacket = null;
+                    }
+                    // Reset the objectives without settling a winner or touching the holder.
+                    StartRound();
+                }
+                Running = start;
+                return true;
+            }
+        }
+
+        private static System.Threading.Timer nextRound;
+        private static void QueueNextRound()
+        {
+            var finished = board;
+            if (nextRound != null) nextRound.Dispose();
+            nextRound = new System.Threading.Timer(state =>
+            {
+                lock (RoundLock)
+                    if (Running && board == finished) StartRound();
+            }, null, 10000, System.Threading.Timeout.Infinite);
+        }
         public static uint LeftGateHp = 10000000;
         public static uint RightGateHp = 10000000;
         public static Dictionary<Structures.Guild, ulong> GuildScores = new Dictionary<Structures.Guild, ulong>();
@@ -82,7 +121,7 @@ namespace Albetros.Game
             if (!Kernel.AutomaticEventSettlementQualified || sorted.Length == 0)
             {
                 Console.WriteLine("GUILD_WAR_SETTLEMENT_WITHHELD_UNQUALIFIED");
-                DelayedActions.AddAction(DelayedActionType.GwRoundStart, StartRound, 10000);
+                QueueNextRound();
                 return;
             }
             var winner = sorted.First();
@@ -112,11 +151,12 @@ namespace Albetros.Game
                 toUpdate.SendToScreen(Packet.SpawnSob.Create(toUpdate), true);
             }
             Database.SetGwWinner(winner.Key);
-            DelayedActions.AddAction(DelayedActionType.GwRoundStart, StartRound, 10000);
+            QueueNextRound();
             //Database save?           
         }
         public static void StartRound()
         {
+            if (nextRound != null) { nextRound.Dispose(); nextRound = null; }
             LeftGateHp = RightGateHp = 10000000;
 
             var toUpdate = Kernel.Maps[1038].Search<SOB>(6700);//pole
@@ -166,6 +206,10 @@ namespace Albetros.Game
         }
         public static bool ToggleLeftGate()
         {
+            lock (RoundLock) return MoveLeftGate();
+        }
+        private static bool MoveLeftGate()
+        {
             try
             {
                 SOB leftGate = Kernel.Maps[1038].Search<SOB>(6701);
@@ -190,6 +234,10 @@ namespace Albetros.Game
 
         }
         public static bool ToggleRightGate()
+        {
+            lock (RoundLock) return MoveRightGate();
+        }
+        private static bool MoveRightGate()
         {
             try
             {

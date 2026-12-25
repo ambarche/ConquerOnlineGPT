@@ -254,7 +254,7 @@ namespace Albetros.Game
         {
             levelExp = 0;
             uint hit = Math.Min(life, damage);
-            if (map == 1038 && uid >= 6700 && uid <= 6702) return hit;
+            if (GuildWar.IsObjective(map, uid)) return GuildWar.Running ? hit : 0;
             if (uid <= 10000 || (map == 2060 && ((uid >= 10001 && uid <= 10004) ||
                 (uid >= 10011 && uid <= 10014)))) return 0;
             levelExp = map == 1039 ? TrainingExp(hit) : hit;
@@ -2392,6 +2392,18 @@ namespace Albetros.Game
         private static void ApplyHit(Packet.InteractPacket packet, Entity attacker, Entity attacked, uint damage,
             string attack, bool critical, bool counter)
         {
+            if (attacked is SOB && attacked.Map != null && GuildWar.IsObjective(attacked.Map.ID, attacked.UID))
+            {
+                lock (GuildWar.RoundLock)
+                    if (GuildWar.Running) ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
+                return;
+            }
+            ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
+        }
+
+        private static void ApplyHitCore(Packet.InteractPacket packet, Entity attacker, Entity attacked, uint damage,
+            string attack, bool critical, bool counter)
+        {
             try
             {
                 CombatDiagnostic.Health(attacker, attacked, "entry_hp", damage);
@@ -2759,6 +2771,8 @@ namespace Albetros.Game
         {
             try
             {
+                if (!GuildWar.Running && attacked is SOB && attacked.Map != null && GuildWar.IsObjective(attacked.Map.ID, attacked.UID))
+                    return false;
                 if (attacker.UID == attacked.UID)
                     return false;
 

@@ -11,3 +11,7 @@
 # Join at levels 70/100/120/130, verify maps 2075..2078. Stop and immediately restart. All four must return to their exact tiles.
 # Rejoin and let rooms expire after 11/9/7/5 minutes. Stop Friday signup and verify closed until another start or next Friday.
 # At 8588 check next match, rules and minimums. Start each PvP signup, join by name, stop and try the unanswered invitation on a second account.
+# /event guildwar stop during pole combat. Check closed gates, unchanged holder and funds, cleared scores, no damage or training on 6700..6702.
+# Stop again, start twice and verify one announcement per change. Hit the pole and verify damage and scoring resume.
+# Repeat stop/start during the ten seconds after pole destruction. New scores must survive the old timer.
+# Check all Activity.ini names in /event. Try monthlypk start and stop during another signup. Expect not made yet and signup intact.

@@ -160,7 +160,7 @@ namespace Albetros.Game
             {"freeze", "/freeze asks all players at once to join the Freeze War. It starts after one minute with at least 2 players.  Example: /freeze"},
             {"infect", "/infect asks all players at once to join the Infection. It starts after one minute with at least 2 players.  Example: /infect"},
             {"ctf", "/ctf asks all players at once to join Capture the Flag. It starts after one minute with at least 4 players.  Example: /ctf"},
-            {"event", "/event lists times. Use /event flame start or /event flame stop. Names: flame, elitepk, ctf, tdm, freeze, infect. /event stop cancels signup or ends the only active match without a winner."},
+            {"event", "/event lists times. Use /event flame start or /event flame stop. Names: flame, elitepk, guildwar, ctf, tdm, freeze, infect. /event stop cancels signup or ends the only active match without a winner."},
             {"goto", "/goto name takes you to a player, but never into or out of an event, a fight or the jail.  Example: /goto Alex"},
             {"call", "/call name brings a player to you, but never into or out of an event, a fight or the jail.  Example: /call Alex"},
             {"broadcast", "/broadcast text shows your text to all players in the middle of the screen.  Example: /broadcast The server stops in 5 minutes"},
@@ -203,6 +203,8 @@ namespace Albetros.Game
                     good = data.Length == 1 || data.Length == 2 && String.Equals(data[1], "stop", StringComparison.OrdinalIgnoreCase) ||
                         data.Length == 3 && (String.Equals(data[1], "flame", StringComparison.OrdinalIgnoreCase) ||
                         String.Equals(data[1], "elitepk", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(data[1], "guildwar", StringComparison.OrdinalIgnoreCase) ||
+                        BulletinOnly.Contains(data[1], StringComparer.OrdinalIgnoreCase) ||
                         MatchNames.Contains(data[1], StringComparer.OrdinalIgnoreCase)) &&
                         (String.Equals(data[2], "start", StringComparison.OrdinalIgnoreCase) || String.Equals(data[2], "stop", StringComparison.OrdinalIgnoreCase));
                     break;
@@ -276,6 +278,18 @@ namespace Albetros.Game
         private static Action closeSignup;
         private static string signupName;
         private static readonly string[] MatchNames = { "ctf", "tdm", "freeze", "infect" };
+        // NewGeneration ini/Activity.ini. Repeated level and regional entries share one name.
+        internal static readonly string[] BulletinOnly = {
+            "monthlypk", "weeklypk", "teampk", "skillteampk", "classpk", "guildpk", "kingdomguildwar",
+            "horseracing", "discity", "treasureinblue", "fathersday", "battlefieldheroes", "swaprush",
+            "anniversaryshoppingrush", "ancientbattlefield", "powerarena"
+        };
+
+        internal static string GuildWarStatus()
+        {
+            return GuildWar.Running ? "Guild War gates and pole are open for combat (continuous)." :
+                "Guild War combat stopped. The holder keeps the pole until fighting resumes.";
+        }
 
         private const int MatchInterval = 20;
         internal static string MatchAt(DateTime time)
@@ -566,12 +580,28 @@ namespace Albetros.Game
                         DateTime now = DateTime.Now;
                         user.SendSystemMsg("flame: " + NpcServices.FlameStatus(now, true));
                         user.SendSystemMsg("elitepk: " + NpcServices.EliteStatus(now, 0));
+                        user.SendSystemMsg("guildwar: " + GuildWarStatus());
                         foreach (string key in MatchNames)
                             user.SendSystemMsg("{0}: {1}, next {2}", key, MatchState(key), NextMatch(now, key).ToString("ddd HH:mm"));
+                        foreach (var group in BulletinOnly.Select((name, i) => new { name, i }).GroupBy(entry => entry.i / 5))
+                            user.SendSystemMsg("Not made yet: " + String.Join(", ", group.Select(entry => entry.name).ToArray()));
                         return true;
                     }
                     string eventName = data[1].ToLowerInvariant();
                     bool startEvent = data.Length == 3 && data[2].ToLowerInvariant() == "start";
+                    if (BulletinOnly.Contains(eventName))
+                    {
+                        user.SendSystemMsg(eventName + ": not made yet.");
+                        return false;
+                    }
+                    if (eventName == "guildwar")
+                    {
+                        bool changed = GuildWar.ChangeRunning(startEvent);
+                        string status = GuildWarStatus();
+                        if (changed) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, status));
+                        user.SendSystemMsg(status);
+                        return changed;
+                    }
                     if (eventName == "elitepk")
                     {
                         DateTime now = DateTime.Now;

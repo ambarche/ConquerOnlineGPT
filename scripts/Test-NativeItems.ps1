@@ -2815,7 +2815,7 @@ $planVP2 = $barberVP2.GetMethod('ForAvatar',$all).Invoke($null,[object[]]@([byte
 $payVP2 = $barberVP2.GetMethod('ValidPayment',$all)
 Check 'VP2 avatar price and original balance threshold' ($payVP2.Invoke($planVP2,@([uint32]501,[uint32]1)) -and
     !$payVP2.Invoke($planVP2,@([uint32]500,[uint32]0)) -and !$payVP2.Invoke($planVP2,@([uint32]501,[uint32]501)))
-foreach ($nameEV in 'flame','elitepk','ctf','tdm','freeze','infect') {
+foreach ($nameEV in 'flame','elitepk','ctf','tdm','freeze','infect','guildwar','monthlypk') {
     foreach ($verbEV in 'start','stop') {
         $lineEV = "/event $nameEV $verbEV"
         Check "EV1 GM only $lineEV" ((Ask-Gm $lineEV) -eq 'Allowed' -and (Ask-Gm $lineEV Player) -eq 'Denied' -and (Ask-Gm $lineEV PM) -eq 'Denied')
@@ -2860,5 +2860,42 @@ Check 'EV1 Elite PK stop suppresses Friday window and allows manual restart' (
     $eliteEV.Invoke($null,@($true,$openD1.AddMinutes(1))) -and $roomD1.Invoke($null,@(130,$openD1.AddMinutes(5))) -eq 2078 -and
     $eliteEV.Invoke($null,@($false,$openD1.AddMinutes(6))) -and $roomD1.Invoke($null,@(70,$openD1.AddMinutes(7))) -eq 0 -and
     $roomD1.Invoke($null,@(70,$openD1.AddDays(7))) -eq 2075)
+$mapsEV = $kernel.GetField('Maps',$all).GetValue($null)
+$warMapEV = [Activator]::CreateInstance($floorMap,[object[]]@([uint32]1038,[uint32]1038))
+$changeWarEV = $war68.GetMethod('ChangeRunning',$all)
+$holderEV = $war68.GetField('CurrentWinner')
+$priorEV = $holderEV.GetValue($null)
+$mapsEV.Add([uint32]1038,$warMapEV)
+try {
+    $dataEV = $guild68.GetType().GetField('_data',$all)
+    $dataEV.SetValue($guild68,(New-Raw $dataEV.FieldType))
+    $guild68.Name = 'Holder'
+    $holderEV.SetValue($null,$guild68)
+    $record68.Invoke($null,[object[]]@($guild68,[uint32]30,$false))
+    $targetsEV = foreach ($idEV in 6700..6702) {
+        $sobEV = [Activator]::CreateInstance($game.GetType('Albetros.Game.SOB',$true))
+        $sobEV.UID = $idEV
+        $sobEV.Health = 1
+        if (!$warMapEV.Insert($sobEV)) { throw 'EV1 cannot insert Guild War objective' }
+        $sobEV
+    }
+    Check 'EV1 stop resets gates and pole without settlement' ($changeWarEV.Invoke($null,@($false)) -and
+        !$changeWarEV.Invoke($null,@($false)) -and !$scores68.Count -and $holderEV.GetValue($null) -eq $guild68 -and
+        $targetsEV[0].Name -eq 'Holder' -and $targetsEV[0].Health -eq 20000000 -and
+        $targetsEV[1].Mesh -eq 241 -and $targetsEV[2].Mesh -eq 271)
+    $hitEV = [Activator]::CreateInstance($fight)
+    foreach ($targetEV in $targetsEV) {
+        $beforeEV = $targetEV.Health
+        $attackV1.GetMethod('DealDamage',$all).Invoke($null,[object[]]@($hitEV,$targetsEV[0],$targetEV,[uint32]50))
+        Check "EV1 stopped objective $($targetEV.UID) takes no hit or training" ($beforeEV -eq $targetEV.Health -and
+            (Measure-FX8 1038 $targetEV.UID 900 321) -eq '0 0')
+    }
+    Check 'EV1 restart once restores combat' ($changeWarEV.Invoke($null,@($true)) -and
+        !$changeWarEV.Invoke($null,@($true)) -and (Measure-FX8 1038 6700 900 321) -eq '321 0')
+} finally {
+    $holderEV.SetValue($null,$priorEV)
+    $scores68.Clear()
+    [void]$mapsEV.Remove([uint32]1038)
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
