@@ -394,8 +394,33 @@ namespace Albetros.Game
             };
         }
 
+        // A flag-tab refresh can request another popup during the same signup.
+        private static readonly HashSet<uint> answeredInvitations = new HashSet<uint>();
+
+        internal static bool AnswerMatchInvitation(Player player, byte option)
+        {
+            lock (eventStart)
+            {
+                if (player.LastNPC != EventInvitation) return false;
+                player.LastNPC = 0;
+                return Kernel.EventInProgress && answeredInvitations.Add(player.UID) && option == 1;
+            }
+        }
+
+        internal static void OfferFlagInvitation(Player player, Capture_The_Flag.Handler match)
+        {
+            lock (eventStart)
+            {
+                if (match == null || match != Kernel.CaptureTheFlag || !match.WaitingPeriod ||
+                    !Kernel.EventInProgress || player.LastNPC != 0 || answeredInvitations.Contains(player.UID)) return;
+                player.LastNPC = EventInvitation;
+                player.Send(NpcReply.Create(1, DialogAction.Popup, "Capture the flag is starting. Do you wish to join?"));
+            }
+        }
+
         private static void ClearMatchInvitations()
         {
+            answeredInvitations.Clear();
             foreach (var p in Kernel.Clients.Values)
                 if (p.LastNPC == EventInvitation) p.LastNPC = 0;
         }

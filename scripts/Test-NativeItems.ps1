@@ -2993,5 +2993,32 @@ Check 'EV1 Freeze consumes only one server credit for the returning UID' (
     $creditCmdEV.CommandText -eq 'DELETE FROM bugs WHERE user_id=@w0 AND LENGTH(user_name)=0 AND bug=@w1 AND id=@w2' -and
     $creditCmdEV.Parameters[0].Value -eq 77 -and $creditCmdEV.Parameters[1].Value -eq 'freeze: participation' -and
     $creditCmdEV.Parameters[2].Value -eq 31)
+# EV1 a popup answer belongs to one signup, including cancellation.
+$answerEV = $rules.GetMethod('AnswerMatchInvitation',$all)
+$clearEV = $rules.GetMethod('ClearMatchInvitations',$all)
+$guestEV = New-Raw $playerType
+$guestEV.UID = 10000043
+$beforeSignupEV = $signupEX1.GetValue($null)
+try {
+    $signupEX1.SetValue($null,$true)
+    foreach ($cancelEV in 0,255) {
+        $guestEV.LastNPC = 8589
+        Check "EV1 cancel $cancelEV consumes invitation" (!$answerEV.Invoke($null,@($guestEV.PSObject.BaseObject,[byte]$cancelEV)) -and !$guestEV.LastNPC)
+        $guestEV.LastNPC = 8589
+        Check 'EV1 duplicate OK after cancellation rejected' (!$answerEV.Invoke($null,@($guestEV.PSObject.BaseObject,[byte]1)))
+        $clearEV.Invoke($null,$null)
+    }
+    $guestEV.LastNPC = 8589
+    Check 'EV1 next signup accepts once' ($answerEV.Invoke($null,@($guestEV.PSObject.BaseObject,[byte]1)) -and !$answerEV.Invoke($null,@($guestEV.PSObject.BaseObject,[byte]1)))
+    $clearEV.Invoke($null,$null)
+    $signupEX1.SetValue($null,$false)
+    $guestEV.LastNPC = 8589
+    Check 'EV1 closed signup rejects late OK' (!$answerEV.Invoke($null,@($guestEV.PSObject.BaseObject,[byte]1)) -and !$guestEV.LastNPC)
+    $guestEV.LastNPC = 4452
+    Check 'EV1 stale cancellation preserves FlameTaoist' (!$answerEV.Invoke($null,@($guestEV.PSObject.BaseObject,[byte]255)) -and $guestEV.LastNPC -eq 4452)
+} finally {
+    $clearEV.Invoke($null,$null)
+    $signupEX1.SetValue($null,$beforeSignupEV)
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

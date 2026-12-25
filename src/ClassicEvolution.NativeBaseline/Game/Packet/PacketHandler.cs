@@ -1022,7 +1022,7 @@ namespace Albetros.Game
                 {
                     // Only the invitation to an event is open here; its script (8589) checks that one is about to start.
                     Handler.PlayJournal.Write(user, "invitation", "npc=" + user.LastNPC + " option=" + option + " event=" + Kernel.EventInProgress);
-                    if (option != 1 || user.LastNPC != Handler.EventInvitation || !user.Alive || !user.FinishedLogin) return;
+                    if (!Handler.AnswerMatchInvitation(user, option) || !user.Alive || !user.FinishedLogin || user.MapID == 1616) return;
                     nativeNpcOptions.Clear(); nativeNpcReady = false; nativeDialogNpc = null;
                     Handler.Npc(user, Handler.EventInvitation, option);
                     user.LastNPC = 0; // one answer to one invitation: a second OK would take the waiting room for the way back
@@ -3547,12 +3547,8 @@ namespace Albetros.Game
                                 if (status == null) break;
                                 user.Send(status);
                                 if (joining && user.Alive && user.MapID != 1616 && user.MapID != 2060 &&
-                                    user.CtfTeam == null && (user.LastNPC == 0 || user.LastNPC == Handler.EventInvitation) &&
-                                    match == Kernel.CaptureTheFlag && match.WaitingPeriod)
-                                {
-                                    user.LastNPC = Handler.EventInvitation;
-                                    user.Send(NpcReply.Create(1, DialogAction.Popup, "Capture the flag is starting. Do you wish to join?"));
-                                }
+                                    user.CtfTeam == null)
+                                    Handler.OfferFlagInvitation(user, match);
                             }
                             break;
                         case 2430:
