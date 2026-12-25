@@ -5444,6 +5444,7 @@ namespace Albetros.Game
             RemoveFlag1(Effect1.StartXp);
             RemoveFlag2(Effect2.ChainBoltActive);
             EndPathOfShadow();
+            EndFocus();
             RemoveFlag1(Effect1.Cyclone);
             RemoveFlag1(Effect1.Superman);
             RemoveFlag1(Effect1.FatalStrike);
@@ -6155,6 +6156,60 @@ namespace Albetros.Game
         internal void EndPathOfShadow()
         {
             RemoveFlag3(Effect3.PathOfShadow | Effect3.BladeFlurry | Effect3.KineticSpark);
+            CancelFocus();
+        }
+
+        // SpiritFocus: Status=28 in MagicEffect.ini 116700, Canyon StatusSet INTENSIFY. It is charged for the intone time of the
+        // row (Canyon MagicDataProcessing 445-467 and 4974). A step, a jump or another map ends the charge and also the finished
+        // focus (Canyon Role.ProcessOnMoveAsync 350-361); the next attack uses it up (Role 388).
+        internal const Effect1 SpiritFocus = (Effect1)(1UL << 28);
+        private long focusReady; // UTC ticks when the charge is complete, 0 without a charge
+        private int focusPower;
+        private ushort focusX, focusY;
+        private uint focusMap;
+
+        private bool FocusPlace { get { return X == focusX && Y == focusY && MapID == focusMap; } }
+
+        // Percent of the damage while the focus is on, otherwise 0.
+        internal int FocusPower { get { return ContainsFlag1(SpiritFocus) && FocusPlace ? focusPower : 0; } }
+
+        internal void BeginFocus(int milliseconds)
+        {
+            focusX = X;
+            focusY = Y;
+            focusMap = MapID;
+            System.Threading.Interlocked.Exchange(ref focusReady, DateTime.UtcNow.AddMilliseconds(milliseconds).Ticks);
+        }
+
+        internal void CancelFocus()
+        {
+            if (System.Threading.Interlocked.Exchange(ref focusReady, 0) != 0)
+                global::Albetros.Game.Handler.PlayJournal.Write(this, "skill_refused", "id=11670 reason=charge interrupted");
+        }
+
+        internal void StartFocus(int percent, int seconds)
+        {
+            focusPower = percent;
+            AddEffect1(SpiritFocus, seconds * 1000);
+        }
+
+        internal void EndFocus()
+        {
+            if (ContainsFlag1(SpiritFocus)) RemoveFlag1(SpiritFocus);
+        }
+
+        internal void TickFocus()
+        {
+            if (!Alive || !FocusPlace)
+            {
+                CancelFocus();
+                EndFocus();
+                return;
+            }
+            long ready = System.Threading.Interlocked.Read(ref focusReady);
+            if (ready == 0 || DateTime.UtcNow.Ticks < ready ||
+                System.Threading.Interlocked.CompareExchange(ref focusReady, 0, ready) != ready) return;
+            AttackProcessor.FinishSpiritFocus(this);
         }
         private ushort bonusHp, bonusMana = 0;
         #region Message Helpers
@@ -6495,6 +6550,7 @@ namespace Albetros.Game
                 _profession = value;
                 SetUpdate(UpdateType.Job, value, SynchroType.True);
                 if (otherClass) EndPathOfShadow();
+                if (otherClass) EndFocus();
             }
         }
 

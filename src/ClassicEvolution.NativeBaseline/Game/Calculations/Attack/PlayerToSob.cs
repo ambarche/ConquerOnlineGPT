@@ -13,6 +13,7 @@ namespace Albetros.Game.Calculations
             dmg *= 1 + attacker.DragonPercentage;//increase by dragons          
             if (spell != null && spell.PowerPercent > 0)
                 dmg *= spell.PowerPercent;
+            dmg *= FocusFactor(attacker, spell);
             Structures.StatusInfo inf;
             if (attacker.HasStatus(Core.Enum.StatusType.Attack))
                 if (attacker.QueryStatus(Core.Enum.StatusType.Attack).GetInfo(out inf))
@@ -40,6 +41,7 @@ namespace Albetros.Game.Calculations
             dmg *= 1 + attacker.DragonPercentage;
             if (spell != null && spell.PowerPercent > 0)
                 dmg *= spell.PowerPercent;
+            dmg *= FocusFactor(attacker, spell);
             if (dmg < 1)
                 dmg = 1;
             return (int)dmg;

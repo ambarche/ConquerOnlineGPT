@@ -489,6 +489,15 @@ partial class Program
                 shown("AS1 the form is over",off);
                 act(0,"AS1 PathOfShadow on again",begins,cast("skill 11620"));
                 shown("AS1 the form is seen by who stands there",on);
+                foreach(string skill in new[]{"11650","11660","11670"}) act(0,"AS2 learn "+skill,null,new[]{"/skill "+skill+" 0"});
+                if(stake!=null)
+                {
+                    act(0,"AS2 MortalWound","^hit "+own+" to "+stake+" action=24 skill=11660 damage=[1-9]",cast("skill 11660 "+stake));
+                    act(0,"AS2 BlisteringWave","^hit "+own+" to "+stake+" action=24 skill=11650 damage=[1-9]",cast("skill 11650 "+stake));
+                    act(0,"AS2 SpiritFocus begins",null,cast("skill 11670"));
+                    act(0,"AS2 SpiritFocus after five seconds","^hit "+own+" to "+own+@" action=24 skill=11670 damage=1\r?$",new[]{"wait 6000"});
+                    act(0,"AS2 MortalWound with SpiritFocus","^hit "+own+" to "+stake+" action=24 skill=11660 damage=[1-9]",cast("skill 11660 "+stake));
+                }
                 takeOff("AS1 right knife off",knife,4);
                 shown("AS1 the form ends with the right knife",off);
                 act(0,"AS1 the sentence with only the left knife",sentence,cast("skill 11620"));

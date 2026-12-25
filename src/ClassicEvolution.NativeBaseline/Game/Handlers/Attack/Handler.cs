@@ -311,6 +311,8 @@ namespace Albetros.Game
                     channeler.Action = ConquerAction.None;
                     channeler.SendToScreen(new Packet.DataPacket { Id = user.UID, Action = DataAction.ChangeAction, Data1Low = (ushort)channeler.Action }, true);
                 }
+                // Canyon ends a charge at every new attack or skill (BattleSystem 163, MagicDataProcessing 297).
+                if (user is Player) ((Player)user).CancelFocus();
                 switch (packet.Action)
                 {
                     case InteractAction.Attack:
@@ -529,6 +531,64 @@ namespace Albetros.Game
             global::Albetros.Game.Handler.PlayJournal.Write(user, "path_of_shadow", start ? "on" : "off");
         }
 
+        private static bool IsKnifeSkill(ushort skill)
+        {
+            return System.Array.IndexOf(global::Albetros.Game.Database.ClassNpcChange.KnifeLessons, skill) >= 0;
+        }
+
+        private static void RefuseKnife(Player user, ushort skill, string sentence)
+        {
+            if (user == null) return;
+            user.AttackPacket = null;
+            user.SendSystemMsg(sentence);
+            global::Albetros.Game.Handler.PlayJournal.Write(user, "skill_refused", "id=" + skill + " reason=" + sentence);
+        }
+
+        private static SpellInformation SpiritFocusRank(Player user)
+        {
+            Structures.ProficiencySpellStructure learned;
+            if (!user.Skills.TryGetValue(11670, out learned) || learned.Level > byte.MaxValue) return null;
+            var ranks = SpellTable.SpellInformations[11670];
+            return ranks != null && ranks.ContainsKey((byte)learned.Level) ? ranks[(byte)learned.Level] : null;
+        }
+
+        // The client shows the five seconds itself (IntoneDuration=5000 in MagicEffect.ini 116700); the server only waits.
+        private static void BeginSpiritFocus(Player user)
+        {
+            user.AttackPacket = null;
+            var spell = SpiritFocusRank(user);
+            if (spell == null || !user.Alive || !user.CanAcceptSessionInput())
+            {
+                global::Albetros.Game.Handler.PlayJournal.Write(user, "skill_refused", "id=11670 reason=" + (spell == null ? "no rank" : "dead or busy"));
+                return;
+            }
+            user.BeginFocus(spell.NativeIntone);
+            user.NextAttack = DateTime.Now.AddMilliseconds(750);
+            global::Albetros.Game.Handler.PlayJournal.Write(user, "spirit_focus", "charging");
+        }
+
+        // Canyon ProcessAttachAsync 1240-1445: message 1105 with the caster and value 1, the status, one experience for each use.
+        internal static Packet.UseSpell SpiritFocusEffect(uint uid, ushort x, ushort y, ushort level)
+        {
+            var shown = new Packet.UseSpell { AttackerID = uid, SpellID = 11670, SpellLevel = level, TargetX = x, TargetY = y };
+            shown.AddTarget(uid, 1);
+            return shown;
+        }
+
+        internal static void FinishSpiritFocus(Player user)
+        {
+            var spell = SpiritFocusRank(user);
+            if (spell == null || !user.ContainsFlag3(Effect3.PathOfShadow) || !user.CanAcceptSessionInput())
+            {
+                global::Albetros.Game.Handler.PlayJournal.Write(user, "skill_refused", "id=11670 reason=charge lost");
+                return;
+            }
+            user.SendToScreen(SpiritFocusEffect(user.UID, user.X, user.Y, spell.Level), true);
+            user.StartFocus(spell.Power % 1000, spell.Duration);
+            user.SkillExp(11670, 1);
+            global::Albetros.Game.Handler.PlayJournal.Write(user, "spirit_focus", "on percent=" + spell.Power % 1000 + " seconds=" + spell.Duration);
+        }
+
         private static int WeaponRange(Player player)
         {
             return player == null ? KnifeRange(0, 0) : KnifeRange(WeaponReach(player.Equipment.WeaponR), WeaponReach(player.Equipment.WeaponL));
@@ -695,6 +755,7 @@ namespace Albetros.Game
                         return;
                     }
                     if (packet.MagicType == 11620) { TogglePathOfShadow(caller5987); return; }
+                    if (packet.MagicType == 11670) { BeginSpiritFocus(caller5987); return; }
                 }
                 if (packet.MagicType == 1051) { ProcessDash(packet, caller5987); return; }
                 uint nextSpellDelay = 750;
@@ -740,6 +801,8 @@ namespace Albetros.Game
                 {
                     if (EmptyTrace(packet.MagicType, 0))
                         RefuseEmptySpell(caller5987);
+                    else if (IsKnifeSkill(packet.MagicType))
+                        RefuseKnife(caller5987, packet.MagicType, "Your target is gone.");
                     else if (user is Player)
                         (user as Player).AttackPacket = null;
                     return;
@@ -772,7 +835,7 @@ namespace Albetros.Game
                         (user as Player).AttackPacket = null;
                     return;
                 }
-                if ((spellID == 11650 || spellID == 10309) && Target != user)
+                if ((spellID == 11650 || spellID == 11660 || spellID == 10309) && Target != user)
                 {
                     packet.PositionX = Target.X;
                     packet.PositionY = Target.Y;
@@ -782,6 +845,7 @@ namespace Albetros.Game
                     if (user is Player)
                     {
                         (user as Player).AttackPacket = null;
+                        if (IsKnifeSkill(spell.ID)) (user as Player).SendSystemMsg("The target is too far away.");
                         global::Albetros.Game.Handler.PlayJournal.Write(user as Player, "skill_refused", "id=" + spell.ID + " distance=" + spell.Distance +
                             " aim=" + packet.PositionX + "," + packet.PositionY);
                     }
@@ -1434,6 +1498,25 @@ namespace Albetros.Game
                             break;
                         }
                     #endregion
+                    #region Mortal Wound
+                    // Canyon ProcessAttackAsync 677: one target, also one that flies (only Twofold Blades refuse it).
+                    case 11660:
+                        {
+                            if (caller5987 == null) return;
+                            if (!ValidTarget(user, Target))
+                            { RefuseKnife(caller5987, spellID, "You cannot attack this target."); return; }
+                            if (!Calculations.Damage.CanUseSkill(spell, user) || !Calculations.Damage.TakeCost(spell, user))
+                            { RefuseKnife(caller5987, spellID, "You do not have enough stamina."); return; }
+                            Targ T = new Targ(Target, Calculations.Damage.MeleeDamage(user, Target, spell));
+                            if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                            {
+                                T.Dmg = (int)(T.Dmg * 1.5);
+                                T.ActivationType = 4;
+                            }
+                            SpellTargets.Add(T);
+                            break;
+                        }
+                    #endregion
                     #region Archer
                     case 10313:
                     case 8000:
@@ -1819,12 +1902,17 @@ namespace Albetros.Game
                     case 5020:
                     case 1300:
                         {
-                            if (!Calculations.Damage.CanUseSkill(spell, user))
-                                return;
                             bool wave = spellID == 11650;
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                            {
+                                if (wave) RefuseKnife(caller5987, spellID, "You do not have enough stamina.");
+                                return;
+                            }
                             int dx = packet.PositionX - user.X, dy = packet.PositionY - user.Y;
-                            if (wave && (caller5987 == null || (dx == 0 && dy == 0))) return;
-                            if (!Calculations.Damage.TakeCost(spell, user) && wave) return;
+                            if (wave && (caller5987 == null || (dx == 0 && dy == 0)))
+                            { RefuseKnife(caller5987, spellID, "Aim beside yourself."); return; }
+                            if (!Calculations.Damage.TakeCost(spell, user) && wave)
+                            { RefuseKnife(caller5987, spellID, "You do not have enough stamina."); return; }
                             Calculations.Attack.Targeting.Sector sector = new Calculations.Attack.Targeting.Sector(user.X, user.Y, packet.PositionX, packet.PositionY);
                             sector.Arrange(spell.Sector, spell.Range);
                             var possibleTargets =
@@ -1899,6 +1987,8 @@ namespace Albetros.Game
                         }
                 }
                 ulong expGain = 0, skillGain = 0, weaponGain = 0;
+                // Canyon LaunchAsync 660: every skill uses the focus up, only a buff (sort 6) does not. All damage is counted by now.
+                if (caller5987 != null && spell.Sort != SpellSort.XP) caller5987.EndFocus();
 
                 if (SpellTargets.Count > 0)
                     foreach (Targ t in SpellTargets.ToArray())
@@ -2077,6 +2167,7 @@ namespace Albetros.Game
                     packet.ActivationType = 0;
                     packet.ActivationValue = 0;
                 }
+                else if (user is Player) ((Player)user).EndFocus(); // Canyon BattleSystem 253: a miss keeps it
                 packet.Effect = dmg;
                 targ.SendToScreen(packet, true);
                 if (user is Player)
@@ -2307,6 +2398,7 @@ namespace Albetros.Game
                     dmg = 0;
                     packet.ActivationType = 0;
                 }
+                else if (user is Player) ((Player)user).EndFocus(); // Canyon BattleSystem 253: a miss keeps it
                 CombatDiagnostic.Mark("CALC", "after_accuracy", dmg);
                 packet.Effect = dmg;
                 if (user.ContainsFlag1(Effect1.FatalStrike))

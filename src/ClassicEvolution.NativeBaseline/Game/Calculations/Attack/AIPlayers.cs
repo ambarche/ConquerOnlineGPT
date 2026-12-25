@@ -19,6 +19,7 @@ namespace Albetros.Game.Calculations
             //reduce by attacked bless
             if (spell != null && spell.PowerPercent > 0)
                 dmg *= spell.PowerPercent;
+            dmg *= FocusFactor(attacker, spell);
             dmg *= 1 - attacked.Dueler.TortisePercentage;
             dmg *= 1 - attacked.Dueler.BlessedPercentage;
             if (dmg < 1)
@@ -49,6 +50,7 @@ namespace Albetros.Game.Calculations
             dmg *= 1 - attacked.Dueler.BlessedPercentage;
             if (spell != null && spell.PowerPercent > 0)
                 dmg *= spell.PowerPercent;
+            dmg *= FocusFactor(attacker, spell);
             if (dmg < 1)
                 dmg = 1;
             return (int)dmg;

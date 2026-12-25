@@ -3168,5 +3168,29 @@ Check 'AS1 bot: a later arrival sees the form' ((Forms-AS1 1000001 @(, $newAS1))
     (Forms-AS1 1000001 @(, $plainAS1)) -eq "form 1000001 third=0`nsees 1000002 third=0`n")
 Check 'AS1 bot: who stands there sees it change' ((Forms-AS1 1000001 @($plainAS1, $seenOnAS1)) -like '*sees 1000002 third=131072*' -and
     (Forms-AS1 1000001 @($newAS1, $seenOffAS1)) -like '*sees 1000002 third=0*')
+# AS2: MortalWound and SpiritFocus.
+$damageAS2 = $game.GetType('Albetros.Game.Calculations.Damage',$true)
+$factorAS2 = $damageAS2.GetMethods($all) | Where-Object { $_.Name -eq 'FocusFactor' -and $_.GetParameters().Count -eq 3 }
+function Factor-AS2([double]$skill,[int]$focus,[bool]$bow) { [Math]::Round([double]$factorAS2.Invoke($null,[object[]]@($skill,$focus,$bow)),4) }
+Check 'AS2 SpiritFocus multiplies a knife hit and is added to a single bow skill' ((Factor-AS2 0 250 $false) -eq 2.5 -and (Factor-AS2 4 250 $false) -eq 2.5 -and
+    (Factor-AS2 5 320 $false) -eq 3.2 -and (Factor-AS2 4 250 $true) -eq 1.375 -and (Factor-AS2 4 0 $false) -eq 1)
+$focusRowAS2 = $r73[[uint16]11670]; $woundRowAS2 = $r73[[uint16]11660]
+Check 'AS2 charge, time and power of the rows' ($focusRowAS2[[byte]0].GetType().GetField('NativeIntone',$all).GetValue($focusRowAS2[[byte]0]) -eq 5000 -and $focusRowAS2[[byte]0].Duration -eq 60 -and $focusRowAS2[[byte]4].Duration -eq 150 -and
+    $focusRowAS2[[byte]0].Power % 1000 -eq 250 -and $focusRowAS2[[byte]4].Power % 1000 -eq 320 -and $woundRowAS2[[byte]0].PowerPercent -eq 4 -and $woundRowAS2[[byte]4].PowerPercent -eq 5)
+$shownAS2 = $attackV1.GetMethod('SpiritFocusEffect',$all).Invoke($null,[object[]]@([uint32]10000048,[uint16]300,[uint16]278,[uint16]4))
+[byte[]]$legacyAS2 = ($useAS1.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implicit' }).Invoke($null,[object[]]@($shownAS2))
+[byte[]]$frameAS2 = $useAS1.GetMethod('EncodeNative',$all).Invoke($null,[object[]](,$legacyAS2))
+Check 'AS2 the end of the charge names the caster and value 1' ($frameAS2[19] -eq 1 -and [BitConverter]::ToUInt16($frameAS2,8) -eq 300 -and [BitConverter]::ToUInt16($frameAS2,10) -eq 278 -and [BitConverter]::ToUInt16($frameAS2,12) -eq 11670 -and
+    [BitConverter]::ToUInt32($frameAS2,20) -eq 10000048 -and [BitConverter]::ToUInt32($frameAS2,24) -eq 1)
+$sourceAS2 = Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game'
+$usesAS2 = foreach ($nameAS2 in 'PlayerToPlayer','PlayerToMonster','PlayerToSob','AIPlayers') {
+    [regex]::Matches((Get-Content -Raw -LiteralPath (Join-Path $sourceAS2 "Calculations/Attack/$nameAS2.cs")),'dmg \*= FocusFactor\(attacker, spell\);').Count
+}
+Check 'AS2 every weapon hit of a player counts the focus' (($usesAS2 -join ',') -eq '2,2,2,2')
+$handlerAS2 = Get-Content -Raw -LiteralPath (Join-Path $sourceAS2 'Handlers/Attack/Handler.cs')
+Check 'AS2 an attack or skill ends the charge and uses the focus up, a buff and a miss do not' ($handlerAS2 -match '\(\(Player\)user\)\.CancelFocus\(\);\s+switch \(packet\.Action\)' -and
+    $handlerAS2 -match 'spell\.Sort != SpellSort\.XP\) caller5987\.EndFocus\(\);' -and [regex]::Matches($handlerAS2,'else if \(user is Player\) \(\(Player\)user\)\.EndFocus\(\);').Count -eq 2)
+Check 'AS2 moving and death end charge and focus' ($playerAS1 -match '(?s)void TickFocus\(\)\s+\{\s+if \(!Alive \|\| !FocusPlace\)\s+\{\s+CancelFocus\(\);\s+EndFocus\(\);' -and
+    $playerAS1 -match 'EndPathOfShadow\(\);\s+EndFocus\(\);\s+RemoveFlag1\(Effect1.Cyclone\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

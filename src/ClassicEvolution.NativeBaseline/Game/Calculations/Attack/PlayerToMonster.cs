@@ -56,6 +56,7 @@ namespace Albetros.Game.Calculations
             dmg -= attacked.BaseMonster.Defence;
             if (spell != null && spell.PowerPercent > 0)
                 dmg *= spell.PowerPercent;
+            dmg *= FocusFactor(attacker, spell);
             dmg += attacker.FinalDmgPlus - attacked.FinalDmgReduct;
             if (dmg < 1)
                 dmg = 1;
@@ -128,6 +129,7 @@ namespace Albetros.Game.Calculations
            
             if (spell != null && spell.PowerPercent > 0)
                 dmg *= spell.PowerPercent;
+            dmg *= FocusFactor(attacker, spell);
 
             dmg *= attacked.BaseMonster.Dodge * .01;
 

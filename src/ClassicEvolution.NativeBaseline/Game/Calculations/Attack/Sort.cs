@@ -13,6 +13,21 @@ namespace Albetros.Game.Calculations
                 return false;
             return (percent * 1000 > Kernel.RandomNext(100000));        
         }
+        // SpiritFocus. Canyon BattleSystem 557 multiplies every hit with it; only a bow adds it to the power of a skill with
+        // one target instead (MagicDataProcessing 713, IsBowman), so 400 and 250 percent are 1000 with knives and 550 with a bow.
+        internal static double FocusFactor(double skill, int focus, bool bowSkill)
+        {
+            if (focus <= 0) return 1;
+            return bowSkill && skill > 0 ? (skill + focus / 100d - 1) / skill : focus / 100d;
+        }
+        private static double FocusFactor(Player attacker, SpellInformation spell)
+        {
+            int focus = attacker.FocusPower;
+            if (focus <= 0) return 1;
+            var right = attacker.Equipment.WeaponR;
+            return FocusFactor(spell == null ? 0 : spell.PowerPercent, focus,
+                spell != null && spell.Sort == SpellSort.Damage && right != null && right.StaticID / 1000 == 500);
+        }
         public static int MeleeDamage(Entity attacker, Entity attacked, SpellInformation spell = null)
         {
             if (attacker is Player)
