@@ -308,6 +308,7 @@ namespace Albetros.Game
             if (frame != null) viewer.Send(frame);
         }
 
+        internal string LoginLocationNotice;
         public override bool FinishedLogin
         { get; set; }
         public ushort Dodge

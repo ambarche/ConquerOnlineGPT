@@ -2387,7 +2387,27 @@ Check 'FX14 dead in practice can log back in at Twin City' ($handlerFX14.GetMeth
     $handlerFX14.GetMethod('ValidateWorldSpawn', $all).Invoke($null, $loginArgsFX14) -and $deadFX14.Health -eq 1 -and
     $deadFX14.MapID -eq 1002 -and $deadFX14.X -eq 300 -and $deadFX14.Y -eq 278)
 Check 'FX14 all original maps loaded' ($mapsFX12.Count -eq 216)
+$validateP1 = $handlerFX14.GetMethod('ValidateWorldSpawn', $all)
+$noticeP1 = Find-Field $playerType 'LoginLocationNotice'
+function Test-LoginPlaceP1([uint32]$map, [uint16]$x, [uint16]$y, [uint32]$previous) {
+    $p = New-Raw $playerType
+    $p.MapID = $map; $p.X = $x; $p.Y = $y; $p.PreviousMap = $previous
+    $argsP1 = [object[]]@($p.PSObject.BaseObject)
+    if (!$validateP1.Invoke($null, $argsP1) -or !(Free-On $p.MapID $p.X $p.Y)) { return 'invalid' }
+    $place = "$($p.MapID) $($p.X) $($p.Y)"
+    $notice = $noticeP1.GetValue($p)
+    if (!$validateP1.Invoke($null, $argsP1) -or !$validateP1.Invoke($null, $argsP1) -or
+        $place -ne "$($p.MapID) $($p.X) $($p.Y)" -or $notice -ne $noticeP1.GetValue($p)) { return 'unstable' }
+    if ($notice) { return "moved $place" }
+    return $place
+}
+Check 'P1 waiting room portal with no return point' ((Test-LoginPlaceP1 1616 62 100 1616) -eq 'moved 1002 300 278')
+Check 'P1 waiting room honors a valid previous map' ((Test-LoginPlaceP1 1616 62 100 1011) -eq "moved $(Find-FX12 1011)")
+Check 'P1 unknown map and blocked tile recover' ((Test-LoginPlaceP1 4294967295 1 1 0) -eq 'moved 1002 300 278' -and
+    (Test-LoginPlaceP1 1015 192 212 0) -eq 'moved 1002 300 278')
+Check 'P1 valid login stays put without a notice' ((Test-LoginPlaceP1 1002 300 278 1011) -eq '1002 300 278')
 foreach ($row in $mapsFX12.Values) {
+    Check "P1 map $($row.MapID) has a stable walkable login" ((Test-LoginPlaceP1 $row.MapID $row.StartX $row.StartY 0) -notin 'invalid','unstable')
     $a = [object[]]@($row.MapID, [uint32]0, [uint16]0, [uint16]0)
     Check "FX14 map $($row.MapID) resolves to free ground without sending anyone to jail" ($resolveFX14.Invoke($null, $a) -and
         (Free-On $a[1] $a[2] $a[3]) -and ($a[1] -eq $row.MapID -or $a[1] -notin 6000,6001) -and

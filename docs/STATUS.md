@@ -28,7 +28,8 @@
 - F24: 12 NPCs marked "moved" keep only their distance to the centre. The original Login knows only 1060/1086, the client sends 1542; keep SRP6.
 - S6: first full run of Make-PlayerPackage.cmd (2.6 GB, make a new build first) and a Play from the package. S5: second PC and the Windows question.
 - Four old warnings in the Game build; the final gate wants zero. S4: the bigger windows were never seen in the game.
-# UNVERIFIED (built and tested by Relay, waits for the owner's test in the game)
+# UNVERIFIED
+- P1 UNVERIFIED. Recovery notice follows FX1 colour. Relay to check 216 maps. Next test character rows and portal exits in PacketHandler.cs.
 - F01-F04, F12, F13, F17: use, equip, shops, warehouse, ground items, item rewards, bound items, effects of drops, instance drops.
 - P2, P3, P13, F07, F15, F42, F54, F61: forging window, mall orders, 15 gems, artifacts, refineries, Permanent Stones (1038, 2077).
 - F28, F60, F62, F64, F70: missing points shown, Alex token, +1 to +12 of new kinds, details from the chat and last login, bouquets 1150.
@@ -57,5 +58,4 @@
 - F units: the original has no such gates. Read its handler, confirm the 5987 layout, connect it, then test the good and the cheating case. Never delete a gate on guessed offsets.
 - The client copy uses GUI.ini and GUI800X600.ini of patch 5986 and about:blank for newgenerationco.com; his files are in owner-ini (after an undo of L18 copy them back).
 - Start Server uses 184.175.115.24, ports 9959 and 9960, until the next restart; 18765 is for updates, 18766 for players.
-- RUN2 UNVERIFIED. Relay saves during play, promotes on idle and retries refused work from stash after 20 minutes. Test-RelayRelease passed.
-- FX8 UNVERIFIED. Guild War skill and weapon XP, training at 1/10. Next Bot.ps1, rank checks and table. History in docs/archive/STATUS-20261224.md (grep only).
+- RUN2 UNVERIFIED. Relay saves during play, promotes on idle and retries refused work from stash after 20 minutes. Test-RelayRelease passed. FX8 UNVERIFIED. Guild War skill and weapon XP, training at 1/10. Next Bot.ps1, rank checks and table. History in docs/archive/STATUS-20261224.md (grep only).

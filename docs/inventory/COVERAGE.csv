@@ -1,4 +1,5 @@
 category,item,evidence,package,pass,status
+login,Recover invalid saved location,Build-Original PacketHandler 2708 + WayBack + Canyon MsgAction + Test-NativeItems FX1 and 216 maps,P1,pending,UNVERIFIED
 test,BOT10 shared replay and visitor retreat,Build-Original SpawnPlayer.cs entity UID + BotWorld 10014 + BotStart SharedReplay,BOT10,BOT10_VISITOR_PASS pending Relay,UNVERIFIED
 test,BOT10 shared Market arrival,Build-Original Commands.cs Command_ChangeMap + Database.cs NPC 6298 option 1 + Player.ChangeMapCore,BOT10,BOT10_MARKET_PASS pending Relay,UNVERIFIED
 test,BOT10 two-bot local chat,Build-Original PacketHandler.cs ChatType.Talk SendToScreen false + BotWorld 1004,BOT10,BOT10_CHAT_PASS pending Relay,UNVERIFIED

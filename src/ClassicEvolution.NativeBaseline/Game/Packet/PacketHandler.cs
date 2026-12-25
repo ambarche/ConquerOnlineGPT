@@ -1110,19 +1110,33 @@ namespace Albetros.Game
             return true;
         }
 
+        private static string InvalidLoginPlace(uint mapId, ushort x, ushort y)
+        {
+            if (mapId == 1616) return "waiting-room";
+            if (mapId == 2060 || Kernel.EventMaps.Any(e => e.MapID == mapId)) return "event";
+            Structures.MapStatus info;
+            if (!Kernel.CQMAP.TryGetValue(mapId, out info)) return "unknown-map";
+            if (info.ContainsFlag(MapTypeFlags.RecordDisable)) return "record-disabled";
+            return IsNativeRecoveryTile(mapId, x, y) ? null : "unwalkable";
+        }
+
         private static bool ValidateWorldSpawn(Player player)
         {
-            Structures.MapStatus info;
-            if (!Kernel.CQMAP.TryGetValue(player.MapID, out info)) return false;
-            uint mapId = player.MapID;
-            ushort x = player.X, y = player.Y;
-            if (info.ContainsFlag(MapTypeFlags.RecordDisable))
+            string reason = InvalidLoginPlace(player.MapID, player.X, player.Y);
+            if (reason == null) return true;
+
+            ushort x, y;
+            uint mapId = Handlers.WayBack.Find(player.PreviousMap, out x, out y);
+            if (InvalidLoginPlace(mapId, x, y) != null)
             {
-                mapId = Handlers.WayBack.Find(player.PreviousMap, out x, out y);
+                mapId = Handlers.NewTwinCity.MapId;
+                x = 300; y = 278;
+                if (InvalidLoginPlace(mapId, x, y) != null) return false;
             }
-            DMapLoader.DMap map;
-            if (mapId > Int32.MaxValue || !Kernel.DmapHandler.Maps.TryGetValue((int)mapId, out map) || map == null ||
-                !IsWalkableSpawn(map.Width, map.Height, x, y, map.Check)) return false;
+            Console.WriteLine("WORLD_SPAWN_RECOVERED uid={0} map={1} x={2} y={3} reason={4} to={5},{6},{7}",
+                player.UID, player.MapID, player.X, player.Y, reason, mapId, x, y);
+            player.LoginLocationNotice = string.Format("Your saved location was unavailable. You are now at {0} ({1}, {2}).",
+                mapId == Handlers.NewTwinCity.MapId ? "Twin City" : "map " + mapId, x, y);
             player.MapID = mapId; player.X = x; player.Y = y;
             return true;
         }
@@ -4151,6 +4165,11 @@ namespace Albetros.Game
                                             user.FinishedLogin = true;
                                             user.ShowNameColour();
                                             if (user.UsesNative5987Game) user.ShowCountryTo(user);
+                                            if (user.LoginLocationNotice != null)
+                                            {
+                                                user.SendMessage("SYSTEM", user.Name, user.LoginLocationNotice, uint.MaxValue, ChatType.System);
+                                                user.LoginLocationNotice = null;
+                                            }
 
                                             user.AttachStatus(StatusType.ReviveProtection, 0, 10);
                                             user.SendMOTD();
