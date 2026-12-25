@@ -3799,29 +3799,57 @@ $roadSV1 = Get-Content -Raw -LiteralPath "$sourceSV1/LauncherRoad.cs"
 $lifeSV1 = Get-Content -Raw -LiteralPath "$sourceSV1/IntegratedAlbetrosLifecycle.cs"
 Check 'SV1 consent runs inside the Play deadline' ($roadSV1 -match '(?s)var ended=Task.Run\(.{1,150}Process.Start\(info\).{1,400}Passage.AwaitAddresses')
 Check 'SV1 shutdown never waits for consent and the observer keeps the pin after denied termination' (
-    $lifeSV1 -match '(?s)AddressArguments\(script,RuntimePins.ClientAddressps1\).{1,100}Verb="runas"' -and
+    $lifeSV1 -match '(?s)AddressArguments\(script,RuntimePins.ClientAddressps1,request\).{1,100}Verb="runas"' -and
+    $lifeSV1 -match 'stop.Register\(\(\)=>active.Reset\(\)\)' -and
     $lifeSV1 -match '(?s)var worker=new Thread\(.{1,150}Process.Start\(info\).{1,400}ended.TrySetResult\(false\);.{1,80}process.Kill\(\).{1,600}while\(!process.WaitForExit\(5000\)\).{1,350}finally \{ held.Dispose\(\); \}\s+\}\) \{ IsBackground=true' -and
     $lifeSV1 -notmatch 'process\.WaitForExit\(\s*\)')
 $argsSV1 = $program1.GetMethod('AddressArguments', $all)
+$requestSV1 = 'ClassicEvolutionAddress' + [Guid]::NewGuid().ToString('N')
+$activeSV1 = [Threading.EventWaitHandle]::new($true,[Threading.EventResetMode]::ManualReset,$requestSV1)
 $probeSV1 = [string](Join-Path $PSScriptRoot ("..\.worker-state\address probe " + [Guid]::NewGuid().ToString('N') + '.ps1')) # Reflection needs a plain string in Windows PowerShell 5.1
 try {
     [IO.File]::WriteAllText($probeSV1, 'param($Action,[switch]$NoPrompt,[switch]$Silent)
 if ($Action -ne "on" -or !$NoPrompt -or !$Silent) {exit 2}
 try {[IO.File]::OpenWrite($PSCommandPath).Dispose(); exit 3} catch [IO.IOException] {exit 0}')
     $digestSV1 = $hashSV1.Invoke($null, [object[]]@($probeSV1))
-    $commandSV1 = $argsSV1.Invoke($null, [object[]]@($probeSV1,$digestSV1))
-    foreach ($expectedSV1 in 0,1) {
-        if ($expectedSV1) { [IO.File]::WriteAllText($probeSV1, 'exit 4') }
+    $commandSV1 = $argsSV1.Invoke($null, [object[]]@($probeSV1,$digestSV1,$requestSV1))
+    foreach ($caseSV1 in 'live','cancelled','closed','tampered') {
+        $expectedSV1 = 5
+        switch ($caseSV1) {
+            live { $expectedSV1 = 0 }
+            cancelled { [void]$activeSV1.Reset() }
+            closed { $activeSV1.Dispose() }
+            tampered {
+                $activeSV1 = [Threading.EventWaitHandle]::new($true,[Threading.EventResetMode]::ManualReset,$requestSV1)
+                [IO.File]::WriteAllText($probeSV1, 'exit 4')
+                $expectedSV1 = 1
+            }
+        }
         $infoSV1 = New-Object Diagnostics.ProcessStartInfo "$PSHOME\powershell.exe", $commandSV1 -Property @{ UseShellExecute = $false; CreateNoWindow = $true }
         $childSV1 = [Diagnostics.Process]::Start($infoSV1)
-        try { Check "SV1 independent script pin and hash check exit $expectedSV1" ($childSV1.WaitForExit(15000) -and $childSV1.ExitCode -eq $expectedSV1) }
+        try { Check "SV1 independent script pin and hash check $caseSV1 exit $expectedSV1" ($childSV1.WaitForExit(15000) -and $childSV1.ExitCode -eq $expectedSV1) }
         finally { $childSV1.Dispose() }
     }
-} finally { Remove-Item -LiteralPath $probeSV1 -ErrorAction SilentlyContinue }
+} finally { $activeSV1.Dispose(); Remove-Item -LiteralPath $probeSV1 -ErrorAction SilentlyContinue }
 Check 'HW1 swapping one or both hands checks arrows before committing' (
     (Get-Content -Raw -LiteralPath "$sourcePT1/Structures/Equipment.cs") -match
     '(?s)var left = slots\.ContainsKey\(25\) \? slots\[25\] : WeaponL;\s+if \(!NativeHandsFit\(slots.ContainsKey\(24\).{1,160}ALTWeaponL\)\) return null;\s+if \(!NativeHandsFit\(right, left\)\) return null;\s+return moves\.ToArray\(\);')
 Check 'Status refresh keeps the third word just like direct effect changes' (
     (Get-Content -Raw -LiteralPath "$sourcePT1/Objects/Entity.cs") -match
     'case UpdateType\.StatusEffect:\s*\{\s*if \(!packet\.AddUpdate\(type, StatusEffect1, StatusEffect2, StatusEffect3\)\)')
+$ownerAS3 = New-Raw $playerType
+$homeAS3 = New-Raw $floorMap
+$ownerAS3.Map = $homeAS3
+$stormTypeAS3 = $attackV1.GetNestedType('Storm',$all)
+$stormAS3 = New-Raw $stormTypeAS3
+Set-Field $stormAS3 Owner $ownerAS3
+Set-Field $stormAS3 Map $homeAS3
+Set-Field $stormAS3 Visit ($playerType.BaseType.GetProperty('MapVisit',$all).GetValue($ownerAS3,$null))
+$sameAS3 = $stormTypeAS3.GetProperty('OnOriginalMap',$all)
+$ownerAS3.Map = $homeAS3
+Check 'AS3 same map reinsertion preserves storm' ($sameAS3.GetValue($stormAS3,$null))
+$ownerAS3.Map = New-Raw $floorMap
+$ownerAS3.Map = $homeAS3
+Check 'AS3 leaving and returning between hits cancels storm' (!$sameAS3.GetValue($stormAS3,$null))
+if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

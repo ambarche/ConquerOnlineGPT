@@ -64,7 +64,18 @@ namespace Albetros.Game
             if (player != null) player.InterruptFocus();
         }
         private Core.Space.IMap _map;
-        public Core.Space.IMap Map { get { return _map; } set { _map = value; } }
+        private int mapVisit;
+        internal int MapVisit { get { return System.Threading.Thread.VolatileRead(ref mapVisit); } }
+        public Core.Space.IMap Map
+        {
+            get { return _map; }
+            set
+            {
+                if (object.ReferenceEquals(_map, value)) return;
+                _map = value;
+                System.Threading.Interlocked.Increment(ref mapVisit);
+            }
+        }
         private uint mapID;
         public uint MapID
         {

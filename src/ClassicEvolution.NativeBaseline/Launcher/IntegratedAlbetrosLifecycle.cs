@@ -85,18 +85,25 @@ partial class Program
         // This program is 32-bit; Sysnative is the 64-bit system folder.
         string windows=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         string system=System.IO.Path.Combine(windows,System.IO.Directory.Exists(System.IO.Path.Combine(windows,"Sysnative"))?"Sysnative":"System32");
-        var info=new ProcessStartInfo(System.IO.Path.Combine(system,@"WindowsPowerShell\v1.0\powershell.exe"),
-            AddressArguments(script,RuntimePins.ClientAddressps1)) {
-                UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=system };
-        // Windows closes its question itself after 2 minutes, so 130 seconds are longer than any answer.
-        if(!AskWindows(info,script,RuntimePins.ClientAddressps1,()=>PrivateEndpoint.IsAddressOfThisPc(address),130000,stop))
-            throw new InvalidOperationException("Windows did not give "+address+" to this PC. Press Start Server again and answer Yes.");
+        string request="ClassicEvolutionAddress"+Guid.NewGuid().ToString("N");
+        using(var active=new EventWaitHandle(true,EventResetMode.ManualReset,request))
+        using(stop.Register(()=>active.Reset()))
+        {
+            stop.ThrowIfCancellationRequested();
+            var info=new ProcessStartInfo(System.IO.Path.Combine(system,@"WindowsPowerShell\v1.0\powershell.exe"),
+                AddressArguments(script,RuntimePins.ClientAddressps1,request)) {
+                    UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=system };
+            try {
+                if(!AskWindows(info,script,RuntimePins.ClientAddressps1,()=>PrivateEndpoint.IsAddressOfThisPc(address),130000,stop))
+                    throw new InvalidOperationException("Windows did not give "+address+" to this PC. Press Start Server again and answer Yes.");
+            }
+            finally { active.Reset(); }
+        }
         Log("CLIENT_ADDRESS_ON");
     }
 
-    // Consent can outlive this program. The elevated process must independently pin
-    // and verify the script before running it, even if the parent has already exited.
-    static string AddressArguments(string script,string hash)
+    // Consent can outlive this program. Check the live request after verifying the pin.
+    static string AddressArguments(string script,string hash,string request)
     {
         string path=Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
         return "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \""+
@@ -104,7 +111,9 @@ partial class Program
             "$pin=[IO.File]::OpenRead($p);try {"+
             "$sha=[Security.Cryptography.SHA256]::Create();"+
             "if([BitConverter]::ToString($sha.ComputeHash($pin)).Replace('-','') -ne '"+hash+"'){exit 1};"+
-            "& $p on -NoPrompt -Silent;exit $LASTEXITCODE } finally {$pin.Dispose()}\"";
+            "try {$active=[Threading.EventWaitHandle]::OpenExisting('"+request+"')} catch {exit 5};"+
+            "try {if(!$active.WaitOne(0)){exit 5};& $p on -NoPrompt -Silent;exit $LASTEXITCODE }"+
+            " finally {$active.Dispose()} } finally {$pin.Dispose()}\"";
     }
 
     // Runs the checked script and goes on as soon as there() is true, also while the script is still open.

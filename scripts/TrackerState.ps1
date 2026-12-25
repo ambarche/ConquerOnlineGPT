@@ -4,12 +4,17 @@ $delta = @(& git.exe -C $Repo -c core.safecrlf=false diff --no-ext-diff --no-col
 if ($LASTEXITCODE) { throw 'Cannot check tracker changes.' }
 $state = '(?<=[ \t])(?:PLANNED|IN WORK|FIXED-UNTESTED|TESTED OK)(?=[ \t]*$)'
 $inHunk = $false
-$body = @(foreach ($line in $delta) {
-    if ($line.StartsWith('@@ ')) { $inHunk = $true }
-    elseif ($inHunk) { $line }
-})
-$before = @($body | Where-Object { $_.StartsWith('-') })
-$after = @($body | Where-Object { $_.StartsWith('+') })
+$before = [Collections.Generic.List[string]]::new()
+$after = [Collections.Generic.List[string]]::new()
+foreach ($line in $delta) {
+    if ($line.StartsWith('@@ ')) {
+        # Each previous hunk must replace entries in place.
+        if ($before.Count -ne $after.Count) { return $false }
+        $inHunk = $true
+    }
+    elseif ($inHunk -and $line.StartsWith('-')) { $before.Add($line) }
+    elseif ($inHunk -and $line.StartsWith('+')) { $after.Add($line) }
+}
 if (!$before.Count -or $before.Count -ne $after.Count) { return $false }
 for ($i = 0; $i -lt $before.Count; $i++) {
     $old = $before[$i].Substring(1)

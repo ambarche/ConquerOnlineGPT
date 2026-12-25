@@ -97,6 +97,12 @@ try {
         Expect ((Invoke-FixtureGit rev-parse HEAD) -eq (Invoke-FixtureGit rev-parse origin/main)) 'did not upload the tracker'
     }
 
+    Write-Fixture 'TRACKER.md' "Portal PLANNED`r`nGate PLANNED`r`nMap PLANNED"
+    Save-Tracker
+    Write-Fixture 'TRACKER.md' "Gate PLANNED`r`nMap PLANNED`r`nPortal IN WORK"
+    Expect (-not (& "$repo\scripts\TrackerState.ps1" $repo)) 'relocated entry counted as state'
+    Write-Fixture 'TRACKER.md' "Portal IN WORK`r`nGate PLANNED`r`nMap TESTED OK"
+    Expect (& "$repo\scripts\TrackerState.ps1" $repo) 'separate state edits rejected'
     Write-Fixture 'TRACKER.md' 'Portal PLANNED label PLANNED'
     Save-Tracker
     Write-Fixture 'TRACKER.md' 'Portal TESTED OK label PLANNED'

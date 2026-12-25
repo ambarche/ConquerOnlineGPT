@@ -648,6 +648,11 @@ namespace Albetros.Game
         private sealed class Storm
         {
             internal Player Owner; internal Map Map; internal GroundItem Trap; internal SpellInformation Spell;
+            internal int Visit;
+            internal bool OnOriginalMap
+            {
+                get { return Owner.MapVisit == Visit && object.ReferenceEquals(Owner.Map, Map); }
+            }
             internal int Left = StormTimes; internal DateTime Next = DateTime.Now.AddMilliseconds(StormPause);
         }
         private static readonly List<Storm> storms = new List<Storm>();
@@ -662,6 +667,7 @@ namespace Albetros.Game
         private static void CastDaggerStorm(Player user, SpellInformation spell, ushort x, ushort y)
         {
             if (!KnifeReady(user, 11600, spell)) return;
+            int visit = user.MapVisit;
             var map = user.Map as Map;
             if (map == null) return;
             double wait = (user.StormReady - DateTime.Now).TotalSeconds;
@@ -674,7 +680,7 @@ namespace Albetros.Game
             uint uid;
             lock (storms) uid = lastStorm = lastStorm >= LastStorm ? FirstStorm : lastStorm + 1;
             var trap = new GroundItem(uid, StormLook, new Point(x, y), map, user.UID, DateTime.Now.AddMilliseconds(StormPause * (StormTimes + 2)));
-            lock (storms) storms.Add(new Storm { Owner = user, Map = map, Spell = spell, Trap = trap });
+            lock (storms) storms.Add(new Storm { Owner = user, Map = map, Visit = visit, Spell = spell, Trap = trap });
             // Map.Insert only notes it for who is there; who comes later gets it from UpdateBroadcastSet.
             foreach (var near in map.QueryScreen(trap).OfType<Player>()) near.Send(Packet.GroundItem.Create(trap, 1));
             user.SkillExp(11600, 1);
@@ -686,7 +692,7 @@ namespace Albetros.Game
         internal static void ProcessDaggerStorms()
         {
             Storm[] due;
-            lock (storms) due = storms.Where(s => DateTime.Now >= s.Next).ToArray();
+            lock (storms) due = storms.Where(s => !s.OnOriginalMap || DateTime.Now >= s.Next).ToArray();
             foreach (var storm in due)
             {
                 storm.Next = storm.Next.AddMilliseconds(StormPause);
@@ -694,7 +700,7 @@ namespace Albetros.Game
                 try
                 {
                     // The rules of who may be hit ask the map of the owner, so the storm ends when the owner leaves it.
-                    if (storm.Owner.Client.Connected && object.ReferenceEquals(storm.Owner.Map, storm.Map)) StormHit(storm);
+                    if (storm.OnOriginalMap && storm.Owner.Client != null && storm.Owner.Client.Connected) StormHit(storm);
                     else over = true;
                 }
                 catch (Exception P) { Console.WriteLine(P); }

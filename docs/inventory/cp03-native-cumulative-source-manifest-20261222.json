@@ -167,7 +167,7 @@
       "group": "Game",
       "file": "Game/Handlers/Attack/Handler.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\T65-GuildWarAffiliation-20261221\\Handler.cs",
-      "sha256": "6E11B73394279FFB716A3FE0D810A863D696EE0DC1BD53A516478F593E6AA705"
+      "sha256": "BCFF4520FFDBCFF8A40D3A9BF38DCB2A0BB08BC40F66D09E802E9B1267AB7D83"
     },
     {
       "group": "Game",
@@ -623,7 +623,7 @@
       "group": "Game",
       "file": "Game/Objects/Entity.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Objects\\Entity.cs",
-      "sha256": "2F4D28EB3C82A8CE3E601FEFC0C3862007F58816E87FBE904920AF422F7882A2"
+      "sha256": "0E05054D785D30DC0F8C7F4C1A586B447878308056EE8067E935F56A90C955C9"
     },
     {
       "group": "Game",
