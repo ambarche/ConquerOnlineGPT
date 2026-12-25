@@ -1,6 +1,6 @@
 category,item,evidence,package,pass,status
 Server source file inventory (logic ownership candidates),LG1,Albetros 1052 + Canyon RoleManager.cs 91 + Items/Trade.cs + client5987-packets.md 1056 + original Player.cs 2042-2099,1,Login fence 8/8 isolated. Trade logout bot and death loot guard pending Relay,UNVERIFIED
-login,Recover login and portal exits,Build-Original PacketHandler 2666/2711 + DataAction 22 + WayBack + ChatType.System 2005 + TDM Handler 168-169 + Npc 948-950,P1,Bot.ps1 SelfTest PASS / FX12 + 27 BotStart checks pending Relay,UNVERIFIED
+login,Recover login and portal exits,Build-Original PacketHandler 2666/2711 + DataAction 22 + WayBack + ChatType.System 2005 + TDM Handler 168-169 + Npc 948-963 + dec25 P1b,P1,FX12 + 29 BotStart checks including both towns pending Relay,UNVERIFIED
 test,BOT10 shared replay and visitor retreat,Build-Original SpawnPlayer.cs entity UID + BotWorld 10014 + BotStart SharedReplay,BOT10,BOT10_VISITOR_PASS pending Relay,UNVERIFIED
 test,BOT10 shared Market arrival,Build-Original Commands.cs Command_ChangeMap + Database.cs NPC 6298 option 1 + Player.ChangeMapCore,BOT10,BOT10_MARKET_PASS pending Relay,UNVERIFIED
 test,BOT10 two-bot local chat,Build-Original PacketHandler.cs ChatType.Talk SendToScreen false + BotWorld 1004,BOT10,BOT10_CHAT_PASS pending Relay,UNVERIFIED

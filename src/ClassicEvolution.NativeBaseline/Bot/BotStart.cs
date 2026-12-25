@@ -821,10 +821,12 @@ partial class Program
             {
                 int pk=-1;
                 string trader=null,partner=null;
-                // Direct entry at the event arrival leaves the tournament origin unset.
+                // Direct entry has no tournament origin. Each bot keeps its own recovered town.
                 const string square="^state .* map=1002 x=300 y=278 ";
-                if(act(0,"P1 waiting room without event origin","^state .* map=1616 x=54 y=65 ",new[]{"/map 54 65 1616"}))
-                    act(0,"P1 waiting room portal to Twin City",square,new[]{"portal"});
+                const string waiting="^state .* map=1616 x=54 y=65 ";
+                var phoenix=Regex.Match(last[0] ?? "",@"^1011 (\d+) (\d+) ");
+                if(phoenix.Success && act(0,"P1 waiting room from Phoenix Castle",waiting,new[]{"/map 54 65 1616"}))
+                    act(0,"P1 waiting room portal to Phoenix Castle","^state .* map=1011 x="+phoenix.Groups[1].Value+" y="+phoenix.Groups[2].Value+" ",new[]{"portal"});
                 // The example of /map in Commands.cs is the square of Twin City.
                 if(act(0,"command /map",square,new[]{"/map 300 278 1002"}))
                 {
@@ -859,6 +861,8 @@ partial class Program
                 BotWayBack(players,act,clock,stop);
                 if(checkRecovery(1))
                 {
+                    if(act(1,"P1 waiting room without event origin",waiting,new[]{"/map 54 65 1616"}))
+                        act(1,"P1 waiting room portal to Twin City",square,new[]{"portal"});
                     act(1,"testbot2 goes to testbot1",@"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
                     act(0,"testbot1 sees testbot2","^player \\d+ TestBot2 ",new[]{"state"});
                     act(0,"Chain Bolt lesson",null,new[]{"/skill 10309 4"});

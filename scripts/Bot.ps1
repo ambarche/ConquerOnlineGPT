@@ -92,6 +92,8 @@ function Get-P1Steps {
             "P1 $label $bot"
         }
     }
+    'P1 waiting room from Phoenix Castle'
+    'P1 waiting room portal to Phoenix Castle'
     'P1 waiting room without event origin'
     'P1 waiting room portal to Twin City'
     279..281 | ForEach-Object { "P1 approach $_" }
@@ -149,11 +151,11 @@ function Test-BotScript {
     try {
         $sample = Join-Path $at 'p1.txt'
         $rows = @(Get-P1Steps | ForEach-Object { "PASS $_" })
-        [IO.File]::WriteAllLines($sample, [string[]]($rows + 'BOT_TEST PASS 27/27'))
-        Check 'P1 complete' ((Get-P1Report (Read-BotResult $sample)) -ceq 'P1 PASS 27/27')
-        [IO.File]::WriteAllLines($sample, [string[]](($rows -cne 'PASS P1 reconnect testbot2') + 'BOT_TEST PASS 26/26'))
+        [IO.File]::WriteAllLines($sample, [string[]]($rows + 'BOT_TEST PASS 29/29'))
+        Check 'P1 complete' ((Get-P1Report (Read-BotResult $sample)) -ceq 'P1 PASS 29/29')
+        [IO.File]::WriteAllLines($sample, [string[]](($rows -cne 'PASS P1 reconnect testbot2') + 'BOT_TEST PASS 28/28'))
         Check 'P1 needs both reconnects even on a green run' ((Get-P1Report (Read-BotResult $sample)) -clike 'P1 INCOMPLETE*reconnect testbot2*')
-        [IO.File]::WriteAllLines($sample, [string[]]($rows + 'FAIL P1 portal to exact event origin' + 'BOT_TEST FAIL 27/28'))
+        [IO.File]::WriteAllLines($sample, [string[]]($rows + 'FAIL P1 portal to exact event origin' + 'BOT_TEST FAIL 29/30'))
         Check 'P1 cannot hide a failed portal behind a pass' ((Get-P1Report (Read-BotResult $sample)) -clike 'P1 FAIL*portal*')
         $units = Join-Path $at 'units.txt'; $script:text = ''
         $free = { }; $run = { param($folder) $script:runs++; Start-Sleep -Milliseconds 30; [IO.File]::WriteAllText((Join-Path $folder 'bot-result.txt'), $script:text); 'ended' }
