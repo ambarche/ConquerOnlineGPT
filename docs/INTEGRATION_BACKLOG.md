@@ -47,6 +47,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - K3 Ninja 6000, Fire and Warrior ranks at both rebirths, Ninja-Warrior-Trojan relogin; class of 1085, 11970/80/90, 12070/90/12110 unproven.
 - FX2 UNVERIFIED. 1024 raises life and mana, potions fill up to it. Read the builder of 1024 in the 5987 client, or "PLAY attributes" in the log after a real click.
 - FX12 UNVERIFIED. One way back (WayBack in Portal.cs) for Market, Training Ground, scrolls, events and login; bots go from 1038 and 1011 through NPC 45 and 600075.
+- JL1 UNVERIFIED. From the jail to the Training Ground and back, every other way out refused except Warden and GM. 6001 now has the walls of 6000 (same prison map, was not loaded). Bots check scroll, VIP, login and five cities. JL2 and JL3 OPEN.
 - FX8 UNVERIFIED. Gates and pole train skills and weapons only. Stakes grant 1/10. Bot, chance and damage comparisons remain.
 - FX14 UNVERIFIED. Revive both fighters in practice, keep Guild War and flag rules, check death recovery across cq_map.
 - T2 OPEN. Verify fan/tower display, persistence and refinery. EM1 UNVERIFIED. Check weapon swap, in-window reselection, socket order and talisman limits.

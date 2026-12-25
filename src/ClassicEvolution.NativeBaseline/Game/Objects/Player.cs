@@ -2211,7 +2211,7 @@ namespace Albetros.Game
             internal bool Travel(uint type, ushort x, ushort y, uint map)
             {
                 if (!player.UsesNative5987Game) return player.ChangeMap(x,y,map);
-                if (!Kernel.CQMAP.ContainsKey(map)) return false;
+                if (!Kernel.CQMAP.ContainsKey(map) || player.RefuseJailed()) return false;
                 uint previous = global::Albetros.Game.Handlers.WayBack.Next(player.PreviousMap, player.MapID, map);
                 destination = Database.PaidNpcService.Scroll(map,x,y,previous,type);
                 if (!Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
@@ -2666,6 +2666,15 @@ namespace Albetros.Game
         // Why the last service of an NPC was refused; the page of the NPC says it.
         internal string NpcRefusal;
         private bool RefuseNpc(string why) { NpcRefusal = why; return false; }
+        // JL1: in the jail, or in the Training Ground and come from there.
+        internal bool Jailed { get { return global::Albetros.Game.Handlers.WayBack.Prisoner(MapID, PreviousMap); } }
+        internal bool RefuseJailed()
+        {
+            if (!Jailed) return false;
+            SendSystemMsg(global::Albetros.Game.Handlers.WayBack.JailRefusal);
+            return true;
+        }
+        private bool MayTravel(uint map) { return global::Albetros.Game.Handlers.WayBack.MayGo(MapID, PreviousMap, map); }
         internal static string NpcStateRefusal(bool alive, bool trading, bool vending, bool near)
         {
             return !alive ? "You are dead. Revive first." : trading ? "Finish your trade first." :
@@ -2814,6 +2823,7 @@ namespace Albetros.Game
                     if((npc==6701 || npc==6702) && (Guild==null || Guild!=GuildWar.CurrentWinner)) return RefuseNpc(GateRefusal);
                     var service=npc==45 || npc==600075 ? Database.PaidNpcService.PreviousMapFor(npc,option,PreviousMap) :
                         Database.PaidNpcService.FreeTravelFor(npc,option);
+                    if(service!=null && !MayTravel(service.Map)) return RefuseNpc(global::Albetros.Game.Handlers.WayBack.JailRefusal);
                     if(service==null || !Kernel.CQMAP.ContainsKey(service.Map) ||
                         !Kernel.DmapHandler.Maps.ContainsKey((int)service.Map)) return RefuseNpc(closed);
                     // Reject invalid original map coordinates before any durable write.
@@ -2855,6 +2865,7 @@ namespace Albetros.Game
                     {
                         uint map = service.Map;
                         if (Map == null || Map.DynamicID != Map.ID) return RefuseNpc("This way is not open from here.");
+                        if (npc != global::Albetros.Game.Handlers.WayBack.Warden && !MayTravel(map)) return RefuseNpc(global::Albetros.Game.Handlers.WayBack.JailRefusal);
                         if (!Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
                             !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
                             return RefuseNpc("This place cannot be reached now.");
@@ -2916,6 +2927,7 @@ namespace Albetros.Game
                     if (!OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
                     var service = Database.PaidNpcService.TokenTravelFor(npc, option);
                     uint map = service.Map;
+                    if (!MayTravel(map)) return RefuseNpc(global::Albetros.Game.Handlers.WayBack.JailRefusal);
                     if (Map == null || Map.DynamicID != Map.ID ||
                         !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
                         !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
@@ -5075,6 +5087,11 @@ namespace Albetros.Game
                 }
             }
             uint map; ushort x, y;
+            if (Jailed)
+            {
+                map = global::Albetros.Game.Handlers.WayBack.Out(MapID, PreviousMap, out x, out y);
+                return ChangeMap(x, y, map);
+            }
             return PacketHandler.TryResolveNativeDeathSpawn(MapID, out map, out x, out y) && ChangeMap(x, y, map);
         }
 
@@ -5134,21 +5151,21 @@ namespace Albetros.Game
                     !Kernel.DmapHandler.Maps.TryGetValue((int)map, out destination) ||
                     destination == null || x >= destination.Width || y >= destination.Height ||
                     !destination.Check(x, y)) return false;
-                if (!ChangeMapCore(x, y, map, false)) return false; // exactly where the command says
+                if (!ChangeMapCore(x, y, map, false, true)) return false; // exactly where the command says
                 UpdateBroadcastSet(true);
                 CleanupStep("native_command_teleport_save", SaveCore);
                 return true;
             }
         }
 
-        // /goto and /call. Handler.MeetNativePlayer has checked both players inside the exclusive mutation.
+        // /goto and /call, both only for a GM, so they lead into and out of the jail too. Handler.MeetNativePlayer has checked both players inside the exclusive mutation.
         internal bool TryNativeMeet(Player other)
         {
             lock (persistenceGate)
             {
                 if (!UsesNative5987Game || !FinishedLogin || !OwnsSession() || !Alive || Map == null ||
                     System.Threading.Volatile.Read(ref disconnectStarted) != 0) return false;
-                if (!ChangeMapCore(other.X, other.Y, other.MapID, false)) return false;
+                if (!ChangeMapCore(other.X, other.Y, other.MapID, false, true)) return false;
                 UpdateBroadcastSet(true);
                 CleanupStep("native_meet_save", SaveCore);
                 return true;
@@ -6740,6 +6757,7 @@ namespace Albetros.Game
         //Database probably? Handle the actual db side and local side at once
         public bool GotoDynamicMap (ushort x, ushort y, uint map, Map dynamicmap)
         {
+            if (UsesNative5987Game && RefuseJailed()) return false;
             if (Shop != null && Shop.Vending)
                 Shop.StopVending();
             if (UsesNative5987Game) { RemoveFlag1(Effect1.Riding); AttackPacket = null; }
@@ -6825,8 +6843,10 @@ namespace Albetros.Game
         }
 
         // Paid service publication must not repeat the committed position write.
-        private bool ChangeMapCore(ushort x, ushort y, uint map, bool positionCommitted)
+        // A committed journey was checked before it was paid; byCommand is the command of a GM.
+        private bool ChangeMapCore(ushort x, ushort y, uint map, bool positionCommitted, bool byCommand = false)
         {
+            if (UsesNative5987Game && !positionCommitted && !byCommand && !MayTravel(map)) { RefuseJailed(); return false; }
             if (StatusSet.ContainsKey(StatusType.ReviveProtection))
                 DetachStatus(StatusType.ReviveProtection);
             if (Shop != null && Shop.Vending)

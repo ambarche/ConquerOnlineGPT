@@ -371,6 +371,7 @@ namespace Albetros.Game
             lock (vipReady)
             {
                 if (frame.Length < 25 || frame.Length != 25 + frame[16]) return;
+                if (user.RefuseJailed()) return;
                 int mode = BitConverter.ToInt32(frame, 4);
                 if (mode != 0)
                 {
@@ -1039,7 +1040,7 @@ namespace Albetros.Game
                     Handler.PlayJournal.Write(user, "invitation", "npc=" + user.LastNPC + " option=" + option + " event=" + Kernel.EventInProgress);
                     Handler.DispatchMatchInvitation(user, option, () =>
                     {
-                        if (!user.Alive || !user.FinishedLogin || user.MapID == 1616) return;
+                        if (!user.Alive || !user.FinishedLogin || user.MapID == 1616 || user.RefuseJailed()) return;
                         nativeNpcOptions.Clear(); nativeNpcReady = false; nativeDialogNpc = null;
                         try { Handler.Npc(user, Handler.EventInvitation, option); }
                         finally { user.LastNPC = 0; }
@@ -1177,7 +1178,12 @@ namespace Albetros.Game
             if (!player.UsesNative5987Game || player.Health != 0) return true;
             if (player.FinishedLogin) return false;
             uint mapId; ushort x, y;
-            if (!TryResolveNativeDeathSpawn(player.MapID, out mapId, out x, out y)) return false;
+            if (player.Jailed)
+            {
+                mapId = Handlers.WayBack.Out(player.MapID, player.PreviousMap, out x, out y);
+                if (!IsNativeRecoveryTile(mapId, x, y)) return false;
+            }
+            else if (!TryResolveNativeDeathSpawn(player.MapID, out mapId, out x, out y)) return false;
             player.MapID = mapId; player.X = x; player.Y = y;
             player.Health = 1;
             Console.WriteLine("NATIVE_DEATH_RELOG uid={0} map={1} x={2} y={3} hp={4}",
@@ -1199,7 +1205,8 @@ namespace Albetros.Game
         {
             reason = InvalidLoginPlace(mapId, x, y);
             if (reason == null) return true;
-            mapId = Handlers.WayBack.Find(previous, out x, out y);
+            if (Handlers.WayBack.Prisoner(mapId, previous)) mapId = Handlers.WayBack.Out(mapId, previous, out x, out y);
+            else mapId = Handlers.WayBack.Find(previous, out x, out y);
             if (InvalidLoginPlace(mapId, x, y) != null)
             {
                 mapId = Handlers.NewTwinCity.MapId;
@@ -4489,7 +4496,8 @@ namespace Albetros.Game
                                                     Handlers.Portal.FindPortal((uint)user.Map.ID, px, py,
                                                         out destinationMap, out destinationX, out destinationY) &&
                                                     destinationMap > 0 && IsNativeRecoveryTile(destinationMap, destinationX, destinationY))
-                                                    accepted = user.ChangeMap(destinationX, destinationY, destinationMap);
+                                                    accepted = user.ChangeMap(destinationX, destinationY, destinationMap) ||
+                                                        nativePortal && user.Jailed && RetreatFromPortal();
                                                 else if (nativePortal) accepted = RetreatFromPortal();
                                                 if (accepted) portalTrail.Clear();
                                             }

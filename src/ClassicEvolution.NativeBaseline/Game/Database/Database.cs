@@ -1222,7 +1222,8 @@ namespace Albetros.Game
             internal static PaidNpcService PreviousMapFor(uint npc,uint option,uint previous)
             {
                 if((npc!=45 && npc!=600075) || option!=1) return null;
-                ushort x,y; uint map=Handlers.WayBack.Find(previous,out x,out y);
+                ushort x,y; uint map=npc==600075 ? Handlers.WayBack.Out(Handlers.WayBack.TrainingGround,previous,out x,out y) :
+                    Handlers.WayBack.Find(previous,out x,out y);
                 return new PaidNpcService(map,x,y,map,0,true);
             }
             internal string Price { get { return "You need " + (allowExactBalance ? "" : "more than ") + Cost.ToString("n0", System.Globalization.CultureInfo.InvariantCulture) + " silver."; } }

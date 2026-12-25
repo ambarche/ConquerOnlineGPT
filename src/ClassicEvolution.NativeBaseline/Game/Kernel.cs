@@ -452,6 +452,12 @@ namespace Albetros.Game
             }
             finally { loader.ConquerPath = previous; }
         }
+        // GameMap.dat gives 6000 and 6001 the same prison map, here and in the client. The loader reads a map file only once, so 6001 had no walls.
+        internal static void ShareJailWalls(Dictionary<int, DMap> maps)
+        {
+            DMap jail;
+            if (!maps.ContainsKey(6001) && maps.TryGetValue(6000, out jail)) maps.Add(6001, jail);
+        }
 
         static string Cp03StartupStage = "INIT"; static void Cp03Stage(string stage) { Cp03StartupStage=stage; Console.WriteLine("CP03_GAME_STAGE "+stage); } static void Main(string[] args)
         {
@@ -473,6 +479,7 @@ namespace Albetros.Game
                     WaitForNativeMapLoad(DmapHandler);
                     foreach (var map in LoadNativeMaps(Path.Combine(Application.StartupPath, "Native5987Maps")))
                     { DmapHandler.Maps[map.Key] = map.Value; NativeMaps.Add((uint)map.Key); }
+                    ShareJailWalls(DmapHandler.Maps);
                     Handlers.NewTwinCity.Active = true;
                     Console.WriteLine("NATIVE_MAP_SYNC maps=" + NativeMaps.Count);
                 }

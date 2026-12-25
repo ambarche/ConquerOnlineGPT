@@ -2461,6 +2461,42 @@ Check 'FX12 waiting room login after Guild War uses the safe return point' ((Tes
 Check 'P1 unknown map and blocked tile recover' ((Test-LoginPlaceP1 4294967295 1 1 0) -eq 'moved 1002 300 278' -and
     (Test-LoginPlaceP1 1015 192 212 0) -eq 'moved 1002 300 278')
 Check 'P1 valid login stays put without a notice' ((Test-LoginPlaceP1 1002 300 278 1011) -eq '1002 300 278')
+# JL1: a prisoner in the Training Ground belongs to the jail; everybody else keeps the rule of FX12.
+function May-JL1([uint32]$map, [uint32]$previous, [uint32]$to) { [bool]$wayFX12.GetMethod('MayGo', $all).Invoke($null, [object[]]@($map, $previous, $to)) }
+function Out-JL1([uint32]$map, [uint32]$previous) { $a = [object[]]@($map, $previous, [uint16]0, [uint16]0); $to = $wayFX12.GetMethod('Out', $all).Invoke($null, $a); "$to $($a[2]) $($a[3])" }
+# The jail is the same in the client, so it is not among the Native5987Maps; it comes from the maps of the server.
+$wallsJL1 = $kernel.GetField('DmapHandler', $all).GetValue($null).Maps
+$fileJL1 = [IO.File]::OpenRead((Join-Path (Split-Path $game.Location) 'Map\Map\smap\6000.smap'))
+try { $wallsJL1[6000] = $wallsJL1.GetType().GetGenericArguments()[1].GetMethod('Read', $all).Invoke($null, [object[]]@($fileJL1.PSObject.BaseObject, [int]6000)) } finally { $fileJL1.Dispose() }
+[void]$kernel.GetMethod('ShareJailWalls', $all).Invoke($null, [object[]]@($wallsJL1.PSObject.BaseObject))
+Check 'JL1 both jails have the walls of the prison map' ($wallsJL1.ContainsKey(6001) -and [object]::ReferenceEquals($wallsJL1[6000], $wallsJL1[6001]) -and
+    (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Kernel.cs')) -match 'ShareJailWalls\(DmapHandler\.Maps\);')
+foreach ($jailJL1 in 6000, 6001) {
+    $cellJL1 = Out-JL1 1039 $jailJL1; $p = $cellJL1 -split ' '; $rowJL1 = $mapsFX12[[uint32]$jailJL1]
+    Check "JL1 from the Training Ground back to jail $jailJL1 ($cellJL1)" ($p[0] -eq "$jailJL1" -and (Free-On $p[0] $p[1] $p[2]) -and
+        [Math]::Max([Math]::Abs([int]$p[1] - $rowJL1.StartX), [Math]::Abs([int]$p[2] - $rowJL1.StartY)) -le 10 -and (Out-JL1 $jailJL1 1002) -eq $cellJL1)
+    Check "JL1 the jail $jailJL1 is kept only for the Training Ground" ((Next-FX12 1002 $jailJL1 1039) -eq $jailJL1 -and (Next-FX12 $jailJL1 1039 1039) -eq $jailJL1 -and
+        (Next-FX12 $jailJL1 1039 1002) -eq 1002 -and (Next-FX12 $jailJL1 1039 1036) -eq 1002 -and (Next-FX12 1002 $jailJL1 1036) -eq 1002 -and (Next-FX12 $jailJL1 1011 1039) -eq 1011)
+    $s = $service.GetMethod('PreviousMapFor', $all).Invoke($null, [object[]]@([uint32]600075, [uint32]1, [uint32]$jailJL1))
+    Check "JL1 BoxerHuang leads to jail $jailJL1" ((@('Map', 'X', 'Y' | ForEach-Object { $service.GetField($_, $all).GetValue($s) }) -join ' ') -eq $cellJL1)
+    Check "JL1 login in the Training Ground leads to jail $jailJL1" ((Test-LoginPlaceP1 1039 217 215 $jailJL1) -eq "moved $cellJL1")
+    foreach ($mapJL1 in 1039, $jailJL1) {
+        $deadFX14.MapID = $mapJL1; $deadFX14.PreviousMap = $jailJL1; (Find-Field $playerType '_health').SetValue($deadFX14.PSObject.BaseObject, [uint32]0)
+        Check "JL1 dead on $mapJL1 the login leads to jail $jailJL1" ($handlerFX14.GetMethod('RecoverNativeDeathOnLogin', $all).Invoke($null, $loginArgsFX14) -and
+            "$($deadFX14.MapID) $($deadFX14.X) $($deadFX14.Y)" -eq $cellJL1)
+    }
+    Check "JL1 a prisoner of $jailJL1 goes only between jail and Training Ground" (
+        (May-JL1 $jailJL1 1002 1039) -and (May-JL1 $jailJL1 1002 $jailJL1) -and (May-JL1 1039 $jailJL1 $jailJL1) -and (May-JL1 1039 $jailJL1 1039) -and
+        -not @(1002, 1011, 1036, 1616, 700, 1038 | Where-Object { (May-JL1 $jailJL1 1002 $_) -or (May-JL1 1039 $jailJL1 $_) }))
+}
+foreach ($cityJL1 in 1002, 1011, 1020, 1000, 1015) {
+    Check "JL1 a free player from $cityJL1 goes back there" ((Next-FX12 1002 $cityJL1 1039) -eq $cityJL1 -and (Out-JL1 1039 $cityJL1) -eq (Find-FX12 $cityJL1) -and
+        ((Out-JL1 1039 $cityJL1) -split ' ')[0] -eq "$cityJL1" -and (May-JL1 1039 $cityJL1 1036))
+}
+Check 'JL1 every way asks the one rule before it costs anything' (
+    [regex]::Matches($playerFX1, '!MayTravel\(').Count -eq 4 -and $playerFX1 -match 'npc != global::Albetros\.Game\.Handlers\.WayBack\.Warden && !MayTravel\(map\)' -and
+    $playerFX1 -match '\|\| player\.RefuseJailed\(\)\) return false;\s+uint previous =' -and $playerFX1 -match 'UsesNative5987Game && RefuseJailed\(\)\) return false;' -and
+    $loginFX1 -match 'if \(user\.RefuseJailed\(\)\) return;\s+int mode' -and $loginFX1 -match 'user\.MapID == 1616 \|\| user\.RefuseJailed\(\)\) return;')
 $exitP1 = $handlerFX14.GetMethod('WaitingRoomExit', $all)
 function Test-WaitingExitP1([uint32]$from, [uint16]$x, [uint16]$y, [uint32]$previous = 0) {
     $p = New-Raw $playerType

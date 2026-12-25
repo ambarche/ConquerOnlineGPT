@@ -279,6 +279,60 @@ partial class Program
         act(0,"way back: the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
     }
 
+    // JL1: every city is found again, and a prisoner comes back into the jail and has no other way out.
+    static void BotJail(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Func<bool> relogin,Stopwatch clock,CancellationToken stop)
+    {
+        const uint gate=1060020;
+        const string jail="^state .* map=6000 ",ground="^state .* map=1039 ";
+        // One tile in every city of PacketHandler.VipPoints.
+        foreach(string city in new[]{"300 278 1002","184 275 1011","567 567 1020","502 655 1000","725 574 1015"})
+        {
+            string home="^state .* map="+city.Split(' ')[2]+" ";
+            if(!act(0,"JL1 free in "+city,home,new[]{"/map "+city}) || !act(0,"JL1 free from "+city,ground,new[]{"/map 217 215 1039"}) ||
+                !act(0,"JL1 BoxerHuang page for "+city,"^option 1 ",new[]{"npc 600075"})) continue;
+            players[0].Ask("answer 1",clock,stop);
+            act(0,"JL1 free back in "+city,home,new[]{"state"});
+        }
+        act(0,"JL1 bag",null,new[]{"/clearinventory"});
+        act(0,"JL1 silver",null,new[]{"/set Money 5000"});
+        act(0,"JL1 VIP",null,new[]{"/vip 6"});
+        act(0,"JL1 a gate scroll",null,new[]{"/itemid "+gate});
+        string scroll=BotAnswer.Thing(look(0),gate,0);
+        Action<string,string> closed=(where,here)=>
+        {
+            act(0,"JL1 gate scroll refused "+where,here,scroll==null?new string[0]:new[]{"item 4 "+scroll});
+            string after=look(0);
+            note(scroll!=null && BotAnswer.Thing(after,gate,0)==scroll,"JL1 gate scroll kept "+where,after);
+            act(0,"JL1 VIP city refused "+where,here,new[]{"vip 1"});
+            act(0,"JL1 VIP portal refused "+where,here,new[]{"vip 7"});
+        };
+        if(act(0,"JL1 into the jail",jail,new[]{"/map 29 72 6000"}))
+        {
+            closed("in the jail",jail);
+            if(act(0,"JL1 CPAdmin page","^option 1 ",new[]{"npc 1000"}))
+            {
+                players[0].Ask("answer 1",clock,stop);
+                if(act(0,"JL1 CPAdmin sends to the Training Ground",ground,new[]{"state"}))
+                {
+                    closed("as a prisoner",ground);
+                    if(act(0,"JL1 BoxerHuang page","^option 1 ",new[]{"npc 600075"}))
+                    {
+                        players[0].Ask("answer 1",clock,stop);
+                        act(0,"JL1 BoxerHuang leads back to the jail",jail,new[]{"state"});
+                    }
+                }
+            }
+            // From the jail a GM is a prisoner in the Training Ground as well; the login must lead back.
+            if(act(0,"JL1 prisoner before logout",jail,new[]{"/map 29 72 6000"}) && act(0,"JL1 prisoner in the Training Ground",ground,new[]{"/map 217 215 1039"}))
+            {
+                if(!relogin()) return;
+                act(0,"JL1 login leads back to the jail",jail,new[]{"state"});
+            }
+        }
+        act(0,"JL1 the command of a GM is free","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+        act(0,"JL1 empty bag","^state .* bag=0 ",new[]{"/clearinventory"});
+    }
+
     // FX2: points in vitality and spirit raise life and mana, potions fill up to the new maximum, a forged sum changes nothing.
     static void BotAttributes(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop)
     {
@@ -1208,6 +1262,12 @@ partial class Program
                 BotFight(act,look,note);
                 BotAttributes(players,act,look,note,clock,stop);
                 BotWayBack(players,act,clock,stop);
+                BotJail(players,act,look,note,()=>
+                {
+                    leave(0,"JL1 logout");
+                    Thread.Sleep(5000); // the server first saves the player who left
+                    return enter(0,"JL1 login");
+                },clock,stop);
                 if(checkRecovery(1))
                 {
                     if(act(1,"P1 waiting room without event origin",waiting,new[]{"/map 54 65 1616"}))

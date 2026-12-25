@@ -620,6 +620,14 @@ internal sealed class BotPlayer : IDisposable
                         ? "NOTICE AND CLOSED" : "FAILED missing logout notice";
             case "loginnotice": good = Settle(); break;
             case "portal": good = Portal(); break;
+            case "vip": // PacketHandler.PersonalVipPoint: mode 0, the place, no name
+            {
+                var travel = BotBytes.Frame(17, 1128);
+                BotBytes.Put32(travel, 8, Number(words, 1, 0));
+                wire.Send(travel);
+                good = Settle();
+                break;
+            }
             case "jointdm": good = JoinDeathmatch(); break;
             case "boltcheck": good = Settle(); break;
             case "walk": good = Walk((int)Number(words, 1, 0), false); break;

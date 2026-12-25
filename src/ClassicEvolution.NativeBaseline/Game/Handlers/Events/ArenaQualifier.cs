@@ -327,6 +327,7 @@ namespace Albetros.Game
             lock (Matches)
             {
                 if (!open) { user.SendSystemMsg(Status()); return; }
+                if (user.RefuseJailed()) return;
                 DoSignupLocked(user);
             }
         }
@@ -575,7 +576,7 @@ namespace Albetros.Game
         {
             lock (Matches)
             {
-                if (!open) return;
+                if (!open || user.RefuseJailed()) return;
                 DoAcceptLocked(user);
             }
         }

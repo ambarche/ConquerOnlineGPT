@@ -149,6 +149,29 @@ namespace Albetros.Game.Handlers
             NewTwinCity.Nearest(map, ref x, ref y, 10); // the start points are older than the maps of the client
             return NewTwinCity.Free(map, x, y);
         }
+        // JL1: who entered the Training Ground from the jail is still a prisoner there; PreviousMap keeps the jail he came from.
+        internal const uint TrainingGround = 1039, Warden = 42;
+        internal const string JailRefusal = "You are in jail. Only the Warden can let you out.";
+        internal static bool Jail(uint map) { return map == 6000 || map == 6001; }
+        internal static bool Prisoner(uint map, uint previous) { return Jail(map) || map == TrainingGround && Jail(previous); }
+        // Between the jail and the Training Ground, and inside each of them. Everything else is up to the Warden or a GM.
+        internal static bool MayGo(uint map, uint previous, uint to)
+        {
+            return !Prisoner(map, previous) || to == map || (Jail(map) ? to == TrainingGround : to == previous);
+        }
+        // The way out of a map: for a prisoner the start point of his jail, for everybody else the rule of Find.
+        internal static uint Out(uint map, uint previous, out ushort x, out ushort y)
+        {
+            uint jail = Jail(map) ? map : previous;
+            Structures.MapStatus info;
+            if (Prisoner(map, previous) && Kernel.CQMAP.TryGetValue(jail, out info) && Kernel.DmapHandler.Maps.ContainsKey((int)jail))
+            {
+                x = info.StartX; y = info.StartY;
+                NewTwinCity.Nearest(jail, ref x, ref y, 10);
+                if (NewTwinCity.Free(jail, x, y)) return jail;
+            }
+            return Find(previous, out x, out y);
+        }
         internal static uint Find(uint previous, out ushort x, out ushort y)
         {
             if (Start(previous, out x, out y)) return previous;
@@ -159,6 +182,8 @@ namespace Albetros.Game.Handlers
         internal static uint Next(uint previous, uint from, uint to)
         {
             ushort x, y;
+            if (to == TrainingGround && Jail(from)) return from;
+            if (to == TrainingGround && from == to && Jail(previous)) return previous;
             return Find(Saved(to) ? to : Saved(from) ? from : previous, out x, out y);
         }
     }

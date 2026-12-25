@@ -163,8 +163,8 @@ namespace Albetros.Game
             {"infect", "/infect asks all players at once to join the Infection. It starts after one minute with at least 2 players.  Example: /infect"},
             {"ctf", "/ctf asks all players at once to join Capture the Flag. It starts after one minute with at least 4 players.  Example: /ctf"},
             {"event", "/event lists times. Use /event flame start or /event flame stop. Names: flame, elitepk, guildwar, arena, ctf, tdm, freeze, infect. /event stop cancels signup or ends the only active match without a winner."},
-            {"goto", "/goto name takes you to a player, but never into or out of an event, a fight or the jail.  Example: /goto Alex"},
-            {"call", "/call name brings a player to you, but never into or out of an event, a fight or the jail.  Example: /call Alex"},
+            {"goto", "/goto name takes you to a player, also into the jail, but never into or out of an event or a fight.  Example: /goto Alex"},
+            {"call", "/call name brings a player to you, also out of the jail, but never into or out of an event or a fight.  Example: /call Alex"},
             {"broadcast", "/broadcast text shows your text to all players in the middle of the screen.  Example: /broadcast The server stops in 5 minutes"},
             {"addtitle", "/addtitle number gives you a title. 11 GoldenRacer, 12-15 and 16-19 Elite PK low and high, 20 ProjectMaster, 21 GameMaster, 22 VIP.  Example: /addtitle 21"},
             {"clearinventory", "/clearinventory deletes everything in your bag. It cannot be taken back."},
@@ -525,7 +525,7 @@ namespace Albetros.Game
             return refusal;
         }
 
-        // Waiting room, arena, Guild War, Capture the Flag, jail and every map of an event stay closed for /goto and /call.
+        // Waiting room, arena, Guild War, Capture the Flag, jail and every map of an event are no way back; for /goto and /call of a GM only the jail is open.
         internal static bool NativeMeetMapClosed(uint map)
         {
             Structures.MapStatus info;
@@ -559,7 +559,7 @@ namespace Albetros.Game
             bool here = p.UsesNative5987Game && p.FinishedLogin && p.CanAcceptSessionInput() && p.Map != null;
             return NativeMeetRefusal(here, p.Alive, p.Trade != null || p.Shop != null && p.Shop.Vending,
                 p.QualifierMatch != null || p.Event != null || p.EventTeam != null || p.CtfTeam != null || p.Tournament != TournamentType.None || p.Duelist != null || NativeInCombat(p),
-                here && (p.Map.DynamicID != p.Map.ID || p.Map.ID != p.MapID || NativeMeetMapClosed(p.MapID)));
+                here && (p.Map.DynamicID != p.Map.ID || p.Map.ID != p.MapID || NativeMeetMapClosed(p.MapID) && !Handlers.WayBack.Jail(p.MapID)));
         }
 
         private static bool MeetNativePlayer(Player user, string command, string name)
