@@ -392,11 +392,10 @@ namespace Albetros.Game.Calculations
         }        
         public static ItemLocation ItemPosition(uint ID)
         {
-            if (ID == 134155 || ID == 131155 || ID == 133155 || ID == 130155)
-                return ItemLocation.Garment;
-            if ((ID >= 111003 && ID <= 118309) || (ID >= 123000 && ID <= 123109) || (ID >= 141003 && ID <= 143309) || NewerHeadgear(ID))
+            // Import-Albetros lists 130155, 131155, 133155 and 134155 as level 125 class armor.
+            if (IsHeadgear(ID))
                 return ItemLocation.Head;
-            else if (ID >= 120003 && ID <= 121249)
+            else if (ID >= 120003 && ID <= 121269)
                 return ItemLocation.Necklace;
             else if (ID >= 130003 && ID <= 137073 || TypeOfItem(ID) == 138 || TypeOfItem(ID) == 139)
                 return ItemLocation.Armor;

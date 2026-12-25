@@ -658,6 +658,7 @@ namespace Albetros.Game
         internal void EndUpgrade(uint uid, bool quality, bool success)
         {
             if (!user.FinishedLogin || !user.CanAcceptSessionInput()) return;
+            // 5987 75AB4B -> 75ADEB: both actions forward +12 to UI message 0xE92.
             user.Send(new ItemPacket { Action = quality ? ItemAction.Improve : ItemAction.Uplev, Id = uid, Data1 = success ? 1u : 0u });
         }
 
@@ -670,18 +671,13 @@ namespace Albetros.Game
                 user.SendSystemMsg(item == null ? "Please select your equipment again." : "Revive before upgrading equipment.");
                 return false;
             }
-            if (!quality && item.ItemtypeData.Value.Requirements.Level >= 120)
-            {
-                user.ForgeRefusal = "item is of level 120 or more";
-                user.SendMessage("SYSTEM", user.Name, "Cannot upgrade past level 120.", uint.MaxValue, ChatType.System);
-                return false;
-            }
             uint before = item.StaticID; byte gem1 = item.Gem1, gem2 = item.Gem2;
             string name = item.ItemtypeData.Value.Name;
             if (!user.TryNativeUpgrade(uid, materials, quality))
             {
                 if (!user.CanAcceptSessionInput()) user.Disconnect(false);
                 else user.SendSystemMsg(quality && before % 10 == 9 ? "This item already has the best quality." :
+                    user.ForgeRefusal == "no higher level" ? "This equipment has no higher level available." :
                     user.ForgeRefusal == "material not in the bag" ? "Please select materials from your bag again." :
                     "Check the equipment, materials and free space in your bag.");
                 return false;

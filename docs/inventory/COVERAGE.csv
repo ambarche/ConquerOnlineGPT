@@ -14606,6 +14606,7 @@ Server source file inventory (logic ownership candidates),PacketHandler,Albetros
 items,P2 UP1 batch upgrades 2036 and replies 19/20,5987 7418DB 741934 + Canyon Item.cs 2232 and 2506 MsgDataArray 289 and 464 + Albetros PacketHandler sockets,2,Test-NativeItems pending Relay,UNVERIFIED
 items,P2 UP1 repeated blade upgrades,Import-Albetros 410005 to 410049 + ItemAction 19/20 + Canyon costs + 5987 741934 7418DB,2,BotPlayer and Test-NativeItems pending Relay,UNVERIFIED
 items,P2 UP1 window chances and quick compose,5987 item_value_type.dat 73B7DE 7399C2 482A59 482D65 76DDC9 + Canyon MsgDataArray QuickCompose GetAddLevelExp and IsMeteorLevelUpgrade,2,Test-NativeItems pending Relay,UNVERIFIED
+items,P2 UP1 levels above 120 and result dispatch,Albetros PacketHandler 590 + Import-Albetros 130155 131155 133155 134155 130309 410439 123309 121269 + Canyon NextItemLevel + 5987 75AB4B 75ADEB 75B9B3 UI E92,2,Test-NativeItems pending Relay,UNVERIFIED
 combat,A1 Blistering Wave,Canyon cq_magictype 11650-11654 and ProcessFanAsync + Albetros Handler Arc,5,Test-NativeItems ranks and fan,UNVERIFIED
 docs,R0 STATUS and INTEGRATION_BACKLOG shortened,Full text in docs/archive/STATUS-20261224.md and INTEGRATION_BACKLOG-20261224.md,17,docs only,DONE when reviewed
 player,B1 VIP remote repair,Albetros ItemAction 15 and PacketHandler 481-516 + Canyon MsgItem 616 active gear VIP2 + W2 access,13,pending,UNVERIFIED

@@ -2653,6 +2653,9 @@ foreach ($actionUP1 in 19,20) {
     $failureUP1[0]=84; $failureUP1[2]=241; $failureUP1[3]=3; $failureUP1[4]=77; $failureUP1[12]=$actionUP1
     [byte[]]$sentUP1 = $boothReply.Invoke($null,[object[]]@($failureUP1,[uint32]5))
     Check "UP1 refusal $actionUP1" ($sentUP1.Length -eq 100 -and [BitConverter]::ToUInt32($sentUP1,8) -eq 77 -and [BitConverter]::ToUInt32($sentUP1,12) -eq 0 -and [BitConverter]::ToUInt16($sentUP1,16) -eq $actionUP1)
+    $failureUP1[8]=1
+    $sentUP1 = $boothReply.Invoke($null,[object[]]@($failureUP1,[uint32]5))
+    Check "UP1 success $actionUP1 to UI 0xE92" ([BitConverter]::ToUInt32($sentUP1,12) -eq 1 -and [BitConverter]::ToUInt16($sentUP1,16) -eq $actionUP1)
 }
 # UP1 isolated bot route, Import-Albetros itemtype and Canyon costs.
 $bladeUP1 = 410005
@@ -2681,7 +2684,7 @@ foreach ($stepUP1 in @(410005,5,410015,10,2), @(410015,10,410025,15,2), @(410025
     Check "UP1 window chance $($stepUP1[0]) to $($stepUP1[2]) is $gotUP1, bot sends $($stepUP1[4])" ($gotUP1 * $stepUP1[4] -ge 10000)
 }
 Check 'UP1 armor from 9 and other gear from 22 takes DragonBalls' (((130089, 130099, 410219, 410229, 900099, 160219 | ForEach-Object { [string]$ballsUP1.Invoke($null, [object[]]@([uint32]$_)) }) -join ',') -eq 'False,True,False,True,True,False' -and (Rate-UP1 410229 110 410239 115 $false) -eq 10000)
-foreach ($rowUP1 in @(410229, 110), @(410239, 115)) { if (-not $types11.ContainsKey([uint32]$rowUP1[0])) { Add-Type11 ([uint32]$rowUP1[0]) ([byte]$rowUP1[1]) } }
+foreach ($rowUP1 in @(410229, 115), @(410239, 120)) { if (-not $types11.ContainsKey([uint32]$rowUP1[0])) { Add-Type11 ([uint32]$rowUP1[0]) ([byte]$rowUP1[1]) } }
 Check 'UP1 the high level takes the DragonBall and no Meteor' ((Refuse-P2 (New-P2 7001 410229) $ballP2 $false) -eq 'next 410239' -and (Refuse-P2 (New-P2 7001 410229) $meteorP2 $false) -like 'wrong material*')
 Check 'UP1 quick compose brings only the main item' ((Compose 4 @(7001)) -eq '4:7001' -and (Compose 5 @(7001)) -eq '5:7001' -and (Compose 4 @(7001, 7002)) -eq 'refused')
 $quickUP1 = $rules.GetMethod('TryPlanNativeQuickCompose', $all)
@@ -2694,5 +2697,33 @@ function Quick-UP1([uint32]$points, [byte]$mode, [int]$roll, [uint32]$type = 601
 Check 'UP1 quick compose: 40 of 80 points are 50 percent and always used up' ((Quick-UP1 40 4 4999) -eq '3/0' -and (Quick-UP1 40 4 5000) -eq '2/0' -and (Quick-UP1 0 4 0) -eq 'refused' -and (Quick-UP1 40 5 0) -eq 'refused')
 if (-not $types11.ContainsKey([uint32]300000)) { Add-Type11 300000 0 }
 Check 'UP1 quick compose of a +2 mount counts against 90 points' ((Quick-UP1 45 5 4999 300000) -eq '3/0' -and (Quick-UP1 45 5 5000 300000) -eq '2/0' -and (Quick-UP1 45 4 0 300000) -eq 'refused')
+# Import-Albetros itemtype, armor, blade and hood through the last level.
+foreach ($baseUP1 in 130109,410239,123109) {
+    $idUP1 = [uint32]$baseUP1
+    if (-not $types11.ContainsKey($idUP1)) { Add-Type11 $idUP1 120 }
+    foreach ($levelUP1 in 121..140) {
+        $nextUP1 = [uint32]($idUP1 + 10)
+        if (-not $types11.ContainsKey($nextUP1)) { Add-Type11 $nextUP1 $levelUP1 }
+        $gearUP1 = New-P2 7001 $idUP1
+        Check "UP1 $idUP1 to level $levelUP1 for one DragonBall" ((Refuse-P2 $gearUP1 $ballP2 $false) -eq "next $nextUP1" -and
+            (Refuse-P2 $gearUP1 $meteorP2 $false) -like 'wrong material*' -and (Rate-UP1 $idUP1 ($levelUP1 - 1) $nextUP1 $levelUP1 $false) -eq 10000)
+        $idUP1 = $nextUP1
+    }
+    Check "UP1 last row $idUP1 stops" ((Refuse-P2 (New-P2 7001 $idUP1) $ballP2 $false) -eq 'no higher level')
+}
+foreach ($midUP1 in 130155,131155,133155,134155) {
+    Add-Type11 ($midUP1 - 10) 124
+    Add-Type11 $midUP1 125
+    Add-Type11 ($midUP1 + 10) 126
+    Add-Type11 ($midUP1 + 1) 125
+    Check "UP1 class armor $midUP1 retains its slot across level and quality changes" (
+        (Refuse-P2 (New-P2 7001 ($midUP1 - 10)) $ballP2 $false) -eq "next $midUP1" -and
+        (Refuse-P2 (New-P2 7001 $midUP1) $ballP2 $false) -eq "next $($midUP1 + 10)" -and
+        (Refuse-P2 (New-P2 7001 $midUP1) $ballP2 $true) -eq "next $($midUP1 + 1)")
+}
+foreach ($rowUP1 in @(121249,126), @(121259,131), @(121269,136)) {
+    if (-not $types11.ContainsKey([uint32]$rowUP1[0])) { Add-Type11 $rowUP1[0] $rowUP1[1] }
+}
+Check 'UP1 Sunshine to VioletBag to NiftyBag' ((Refuse-P2 (New-P2 7001 121249) $ballP2 $false) -eq 'next 121259' -and (Refuse-P2 (New-P2 7001 121259) $ballP2 $false) -eq 'next 121269')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

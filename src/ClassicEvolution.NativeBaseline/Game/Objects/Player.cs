@@ -2494,15 +2494,19 @@ namespace Albetros.Game
             }
             else
             {
-                if (item.ItemtypeData.Value.Requirements.Level >= 120 || next > uint.MaxValue - 50) return "item is of level 120 or more";
+                // Canyon NextItemLevel and the Albetros 120+ rows advance one type at a time.
+                if (next > uint.MaxValue - 50) return "no higher level";
                 next += 10;
-                for (int n = 0; n < 4 && !Kernel.Itemtypes.ContainsKey(next); n++) next += 10;
+                if (item.ItemtypeData.Value.Requirements.Level < 120)
+                    for (int n = 0; n < 4 && !Kernel.Itemtypes.ContainsKey(next); n++) next += 10;
             }
-            if (!Kernel.Itemtypes.TryGetValue(next, out newType)) return "no itemtype row " + next;
+            if (!Kernel.Itemtypes.TryGetValue(next, out newType))
+                return !quality && item.ItemtypeData.Value.Requirements.Level >= 120 ? "no higher level" : "no itemtype row " + next;
             if (Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID) ||
                 Calculations.Items.ItemPosition(next) != Calculations.Items.ItemPosition(item.StaticID) ||
                 (quality && Calculations.Items.LevelOfItem(next) != Calculations.Items.LevelOfItem(item.StaticID))) return "next type " + next + " is another kind";
-            if (!quality && newType.Requirements.Level > 120) return "next type " + next + " is above level 120";
+            if (!quality && item.ItemtypeData.Value.Requirements.Level >= 120 &&
+                newType.Requirements.Level <= item.ItemtypeData.Value.Requirements.Level) return "no higher level";
             // What is worn must stay wearable, as at the NPCs.
             if (item.Location != 0 && !quality && (newType.Requirements.Level > wearer.Level ||
                 !Calculations.Items.CanEquip(wearer, new Structures.ItemInfo { StaticID = next, ItemtypeData = newType }))) return "next type " + next + " cannot be worn";
