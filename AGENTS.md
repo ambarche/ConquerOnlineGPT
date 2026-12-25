@@ -67,3 +67,4 @@ Run as: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Work.ps1
 ## Reading on resume
 - Only AGENTS.md, docs/STATUS.md, docs/INTEGRATION_BACKLOG.md and docs/SOURCE_MAP.md; no file over 300 lines. Never read docs/archive or inventory files whole; grep them.
 - STATUS starts with the QUEUE (max 15 single-line items); <=60 lines, each entry <=3 lines; backlog <=150 lines; SOURCE_MAP <=40 lines.
+- TRACKER.md (owner, 2026-12-25): every item the owner reported or planned, one line each with a state: PLANNED, IN WORK, FIXED-UNTESTED, TESTED OK. Read it on resume (<=80 lines). It changes nothing in the workflow above: the lock, Quota and Relay still decide who works. When a unit fixes an item, change only that line's state in the same unit; add nothing else. Claude's daily run rewrites it at 20:47 and keeps lines others changed.
