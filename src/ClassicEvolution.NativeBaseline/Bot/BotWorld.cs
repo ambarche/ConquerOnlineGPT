@@ -55,6 +55,8 @@ internal sealed class BotWorld
     internal string Name;
     internal uint Map;
     internal int X, Y, Profession, Corrections, Vigour, Pings;
+    internal int UpgradeReplies, UpgradeAction;
+    internal uint UpgradeUid, UpgradeResult;
     internal bool Closed;
     internal bool Shared;
     internal uint PeerUid;
@@ -316,6 +318,13 @@ internal sealed class BotWorld
             case 5: if (Items.TryGetValue(uid, out item)) item.Place = (int)data; break;
             case 6: if (Items.TryGetValue(uid, out item)) item.Place = 0; break;
             case 9: Values[BankMoney] = data; break;
+            case 19:
+            case 20:
+                ++UpgradeReplies;
+                UpgradeAction = U16(p, 16);
+                UpgradeUid = uid;
+                UpgradeResult = data;
+                break;
             case 27: ++Pings; break;
             case 17: if (Items.TryGetValue(uid, out item)) item.Durability = (int)data; break;
         }

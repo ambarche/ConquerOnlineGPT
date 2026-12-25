@@ -434,6 +434,77 @@ internal sealed class BotPlayer : IDisposable
         return words.Length > at ? UInt32.Parse(words[at]) : otherwise;
     }
 
+    // UP1. Import-Albetros blade rows, Canyon costs. One bag and one session throughout.
+    bool UpgradeBlade(bool quality, uint before, int spend, uint stale, bool chance)
+    {
+        uint material = quality ? 1088000u : 1088001u;
+        BotItem blade;
+        int replies, durability;
+        HashSet<uint> remaining;
+        lock (World.Sync)
+        {
+            blade = World.Items.Values.Single(i => i.Place == 0 && i.Type == before);
+            durability = blade.Durability;
+            replies = World.UpgradeReplies;
+            remaining = new HashSet<uint>(World.Items.Keys);
+            var selected = World.Items.Values.Where(i => i.Place == 0 && i.Type == material && i.Amount == 1)
+                .OrderBy(i => i.Uid).Take(spend).Select(i => i.Uid).ToList();
+            if (selected.Count != spend || remaining.Contains(stale)) return false;
+            remaining.ExceptWith(selected);
+            if (stale != 0) selected.Insert(0, stale);
+            if (stale != 0 && spend > 0) selected.Add(selected.Last());
+            // 5987 builders 0x741934 / 0x7418DB. All stones here are singles.
+            int count = selected.Count + 2;
+            var p = BotBytes.Frame(8 + 4 * count, 2036);
+            p[4] = (byte)(quality ? 7 : 6);
+            p[5] = (byte)count;
+            BotBytes.Put32(p, 8, blade.Uid);
+            BotBytes.Put32(p, 12, (uint)selected.Count);
+            for (int i = 0; i < selected.Count; ++i) BotBytes.Put32(p, 16 + 4 * i, selected[i]);
+            wire.Send(p);
+        }
+        if (!Settle()) return false;
+        lock (World.Sync)
+        {
+            if (World.UpgradeReplies != replies + 1 || World.UpgradeUid != blade.Uid ||
+                World.UpgradeAction != (quality ? 19 : 20) || World.UpgradeResult > 1 ||
+                !remaining.SetEquals(World.Items.Keys)) return false;
+            var item = World.Items[blade.Uid];
+            if (item.Place != 0) return false;
+            if (World.UpgradeResult == 1) return spend > 0 && item.Type == before + (quality ? 1u : 10u);
+            return (chance || spend == 0) && item.Type == before &&
+                item.Durability == (chance ? durability / 2 : durability);
+        }
+    }
+
+    bool RepeatUpgrades()
+    {
+        if (!TestAccount || World.Shared) return false;
+        Item(1, 2888, 1088001, 10);
+        if (!Settle()) return false;
+        uint stale;
+        lock (World.Sync)
+        {
+            var stones = World.Items.Values.Where(i => i.Place == 0 && i.Type == 1088001).ToArray();
+            if (stones.Length != 10 || World.Value(BotWorld.Cp) != 2580) return false;
+            stale = stones.Min(i => i.Uid);
+        }
+        Item(1, 2888, 1088000, 12);
+        if (!Settle()) return false;
+        lock (World.Sync)
+            if (World.Items.Values.Count(i => i.Place == 0 && i.Type == 1088000) != 12 ||
+                World.Value(BotWorld.Cp) != 0) return false;
+        return UpgradeBlade(false, 410005, 2, 0, false) &&
+            UpgradeBlade(false, 410015, 0, stale, false) &&
+            UpgradeBlade(false, 410015, 2, stale, false) &&
+            UpgradeBlade(false, 410025, 2, 0, false) &&
+            UpgradeBlade(true, 410035, 1, 0, false) &&
+            UpgradeBlade(true, 410036, 2, stale, false) &&
+            UpgradeBlade(true, 410037, 4, 0, false) &&
+            UpgradeBlade(true, 410038, 5, 0, false) &&
+            UpgradeBlade(false, 410039, 1, 0, true);
+    }
+
     // One line, one action. The answer is what the server showed, or REFUSED.
     internal string Do(string line)
     {
@@ -448,6 +519,7 @@ internal sealed class BotPlayer : IDisposable
         else switch (words[0])
         {
             case "state": break;
+            case "upgrades": good = RepeatUpgrades(); break;
             case "traderequest":
             case "tradewait":
             {

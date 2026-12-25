@@ -844,6 +844,10 @@ partial class Program
                 string seen=players[0].Ask("state",clock,stop);
                 note(BotGood(seen),"state",seen);
                 act(0,"NPC page","^page .*\\S",Regex.Matches(seen,@"^npc (\d+) ",RegexOptions.Multiline).Cast<Match>().Take(8).Select(m=>"npc "+m.Groups[1].Value).ToArray());
+                if(act(0,"UP1 empty bag","^state .* bag=0 ",new[]{"/clearinventory"}) &&
+                    act(0,"UP1 normal blade","^state .* bag=1 ",new[]{"/itemid 410005"}) &&
+                    act(0,"UP1 fund ten Meteors and twelve DragonBalls",null,new[]{"/set CP 2710"}))
+                    act(0,"UP1 repeated levels and quality to Super","^state .* bag=4 ",new[]{"upgrades"});
                 BotFight(act,look,note);
                 BotAttributes(players,act,look,note,clock,stop);
                 BotWayBack(players,act,clock,stop);

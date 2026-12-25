@@ -2654,5 +2654,17 @@ foreach ($actionUP1 in 19,20) {
     [byte[]]$sentUP1 = $boothReply.Invoke($null,[object[]]@($failureUP1,[uint32]5))
     Check "UP1 refusal $actionUP1" ($sentUP1.Length -eq 100 -and [BitConverter]::ToUInt32($sentUP1,8) -eq 77 -and [BitConverter]::ToUInt32($sentUP1,12) -eq 0 -and [BitConverter]::ToUInt16($sentUP1,16) -eq $actionUP1)
 }
+# UP1 isolated bot route, Import-Albetros itemtype and Canyon costs.
+$bladeUP1 = 410005
+foreach ($stepUP1 in @(410015,10,2), @(410025,15,2), @(410035,20,2), @(410036,20,1), @(410037,20,2), @(410038,20,4), @(410039,20,5), @(410049,25,3)) {
+    $nextUP1 = [uint32]$stepUP1[0]
+    $qualityUP1 = ($nextUP1 -eq ($bladeUP1 + 1))
+    $stoneUP1 = if ($qualityUP1) { $ballP2 } else { $meteorP2 }
+    if (-not $types11.ContainsKey([uint32]$bladeUP1)) { Add-Type11 ([uint32]$bladeUP1) 5 }
+    if (-not $types11.ContainsKey($nextUP1)) { Add-Type11 $nextUP1 ([byte]$stepUP1[1]) }
+    Check "UP1 bot blade $bladeUP1 to $nextUP1" ((Refuse-P2 (New-P2 7001 $bladeUP1) $stoneUP1 $qualityUP1) -eq "next $nextUP1" -and
+        $costUP1.Invoke($null,[object[]]@($nextUP1,[int]$stepUP1[1],$qualityUP1)) -eq $stepUP1[2])
+    $bladeUP1 = $nextUP1
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

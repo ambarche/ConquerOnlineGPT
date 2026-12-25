@@ -23,7 +23,7 @@
 - F51 Clans: run Add-ClanTables.cmd once (backup first, he types the root password)? Recommended: yes. Until then NPC 5533 says so.
 - S6 Which address goes into the player package: VPN, or home address with port 18766 opened by him in router and firewall? Recommended: a VPN first.
 # Smaller open points
-- UP1 UNVERIFIED. Batch upgrades, scrolls and 19/20 replies await Relay and bot scenarios. P2 DragonBall levels, F47 blessed rebirth and F60 EvilAbyss remain open.
+- UP1 UNVERIFIED. Bot checks repeated upgrades and 19/20 replies. Verify 5987 costs and modes 0–7. P2 DragonBall levels, F47 blessed rebirth and F60 EvilAbyss remain open.
 - P9: height rules, walls. F40: poker tables are new work (original empty). M1: the client's own window limit is unknown, 10 is unproven.
 - F24: 12 NPCs marked "moved" keep only their distance to the centre. The original Login knows only 1060/1086, the client sends 1542; keep SRP6.
 - S6: first full run of Make-PlayerPackage.cmd (2.6 GB, make a new build first) and a Play from the package. S5: second PC and the Windows question.
