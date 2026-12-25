@@ -320,10 +320,12 @@ partial class Program
 
     // Game prints these before WORLD_READY on the same stream.
     static string loginRows, loginFixture;
+    static volatile string unknownPortal;
     static void CaptureLoginCheck(object sender,DataReceivedEventArgs e)
     {
         string line=e.Data;
         if(line==null) return;
+        if(line.StartsWith("PORTAL_UNKNOWN ",StringComparison.Ordinal)) unknownPortal=line;
         if(line.StartsWith("LOGIN_PLACES_CHECKED ",StringComparison.Ordinal) ||
            line.StartsWith("LOGIN_PLACES_CHECK_FAILED ",StringComparison.Ordinal)) loginRows=line;
         if(line.StartsWith("LOGIN_PLACE_CHECK uid=10000044 ",StringComparison.Ordinal)) loginFixture=line;
@@ -812,8 +814,28 @@ partial class Program
             else if(checkRecovery(0))
             {
                 int pk=-1;
+                // Direct entry at the event arrival leaves the tournament origin unset.
+                const string square="^state .* map=1002 x=300 y=278 ";
+                if(act(0,"P1 waiting room without event origin","^state .* map=1616 x=54 y=65 ",new[]{"/map 54 65 1616"}))
+                    act(0,"P1 waiting room portal to Twin City",square,new[]{"portal"});
                 // The example of /map in Commands.cs is the square of Twin City.
-                act(0,"command /map","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+                if(act(0,"command /map",square,new[]{"/map 300 278 1002"}))
+                {
+                    bool walked=true;
+                    for(int y=279;y<=281 && walked;y++)
+                    {
+                        Thread.Sleep(200); // above PacketHandler.StepPause
+                        walked=act(0,"P1 approach "+y,"^state .* map=1002 x=300 y="+y+" ",new[]{"walk 0"});
+                    }
+                    if(walked)
+                    {
+                        unknownPortal=null;
+                        act(0,"P1 unlisted portal retraces three steps",square,new[]{"portal"});
+                        bool logged=SpinWait.SpinUntil(()=>unknownPortal!=null,2000);
+                        note(logged && unknownPortal=="PORTAL_UNKNOWN map=1002 x=300 y=281","P1 unlisted portal location",unknownPortal);
+                    }
+                    Thread.Sleep(200);
+                }
                 act(0,"walk",null,Enumerable.Range(0,8).Select(d=>"walk "+d).ToArray());
                 act(0,"run",null,Enumerable.Range(0,8).Select(d=>"run "+d).ToArray());
                 act(0,"jump",null,new[]{"jump 304 282","jump 296 274","jump 304 274","jump 296 282"});

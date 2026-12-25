@@ -2471,5 +2471,10 @@ Check 'FX8 stakes reduce level XP once and keep full input for skill and profici
 Check 'FX8 training Phoenix yields 22 from 225 and preserves small positive awards' (
     $trainingFX8.Invoke($null, @([uint32]225)) -eq 22 -and $trainingFX8.Invoke($null, @([uint32]1)) -eq 1 -and
     $trainingFX8.Invoke($null, @([uint32]0)) -eq 0)
+foreach ($yP1 in 278..281) {
+    $nearP1 = [object[]]@([uint32]1002, [uint16]300, [uint16]$yP1, [uint16]0, [uint16]0)
+    Check "P1 bot retreat path 300,$yP1 is free and outside known portals" ((Free-On 1002 300 $yP1) -and
+        -not $portal.GetMethod('FindNearby', $all).Invoke($null, $nearP1))
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

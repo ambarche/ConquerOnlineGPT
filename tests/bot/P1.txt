@@ -2,6 +2,8 @@
 # On fresh accounts run twice. Require both ENTERED destinations and the startup row count matching the test DB.
 # BotStart checks one SYSTEM notice addressed to each bot with its exact landing, then saves and reconnects.
 # Require the same landing and no second notice for both bots. UID 10000044 is checked read-only.
+# BotStart sends action 85 from 1616 (54,65) without an event origin and requires 1002 (300,278).
+# From that square walk south three times, send action 85, require correction to the square and PORTAL_UNKNOWN map=1002 x=300 y=281.
 # Save a disconnected test bot at 1616 (62,100) with previous map 1011. Restart and log in.
 # Expect the free Phoenix Castle return point and one location message. Reconnect there without another message.
 # Repeat with previous map 1616. Expect Twin City (300,278) and one location message.

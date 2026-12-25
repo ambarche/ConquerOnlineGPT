@@ -300,6 +300,16 @@ internal sealed class BotPlayer : IDisposable
         return World.Wait(() => World.Corrections != back || World.X == x && World.Y == y, 3000) && World.Corrections == back;
     }
 
+    bool Portal()
+    {
+        uint map;
+        int corrections;
+        lock (World.Sync) { map = World.Map; corrections = World.Corrections; }
+        // DataAction.ChangeMap. The native handler resolves the portal from the server tile.
+        wire.Send(Data(World.Uid, 85, 0, 0, 0, 0));
+        return World.Wait(() => World.Map != map || World.Corrections > corrections, 5000);
+    }
+
     internal bool Walk(int direction, bool run)
     {
         int d = direction & 7, x, y;
@@ -420,6 +430,7 @@ internal sealed class BotPlayer : IDisposable
         {
             case "state": break;
             case "loginnotice": good = Settle(); break;
+            case "portal": good = Portal(); break;
             case "boltcheck": good = Settle(); break;
             case "walk": good = Walk((int)Number(words, 1, 0), false); break;
             case "run": good = Walk((int)Number(words, 1, 0), true); break;
