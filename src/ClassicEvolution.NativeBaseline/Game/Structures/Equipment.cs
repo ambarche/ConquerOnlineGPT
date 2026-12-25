@@ -500,10 +500,19 @@ namespace Albetros.Game
             {
                 if (left == 0) return true;
                 if (right == 0) return false;
-                bool bow = Calculations.Items.TypeOfItem(right) == 500;
+                // Canyon Item.IsBackswordType / IsHossuType and UserPackage.EquipItemAsync.
+                uint main = right / 1000, off = left / 1000;
+                if (off == 421 || off == 620 || main == 619) return false;
+                if (main == 421 || main == 620) return off == 619;
+                if (off == 619) return false;
+                bool bow = main == 500;
                 if (Calculations.Items.IsArrow(left)) return bow;
-                if (!Calculations.Items.IsTwoHand(right)) return true;
-                return !bow && perseverance && Calculations.Items.IsShield(left);
+                if (Calculations.Items.IsTwoHand(right))
+                    return !bow && perseverance && Calculations.Items.IsShield(left);
+                if (Calculations.Items.ItemPosition(right) != ItemLocation.WeaponR) return false;
+                if (main / 100 == 6 && off == 900) return false;
+                return Calculations.Items.IsShield(left) || Calculations.Items.IsOneHand(left) ||
+                    off == 601 || off == 610 || off == 613;
             }
 
             private bool NativeHandsFit(ItemInfo right, ItemInfo left)
@@ -517,6 +526,9 @@ namespace Albetros.Game
             {
                 if (Calculations.Items.IsArrow(left)) return "Arrows go only with a bow.";
                 if (right == 0) return "Equip a right-hand weapon first.";
+                if (left / 1000 == 421 || left / 1000 == 620) return "Equip a backsword in the right hand.";
+                if (left / 1000 == 619) return "A Hossu requires a backsword.";
+                if (!Calculations.Items.IsTwoHand(right)) return "These items cannot be equipped together.";
                 if (Calculations.Items.IsShield(left))
                     return Calculations.Items.TypeOfItem(right) == 500 ? "A Shield and Bow can`t be equipped at the same time." :
                         "You can`t equip a shield while you`ve equipped a two-handed weapon.";

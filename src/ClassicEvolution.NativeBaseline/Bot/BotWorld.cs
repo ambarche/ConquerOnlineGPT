@@ -397,6 +397,7 @@ internal sealed class BotWorld
     internal string Forms()
     {
         return "form " + Uid + " third=" + Third + "\n" +
+            "focus " + ((Value(Effects) & (1UL << 28)) != 0 ? "on" : "off") + "\n" + // Player.SpiritFocus
             String.Concat(Roles.Values.Where(r => r.Kind == "player").Select(r => "sees " + r.Uid + " third=" + r.Third + "\n").ToArray());
     }
 

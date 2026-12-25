@@ -927,11 +927,13 @@ partial class Program
                     note(BotGood(thrown) && Regex.IsMatch(thrown,strikes+"11590 damage=[1-9]",RegexOptions.Multiline),"AS3 a throw fragments",thrown);
                     act(0,"AS3 KineticSpark off","^hit "+own+" to "+own+@" action=24 skill=11590 damage=0\r?$",cast("skill 11590"));
                     shown("AS3 KineticSpark is over",on);
-                    act(0,"AS3 DaggerStorm","^hit "+own+@" to 0 action=24 skill=11600 damage=0\r?$",cast("skill 11600 "+stake));
+                    string stormCast=players[0].Ask(cast("skill 11600 "+stake)[0],clock,stop);
+                    note(BotGood(stormCast) && Regex.IsMatch(stormCast,"^hit "+own+@" to 0 action=24 skill=11600 damage=0\r?$",RegexOptions.Multiline),
+                        "AS3 DaggerStorm",stormCast);
                     act(1,"AS3 testbot2 sees the storm",@"^trap 9\d{5} look=50 ",new[]{"traps"});
                     string stormWait=players[0].Ask("wait 5000",clock,stop);
-                    note(BotGood(stormWait) && !Regex.IsMatch(stormWait,@"^hit 9\d{5} to "+stake+" action=2 ",RegexOptions.Multiline),
-                        "AS3 DaggerStorm leaves the stake alone",stormWait);
+                    note(BotGood(stormWait) && BotStormMissed(stormCast,stormWait,stake),
+                        "AS3 DaggerStorm leaves the stake alone",stormCast+"\n"+stormWait);
                     act(1,"AS3 the storm is over",@"^traps 0\r?$",new[]{"traps"});
                     act(0,"AS3 DaggerStorm waits 20 seconds",@"^text 2005 SYSTEM: DaggerStorm is ready again in \d+ seconds\.",cast("skill 11600 "+stake));
                     act(0,"AS3 full XP circle",null,new[]{"/xp"});
@@ -992,13 +994,9 @@ partial class Program
         return note(mine!=null && BotAnswer.Thing(now,type,place)==mine,step+": it is there",now);
     }
 
-    // AS3: the six knife skills against a monster and against testbot2. testbot1 is in the form with two knives and stays in it.
-    // Afterwards both stand somewhere else and testbot1 has no strength.
-    // Rank zero Focus is 2.5x. Even opposite rolls of two 613019 knives
-    // (93..115 plus half off-hand) give 2.5 * 139 / 172 > 2 before rounding.
-    static bool BotFocusedWound(double plain, double focused)
+    static bool BotStormMissed(string cast,string wait,string stake)
     {
-        return plain > 0 && focused >= 2 * plain;
+        return !Regex.IsMatch(cast+"\n"+wait,@"^hit 9\d{5} to "+stake+" action=2 ",RegexOptions.Multiline);
     }
 
     static void BotKnifeTargets(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,string own,string label)
@@ -1012,7 +1010,6 @@ partial class Program
         Action<string,Func<string>> all=(who,aim)=>
         {
             // A monster can walk away or fall before the hit, so each skill has three tries. ready comes after the aim and must show needed.
-            double plainWound=0;
             Action<string,int,Action,Func<string>,string,string> strike=(step,skill,before,ready,needed,hit)=>
             {
                 string seen="";
@@ -1022,19 +1019,20 @@ partial class Program
                     string target=aim();
                     if(target==null) { seen+="no target\n"; continue; }
                     string charged=ready==null?"":ready()+"\n";
+                    // Targets and defenses can change. Test the multiplier with fixed rolls in Test-NativeItems.
+                    if(skill==11660 && ready!=null) charged+=ask("form")+"\n";
                     string answer=charged+cast("skill "+skill+" "+target);
                     if(skill==11600) answer+="\n"+ask("wait 5000"); // two hits, the first after two seconds
                     seen+=answer+"\n";
                     string pattern=hit.Replace("TARGET",target);
                     var matched=Regex.Match(answer,pattern,RegexOptions.Multiline);
                     if(!BotGood(answer) || (needed!=null && !has(charged,needed)) || !matched.Success) continue;
-                    if(skill==11660)
+                    if(skill==11660 && ready!=null)
                     {
-                        double damage=UInt32.Parse(matched.Groups[1].Value)/(matched.Groups[2].Value=="4"?1.5:1.0);
-                        if(ready==null) plainWound=damage;
-                        else if(!BotFocusedWound(plainWound,damage))
+                        string after=ask("form");
+                        if(!has(charged,@"^focus on\r?$") || !BotGood(after) || !has(after,@"^focus off\r?$"))
                         {
-                            note(false,step+who,"plain="+plainWound+" focused="+damage+"\n"+answer);
+                            note(false,step+who,answer+"\n"+after);
                             return;
                         }
                     }

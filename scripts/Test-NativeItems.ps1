@@ -3242,9 +3242,9 @@ Check 'PU1 missing ranks are added once and existing ones stay' ([object]::Refer
 $updateAS1 = $game.GetType('Albetros.Game.Packet.UpdatePacket',$true)
 $addAS1 = $updateAS1.GetMethods($all) | Where-Object { $_.Name -eq 'AddUpdate' -and $_.GetParameters().Count -eq 4 }
 $bytesAS1 = $updateAS1.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implicit' -and $_.ReturnType -eq [byte[]] }
-function Status-AS1([uint64[]]$thirds) {
+function Status-AS1([uint64[]]$thirds, [uint64]$firstFlags = 3) {
     $u = $updateAS1.GetMethod('Create',[type[]]@([uint32])).Invoke($null,[object[]]@([uint32]10000048))
-    foreach ($t in $thirds) { [void]$addAS1.Invoke($u,[object[]]@([Enum]::ToObject($addAS1.GetParameters()[0].ParameterType,25),[uint64]3,[uint64]5,$t)) }
+    foreach ($t in $thirds) { [void]$addAS1.Invoke($u,[object[]]@([Enum]::ToObject($addAS1.GetParameters()[0].ParameterType,25),$firstFlags,[uint64]5,$t)) }
     [byte[]]$legacy = $bytesAS1.Invoke($null,[object[]]@($u))
     $script:legacyAS1 = $legacy.Length
     $script:rawStatusAS1 = $legacy.Clone()
@@ -3308,10 +3308,14 @@ function Forms-AS1([uint32]$uid, [object[]]$frames) {
 }
 [byte[]]$seenOnAS1 = $onAS1.Clone(); [byte[]]$seenOffAS1 = $offAS1.Clone()
 [BitConverter]::GetBytes([uint32]1000002).CopyTo($seenOnAS1, 8); [BitConverter]::GetBytes([uint32]1000002).CopyTo($seenOffAS1, 8)
-Check 'AS1 bot: the caster sees the form on and off' ((Forms-AS1 10000048 @(, $onAS1)) -eq "form 10000048 third=131072`n" -and
-    (Forms-AS1 10000048 @($onAS1, $offAS1)) -eq "form 10000048 third=0`n")
-Check 'AS1 bot: a later arrival sees the form' ((Forms-AS1 1000001 @(, $newAS1)) -eq "form 1000001 third=0`nsees 1000002 third=131072`n" -and
-    (Forms-AS1 1000001 @(, $plainAS1)) -eq "form 1000001 third=0`nsees 1000002 third=0`n")
+Check 'AS1 bot: the caster sees the form on and off' ((Forms-AS1 10000048 @(, $onAS1)) -eq "form 10000048 third=131072`nfocus off`n" -and
+    (Forms-AS1 10000048 @($onAS1, $offAS1)) -eq "form 10000048 third=0`nfocus off`n")
+Check 'AS1 bot: a later arrival sees the form' ((Forms-AS1 1000001 @(, $newAS1)) -eq "form 1000001 third=0`nfocus off`nsees 1000002 third=131072`n" -and
+    (Forms-AS1 1000001 @(, $plainAS1)) -eq "form 1000001 third=0`nfocus off`nsees 1000002 third=0`n")
+$chargedAS1 = Status-AS1 @(131072) ($playerType.GetField('SpiritFocus',$all).GetRawConstantValue())
+Check 'AS2 bot: spending Focus leaves PathOfShadow active' (
+    (Forms-AS1 10000048 @(, $chargedAS1)) -eq "form 10000048 third=131072`nfocus on`n" -and
+    (Forms-AS1 10000048 @($chargedAS1, $onAS1)) -eq "form 10000048 third=131072`nfocus off`n")
 Check 'AS1 bot: who stands there sees it change' ((Forms-AS1 1000001 @($plainAS1, $seenOnAS1)) -like '*sees 1000002 third=131072*' -and
     (Forms-AS1 1000001 @($newAS1, $seenOffAS1)) -like '*sees 1000002 third=0*')
 # AS2: MortalWound and SpiritFocus.
@@ -3353,12 +3357,32 @@ $readyAS2 = Find-Field $playerType 'focusReady'
 $beginAS2 = $playerType.GetMethod('BeginFocus',$all)
 $startAS2 = $playerType.GetMethod('StartFocus',$all)
 $strikeAS2 = $damageAS2.GetMethod('MeleeDamage',[type[]]@($playerType,$game.GetType('Albetros.Game.SOB',$true),$woundRowAS2[[byte]0].GetType()))
-function Wound-AS2 {
+function Wound-AS2($target = $null) {
+    $method = $strikeAS2
+    if ($null -ne $target) {
+        $method = $damageAS2.GetMethod('MeleeDamage',[type[]]@($playerType,$target.GetType(),$woundRowAS2[[byte]0].GetType()))
+        $target = $target.PSObject.BaseObject
+    }
     $claim = $playerType.GetMethod('ClaimFocus',$all).Invoke($archerAS2,$null)
-    try { $strikeAS2.Invoke($null,[object[]]@($archerAS2.PSObject.BaseObject,$null,$woundRowAS2[[byte]0])) }
+    try { $method.Invoke($null,[object[]]@($archerAS2.PSObject.BaseObject,$target,$woundRowAS2[[byte]0])) }
     finally { if ($null -ne $claim) { $claim.Dispose() } }
 }
 Check 'AS2 ordinary rank zero MortalWound on a stake' ((Wound-AS2) -eq 400)
+# Next(100,101) always rolls 100. Both paths subtract defense before skill and Focus.
+$victimAS2 = New-Raw $playerType
+Set-Field $victimAS2 '_physicalDefense' 90
+$monsterAS2 = New-Raw $monster11
+$infoAS2 = [Activator]::CreateInstance((Find-Field $monster11 'BaseMonster').FieldType)
+$infoAS2.Defence = 90
+Set-Field $monsterAS2 'BaseMonster' $infoAS2.PSObject.BaseObject
+foreach ($targetAS2 in $victimAS2,$monsterAS2) {
+    $plainAS2 = Wound-AS2 $targetAS2
+    $beginAS2.Invoke($archerAS2,[object[]]@(5000))
+    $startAS2.Invoke($archerAS2,[object[]]@(250,60))
+    $focusedAS2 = Wound-AS2 $targetAS2
+    $playerType.GetMethod('EndFocus',$all).Invoke($archerAS2,$null)
+    Check "AS2 fixed MortalWound against defended $($targetAS2.GetType().Name)" ($plainAS2 -eq 40 -and $focusedAS2 -eq 100)
+}
 foreach ($axisAS2 in 'X','Y','MapID','Location','form') {
     $beginAS2.Invoke($archerAS2,[object[]]@(5000))
     $startAS2.Invoke($archerAS2,[object[]]@(250,60))
@@ -3589,8 +3613,8 @@ Check 'AS2 low stamina, death and no-PK refuse before Focus is spent' (
 Check 'AS2 Mortal Wound spends Focus on launch rejection before taking the hit cost' (
     $castAS2 -match 'if \(!ValidTarget\(user, Target\)\)\s*\{[^{}]*caller5987\.ConsumeFocus\(\);\s*RefuseKnife\([^;]+;\s*return;\s*\}\s*if \(!Calculations\.Damage\.TakeCost\(spell, user\)\)')
 # HW1: which left-hand items stay beside which right-hand weapon, and the one transaction that empties both hands.
-$handsHW1 = $equipType.GetMethod('HandsFit', $all)
-function Hands-HW1([uint32]$right, [uint32]$left, [bool]$skill = $false) { [bool]$handsHW1.Invoke($null, [object[]]@($right, $left, $skill)) }
+[System.Reflection.MethodInfo]$handsFitMethodHW1 = $equipType.GetMethod('HandsFit', $all)
+function Hands-HW1([uint32]$right, [uint32]$left, [bool]$skill = $false) { [bool]$handsFitMethodHW1.Invoke($null, [object[]]@($right, $left, $skill)) }
 Check 'HW1 a two-hander stands alone' (-not (Hands-HW1 560085 410239) -and -not (Hands-HW1 560085 601239 $true) -and -not (Hands-HW1 560085 1050000) -and -not (Hands-HW1 500003 410239))
 Check 'HW1 a shield beside a two-hander needs Perseverance and never a bow' (-not (Hands-HW1 560085 900109) -and (Hands-HW1 560085 900109 $true) -and -not (Hands-HW1 500003 900109 $true))
 Check 'HW1 the allowed pairs stay' ((Hands-HW1 601239 410239) -and (Hands-HW1 410239 410239) -and (Hands-HW1 410239 900109) -and (Hands-HW1 613019 613019) -and (Hands-HW1 500003 1050000) -and (Hands-HW1 0 0) -and (Hands-HW1 560085 0))
@@ -3859,10 +3883,20 @@ Check 'AS3 DaggerStorm accepts duel bots and excludes structures before damage a
     $targetAS3.Invoke($null,[object[]]@($duelistAS3)) -and
     $targetAS3.Invoke($null,[object[]]@($ownerAS3)) -and $targetAS3.Invoke($null,[object[]]@($mobAS3)) -and
     !$targetAS3.Invoke($null,[object[]]@($stakeAS3)) -and $handlerAS2 -match 'if \(!StormTarget\(role\) \|\| [^\r\n]+continue;\s*var hit = KnifeHit')
-$bonusAS3 = $program1.GetMethod('BotFocusedWound',$all)
-Check 'AS3 opposite knife rolls pass only with Focus and a baseline' (
-    !$bonusAS3.Invoke($null,[object[]]@(556.0,688.0)) -and !$bonusAS3.Invoke($null,[object[]]@(0.0,1390.0)) -and
-    $bonusAS3.Invoke($null,[object[]]@(688.0,1390.0)) -and $skillsAS3 -match '!BotFocusedWound\(plainWound,damage\)')
+$missAS3 = $program1.GetMethod('BotStormMissed',$all)
+$hitAS3 = 'cast' + [Environment]::NewLine + 'hit 900001 to 123 action=2 skill=0 damage=1'
+Check 'AS3 reject stake hits in either storm response' (
+    !$missAS3.Invoke($null,[object[]]@($hitAS3,'wait','123')) -and
+    !$missAS3.Invoke($null,[object[]]@('cast',$hitAS3,'123')) -and
+    $missAS3.Invoke($null,[object[]]@($hitAS3,'wait','12')) -and $botAS3.Contains('BotStormMissed(stormCast,stormWait,stake)'))
+Check 'AS3 live MortalWound spends the observed Focus' ($skillsAS3.Contains('^focus on') -and $skillsAS3.Contains('^focus off'))
+foreach ($backHW1 in 421003,620003) {
+    Check "HW1 backsword $backHW1 only on right with empty hand or Hossu" (
+        !(Hands-HW1 410239 $backHW1) -and !(Hands-HW1 $backHW1 900109 $true) -and
+        !(Hands-HW1 $backHW1 410239) -and (Hands-HW1 $backHW1 619003) -and (Hands-HW1 $backHW1 0))
+}
+Check 'HW1 ordinary weapons reject Hossu and two-handed offhands, knives reject shields' (
+    !(Hands-HW1 410239 619003) -and !(Hands-HW1 410239 560085) -and !(Hands-HW1 613019 900109 $true))
 $ownerHW1 = New-Raw $playerType
 Set-Field $ownerHW1 nativeCryptographer (New-Raw (Find-Field $playerType nativeCryptographer).FieldType)
 $gearHW1 = New-Raw $equipType
