@@ -4373,8 +4373,7 @@ namespace Albetros.Game
                                                 ushort destinationX, destinationY;
                                                 ushort px = receive.Data1Low, py = receive.Data1High;
                                                 if (user.MapID == 1616)
-                                                    accepted = WaitingRoomExit(user, out destinationMap, out destinationX, out destinationY)
-                                                        && user.ChangeMapToRecordedPlace(destinationX, destinationY, destinationMap);
+                                                    accepted = user.TryLeaveEvent();
                                                 else if (!unlisted &&
                                                     Handlers.Portal.FindPortal((uint)user.Map.ID, px, py,
                                                         out destinationMap, out destinationX, out destinationY) &&

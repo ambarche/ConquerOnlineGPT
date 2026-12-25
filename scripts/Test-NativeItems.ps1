@@ -2448,6 +2448,28 @@ foreach ($row in $mapsFX12.Values) {
         (Free-On $a[1] $a[2] $a[3]) -and ($a[1] -eq $row.MapID -or $a[1] -notin 6000,6001) -and
         ($a[1] -eq 1002 -or $a[1] -eq $row.RebornMap))
 }
+Check 'EX1 qualified waiting room portal shares event recovery' (
+    $loginFX1 -match 'if \(user.MapID == 1616\)\s+accepted = user.TryLeaveEvent\(\);')
+$snapshotEX1 = $dbType.GetMethod('SnapshotLanding',$all)
+function Test-ReconnectEX1([uint32]$room, [uint32]$from, [uint32]$beforeMarket, [string]$expected) {
+    $p = New-Raw $playerType
+    $cipherFX14.SetValue($p, (New-Raw $cipherFX14.FieldType))
+    (Find-Field $playerType '_maxLife').SetValue($p, [int]1234)
+    (Find-Field $playerType 'BeforeEventMarket').SetValue($p, $beforeMarket)
+    $p.MapID = $room; $p.PreviousMap = 1616
+    $p.PreviousMapUSEINTOURNIES = $from; $p.PreviousX = 300; $p.PreviousY = 281
+    $a = [object[]]@($p.PSObject.BaseObject,[uint32]0,[uint16]0,[uint16]0,[uint32]0)
+    $snapshotEX1.Invoke($null,$a)
+    Check "EX1 $room from $from via $beforeMarket saves full life and stable login without moving the dead player" (
+        $a[4] -eq 1234 -and ($a[1..3] -join ' ') -eq $expected -and
+        (Test-LoginPlaceP1 $a[1] $a[2] $a[3] $p.PreviousMap) -eq $expected -and
+        $p.MapID -eq $room -and !$p.Alive)
+}
+foreach ($roomEX1 in 1616,2060) {
+    Test-ReconnectEX1 $roomEX1 1002 0 '1002 300 281'
+    Test-ReconnectEX1 $roomEX1 1036 1011 (Find-FX12 1011)
+    Test-ReconnectEX1 $roomEX1 1036 0 '1002 300 278'
+}
 $mapsFX12.Clear(); foreach ($s in $keptFX12) { $mapsFX12.Add($s.MapID, $s) }; $activeFX12.SetValue($null, $wasFX12)
 $deathFX14 = [datetime]::Now
 foreach ($pair in @(0,20), @(19001,1), @(20000,0)) {

@@ -3243,17 +3243,15 @@ namespace Albetros.Game
             }
             Kernel.WriteLine("loaded: " + count + " npcs from database");
         }
-        // The legacy MySqlHandler.Execute queues work on two workers.
-        // Native sessions use an acknowledged snapshot before releasing ownership.
-        // more is written in the same transaction, for example the line that says that a reward was given.
-        internal static void SaveNativeSnapshot(Player player, Action<System.Data.IDbCommand> more = null)
+        internal static void SnapshotLanding(Player player, out uint map, out ushort x, out ushort y, out uint health)
         {
-            var map = player.MapID;
-            var x = player.X;
-            var y = player.Y;
+            map = player.MapID;
+            x = player.X;
+            y = player.Y;
             // Persist the exit without moving a connected participant during an autosave.
-            uint health = player.OwnHealth;
-            if (player.UsesNative5987Game && (map == 1616 || map == 2060 || Kernel.EventMaps.Any(e => e.MapID == map)))
+            health = player.OwnHealth;
+            uint currentMap = map;
+            if (player.UsesNative5987Game && (map == 1616 || map == 2060 || Kernel.EventMaps.Any(e => e.MapID == currentMap)))
             {
                 if (!PacketHandler.WaitingRoomExit(player, out map, out x, out y))
                     throw new InvalidOperationException("No safe event return tile");
@@ -3261,6 +3259,16 @@ namespace Albetros.Game
             }
             // A map that only lives in memory cannot be entered again.
             else if (player.UsesNative5987Game && player.Map != null && player.Map.DynamicID != player.Map.ID) { map = 1002; x = 438; y = 382; Handlers.NewTwinCity.Arrive(map, ref x, ref y); }
+        }
+
+        // The legacy MySqlHandler.Execute queues work on two workers.
+        // Native sessions use an acknowledged snapshot before releasing ownership.
+        // more is written in the same transaction, for example the line that says that a reward was given.
+        internal static void SaveNativeSnapshot(Player player, Action<System.Data.IDbCommand> more = null)
+        {
+            uint map, health;
+            ushort x, y;
+            SnapshotLanding(player, out map, out x, out y, out health);
             var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
             cs.ConnectionTimeout = 5;
             using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))

@@ -6363,6 +6363,11 @@ namespace Albetros.Game
 
         internal void LeaveEvent()
         {
+            TryLeaveEvent();
+        }
+
+        internal bool TryLeaveEvent()
+        {
             DelayedActions.RemoveAction(DelayedActionType.AutoRevive);
             DelayedActions.RemoveAction(DelayedActionType.ToGhost);
             KilledAt = DateTime.MinValue;
@@ -6372,8 +6377,8 @@ namespace Albetros.Game
                 Health = MaxHealth;
 
             uint map; ushort x, y;
-            if (PacketHandler.WaitingRoomExit(this, out map, out x, out y) && ChangeMapToRecordedPlace(x, y, map)) return;
-            ChangeMap(300, 278, global::Albetros.Game.Handlers.NewTwinCity.MapId);
+            if (PacketHandler.WaitingRoomExit(this, out map, out x, out y) && ChangeMapToRecordedPlace(x, y, map)) return true;
+            return ChangeMap(300, 278, global::Albetros.Game.Handlers.NewTwinCity.MapId);
         }
 
         // Paid service publication must not repeat the committed position write.

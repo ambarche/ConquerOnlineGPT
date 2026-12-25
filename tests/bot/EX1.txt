@@ -4,3 +4,6 @@
 # Require full HP, normal mesh to both clients, no Dead/Ghost, no Revive prompt and no delayed revival after 5 seconds. Compare EXP, inventory and PK with pre-kill values accounting for event prizes.
 # Repeat via Market 1036 from Phoenix Castle. Expect WayBack.Find(1011) instead of the Market. No prior city must land at 1002 300 278.
 # Repeat for timeout, GM stop, leave, expulsion and disconnect then reconnect. Verify the next team member returns too.
+# Leave 1616 by portal with partial HP before team assignment. Require full HP at the exact origin and no later transfer when teams start.
+# Disconnect in 1616, then separately as a ghost in 2060. Reconnect before settlement and again afterwards. Require the same landing and full HP both times.
+# On 5987 wait for Revive to appear before ending the round. Without clicking, record both screens at return and 5 seconds later. Fail if Revive remains or reappears.
