@@ -717,6 +717,8 @@ namespace Albetros.Game
         // A weapon goes into the right hand, the left hand is emptied, and so is the right one when it held something.
         private static bool HandsPlan(ItemPositionMove[] moves)
         {
+            if (moves.Length == 2 && moves.All(m => !m.Delete && m.To == 0))
+                return (moves[0].From == 4 || moves[0].From == 24) && moves[1].From == moves[0].From + 1;
             if (moves.Length < 2 || moves.Length > 3 || moves.Any(m => m.Delete) || moves.Count(m => m.From == 0) != 1) return false;
             ushort right = moves.Single(m => m.From == 0).To;
             return (right == 4 || right == 24) && moves.Count(m => m.From == right + 1 && m.To == 0) == 1 &&

@@ -375,7 +375,7 @@ namespace Albetros.Game
                                 var right = GetItemBySlot((ItemLocation)((ushort)loc - 1));
                                 if (!NativeHandsFit(right, item))
                                 {
-                                    MoveRefusal = HandsRefusal(right.StaticID, item.StaticID);
+                                    MoveRefusal = HandsRefusal(right == null ? 0 : right.StaticID, item.StaticID);
                                     return null;
                                 }
                             }
@@ -403,7 +403,16 @@ namespace Albetros.Game
                         if (storage == 0 && Owner.Inventory.Count >= 40) MoveRefusal = "Your bag is full. Make room for one item first.";
                         if (!object.ReferenceEquals(previous, item) || item.Location != (ushort)loc ||
                             (storage == 0 && Owner.Inventory.Count >= 40) || Owner.Inventory.ContainsKey(item.UniqueID)) return null;
-                        return new[] { new Database.ItemPositionMove(item.UniqueID, (ushort)loc, storage, item.CurrentDura) };
+                        var removal = new Database.ItemPositionMove(item.UniqueID, (ushort)loc, storage, item.CurrentDura);
+                        left = rightHand ? GetItemBySlot(leftSlot) : null;
+                        if (left == null) return new[] { removal };
+                        if (left.Location != (ushort)leftSlot || Owner.Inventory.ContainsKey(left.UniqueID)) return null;
+                        if (Owner.Inventory.Count > 38)
+                        {
+                            MoveRefusal = "Make room for both hand items first.";
+                            return null;
+                        }
+                        return new[] { removal, new Database.ItemPositionMove(left.UniqueID, (ushort)leftSlot, 0, left.CurrentDura) };
                     }, () =>
                     {
                         if (!object.ReferenceEquals(GetItemBySlot(loc), previous) ||
@@ -421,12 +430,6 @@ namespace Albetros.Game
                                 previous.Location = 0;
                                 Owner.Inventory.Add(previous.UniqueID, previous);
                             }
-                            if (left != null)
-                            {
-                                SetSlot(null, leftSlot);
-                                left.Location = 0;
-                                Owner.Inventory.Add(left.UniqueID, left);
-                            }
                             item.Location = (ushort)loc;
                             SetSlot(item, loc);
                         }
@@ -436,6 +439,12 @@ namespace Albetros.Game
                             item.Location = storage;
                             if (storage == 0) Owner.Inventory.Add(item.UniqueID, item);
                             else Owner.Warehouses.LoadItem(item, Warehouse.PosToWH(storage));
+                        }
+                        if (left != null)
+                        {
+                            SetSlot(null, leftSlot);
+                            left.Location = 0;
+                            Owner.Inventory.Add(left.UniqueID, left);
                         }
                     });
                     if (result != Database.ItemMoveResult.Committed) return;
@@ -478,7 +487,8 @@ namespace Albetros.Game
             // 0x745E44 (a second weapon needs a one-hander in the right hand). Arrows go with a bow: Canyon UserPackage.cs, EquipItemAsync.
             internal static bool HandsFit(uint right, uint left, bool perseverance)
             {
-                if (right == 0 || left == 0) return true;
+                if (left == 0) return true;
+                if (right == 0) return false;
                 bool bow = Calculations.Items.TypeOfItem(right) == 500;
                 if (Calculations.Items.IsArrow(left)) return bow;
                 if (!Calculations.Items.IsTwoHand(right)) return true;
@@ -495,6 +505,7 @@ namespace Albetros.Game
             internal static string HandsRefusal(uint right, uint left)
             {
                 if (Calculations.Items.IsArrow(left)) return "Arrows go only with a bow.";
+                if (right == 0) return "Equip a right-hand weapon first.";
                 if (Calculations.Items.IsShield(left))
                     return Calculations.Items.TypeOfItem(right) == 500 ? "A Shield and Bow can`t be equipped at the same time." :
                         "You can`t equip a shield while you`ve equipped a two-handed weapon.";
@@ -527,8 +538,8 @@ namespace Albetros.Game
             internal bool CanSeparateWithoutPerseverance()
             {
                 int moves = 0;
-                if (WeaponR != null && WeaponL != null && !HandsFit(WeaponR.StaticID, WeaponL.StaticID, false)) moves++;
-                if (ALTWeaponR != null && ALTWeaponL != null && !HandsFit(ALTWeaponR.StaticID, ALTWeaponL.StaticID, false)) moves++;
+                if (WeaponL != null && (WeaponR == null || !HandsFit(WeaponR.StaticID, WeaponL.StaticID, false))) moves++;
+                if (ALTWeaponL != null && (ALTWeaponR == null || !HandsFit(ALTWeaponR.StaticID, ALTWeaponL.StaticID, false))) moves++;
                 if (moves == 0) return true;
                 if (!Owner.CanMoveNativeItems()) return false;
                 int required = Owner.Inventory.Count + moves - 40;
@@ -543,7 +554,7 @@ namespace Albetros.Game
                 {
                     var left = GetItemBySlot(slot);
                     var right = GetItemBySlot((ItemLocation)((ushort)slot - 1));
-                    if (left == null || right == null || HandsFit(right.StaticID, left.StaticID, false)) continue;
+                    if (left == null || HandsFit(right == null ? 0 : right.StaticID, left.StaticID, false)) continue;
                     if (left.Location != (ushort)slot || Owner.Inventory.ContainsKey(left.UniqueID)) return false;
                     int required = Owner.Inventory.Count + moves.Count + 1 - 40;
                     ushort storage = required > 0 ? Owner.Warehouses.FreePosition(required) : (ushort)0;
@@ -595,7 +606,7 @@ namespace Albetros.Game
                     {
                         var left = GetItemBySlot(slot);
                         var right = GetItemBySlot((ItemLocation)((ushort)slot - 1));
-                        if (left == null || right == null || HandsFit(right.StaticID, left.StaticID,
+                        if (left == null || HandsFit(right == null ? 0 : right.StaticID, left.StaticID,
                             !losingPerseverance && Owner.Skills != null && Owner.Skills.ContainsKey(Perseverance))) continue;
                         // Leave the durable slot occupied until a later login can move the item.
                         // ValidItemPositionPlan rejects a second item in that slot meanwhile.
@@ -631,6 +642,7 @@ namespace Albetros.Game
                     bool deleteOld = false;
                     result = Owner.CommitNativeItemPositionPlan(() =>
                     {
+                        if (WeaponR == null || Calculations.Items.TypeOfItem(WeaponR.StaticID) != 500) return null;
                         old = WeaponL;
                         if (old != null && (!Calculations.Items.IsArrow(old.StaticID) ||
                             old.Location != (ushort)ItemLocation.WeaponL || Owner.Inventory.ContainsKey(old.UniqueID))) return null;
@@ -954,6 +966,8 @@ namespace Albetros.Game
                         // Validate the resulting pair even when only one hand changes.
                         var right = slots.ContainsKey(24) ? slots[24] : WeaponR;
                         var left = slots.ContainsKey(25) ? slots[25] : WeaponL;
+                        if (!NativeHandsFit(slots.ContainsKey(24) ? slots[4] : ALTWeaponR,
+                            slots.ContainsKey(25) ? slots[5] : ALTWeaponL)) return null;
                         if (!NativeHandsFit(right, left)) return null;
                         return moves.ToArray();
                     }, () =>

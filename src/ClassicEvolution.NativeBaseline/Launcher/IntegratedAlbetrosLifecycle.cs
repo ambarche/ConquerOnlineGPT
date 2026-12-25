@@ -86,12 +86,25 @@ partial class Program
         string windows=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         string system=System.IO.Path.Combine(windows,System.IO.Directory.Exists(System.IO.Path.Combine(windows,"Sysnative"))?"Sysnative":"System32");
         var info=new ProcessStartInfo(System.IO.Path.Combine(system,@"WindowsPowerShell\v1.0\powershell.exe"),
-            "-NoProfile -ExecutionPolicy Bypass -File \""+script+"\" on -NoPrompt -Silent") {
+            AddressArguments(script,RuntimePins.ClientAddressps1)) {
                 UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=system };
         // Windows closes its question itself after 2 minutes, so 130 seconds are longer than any answer.
         if(!AskWindows(info,script,RuntimePins.ClientAddressps1,()=>PrivateEndpoint.IsAddressOfThisPc(address),130000,stop))
             throw new InvalidOperationException("Windows did not give "+address+" to this PC. Press Start Server again and answer Yes.");
         Log("CLIENT_ADDRESS_ON");
+    }
+
+    // Consent can outlive this program. The elevated process must independently pin
+    // and verify the script before running it, even if the parent has already exited.
+    static string AddressArguments(string script,string hash)
+    {
+        string path=Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+        return "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \""+
+            "$ErrorActionPreference='Stop';$p=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('"+path+"'));"+
+            "$pin=[IO.File]::OpenRead($p);try {"+
+            "$sha=[Security.Cryptography.SHA256]::Create();"+
+            "if([BitConverter]::ToString($sha.ComputeHash($pin)).Replace('-','') -ne '"+hash+"'){exit 1};"+
+            "& $p on -NoPrompt -Silent;exit $LASTEXITCODE } finally {$pin.Dispose()}\"";
     }
 
     // Runs the checked script and goes on as soon as there() is true, also while the script is still open.
@@ -110,15 +123,15 @@ partial class Program
                 using(var process=Process.Start(info))
                 {
                     if(process==null) { ended.TrySetResult(false); return; }
-                    // Keep the pin through consent, but a running helper must not hold up shutdown.
-                    Thread.CurrentThread.IsBackground=true;
                     if(!process.WaitForExit(limit) && !process.WaitForExit(5000))
                     {
                         ended.TrySetResult(false);
                         try { process.Kill(); }
                         catch(System.ComponentModel.Win32Exception) { /* elevation can deny termination */ }
                         catch(InvalidOperationException) { /* already exited */ }
-                        process.WaitForExit(5000);
+                        // Only this background observer waits after the cleanup deadline.
+                        // Keep the parent's read lock until exit is confirmed.
+                        while(!process.WaitForExit(5000)) { }
                         return;
                     }
                     ended.TrySetResult(process.ExitCode==0);
@@ -126,7 +139,7 @@ partial class Program
             }
             catch(Exception) { ended.TrySetResult(false); }
             finally { held.Dispose(); }
-        }) { IsBackground=false };
+        }) { IsBackground=true };
         try { worker.Start(); }
         catch { held.Dispose(); throw; }
         return Passage.AwaitAddresses(there,ended.Task,limit,stop);

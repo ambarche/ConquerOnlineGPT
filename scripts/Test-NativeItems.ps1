@@ -3593,7 +3593,9 @@ $handsHW1 = $equipType.GetMethod('HandsFit', $all)
 function Hands-HW1([uint32]$right, [uint32]$left, [bool]$skill = $false) { [bool]$handsHW1.Invoke($null, [object[]]@($right, $left, $skill)) }
 Check 'HW1 a two-hander stands alone' (-not (Hands-HW1 560085 410239) -and -not (Hands-HW1 560085 601239 $true) -and -not (Hands-HW1 560085 1050000) -and -not (Hands-HW1 500003 410239))
 Check 'HW1 a shield beside a two-hander needs Perseverance and never a bow' (-not (Hands-HW1 560085 900109) -and (Hands-HW1 560085 900109 $true) -and -not (Hands-HW1 500003 900109 $true))
-Check 'HW1 the allowed pairs stay' ((Hands-HW1 601239 410239) -and (Hands-HW1 410239 410239) -and (Hands-HW1 410239 900109) -and (Hands-HW1 613019 613019) -and (Hands-HW1 500003 1050000) -and (Hands-HW1 0 1050000) -and (Hands-HW1 560085 0))
+Check 'HW1 the allowed pairs stay' ((Hands-HW1 601239 410239) -and (Hands-HW1 410239 410239) -and (Hands-HW1 410239 900109) -and (Hands-HW1 613019 613019) -and (Hands-HW1 500003 1050000) -and (Hands-HW1 0 0) -and (Hands-HW1 560085 0))
+Check 'HW1 an empty right hand cannot support arrows, a shield or a second weapon' (
+    -not (Hands-HW1 0 1050000) -and -not (Hands-HW1 0 900109 $true) -and -not (Hands-HW1 0 410239))
 Check 'HW1 arrows go only with a bow' (-not (Hands-HW1 410239 1050000) -and -not (Hands-HW1 613019 1050000))
 $databaseHW1 = $game.GetType('Albetros.Game.Database', $true)
 $moveHW1 = $game.GetType('Albetros.Game.Database+ItemPositionMove', $true)
@@ -3616,6 +3618,8 @@ function Plan-HW1([string]$moves, [int]$others = 0, [bool]$right = $true, [bool]
     }
     [bool]$planHW1.Invoke($null, [object[]]@($rows.PSObject.BaseObject, $list.PSObject.BaseObject)) # New-Object wraps, reflection does not unwrap
 }
+Check 'HW1 taking off both hands needs two spaces and orphan recovery needs one' (
+    (Plan-HW1 '1:4:0 2:5:0' 37) -and -not (Plan-HW1 '1:4:0 2:5:0' 38) -and (Plan-HW1 '2:5:0' 38 $false))
 Check 'HW1 only a full bag allows direct left-hand storage' ((Plan-HW1 '2:5:5000' 39) -and
     -not (Plan-HW1 '2:5:5000' 38) -and -not (Plan-HW1 '1:4:5000' 39) -and -not (Plan-HW1 '2:5:5007' 39))
 Check 'HW1 past jobs check space without moving gear before commit' (
@@ -3794,12 +3798,29 @@ Check 'HW1 both hands commit with the corrected history' ((Pure-Save $historyPU)
 $roadSV1 = Get-Content -Raw -LiteralPath "$sourceSV1/LauncherRoad.cs"
 $lifeSV1 = Get-Content -Raw -LiteralPath "$sourceSV1/IntegratedAlbetrosLifecycle.cs"
 Check 'SV1 consent runs inside the Play deadline' ($roadSV1 -match '(?s)var ended=Task.Run\(.{1,150}Process.Start\(info\).{1,400}Passage.AwaitAddresses')
-Check 'SV1 consent pins the script and helper cleanup has a deadline' ($lifeSV1 -match '(?s)on -NoPrompt -Silent.{1,100}Verb="runas"' -and
-    $lifeSV1 -match '(?s)var worker=new Thread\(.{1,150}Process.Start\(info\).{1,300}Thread.CurrentThread.IsBackground=true;.{1,300}process.Kill\(\).{1,400}process.WaitForExit\(5000\);\s+return;.{1,350}finally \{ held.Dispose\(\);')
-Check 'SV1 no indefinite wait after denied termination' ($lifeSV1 -notmatch 'process\.WaitForExit\(\s*\)')
+Check 'SV1 shutdown never waits for consent and the observer keeps the pin after denied termination' (
+    $lifeSV1 -match '(?s)AddressArguments\(script,RuntimePins.ClientAddressps1\).{1,100}Verb="runas"' -and
+    $lifeSV1 -match '(?s)var worker=new Thread\(.{1,150}Process.Start\(info\).{1,400}ended.TrySetResult\(false\);.{1,80}process.Kill\(\).{1,600}while\(!process.WaitForExit\(5000\)\).{1,350}finally \{ held.Dispose\(\); \}\s+\}\) \{ IsBackground=true' -and
+    $lifeSV1 -notmatch 'process\.WaitForExit\(\s*\)')
+$argsSV1 = $program1.GetMethod('AddressArguments', $all)
+$probeSV1 = [string](Join-Path $PSScriptRoot ("..\.worker-state\address probe " + [Guid]::NewGuid().ToString('N') + '.ps1')) # Reflection needs a plain string in Windows PowerShell 5.1
+try {
+    [IO.File]::WriteAllText($probeSV1, 'param($Action,[switch]$NoPrompt,[switch]$Silent)
+if ($Action -ne "on" -or !$NoPrompt -or !$Silent) {exit 2}
+try {[IO.File]::OpenWrite($PSCommandPath).Dispose(); exit 3} catch [IO.IOException] {exit 0}')
+    $digestSV1 = $hashSV1.Invoke($null, [object[]]@($probeSV1))
+    $commandSV1 = $argsSV1.Invoke($null, [object[]]@($probeSV1,$digestSV1))
+    foreach ($expectedSV1 in 0,1) {
+        if ($expectedSV1) { [IO.File]::WriteAllText($probeSV1, 'exit 4') }
+        $infoSV1 = New-Object Diagnostics.ProcessStartInfo "$PSHOME\powershell.exe", $commandSV1 -Property @{ UseShellExecute = $false; CreateNoWindow = $true }
+        $childSV1 = [Diagnostics.Process]::Start($infoSV1)
+        try { Check "SV1 independent script pin and hash check exit $expectedSV1" ($childSV1.WaitForExit(15000) -and $childSV1.ExitCode -eq $expectedSV1) }
+        finally { $childSV1.Dispose() }
+    }
+} finally { Remove-Item -LiteralPath $probeSV1 -ErrorAction SilentlyContinue }
 Check 'HW1 swapping one or both hands checks arrows before committing' (
     (Get-Content -Raw -LiteralPath "$sourcePT1/Structures/Equipment.cs") -match
-    'var left = slots\.ContainsKey\(25\) \? slots\[25\] : WeaponL;\s+if \(!NativeHandsFit\(right, left\)\) return null;\s+return moves\.ToArray\(\);')
+    '(?s)var left = slots\.ContainsKey\(25\) \? slots\[25\] : WeaponL;\s+if \(!NativeHandsFit\(slots.ContainsKey\(24\).{1,160}ALTWeaponL\)\) return null;\s+if \(!NativeHandsFit\(right, left\)\) return null;\s+return moves\.ToArray\(\);')
 Check 'Status refresh keeps the third word just like direct effect changes' (
     (Get-Content -Raw -LiteralPath "$sourcePT1/Objects/Entity.cs") -match
     'case UpdateType\.StatusEffect:\s*\{\s*if \(!packet\.AddUpdate\(type, StatusEffect1, StatusEffect2, StatusEffect3\)\)')
