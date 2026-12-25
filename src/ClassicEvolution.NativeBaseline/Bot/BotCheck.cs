@@ -758,11 +758,15 @@ internal static class BotCheck
         Must(NewMeteor(w, before, Price + 1, 0) == 0, "wrong charge");
         w.Purchased = NewMeteor(w, before, Price, 0);
         Must(w.Purchased == uid, "new Meteor only");
+        Must(w.Items[uid].Amount == 0 && BotPlayer.SingleUpgradeStone(w.Items[uid], Meteor) &&
+            !BotPlayer.SingleUpgradeStone(w.Items[uid], 1088000), "UP1 unstackable Meteor only");
         w.Map = 1036;
         w.Roles[Drugstore] = new BotRole { Kind = "npc", X = w.X, Y = w.Y };
         w.Items[uid].Amount = 1;
+        Must(BotPlayer.SingleUpgradeStone(w.Items[uid], Meteor), "UP1 single Meteor");
         Must(CanSellMeteor(w, uid) && !CanSellMeteor(w, uid + 1), "sale requires exact bag UID");
         w.Items[uid].Amount = 2;
+        Must(!BotPlayer.SingleUpgradeStone(w.Items[uid], Meteor), "UP1 reject stacked Meteors");
         Must(!CanSellMeteor(w, uid), "never sell a stack");
         w.Items[uid].Amount = 1;
         var sale = new object[] { BotPlayer.Thing(2, Drugstore, uid, 0), null };

@@ -493,6 +493,12 @@ internal sealed class BotPlayer : IDisposable
     }
 
     // UP1. Import-Albetros blade rows, Canyon costs. One bag and one session throughout.
+    internal static bool SingleUpgradeStone(BotItem item, uint material)
+    {
+        // Albetros Structures/Items.cs caps a single at min(1, StackLimit).
+        return item.Place == 0 && item.Type == material && (item.Amount == 0 || item.Amount == 1);
+    }
+
     bool UpgradeBlade(bool quality, uint before, int spend, uint stale, bool chance)
     {
         uint material = quality ? 1088000u : 1088001u;
@@ -505,7 +511,7 @@ internal sealed class BotPlayer : IDisposable
             durability = blade.Durability;
             replies = World.UpgradeReplies;
             remaining = new HashSet<uint>(World.Items.Keys);
-            var selected = World.Items.Values.Where(i => i.Place == 0 && i.Type == material && i.Amount == 1)
+            var selected = World.Items.Values.Where(i => SingleUpgradeStone(i, material))
                 .OrderBy(i => i.Uid).Take(spend).Select(i => i.Uid).ToList();
             if (selected.Count != spend || remaining.Contains(stale)) return false;
             remaining.ExceptWith(selected);
