@@ -466,6 +466,9 @@ partial class Program
             }
             q.CommandText="DELETE FROM Items WHERE Owner=@owner AND ID IN (613019,500003) AND Position IN (0,4,5) AND UID NOT IN ("+String.Join(",",keep)+")";
             q.ExecuteNonQuery();
+            // Both hands were checked before the fixture (blade and empty).
+            q.CommandText="UPDATE Items SET Position=0 WHERE Owner=@owner AND ID IN (613019,500003) AND Position IN (4,5) AND UID IN ("+String.Join(",",keep)+")";
+            q.ExecuteNonQuery();
             q.CommandText="UPDATE Items SET Position=4 WHERE Owner=@owner AND UID=@blade AND ID=410005 AND Position=0";
             q.ExecuteNonQuery();
             q.CommandText="SELECT UID,ID,Position,Amount,Plus FROM Items WHERE Owner=@owner";
@@ -490,7 +493,7 @@ partial class Program
                 if(BotCount(c,tx,"SELECT UID FROM accounts WHERE username=@name AND BINARY email=BINARY @mark",0)!=owner ||
                     BotCount(c,tx,"SELECT COUNT(*) FROM accounts a JOIN accounts b ON a.UID=b.UID WHERE a.username=@name",0)!=1)
                     throw new InvalidOperationException("Unexpected testbot1 account");
-                foreach(int id in new[]{11620,8001,11650,11660,11670})
+                foreach(int id in new[]{11620,8001,11650,11660,11670,8000})
                 {
                     const string where=" WHERE Owner=@owner AND ID=@id";
                     q.Parameters.Clear();
@@ -550,7 +553,7 @@ partial class Program
         };
         Func<string,uint,int,bool> wear=(step,type,place)=>
         {
-            string mine=BotAnswer.Thing(look(0),type,0);
+            string mine=BotAnswer.NewBagItem(state.Items,look(0),type);
             act(0,step,null,mine==null?new string[0]:new[]{"item 4 "+mine+" "+place});
             string now=look(0);
             return note(mine!=null && BotAnswer.Thing(now,type,place)==mine,step+": it is there",now);
@@ -588,7 +591,7 @@ partial class Program
                 shown("AS1 the form is over",off);
                 act(0,"AS1 PathOfShadow on again",begins,cast("skill 11620"));
                 shown("AS1 the form is seen by who stands there",on);
-                foreach(string skill in new[]{"11650","11660","11670"}) act(0,"AS2 learn "+skill,null,new[]{"/skill "+skill+" 0"});
+                foreach(string skill in new[]{"11650","11660","11670","8000"}) act(0,"AS2 learn "+skill,null,new[]{"/skill "+skill+" 0"});
                 if(stake!=null)
                 {
                     // Compare the same rank and stake, removing MortalWound's independent 1.5x critical roll.
@@ -610,12 +613,32 @@ partial class Program
                     note(plain%4==0 && plain>=low*4 && plain<=high*4 &&
                         focused%10==0 && focused>=low*10 && focused<=high*10,
                         "AS2 SpiritFocus increases damage","plain="+plain+" focused="+focused);
+                    act(0,"AS2 charge before changing weapons",null,cast("skill 11670"));
+                    act(0,"AS2 ready before form exit","^hit "+own+" to "+own+@" action=24 skill=11670 damage=1\r?$",new[]{"wait 6000"});
                 }
                 takeOff("AS1 right knife off",knife,4);
                 shown("AS1 the form ends with the right knife",off);
                 act(0,"AS1 the sentence with only the left knife",sentence,cast("skill 11620"));
                 if(takeOff("AS1 left knife off",knife,5) && act(0,"AS1 bow",null,new[]{"/itemid "+bow}) && wear("AS1 bow in the right hand",bow,4) && stake!=null)
+                {
+                    // FullBackup itemtype 500003 (9-12), spellinfo 8000 (30150).
+                    // PlayerToSob halves attack. Only the first shot adds 150 percent.
+                    foreach(bool boosted in new[]{true,false})
+                    {
+                        // Training Ground repeats the packet through Threads.Attack after 750 ms.
+                        string answer=players[0].Ask(boosted?cast("skill 8000 "+stake)[0]:"wait 1800",clock,stop);
+                        var hit=Regex.Match(answer,"^hit "+own+" to "+stake+@" action=24 skill=8000 damage=([1-9]\d*) activation=(\d+)\r?$",RegexOptions.Multiline);
+                        double factor=boosted?3.0:1.5;
+                        bool valid=hit.Success && Enumerable.Range(275+9,4).Any(attack=>
+                        {
+                            int damage=(int)(attack*.5*factor);
+                            if(hit.Groups[2].Value=="4") damage=(int)(damage*1.5);
+                            return damage==Int32.Parse(hit.Groups[1].Value);
+                        });
+                        note(BotGood(answer) && valid,boosted?"AS2 focused RapidFire after form exit":"AS2 RapidFire spends Focus once",answer);
+                    }
                     act(0,"AS1 a bow skill after the form","^hit "+own+" to "+stake+" action=24 skill=8001 damage=[1-9]",cast("skill 8001 "+stake));
+                }
             }
         }
         // Whatever failed above: everything back.

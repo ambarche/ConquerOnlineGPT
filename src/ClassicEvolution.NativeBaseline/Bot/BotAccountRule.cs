@@ -52,6 +52,13 @@ internal static class BotAnswer
         return m.Success?m.Groups[1].Value:null;
     }
 
+    internal static string NewBagItem(string before,string now,uint type)
+    {
+        var original=new HashSet<string>(before.Split('\n').Select(row=>row.Split(' ')[0]));
+        return Regex.Matches(now,@"^item (\d+) type="+type+" place=0 ",RegexOptions.Multiline)
+            .Cast<Match>().Select(m=>m.Groups[1].Value).FirstOrDefault(uid=>!original.Contains(uid));
+    }
+
     // Albetros Equipment.EquipItem returns the previous right-hand weapon to the bag.
     internal static string ReturnedWeapon(string before)
     {

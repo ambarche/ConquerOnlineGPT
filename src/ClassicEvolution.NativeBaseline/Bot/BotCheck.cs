@@ -462,6 +462,14 @@ internal static class BotCheck
                 string seen = player.Do("state");
                 string oldBlade = "item 1484 type=410005 place=4 amount=0 plus=0";
                 string returnedBlade = BotAnswer.ReturnedWeapon(oldBlade);
+                foreach(uint type in new uint[]{613019,500003})
+                {
+                    string original="item 17 type="+type+" place=0 amount=1 plus=0";
+                    string snapshot=BotAnswer.Things(original);
+                    Must(BotAnswer.NewBagItem(snapshot,original,type)==null &&
+                        BotAnswer.NewBagItem(snapshot,original+"\n"+original.Replace("17 ","18 "),type)=="18",
+                        "AS1 never equip a pre-existing "+type);
+                }
                 string newBlade = oldBlade.Replace("1484", "2711");
                 string swapped = newBlade + "\n" + oldBlade.Replace("place=4", "place=0");
                 Must(BotAnswer.EmbedBagMatches(BotAnswer.ReturnedWeapon(""), newBlade) &&

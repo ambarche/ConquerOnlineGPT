@@ -6183,6 +6183,7 @@ namespace Albetros.Game
 
         [ThreadStatic] private static FocusAttack currentAttack;
         private volatile FocusAttack focusOwner;
+        private long focusRevocation;
 
         // One synchronous dispatch, including all targets and weapon procs. Never hold
         // focusGate while hitting another player. A miss or early return releases the claim.
@@ -6190,6 +6191,15 @@ namespace Albetros.Game
         {
             private readonly Player player;
             private readonly FocusAttack previous;
+            // A refresh replaces the timer, but an in-flight hit keeps its old deadline.
+            internal int reservedPower;
+            internal DateTime reservedUntil;
+            internal long revocation;
+            internal bool ReservedFor(Player owner)
+            {
+                return player == owner && reservedPower > 0 && revocation == owner.focusRevocation &&
+                    DateTime.Now < reservedUntil;
+            }
             internal FocusAttack(Player owner)
             {
                 player = owner;
@@ -6234,8 +6244,11 @@ namespace Albetros.Game
                 object gate = System.Threading.Volatile.Read(ref focusGate);
                 if (gate == null) return 0;
                 lock (gate)
-                    return currentAttack != null && focusOwner == currentAttack &&
-                        HasLiveFocus() && FocusPlace ? focusPower : 0;
+                {
+                    if (currentAttack == null || !FocusPlace) return 0;
+                    if (currentAttack.ReservedFor(this)) return currentAttack.reservedPower;
+                    return focusOwner == currentAttack && HasLiveFocus() ? focusPower : 0;
+                }
             }
         }
 
@@ -6244,7 +6257,11 @@ namespace Albetros.Game
             object gate = System.Threading.Volatile.Read(ref focusGate);
             if (gate == null) return;
             lock (gate)
-                if (currentAttack != null && focusOwner == currentAttack) EndFocus();
+            {
+                if (currentAttack == null) return;
+                if (currentAttack.ReservedFor(this)) currentAttack.reservedPower = 0;
+                else if (focusOwner == currentAttack) ClearCurrentFocus();
+            }
         }
 
         internal void BeginFocus(int milliseconds)
@@ -6281,6 +6298,14 @@ namespace Albetros.Game
         {
             lock (focusGate)
             {
+                Stat1 old;
+                if (focusOwner != null && ContainsFlag1(SpiritFocus) &&
+                    ActiveStat1.TryGetValue(SpiritFocus, out old) && old.Remove)
+                {
+                    focusOwner.reservedPower = focusPower;
+                    focusOwner.reservedUntil = old.RemoveAt;
+                    focusOwner.revocation = focusRevocation;
+                }
                 focusOwner = null;
                 focusPower = percent;
                 AddEffect1(SpiritFocus, seconds * 1000);
@@ -6293,10 +6318,16 @@ namespace Albetros.Game
             if (gate == null) return;
             lock (gate)
             {
-                focusOwner = null;
-                focusPower = 0;
-                if (ContainsFlag1(SpiritFocus)) RemoveFlag1(SpiritFocus);
+                ++focusRevocation;
+                ClearCurrentFocus();
             }
+        }
+
+        private void ClearCurrentFocus()
+        {
+            focusOwner = null;
+            focusPower = 0;
+            if (ContainsFlag1(SpiritFocus)) RemoveFlag1(SpiritFocus);
         }
 
         internal void ExpireFocus()
@@ -6306,7 +6337,7 @@ namespace Albetros.Game
             lock (gate)
             {
                 // The timer may have selected an older charge before a refresh.
-                if (!HasLiveFocus()) EndFocus();
+                if (!HasLiveFocus()) ClearCurrentFocus();
             }
         }
 

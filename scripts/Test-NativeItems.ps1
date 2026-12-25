@@ -3429,4 +3429,26 @@ Check 'AS NewGeneration PathOfShadow and SpiritFocus status IDs' (
     $magicAS -match '(?m)^\[116200\]\s+(?:[^\[\r\n]*\r?\n)*?Status=145\r?$' -and
     $magicAS -match '(?m)^\[116700\]\s+(?:[^\[\r\n]*\r?\n)*?Status=28\r?$')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
+# Refresh between reservation and damage. Nest dispatches to force both completion orders.
+foreach ($newFirstAS2 in $false,$true) {
+    $startAS2.Invoke($archerAS2,[object[]]@(250,60))
+    $oldAS2 = $playerType.GetMethod('ClaimFocus',$all).Invoke($archerAS2,$null)
+    try {
+        $startAS2.Invoke($archerAS2,[object[]]@(300,60))
+        $consumeAS2 = $playerType.GetMethod('ConsumeFocus',$all)
+        if ($newFirstAS2) {
+            $newAS2 = $playerType.GetMethod('ClaimFocus',$all).Invoke($archerAS2,$null)
+            try {
+                Check 'AS2 refreshed attack uses its own rank' ($strikeAS2.Invoke($null,[object[]]@($archerAS2.PSObject.BaseObject,$null,$woundRowAS2[[byte]0])) -eq 1200)
+                $consumeAS2.Invoke($archerAS2,$null)
+            } finally { $newAS2.Dispose() }
+        }
+        Check "AS2 original reservation survives refresh, new first $newFirstAS2" ($strikeAS2.Invoke($null,[object[]]@($archerAS2.PSObject.BaseObject,$null,$woundRowAS2[[byte]0])) -eq 1000)
+        $consumeAS2.Invoke($archerAS2,$null)
+        Check 'AS2 original reservation spent once' ($strikeAS2.Invoke($null,[object[]]@($archerAS2.PSObject.BaseObject,$null,$woundRowAS2[[byte]0])) -eq 400)
+    } finally { $oldAS2.Dispose() }
+    $remainingAS2 = if ($newFirstAS2) { 400 } else { 1200 }
+    Check "AS2 old hit cannot spend new charge, new first $newFirstAS2" ((Wound-AS2) -eq $remainingAS2)
+    $playerType.GetMethod('EndFocus',$all).Invoke($archerAS2,$null)
+}
 "NATIVE_ITEMS=$count/$count PASS"
