@@ -897,6 +897,20 @@ namespace Albetros.Game
 
     public partial class Handler
     {
+        // Common.ini [Playerface], FirstFaceIDOfVip and FaceAmountOfVip.
+        // CDlgVipFace 0x5BA05B selects only monk for job 6, adds pirate/fighter
+        // to the common list for jobs 7/8. Body parity matches Player.Create.
+        internal static bool VipAvatar(uint face, ushort body, byte job, byte vip)
+        {
+            if(vip<4 || (body!=1003 && body!=1004 && body!=2001 && body!=2002)) return false;
+            uint first=body<2000 ? 134u : 325u;
+            int group=job/10%10;
+            if(group==6) return face>=first-5 && face<first;
+            if(face>=first && face<first+20) return true;
+            if(group==7) return face>=first+25 && face<first+30;
+            return group==8 && face>=first+35 && face<first+40;
+        }
+
         public static void Finish(Player user)
         {
             user.Send(new NpcReply

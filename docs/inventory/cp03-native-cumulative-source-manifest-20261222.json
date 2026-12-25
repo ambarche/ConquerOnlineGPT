@@ -83,7 +83,7 @@
       "group": "Game",
       "file": "Game/Database/Database.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Combat5517-GuildMagicDef\\Database.cs",
-      "sha256": "20AE6718BD5630D0D88AFA6549AB0CD4D064CFB7A3A80EC15E85963B944256FA"
+      "sha256": "C5B1CF02C4F5332693E43F32C8EAA5118F33943892FFF6BFC11BEAF704E7D666"
     },
     {
       "group": "Game",
@@ -215,7 +215,7 @@
       "group": "Game",
       "file": "Game/Handlers/Npc.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Npc.cs",
-      "sha256": "84B017A4E277EE9BB1B22D04BA4A54E19BF18621C0756D082C6DA12C2C9FF094"
+      "sha256": "E885D5732295EDC5F09EE85E986387110AAF0B4D63C2D45C479886D0534926F2"
     },
     {
       "group": "Game",
@@ -683,7 +683,7 @@
       "group": "Game",
       "file": "Game/Packet/PacketHandler.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Combat5517-Portal5517\\PacketHandler.cs",
-      "sha256": "1A281F789DA5051D335F8AFC67BC9E9FCA141FEA9674E3B81CEBC999D99EEF52"
+      "sha256": "6F8B40BB48EF17DE66EB92296670D9A995F0BFC1E48C1B866B78C7FF99554DE0"
     },
     {
       "group": "Game",
@@ -695,7 +695,7 @@
       "group": "Game",
       "file": "Game/Objects/Player.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Player.cs",
-      "sha256": "28FFA361E53A689FB3F2ACC28A54D88D137D37EF8716CD3DB7B786EF46DA21A8"
+      "sha256": "FCD35B012C7225640D86F9E9A3B5C9A224B9E1B19ED422ECAA2031041119E7E6"
     },
     {
       "group": "Game",
@@ -713,7 +713,7 @@
       "group": "Game",
       "file": "Game/Packet/[10010] Data.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Packet\\[10010] Data.cs",
-      "sha256": "56903D344E6ACE53C7261C3F8A929228E30435EB033383FE384BA1365AD7CDB7"
+      "sha256": "CD93DCDEAD756706AEB3B22D428E92348262D3C1747EFBECEEFBDDC9A5FE5CC5"
     },
     {
       "group": "Game",

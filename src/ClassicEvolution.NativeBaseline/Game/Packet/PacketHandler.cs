@@ -4310,6 +4310,16 @@ namespace Albetros.Game
                                     #endregion
                                     #region Change Face
                                     case DataAction.ChangeFace:
+                                        if (user.UsesNative5987Game)
+                                        {
+                                            string refusal = user.ChangeVipAvatar(receive.Data1);
+                                            if (user.CanAcceptSessionInput())
+                                            {
+                                                if (refusal == null) user.Send(receive);
+                                                else user.SendSystemMsg(refusal);
+                                            }
+                                            break;
+                                        }
                                         if (user.Money > 500)
                                         {
                                             user.Money -= 500;

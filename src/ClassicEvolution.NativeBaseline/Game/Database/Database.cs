@@ -1537,6 +1537,16 @@ namespace Albetros.Game
                     { Rewards = rewards, TimerColumn = column, TimerValue = value };
             }
             internal readonly ushort? OldHair, NewHair, OldBody, NewBody;
+            internal ushort? OldAvatar { get; private set; }
+            internal ushort? NewAvatar { get; private set; }
+            internal bool ValidPayment(uint before, uint after)
+            {
+                return OldAvatar.HasValue ? before>500 && after==before-500 : before==after;
+            }
+            internal static ClassNpcChange ForAvatar(byte job, byte level, ushort previous, ushort next)
+            {
+                return new ClassNpcChange(job,job,level,new ushort[0],0,null) { OldAvatar=previous, NewAvatar=next };
+            }
             internal RebirthChange Rebirth { get; private set; }
             internal JournalEntry Journal { get; private set; }
             internal readonly Structures.ProficiencySpellStructure? PriorProgress, NextProgress;
@@ -1809,6 +1819,15 @@ namespace Albetros.Game
             BindItemParameter(c,"@level",change.Level);
             c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Profession1=@oldJob AND Level=@level";
             if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Class snapshot mismatch");
+            if(change.OldAvatar.HasValue)
+            {
+                BindItemParameter(c,"@oldAvatar",change.OldAvatar.Value);
+                BindItemParameter(c,"@avatar",change.NewAvatar.Value);
+                c.CommandText="UPDATE Characters SET Avatar=@avatar WHERE UID=@owner AND Avatar=@oldAvatar";
+                if(c.ExecuteNonQuery()!=1) throw new InvalidOperationException("Avatar conflict");
+                c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Avatar=@avatar";
+                if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Avatar readback");
+            }
             if(change.OldHair.HasValue)
             {
                 BindItemParameter(c,"@oldHair",change.OldHair.Value);
@@ -1918,7 +1937,7 @@ namespace Albetros.Game
                 (oldSaved.HasValue && (service != null || classChange != null || cp != oldCp || saved > int.MaxValue ||
                  (ulong)oldMoney + oldSaved.Value != (ulong)money + saved)) ||
                 !ValidNativeCurrency(oldMoney, oldCp) || !ValidNativeCurrency(money, cp) ||
-                (classChange != null && (service != null || money != oldMoney || cp != oldCp)) ||
+                (classChange != null && (service != null || !classChange.ValidPayment(oldMoney,money) || cp != oldCp)) ||
                 (service != null && (!service.Valid || !service.CanAfford(oldMoney) ||
                  money != oldMoney - service.Cost || cp != oldCp)))
                 return ItemMoveResult.Rejected;

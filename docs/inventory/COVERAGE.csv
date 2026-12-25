@@ -14175,7 +14175,7 @@ Active Albetros NPC script inventory (no script contents published),10.npc,Albet
 Active Albetros NPC script inventory (no script contents published),1000.npc,Albetros/Albetros.Game/bin/Debug/NPCs/1000.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
 Active Albetros NPC script inventory (no script contents published),10000.npc,Albetros/Albetros.Game/bin/Debug/NPCs/10000.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
 Active Albetros NPC script inventory (no script contents published),10001.npc,Albetros/Albetros.Game/bin/Debug/NPCs/10001.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
-Active Albetros NPC script inventory (no script contents published),10002.npc,Albetros/Albetros.Game/bin/Debug/NPCs/10002.npc,7,"E,I",VP2 UNVERIFIED Albetros links 5-45 + 5987 armet.ini 35 styles and 10017 type 26 at 0x7C7C02. Canyon actions 1260322-1260362 VIP4 70-74 absent from armet.
+Active Albetros NPC script inventory (no script contents published),10002.npc,Albetros/Albetros.Game/bin/Debug/NPCs/10002.npc,7,"E,I",VP2 UNVERIFIED 5987 armet/3dobj/3dtexture map 51 but not Canyon 70-74. Common.ini Playerface VIP4 action 151 + Albetros PacketHandler.cs 2561.
 Active Albetros NPC script inventory (no script contents published),10003.npc,Albetros/Albetros.Game/bin/Debug/NPCs/10003.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
 Active Albetros NPC script inventory (no script contents published),10004.npc,Albetros/Albetros.Game/bin/Debug/NPCs/10004.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
 Active Albetros NPC script inventory (no script contents published),10005.npc,Albetros/Albetros.Game/bin/Debug/NPCs/10005.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)

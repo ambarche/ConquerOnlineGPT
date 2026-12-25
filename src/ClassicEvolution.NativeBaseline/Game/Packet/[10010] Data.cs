@@ -281,6 +281,11 @@ namespace Albetros.Game.Packet
             var action = (DataAction)BitConverter.ToUInt16(frame, 24);
             switch (action)
             {
+                case DataAction.ChangeFace:
+                    // CDlgVipFace 0x5BA2C0 -> 0x750910, unlike ordinary portraits (0x683041).
+                    if(BitConverter.ToUInt16(frame,26)!=1 || BitConverter.ToUInt32(frame,28)!=0 ||
+                        BitConverter.ToUInt32(frame,12)>ushort.MaxValue) return false;
+                    break;
                 case DataAction.ChangeDirection: case DataAction.ChangeAction: case DataAction.ChangeMap:
                 case DataAction.QueryEquipment: case DataAction.QueryFriendEquip:
                 case DataAction.AbortTransform: case DataAction.EndFly:

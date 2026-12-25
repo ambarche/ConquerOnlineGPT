@@ -45,7 +45,7 @@
 - F09, F59, F72, P11: booths, buying, flag, close refresh. F50, F55, F63, W1: guild, team, enemies, whisper window, donation, location. Two players needed.
 - F35, F37, P8-P10, P5, P15, P16: walls, Training Ground, stands, tinter and poker travel, monster timers, /monsters, /set, logging.
 - L12, L14-L19, M1, M2, S1-S6: repair from the RAR, Play, Forging tabs, own server and launcher, 10 games, hit log, updates, sizes, players, package.
-- F16, F40: skills, names and effects, steed vigour, friend information, nobility list; poker room, VIP hall, LoveStone up to the proposal. VP2 UNVERIFIED. 35 cuts, login repair and screen updates. VIP4 assets and avatars open.
+- F16, F40: skills, names and effects, steed vigour, friend information, nobility list; poker room, VIP hall, LoveStone up to the proposal. VP2 UNVERIFIED. 35 cuts, 70-74 repair to 51 with dye, VIP4 portraits for 500 silver.
 - T44-T68: fixture evidence only. F18, F19 and L3, L6, L7 are confirmed by the owner.
 # Decisions of the owner
 - Albetros1.1.rar, -NewGeneration-.rar and .exe are exactly what he used before AI; every function worked. That is the target.

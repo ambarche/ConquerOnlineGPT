@@ -2779,5 +2779,38 @@ $hairRawVP2 = $game.GetType('Albetros.Game.Player',$true).GetMethod('HairUpdate'
 $framesVP2 = $game.GetType('Albetros.Game.Packet.UpdatePacket',$true).GetMethod('EncodeNativeUpdates',$all).Invoke($null,(,$hairRawVP2))
 Check 'VP2 5987 hair update for self and observers' ($framesVP2.Length -eq 1 -and [BitConverter]::ToUInt16($framesVP2[0],2) -eq 10017 -and
     [BitConverter]::ToUInt32($framesVP2[0],8) -eq 10000052 -and [BitConverter]::ToUInt32($framesVP2[0],16) -eq 26 -and [BitConverter]::ToUInt64($framesVP2[0],20) -eq 735)
+$cutMethodVP2 = $barberVP2.GetMethod('ForBarber',$all)
+foreach ($linkVP2 in 46..51) {
+    Check "VP2 reject unmapped salon link $linkVP2" ($null -eq $cutMethodVP2.Invoke($null,[object[]]@([uint32]$linkVP2,[byte]10,[byte]30,[uint16]731)))
+}
+foreach ($colourVP2 in 3..9) {
+    foreach ($styleVP2 in 70..74) {
+        $hairVP2 = [uint16]($colourVP2*100+$styleVP2)
+        Check "VP2 repair unmapped $hairVP2 keeping dye" ($repairVP2.Invoke($null,@($hairVP2)) -eq ($colourVP2*100+51))
+    }
+}
+$avatarVP2 = $game.GetType('Albetros.Game.Handler',$true).GetMethod('VipAvatar',$all)
+foreach ($bodyVP2 in 1003,1004,2001,2002) {
+    foreach ($jobVP2 in 10,60,70,80) {
+        $expectedVP2 = if ($bodyVP2 -lt 2000) { 134..153 } else { 325..344 }
+        if ($jobVP2 -eq 60) { $expectedVP2 = if ($bodyVP2 -lt 2000) { 129..133 } else { 320..324 } }
+        if ($jobVP2 -eq 70) { $expectedVP2 += $(if ($bodyVP2 -lt 2000) { 159..163 } else { 350..354 }) }
+        if ($jobVP2 -eq 80) { $expectedVP2 += $(if ($bodyVP2 -lt 2000) { 169..173 } else { 360..364 }) }
+        foreach ($vipVP2 in 3,4,6) {
+            $allowedVP2 = foreach ($idVP2 in 0..365) {
+                if ($avatarVP2.Invoke($null,[object[]]@([uint32]$idVP2,[uint16]$bodyVP2,[byte]$jobVP2,[byte]$vipVP2))) { $idVP2 }
+            }
+            Check "VP2 avatars $bodyVP2 job $jobVP2 VIP $vipVP2" (($vipVP2 -lt 4 -and $null -eq $allowedVP2) -or
+                ($vipVP2 -ge 4 -and ($allowedVP2 -join ',') -eq ($expectedVP2 -join ',')))
+        }
+    }
+}
+Check 'VP2 VIP face action 151' ((World 1000001 151 325 1) -eq '151/325/1/1000001' -and
+    (World 1000001 151 325 6) -eq 'refused' -and (World 1000001 79 0 6) -eq '79/0/6/1000001' -and
+    (World 1000002 151 325 1) -eq 'refused' -and (World 1000001 151 65861 1) -eq 'refused')
+$planVP2 = $barberVP2.GetMethod('ForAvatar',$all).Invoke($null,[object[]]@([byte]10,[byte]30,[uint16]1,[uint16]134))
+$payVP2 = $barberVP2.GetMethod('ValidPayment',$all)
+Check 'VP2 avatar price and original balance threshold' ($payVP2.Invoke($planVP2,@([uint32]501,[uint32]1)) -and
+    !$payVP2.Invoke($planVP2,@([uint32]500,[uint32]0)) -and !$payVP2.Invoke($planVP2,@([uint32]501,[uint32]501)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

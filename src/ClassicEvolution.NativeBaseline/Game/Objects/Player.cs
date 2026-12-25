@@ -628,6 +628,12 @@ namespace Albetros.Game
                 Skills[id]=new Structures.ProficiencySpellStructure(id,classChange.SkillLevel,0);
             if (classChange.NewProfession!=classChange.OldProfession)
                 Profession=classChange.NewProfession; // existing Job publication; no queued DB write
+            if(classChange.OldAvatar.HasValue)
+            {
+                if(_face!=classChange.OldAvatar.Value) throw new InvalidOperationException("Avatar publication snapshot changed");
+                _face=classChange.NewAvatar.Value;
+                Mesh=(uint)(Transformation*10000000+Face*10000+Body);
+            }
             if(classChange.OldHair.HasValue)
             {
                 if(_hair!=classChange.OldHair.Value)
@@ -2696,6 +2702,30 @@ namespace Albetros.Game
         internal static byte[] HairUpdate(uint uid, ushort hair)
         {
             return Packet.UpdatePacket.Create(uid,UpdateType.Hair,hair);
+        }
+
+        internal string ChangeVipAvatar(uint face)
+        {
+            string refusal="Your avatar could not be changed. Please try again.";
+            Action change=() =>
+            {
+                lock(persistenceGate)
+                {
+                    if(!UsesNative5987Game || !FinishedLogin || !CanAcceptSessionInput() || !OwnsSession() ||
+                        !nativeCurrencyLoaded || !Alive || Trade!=null || (Shop!=null && Shop.Vending)) return;
+                    if(VipLevel<4) { refusal="VIP Level 4 is required for VIP avatars."; return; }
+                    if(!Albetros.Game.Handler.VipAvatar(face,Body,Profession,VipLevel))
+                    { refusal="That avatar is unavailable for your character."; return; }
+                    if(face==Face) { refusal="You already have this avatar."; return; }
+                    // Original ChangeFace requires more than 500 silver, StrRes 10069 quotes 500.
+                    if(_money<=500) { refusal="You need more than 500 silver to change your avatar."; return; }
+                    var plan=Database.ClassNpcChange.ForAvatar(Profession,Level,Face,(ushort)face);
+                    if(CommitNativeCurrency(_money-500,_cp,null,plan)==Database.ItemMoveResult.Committed) refusal=null;
+                }
+            };
+            if(Kernel.ExclusiveItemWorldBoundaryHeld) change();
+            else Kernel.TryRunExclusiveItemMutation(change);
+            return refusal;
         }
 
         internal bool TryNativeBarber(uint npc, uint option)
