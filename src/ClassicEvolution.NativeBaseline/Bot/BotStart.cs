@@ -434,7 +434,49 @@ partial class Program
     }
 
     // Snapshot before the lessons. Restore after logout and server shutdown, including on a failed step.
-    static Dictionary<int,Tuple<int,uint>> BotKnifeSkills(string password,uint owner,Dictionary<int,Tuple<int,uint>> before)
+    sealed class KnifeState
+    {
+        internal uint Blade;
+        internal int Job;
+        internal long[] Stats;
+        internal string Items;
+
+        // Only after server shutdown, with the marked account locked in the transaction.
+        internal void Restore(MySqlCommand q,uint owner)
+        {
+            if(Items==null) return; // no fixture changes yet
+            q.Parameters.Clear();
+            q.Parameters.AddWithValue("@owner",owner);
+            q.Parameters.AddWithValue("@blade",Blade);
+            q.Parameters.AddWithValue("@job",Job);
+            for(int i=0;i<5;i++) q.Parameters.AddWithValue("@s"+i,Stats[i]);
+            const string attributes="Profession1=@job,Strength=@s0,Agility=@s1,Vitality=@s2,Spirit=@s3,StatPoints=@s4";
+            q.CommandText="UPDATE Characters SET "+attributes+" WHERE UID=@owner";
+            q.ExecuteNonQuery();
+            q.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND "+attributes.Replace(","," AND ");
+            if(Convert.ToInt32(q.ExecuteScalar())!=1) throw new InvalidOperationException("Archer attributes restore failed");
+
+            // The starting bag can contain the weapon returned by EM1. Keep every original UID.
+            var keep=new List<string>();
+            foreach(string row in Items.Split('\n'))
+            {
+                string parameter="@keep"+keep.Count;
+                q.Parameters.AddWithValue(parameter,UInt32.Parse(row.Split(' ')[0]));
+                keep.Add(parameter);
+            }
+            q.CommandText="DELETE FROM Items WHERE Owner=@owner AND ID IN (613019,500003) AND Position IN (0,4,5) AND UID NOT IN ("+String.Join(",",keep)+")";
+            q.ExecuteNonQuery();
+            q.CommandText="UPDATE Items SET Position=4 WHERE Owner=@owner AND UID=@blade AND ID=410005 AND Position=0";
+            q.ExecuteNonQuery();
+            q.CommandText="SELECT UID,ID,Position,Amount,Plus FROM Items WHERE Owner=@owner";
+            var rows=new List<string>();
+            using(var reader=q.ExecuteReader())
+                while(reader.Read()) rows.Add(String.Join(" ",Enumerable.Range(0,5).Select(i=>Convert.ToString(reader.GetValue(i),System.Globalization.CultureInfo.InvariantCulture))));
+            if(BotAnswer.Kept(Items,rows)!=Items) throw new InvalidOperationException("Archer equipment or inventory restore failed");
+        }
+    }
+
+    static Dictionary<int,Tuple<int,uint>> BotKnifeSkills(string password,uint owner,Dictionary<int,Tuple<int,uint>> before,KnifeState state=null)
     {
         var rows=new Dictionary<int,Tuple<int,uint>>();
         using(var c=new MySqlConnection(Conn(User,password)))
@@ -473,6 +515,7 @@ partial class Program
                     rows.TryGetValue(id,out current);
                     if(before!=null && !Object.Equals(prior,current)) throw new InvalidOperationException("Skill restore failed for "+id);
                 }
+                if(state!=null) state.Restore(q,owner);
                 tx.Commit();
             }
         }
@@ -481,7 +524,7 @@ partial class Program
 
     // AS1: an Archer with two knives turns PathOfShadow on and off. testbot2 arrives while it is on (10014) and stays for the changes (10017).
     // The Training Ground asks for no arrows. Afterwards testbot1 has its class, its attributes and its blade again.
-    static void BotKnives(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop)
+    static void BotKnives(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state)
     {
         const uint blade=410005,knife=613019,bow=500003; // the knives of the owner; BambooBow
         const string on="131072",off="0"; // Effect3.PathOfShadow
@@ -489,7 +532,12 @@ partial class Program
         string job=Regex.Match(start,@" class=(\d+) ").Groups[1].Value;
         string own=Regex.Match(players[0].Ask("form",clock,stop),@"^form (\d+) ",RegexOptions.Multiline).Groups[1].Value;
         var first=BotAnswer.Stats(players[0].Ask("stats",clock,stop));
-        if(!note(worn!=null && job.Length!=0 && own.Length!=0 && first!=null,"AS1 testbot1 before the knives",start)) return;
+        if(!note(BotGood(start) && worn!=null && job.Length!=0 && own.Length!=0 && first!=null &&
+            !Regex.IsMatch(start,@"^item \d+ type=\d+ place=5 ",RegexOptions.Multiline),"AS1 testbot1 before the knives",start)) return;
+        state.Blade=UInt32.Parse(worn);
+        state.Job=Int32.Parse(job);
+        state.Stats=first;
+        state.Items=BotAnswer.Things(start);
         Func<string,string[]> cast=line=>{ players[0].Ask("wait 1000",clock,stop); return new[]{line}; }; // 750 ms between two casts
         Action<string,string> shown=(step,value)=>
         {
@@ -574,7 +622,8 @@ partial class Program
         for(int i=0;i<names.Length;i++) act(0,"AS1 back: "+names[i].Trim(),null,new[]{names[i]+first[i]});
         if(BotAnswer.Thing(look(0),blade,4)!=worn) act(0,"AS1 back: blade",null,new[]{"item 4 "+worn+" 4"});
         string end=look(0);
-        if(note(BotAnswer.Thing(end,blade,4)==worn,"AS1 back: the blade is in the right hand",end))
+        if(note(BotAnswer.Thing(end,blade,4)==worn,"AS1 back: the blade is in the right hand",end) &&
+            Regex.IsMatch(start,@"^state .* bag=0 ",RegexOptions.Multiline))
             act(0,"AS1 back: empty bag","^state .* bag=0 ",new[]{"/clearinventory"});
         for(int i=0;i<2;i++) act(i,"AS1 return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
     }
@@ -847,6 +896,7 @@ partial class Program
         bool accounts=false,mine=false; // mine: the servers are those of this test, not those of the owner
         var ids=new uint[BotAccounts.Length];
         Dictionary<int,Tuple<int,uint>> knifeSkills=null;
+        var knifeState=new KnifeState();
         var last=new string[BotAccounts.Length];
         var things=new string[BotAccounts.Length]; // null: not known since the last action
         var players=new BotTalk[BotAccounts.Length];
@@ -1052,7 +1102,7 @@ partial class Program
                     for(int i=0;i<2;i++)
                         act(i,"Chain Bolt return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
                     knifeSkills=BotKnifeSkills(databasePassword,ids[0],null);
-                    BotKnives(players,act,look,note,clock,stop);
+                    BotKnives(players,act,look,note,clock,stop,knifeState);
                     pk=BotPk(players,act,note,clock,stop);
                     trader=Regex.Match(players[0].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
                     partner=Regex.Match(players[1].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
@@ -1165,10 +1215,10 @@ partial class Program
                 try
                 {
                     if(HasIntegratedChildren) throw new InvalidOperationException("Server still running");
-                    BotKnifeSkills(databasePassword,ids[0],knifeSkills);
-                    note(true,"AS1/AS2 testbot1 skills restored",null);
+                    BotKnifeSkills(databasePassword,ids[0],knifeSkills,knifeState);
+                    note(true,"AS1/AS2 testbot1 skills, class, attributes and items restored",null);
                 }
-                catch(Exception error) { note(false,"AS1/AS2 testbot1 skills restore",StopDiagnostic(error)); }
+                catch(Exception error) { note(false,"AS1/AS2 testbot1 restore",StopDiagnostic(error)); }
             }
             if(mine) BotTest=false;
             string end="BOT_TEST "+(failed==0 && passed!=0?"PASS ":"FAIL ")+passed+"/"+(passed+failed);

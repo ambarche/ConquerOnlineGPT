@@ -313,6 +313,7 @@ namespace Albetros.Game
                 }
                 // Canyon ends a charge at every new attack or skill (BattleSystem 163, MagicDataProcessing 297).
                 if (user is Player) ((Player)user).CancelFocus();
+                using (user is Player ? ((Player)user).ClaimFocus() : null)
                 switch (packet.Action)
                 {
                     case InteractAction.Attack:
@@ -1988,7 +1989,7 @@ namespace Albetros.Game
                 }
                 ulong expGain = 0, skillGain = 0, weaponGain = 0;
                 // Canyon LaunchAsync 660: every skill uses the focus up, only a buff (sort 6) does not. All damage is counted by now.
-                if (caller5987 != null && spell.Sort != SpellSort.XP) caller5987.EndFocus();
+                if (caller5987 != null && spell.Sort != SpellSort.XP) caller5987.ConsumeFocus();
 
                 if (SpellTargets.Count > 0)
                     foreach (Targ t in SpellTargets.ToArray())
@@ -2167,7 +2168,7 @@ namespace Albetros.Game
                     packet.ActivationType = 0;
                     packet.ActivationValue = 0;
                 }
-                else if (user is Player) ((Player)user).EndFocus(); // Canyon BattleSystem 253: a miss keeps it
+                else if (user is Player) ((Player)user).ConsumeFocus(); // Canyon BattleSystem 253: a miss keeps it
                 packet.Effect = dmg;
                 targ.SendToScreen(packet, true);
                 if (user is Player)
@@ -2398,7 +2399,7 @@ namespace Albetros.Game
                     dmg = 0;
                     packet.ActivationType = 0;
                 }
-                else if (user is Player) ((Player)user).EndFocus(); // Canyon BattleSystem 253: a miss keeps it
+                else if (user is Player) ((Player)user).ConsumeFocus(); // Canyon BattleSystem 253: a miss keeps it
                 CombatDiagnostic.Mark("CALC", "after_accuracy", dmg);
                 packet.Effect = dmg;
                 if (user.ContainsFlag1(Effect1.FatalStrike))

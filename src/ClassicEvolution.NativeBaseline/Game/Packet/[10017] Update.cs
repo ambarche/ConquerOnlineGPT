@@ -124,7 +124,7 @@ namespace Albetros.Game.Packet
 
         public bool AddUpdate(UpdateType type, ulong data1, ulong data2, ulong data3)
         {
-            if (!(type >= UpdateType.HP)) return false;
+            if (type != UpdateType.StatusEffect) return false;
 
             _values.Add(new UpdateData { Type = type, Data1 = data1, Data2 = data2, Data3 = data3 });
             AttributeCount++;
@@ -148,7 +148,7 @@ namespace Albetros.Game.Packet
         }
 
         // Pinned 5987 receiver 0x7C6AAD / 0x7C6B8F: identity +8, count +12,
-        // 28-byte entries at +16: type and three values of 8 bytes (Canyon MsgUserAttrib).
+        // 28-byte entries at +16. Canyon MsgUserAttrib's third status word is UNVERIFIED on 5987.
         // The third values stand behind the old 20-byte entries, and only when one of them is set.
         internal static byte[][] EncodeNativeUpdates(byte[] legacy)
         {
@@ -160,6 +160,18 @@ namespace Albetros.Game.Packet
             if (count == 0 || count > (uint)((legacy.Length - 20) / 20) ||
                 (legacy.Length != 20 + count * 20 && legacy.Length != 20 + count * 28)) return new byte[0][];
             bool third = legacy.Length == 20 + count * 28;
+            if (third)
+            {
+                bool hasStatusValue = false;
+                for (int i = 0; i < (int)count; i++)
+                {
+                    if (BitConverter.ToUInt64(legacy, 12 + (int)count * 20 + i * 8) == 0) continue;
+                    if (BitConverter.ToUInt32(legacy, 12 + i * 20) != (uint)UpdateType.StatusEffect)
+                        return new byte[0][];
+                    hasStatusValue = true;
+                }
+                if (!hasStatusValue) return new byte[0][];
+            }
             var packets = new List<byte[]>();
             for (int first = 0; first < (int)count; first += 35)
             {

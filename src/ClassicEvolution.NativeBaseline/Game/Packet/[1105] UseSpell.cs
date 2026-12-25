@@ -71,7 +71,7 @@ namespace Albetros.Game.Packet
                     Offset += 4;
                     *((uint*)(ptr + Offset)) = t.ActivationType; Offset += 4;
                     *((uint*)(ptr + Offset)) = t.ActivationValue; 
-                    // Canyon MsgMagicEffect.Encode writes X/Y at +20/+24 within each target.
+                    // Canyon MsgMagicEffect.Encode writes X/Y at +20/+24 per target. UNVERIFIED on 5987.
                     // Its extra int Unknown after Count is absent from the Albetros/5987 header.
                     *((int*)(ptr + Offset + 4)) = t.X;
                     *((int*)(ptr + Offset + 8)) = t.Y;

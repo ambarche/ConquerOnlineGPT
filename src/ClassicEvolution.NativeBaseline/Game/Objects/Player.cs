@@ -6178,8 +6178,61 @@ namespace Albetros.Game
 
         private bool FocusPlace { get { return X == focusX && Y == focusY && MapID == focusMap; } }
 
-        // Percent of the damage while the focus is on, otherwise 0.
-        internal int FocusPower { get { return ContainsFlag3(Effect3.PathOfShadow) && ContainsFlag1(SpiritFocus) && FocusPlace ? focusPower : 0; } }
+        [ThreadStatic] private static FocusAttack currentAttack;
+        private volatile FocusAttack focusOwner;
+
+        // One synchronous dispatch, including all targets and weapon procs. Never hold
+        // focusGate while hitting another player. A miss or early return releases the claim.
+        private sealed class FocusAttack : IDisposable
+        {
+            private readonly Player player;
+            private readonly FocusAttack previous;
+            internal FocusAttack(Player owner)
+            {
+                player = owner;
+                previous = currentAttack;
+                currentAttack = this;
+            }
+            public void Dispose()
+            {
+                currentAttack = previous;
+                if (player.focusOwner == this)
+                    lock (player.focusGate)
+                        if (player.focusOwner == this) player.focusOwner = null;
+            }
+        }
+
+        internal IDisposable ClaimFocus()
+        {
+            object gate = System.Threading.Volatile.Read(ref focusGate);
+            if (gate == null) return null;
+            lock (gate)
+            {
+                var attack = new FocusAttack(this);
+                if (focusOwner == null && ContainsFlag1(SpiritFocus)) focusOwner = attack;
+                return attack;
+            }
+        }
+
+        internal int FocusPower
+        {
+            get
+            {
+                object gate = System.Threading.Volatile.Read(ref focusGate);
+                if (gate == null) return 0;
+                lock (gate)
+                    return currentAttack != null && focusOwner == currentAttack && ContainsFlag3(Effect3.PathOfShadow) &&
+                        ContainsFlag1(SpiritFocus) && FocusPlace ? focusPower : 0;
+            }
+        }
+
+        internal void ConsumeFocus()
+        {
+            object gate = System.Threading.Volatile.Read(ref focusGate);
+            if (gate == null) return;
+            lock (gate)
+                if (currentAttack != null && focusOwner == currentAttack) EndFocus();
+        }
 
         internal void BeginFocus(int milliseconds)
         {
@@ -6218,6 +6271,7 @@ namespace Albetros.Game
 
         internal void StartFocus(int percent, int seconds)
         {
+            focusOwner = null;
             focusPower = percent;
             AddEffect1(SpiritFocus, seconds * 1000);
         }

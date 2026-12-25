@@ -3128,10 +3128,18 @@ function Status-AS1([uint64[]]$thirds) {
     foreach ($t in $thirds) { [void]$addAS1.Invoke($u,[object[]]@([Enum]::ToObject($addAS1.GetParameters()[0].ParameterType,25),[uint64]3,[uint64]5,$t)) }
     [byte[]]$legacy = $bytesAS1.Invoke($null,[object[]]@($u))
     $script:legacyAS1 = $legacy.Length
+    $script:rawStatusAS1 = $legacy.Clone()
     $frames = $updateAS1.GetMethod('EncodeNativeUpdates',$all).Invoke($null,(,$legacy))
     [byte[]]$frames[0]
 }
 $onAS1 = Status-AS1 @(0,131072)
+$encodeAS1 = $updateAS1.GetMethod('EncodeNativeUpdates',$all)
+[BitConverter]::GetBytes([uint32]0).CopyTo($rawStatusAS1,12)
+Check 'AS1 zero padding for an ordinary update beside a status is valid' ($encodeAS1.Invoke($null,(,$rawStatusAS1)).Length -eq 1)
+$rawStatusAS1[52] = 1
+Check 'AS1 a third value on an ordinary update rejects the entire batch' ($encodeAS1.Invoke($null,(,$rawStatusAS1)).Length -eq 0)
+[Array]::Clear($rawStatusAS1,52,16)
+Check 'AS1 a padded batch without any third value is malformed' ($encodeAS1.Invoke($null,(,$rawStatusAS1)).Length -eq 0)
 Check 'AS1 the third value of an update stands at 20 of its 28 bytes' ($onAS1.Length -eq 80 -and [BitConverter]::ToUInt32($onAS1,12) -eq 2 -and
     [BitConverter]::ToUInt64($onAS1,36) -eq 0 -and [BitConverter]::ToUInt32($onAS1,44) -eq 25 -and [BitConverter]::ToUInt64($onAS1,48) -eq 3 -and
     [BitConverter]::ToUInt64($onAS1,56) -eq 5 -and [BitConverter]::ToUInt64($onAS1,64) -eq 131072)
@@ -3206,8 +3214,8 @@ $usesAS2 = foreach ($nameAS2 in 'PlayerToPlayer','PlayerToMonster','PlayerToSob'
 }
 Check 'AS2 every weapon hit of a player counts the focus' (($usesAS2 -join ',') -eq '2,2,2,2')
 $handlerAS2 = Get-Content -Raw -LiteralPath (Join-Path $sourceAS2 'Handlers/Attack/Handler.cs')
-Check 'AS2 an attack or skill ends the charge and uses the focus up, a buff and a miss do not' ($handlerAS2 -match '\(\(Player\)user\)\.CancelFocus\(\);\s+switch \(packet\.Action\)' -and
-    $handlerAS2 -match 'spell\.Sort != SpellSort\.XP\) caller5987\.EndFocus\(\);' -and [regex]::Matches($handlerAS2,'else if \(user is Player\) \(\(Player\)user\)\.EndFocus\(\);').Count -eq 2)
+Check 'AS2 an attack or skill ends the charge and uses the focus up, a buff and a miss do not' ($handlerAS2 -match '\(\(Player\)user\)\.CancelFocus\(\);\s+using \(user is Player \? \(\(Player\)user\)\.ClaimFocus\(\) : null\)\s+switch \(packet\.Action\)' -and
+    $handlerAS2 -match 'spell\.Sort != SpellSort\.XP\) caller5987\.ConsumeFocus\(\);' -and [regex]::Matches($handlerAS2,'else if \(user is Player\) \(\(Player\)user\)\.ConsumeFocus\(\);').Count -eq 2)
 Check 'AS2 moving and death end charge and focus' ($playerAS1 -match '(?s)void TickFocus\(\)\s+\{[^{}]*lock \(persistenceGate\)\s+lock \(focusGate\)\s+\{\s+if \(!Alive \|\| !FocusPlace\)\s+\{\s+CancelFocus\(\);\s+EndFocus\(\);' -and
     $playerAS1 -match 'EndPathOfShadow\(\);\s+EndFocus\(\);\s+RemoveFlag1\(Effect1.Cyclone\)')
 # Exercise the actual position setters between ticks, including a return to the starting tile.
@@ -3224,7 +3232,11 @@ $readyAS2 = Find-Field $playerType 'focusReady'
 $beginAS2 = $playerType.GetMethod('BeginFocus',$all)
 $startAS2 = $playerType.GetMethod('StartFocus',$all)
 $strikeAS2 = $damageAS2.GetMethod('MeleeDamage',[type[]]@($playerType,$game.GetType('Albetros.Game.SOB',$true),$woundRowAS2[[byte]0].GetType()))
-function Wound-AS2 { $strikeAS2.Invoke($null,[object[]]@($archerAS2.PSObject.BaseObject,$null,$woundRowAS2[[byte]0])) }
+function Wound-AS2 {
+    $claim = $playerType.GetMethod('ClaimFocus',$all).Invoke($archerAS2,$null)
+    try { $strikeAS2.Invoke($null,[object[]]@($archerAS2.PSObject.BaseObject,$null,$woundRowAS2[[byte]0])) }
+    finally { if ($null -ne $claim) { $claim.Dispose() } }
+}
 Check 'AS2 ordinary rank zero MortalWound on a stake' ((Wound-AS2) -eq 400)
 foreach ($axisAS2 in 'X','Y','MapID','Location','form') {
     $beginAS2.Invoke($archerAS2,[object[]]@(5000))
@@ -3254,6 +3266,33 @@ using System;
 using System.Reflection;
 using System.Threading;
 public static class FocusRaceAS2 {
+    public static bool TwoHits(object player, MethodInfo strike, object spell) {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        Type type = player.GetType();
+        MethodInfo claim = type.GetMethod("ClaimFocus", flags);
+        MethodInfo consume = type.GetMethod("ConsumeFocus", flags);
+        Func<int> damage = () => Convert.ToInt32(strike.Invoke(null, new object[] { player, null, spell }));
+        Exception error = null;
+        int other = 0;
+        using ((IDisposable)claim.Invoke(player, null)) {
+            if (damage() != 1000) return false;
+            Thread second = new Thread(() => {
+                try {
+                    using ((IDisposable)claim.Invoke(player, null)) {
+                        other = damage();
+                        consume.Invoke(player, null);
+                    }
+                } catch (Exception e) { error = e; }
+            });
+            second.IsBackground = true;
+            second.Start();
+            if (!second.Join(5000)) return false;
+            if (error != null) throw error;
+            if (other != 400 || damage() != 1000) return false;
+            consume.Invoke(player, null);
+            return damage() == 400;
+        }
+    }
     public static bool Run(object player, object effects, FieldInfo ready) {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         Type type = player.GetType();
@@ -3266,8 +3305,10 @@ public static class FocusRaceAS2 {
         Thread hit = new Thread(() => {
             try {
                 type.GetMethod("CancelFocus", flags).Invoke(player, null);
-                power = (int)type.GetProperty("FocusPower", flags).GetValue(player, null);
-                type.GetMethod("EndFocus", flags).Invoke(player, null);
+                using ((IDisposable)type.GetMethod("ClaimFocus", flags).Invoke(player, null)) {
+                    power = (int)type.GetProperty("FocusPower", flags).GetValue(player, null);
+                    type.GetMethod("ConsumeFocus", flags).Invoke(player, null);
+                }
             } catch (Exception ex) { hitError = ex; }
         });
         tick.IsBackground = hit.IsBackground = true;
@@ -3297,6 +3338,9 @@ $effectsAS2 = (Find-Field $playerType 'effectGate').GetValue($archerAS2)
 $beginAS2.Invoke($archerAS2,[object[]]@(-1))
 Check 'AS2 a hit during completion sees and consumes the claimed charge' ([FocusRaceAS2]::Run($archerAS2.PSObject.BaseObject,$effectsAS2,$readyAS2) -and
     $archerAS2._stateff1 -eq 0 -and (Wound-AS2) -eq 400)
+$startAS2.Invoke($archerAS2,[object[]]@(250,60))
+Check 'AS2 a miss releases the claim and two overlapping hits share no bonus' ((Wound-AS2) -eq 1000 -and
+    [FocusRaceAS2]::TwoHits($archerAS2.PSObject.BaseObject,$strikeAS2,$woundRowAS2[[byte]0].PSObject.BaseObject) -and $archerAS2._stateff1 -eq 0)
 $existingAS2 = $focusRowAS2[[byte]3]
 $intoneAS2 = Find-Field $existingAS2.GetType() 'NativeIntone'
 $weaponAS2 = Find-Field $existingAS2.GetType() 'NativeWeaponSubtype'
