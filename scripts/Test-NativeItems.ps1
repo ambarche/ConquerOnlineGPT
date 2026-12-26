@@ -3719,6 +3719,9 @@ Check 'DR1 a full bag sends the left hand to storage, never otherwise' ((Plan-DR
 Check 'DR1 no other thing leaves the body with a fallen one' (-not (Plan-DR1 1 0 0) -and -not (Plan-DR1 4 0 0 6) -and -not (Plan-DR1 4 25 0))
 Check 'DR1 the client hears taken off with the slot, then removed, after the commit' (
     $playerAS1 -match '(?s)if \(result != Database\.ItemMoveResult\.Committed\) return;.{1,500}?if \(loc != 0\) Send\(new ItemPacket \{ Id = item\.UniqueID, Action = ItemAction\.Unequip, Data1Low = loc \}\);\s*Send\(new ItemPacket \{ Id = item\.UniqueID, Action = ItemAction\.Remove \}\);\s*if \(left != null\)')
+Check 'DR1 without room for the left hand the right weapon stays, and the Confiscator takes another thing' (
+    $playerAS1.Contains('if (Inventory.Count >= 40 && (storage = Warehouses.FirstFreePosition()) == 0) return null;') -and
+    $playerAS1 -match '(?s)GetItemBySlot\(ItemLocation\.WeaponL\) != null && Inventory\.Count >= 40 && Warehouses\.FirstFreePosition\(\) == 0\)\s*worn = worn\.Where\(i => i\.Location != \(ushort\)ItemLocation\.WeaponR\)\.ToArray\(\);\s*if \(worn\.Length == 0\) return false;')
 $worldDR1 = [Activator]::CreateInstance($worldSK11, $true)
 foreach ($kindDR1 in 6, 3) {
     [byte[]]$oldDR1 = New-Object byte[] 92
@@ -3731,6 +3734,10 @@ foreach ($kindDR1 in 6, 3) {
 Check 'DR1 bot: it notes the slot and the order once' ($worldSK11.GetMethod('Gone', $all).Invoke($worldDR1, $null) -eq "off 77 slot=4`ngone 77`n" -and
     $worldSK11.GetMethod('Gone', $all).Invoke($worldDR1, $null) -eq '')
 $botDR1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Bot/BotStart.cs')
+Check 'DR1 bot: it leaves what lay there before and keeps only the thing with the right number' (
+    $botDR1.Contains('if(old.Contains(g.Groups[1].Value) || !open.Any(row=>row[1]==g.Groups[2].Value) ||') -and
+    $botDR1.Contains('!things.Any(thing=>thing[0]==row[0])') -and $botDR1.Contains('take(1,label+": killer",lying,lost);') -and
+    $botDR1.Contains('take(0,label+": testbot1",lying,new[]{row});'))
 $dressDR1 = if ($botDR1 -match 'DeathDress=\{(.*)\};') { @([regex]::Matches($Matches[1], '\{(\d+),(\d+)\}')) } else { @() }
 $fixturesDR1 = if ($botDR1 -match 'const string Fixtures="([\d,]+)"') { $Matches[1].Split(',') } else { @() }
 Check 'DR1 bot: hat, necklace, armor, ring and boots fit their slots and are cleaned up' ((@($dressDR1 | ForEach-Object { $_.Groups[1].Value }) -join ',') -eq '1,2,3,6,8' -and

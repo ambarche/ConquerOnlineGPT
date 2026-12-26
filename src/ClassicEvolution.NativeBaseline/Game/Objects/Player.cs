@@ -5551,6 +5551,9 @@ namespace Albetros.Game
         {
             if (hunter == null || hunter.UID == UID) return false;
             var worn = Confiscator.Slots.Select(s => Equipment.GetItemBySlot(s)).Where(Confiscator.MayTake).ToArray();
+            // The right weapon stays while there is no room for the left-hand item; another worn thing is taken then.
+            if (Equipment.GetItemBySlot(ItemLocation.WeaponL) != null && Inventory.Count >= 40 && Warehouses.FirstFreePosition() == 0)
+                worn = worn.Where(i => i.Location != (ushort)ItemLocation.WeaponR).ToArray();
             if (worn.Length == 0) return false;
             var item = worn[Kernel.RandomNext(worn.Length)];
             var kept = new Database.Detention { Item = item.UniqueID, Loser = UID, LoserName = Name, Hunter = hunter.UID, HunterName = hunter.Name,
@@ -5645,12 +5648,12 @@ namespace Albetros.Game
                     }
                     else if (!deathRemoval || !Database.IsItemEquipmentPosition(loc) ||
                         !object.ReferenceEquals(Equipment.GetItemBySlot((ItemLocation)loc), item)) return null;
-                    // Canyon UserPackage 540 empties the left hand together with the right one. Without any room it stays, inactive, as at login.
+                    // Canyon UserPackage 540 empties the left hand together with the right one; without room for it (543) both stay.
                     if (loc == (ushort)ItemLocation.WeaponR) left = Equipment.GetItemBySlot(ItemLocation.WeaponL);
                     if (left != null)
                     {
                         if (left.Location != (ushort)ItemLocation.WeaponL || Inventory.ContainsKey(left.UniqueID)) return null;
-                        if (Inventory.Count >= 40 && (storage = Warehouses.FirstFreePosition()) == 0) left = null;
+                        if (Inventory.Count >= 40 && (storage = Warehouses.FirstFreePosition()) == 0) return null;
                     }
                     var fallen = new Database.ItemPositionMove(item);
                     return left == null ? new[] { fallen } : new[] { fallen,

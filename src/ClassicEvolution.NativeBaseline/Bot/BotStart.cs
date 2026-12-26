@@ -601,12 +601,26 @@ partial class Program
             int px=Int32.Parse(x),py=Int32.Parse(y);
             return act(who,step,"^state .* map=1004 ",new[]{"/map "+px+" "+py+" 1004","/map "+(px+1)+" "+py+" 1004","/map "+px+" "+(py+1)+" 1004","/map "+(px-1)+" "+py+" 1004"});
         };
-        // Everything of these kinds on the ground around this player, one after the other.
-        Action<int,string,HashSet<string>> take=(who,step,kinds)=>
+        const string lies=@"^ground (\d+) type=(\d+) (\d+),(\d+)";
+        // The numbers that lie around this player already.
+        Func<int,HashSet<string>> ground=who=>new HashSet<string>(Regex.Matches(look(who),lies,RegexOptions.Multiline).Cast<Match>().Select(g=>g.Groups[1].Value));
+        // Only these things. The ground has its own numbers, so what lay there before is left alone, and the number of the thing
+        // in the bag decides: another thing of the same kind goes down again.
+        Action<int,string,HashSet<string>,string[][]> take=(who,step,old,things)=>
         {
-            foreach(Match g in Regex.Matches(look(who),@"^ground (\d+) type=(\d+) (\d+),(\d+)",RegexOptions.Multiline))
-                if(kinds.Contains(g.Groups[2].Value) && goTo(who,step+": to the thing",g.Groups[3].Value,g.Groups[4].Value))
-                    act(who,step+": pick up",null,new[]{"pickup "+g.Groups[1].Value});
+            string view=look(who);
+            foreach(Match g in Regex.Matches(view,lies,RegexOptions.Multiline))
+            {
+                var owned=rows(view);
+                var open=things.Where(row=>!owned.ContainsKey(row[0])).ToArray();
+                if(open.Length==0) break;
+                if(old.Contains(g.Groups[1].Value) || !open.Any(row=>row[1]==g.Groups[2].Value) ||
+                    !goTo(who,step+": to the thing",g.Groups[3].Value,g.Groups[4].Value)) continue;
+                act(who,step+": pick up",null,new[]{"pickup "+g.Groups[1].Value});
+                view=look(who);
+                foreach(var other in rows(view).Values.Where(row=>!owned.ContainsKey(row[0]) && !things.Any(thing=>thing[0]==row[0])).ToArray())
+                    act(who,step+": not its thing, put down",null,new[]{"item 37 "+other[0]});
+            }
         };
         bool worn=false;
         // Keep both names away from the five-minute PK decay boundary. Only edit the marked bot while offline.
@@ -684,6 +698,7 @@ partial class Program
                 if(!at.Success || !goTo(1,label+": testbot2 comes",at.Groups[1].Value,at.Groups[2].Value)) break;
                 players[0].Ask("wait 5500",clock,stop); // 5 seconds of protection after each revival
                 players[0].Ask("gone",clock,stop); // empties the list
+                var lying=ground(1);
                 string hit="",fallen="";
                 for(int i=0;i<60 && BotAnswer.Life(fallen)!=0;i++) // a hit can miss
                 {
@@ -717,13 +732,13 @@ partial class Program
                 if(held.Length!=0)
                 {
                     lost=lost.Where(row=>row[2]=="0").ToArray();
-                    string ground=look(1);
-                    note(held.Length==1 && !Regex.IsMatch(ground,"^ground "+held[0][0]+" ",RegexOptions.Multiline) && !rows(ground).ContainsKey(held[0][0]),
-                        "CF1 "+label+": one worn thing is kept, it lies nowhere and the killer does not have it",ground);
+                    string around=look(1);
+                    note(held.Length==1 && !Regex.IsMatch(around,"^ground "+held[0][0]+" ",RegexOptions.Multiline) && !rows(around).ContainsKey(held[0][0]),
+                        "CF1 "+label+": one worn thing is kept, it lies nowhere and the killer does not have it",around);
                 }
                 if(lost.Length!=0)
                 {
-                    take(1,label+": killer",new HashSet<string>(lost.Select(row=>row[1])));
+                    take(1,label+": killer",lying,lost);
                     string loot=look(1);
                     var got=rows(loot);
                     note(lost.All(row=>got.ContainsKey(row[0]) && got[row[0]][2]=="0"),label+": the killer has each fallen thing once",
@@ -733,8 +748,9 @@ partial class Program
                 foreach(var row in lost.Where(row=>mine.Contains(row[0])))
                 {
                     if(!goTo(1,label+": back to testbot1",at.Groups[1].Value,at.Groups[2].Value)) break;
+                    lying=ground(0);
                     act(1,label+": give back "+row[1],null,new[]{"item 37 "+row[0]}); // original ItemAction.Drop
-                    take(0,label+": testbot1",new HashSet<string>(new[]{row[1]}));
+                    take(0,label+": testbot1",lying,new[]{row});
                     string back=look(0);
                     note(rows(back).ContainsKey(row[0]),label+": testbot1 has its own thing again",back);
                 }
