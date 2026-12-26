@@ -1714,9 +1714,11 @@ partial class Program
                     if(revivedArcher && !act(0,"AS3 PathOfShadow after stake return",begins,cast("skill 11620"))) goto RestoreKnives;
                     string stakeForm=players[0].Ask("form",clock,stop);
                     if(!note(BotSparkForm(stakeForm,own,false),"AS3 knife form at the stake",stakeForm)) goto RestoreKnives;
-                    act(0,"AS3 strength again",null,new[]{"/str 275"});
-                    act(0,"AS2 charge before changing weapons",null,cast("skill 11670"));
-                    act(0,"AS2 ready before form exit","^hit "+own+" to "+own+@" action=24 skill=11670 damage=1\r?$",new[]{"wait 6000"});
+                    if(!act(0,"AS3 strength again","^text 2011 SYSTEM: Attack: 414-447 ",new[]{"/str 275"})) goto RestoreKnives;
+                    if(!act(0,"AS2 charge before changing weapons","^state .* life=[1-9]",cast("skill 11670"))) goto RestoreKnives;
+                    if(!act(0,"AS2 ready before form exit","^hit "+own+" to "+own+@" action=24 skill=11670 damage=1\r?$",new[]{"wait 6000"})) goto RestoreKnives;
+                    string chargedForm=players[0].Ask("form",clock,stop);
+                    if(!note(BotFocusReady(chargedForm,own,spot),"AS2 Focus active before removing knife",chargedForm)) goto RestoreKnives;
                 }
                 takeOff("AS1 right knife off",knife,4);
                 shown("AS1 the form ends with the right knife",off);
@@ -1958,6 +1960,13 @@ partial class Program
         if(!BotSparkToggle(ask,note,own,step,ask("skill 11590"),false)) return;
         string after=ask("form");
         note(BotSparkForm(after,own,false),step+" confirmed in knife form",after);
+    }
+
+    static bool BotFocusReady(string answer,string own,string spot)
+    {
+        var state=Regex.Match(answer,@"^state .*",RegexOptions.Multiline|RegexOptions.RightToLeft);
+        return BotSparkForm(answer,own,false) && Regex.IsMatch(answer,@"^focus on\r?$",RegexOptions.Multiline) &&
+            state.Value.Contains(" map=1039 x="+spot.Replace(" "," y=")+" ") && Regex.IsMatch(state.Value,@" life=[1-9]\d*/");
     }
 
     static bool BotSparkForm(string answer,string own,bool active)

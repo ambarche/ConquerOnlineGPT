@@ -5477,5 +5477,11 @@ Check 'AS3 stake return requires a living arrival and rejects stale success' (
     !$stakeMoveAS3.Invoke($null,@(($backAS3+[Environment]::NewLine+$deadAS3),$tileAS3)))
 Check 'AS3 records death and revives before moving back to the stake' (
     $botAS3 -match '(?s)AS3 alive before stake return.*?if\(life==0\).*?wait 20000.*?cityrevive.*?BotMapArrival\(move,.*?if\(!returned\) goto RestoreKnives;.*?BotSparkForm\(stakeForm,own,false\).*?AS2 charge before changing weapons')
+$readyAS2 = $program1.GetMethod('BotFocusReady',$all)
+$formAS2 = "form 45 third=131072`nfocus on`nstate TestBot1 map=1039 x=473 y=522 level=14 life=300/300 money=4000 cp=0 bag=0"
+Check 'AS2 requires active Focus on a living knife user at the stake before form exit' (
+    $readyAS2.Invoke($null,@($formAS2,'45','473 522')) -and
+    !$readyAS2.Invoke($null,@($formAS2.Replace('focus on','focus off'),'45','473 522')) -and
+    !$readyAS2.Invoke($null,@(($formAS2+"`n"+$deadAS3),'45','473 522')))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
