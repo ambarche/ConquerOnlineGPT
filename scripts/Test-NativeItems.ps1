@@ -4263,6 +4263,38 @@ foreach ($placeEV3 in '1507 approach stationary player','1507 same start','1002 
     Check "EV3 $placeEV3 refresh only the requester" ((Show-EV3 $aEV3 $bEV3 $true) -and
         !(Show-EV3 $bEV3 $aEV3) -and !(Show-EV3 $aEV3 $bEV3) -and !(Show-EV3 $bEV3 $bEV3 $true))
 }
+# Only the first player transfers; the other stands at the edge that just one of the two screens covers.
+$socketEV3 = New-Object Net.Sockets.Socket ([Net.Sockets.AddressFamily]::InterNetwork),([Net.Sockets.SocketType]::Stream),([Net.Sockets.ProtocolType]::Tcp)
+function Place-EV3($who,[int]$x,[int]$y) {
+    Set-Field $who '_location' ([Activator]::CreateInstance((Find-Field $playerType '_location').FieldType,[object[]]@($x,$y)))
+}
+function Sees-EV3($map,$who,$other) { @($map.QueryScreen($who) | ForEach-Object { $_.UID }) -contains $other.UID }
+try {
+    foreach ($edgeEV3 in @(18,0),@(0,18)) {
+        $sideEV3 = "edge $($edgeEV3 -join '/')"
+        $oldEV3 = [Activator]::CreateInstance($floorMap,[object[]]@([uint32]1002,[uint32]1002)).PSObject.BaseObject
+        $awayEV3 = [Activator]::CreateInstance($floorMap,[object[]]@([uint32]1616,[uint32]1616)).PSObject.BaseObject
+        $goerEV3 = New-ViewerEV3 10000051
+        $stayEV3 = New-ViewerEV3 10000052
+        foreach ($pEV3 in $goerEV3,$stayEV3) { Set-Field $pEV3 '<Client>k__BackingField' $socketEV3 }
+        Place-EV3 $goerEV3 100 100
+        Place-EV3 $stayEV3 (100 + $edgeEV3[0]) (100 + $edgeEV3[1])
+        Check "EV3 $sideEV3 both enter" ($oldEV3.Insert($goerEV3) -and $oldEV3.Insert($stayEV3))
+        Check "EV3 $sideEV3 only the standing player covers the pair" ((Sees-EV3 $oldEV3 $stayEV3 $goerEV3) -and !(Sees-EV3 $oldEV3 $goerEV3 $stayEV3))
+        Meet-EV3 $goerEV3 $stayEV3 $sideEV3
+        [void]$oldEV3.Remove($goerEV3,$true)
+        $viewersEV3 = (Find-Field $playerType '_screenEntity').GetValue($stayEV3)
+        Check "EV3 $sideEV3 map removal alone misses the standing player" ($viewersEV3.Contains([uint32]$goerEV3.UID))
+        $leaveEV3.Invoke($goerEV3,@())
+        Check "EV3 $sideEV3 standing player forgets who left" (!$viewersEV3.Contains([uint32]$goerEV3.UID))
+        [void]$awayEV3.Insert($goerEV3)
+        [void]$awayEV3.Remove($goerEV3,$true)
+        $leaveEV3.Invoke($goerEV3,@())
+        Place-EV3 $goerEV3 (99 + $edgeEV3[0]) (99 + $edgeEV3[1])
+        Check "EV3 $sideEV3 return" ($oldEV3.Insert($goerEV3) -and (Sees-EV3 $oldEV3 $goerEV3 $stayEV3))
+        Meet-EV3 $goerEV3 $stayEV3 "$sideEV3 return"
+    }
+} finally { $socketEV3.Dispose() }
 $mapEV3 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Map.cs')
 Check 'EV3 tracked insertion and reciprocal refresh on all transfers' ($mapEV3 -match 'player\.ShareScreen\(peer, false\)' -and
     [regex]::Matches($playerFX1,'DetachNativeMonsterTracking\(\);\s+ClearDepartingScreen\(\);').Count -eq 3 -and

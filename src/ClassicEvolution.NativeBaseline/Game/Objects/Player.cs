@@ -1551,8 +1551,15 @@ namespace Albetros.Game
             if (viewer != null && TrackViewer(id, false) && sendMsg) SendSpawn(viewer);
         }
 
+        // Call while Map is still the old map. Its screen square leaves out a player exactly 18 tiles
+        // east or south, who would keep us in the list and never appear to us again.
         private void ClearDepartingScreen()
         {
+            foreach (var id in _screenEntity.Values)
+            {
+                var viewer = Map == null ? null : Map.Search(id) as Player;
+                if (viewer != null && viewer.UID != UID) viewer.RemoveFromScreenEntityList(UID);
+            }
             lock (_screenEntity) _screenEntity.Clear();
             _screenNpc.Clear();
             _screenItems.Clear();

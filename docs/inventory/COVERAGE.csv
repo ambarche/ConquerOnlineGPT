@@ -14663,5 +14663,5 @@ Game,JM1,5987 sky.DMap + stand03/stand04/bridgeA.scene + OpenConquer DMapTerrain
 Tools,GM2,gemtest.ps1 + agy print log,CP03,Test-RelayGemini and Test-RelayQuota passed for local copies and batch notes,UNVERIFIED
 Tools,CH1,Owner 26 Dec 02:46 + relay-task CH1 + RelayReview.ps1,CP03,Test-RelayQuota refusal quota repair takeout old pile recorded team and double repair + Test-RelayTracker takeout with notes rows and tracker state +Test-RelayRelease younger build pending Relay,UNVERIFIED
 Game,PT2,5987 island.7z portal 0 + 26 Dec 03:55 log + Albetros PortalExit28 + NewTwinCity.Arrivals,8,Bird Island round trip via 1014/706 and 528/328 pending Relay,UNVERIFIED
-Game,EV3,Albetros Map.Insert + Player.UpdateBroadcastSet and SendSpawn,14,Tracked reciprocal arrivals and requester refresh pending Relay,UNVERIFIED
+Game,EV3,Albetros Map.Insert + Player.UpdateBroadcastSet and SendSpawn,14,Tracked reciprocal arrivals requester refresh and 18-tile edge return pending Relay,UNVERIFIED
 Game,P2,Albetros Player.SetDisguiseGarment + Equipment.UnequipItem + 5987 ItemPacket,2,Retire team UID and restore personal garment on exit or replace on team change. Both P2 frame checks passed pending Relay,UNVERIFIED
