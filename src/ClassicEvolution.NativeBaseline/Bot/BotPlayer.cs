@@ -739,7 +739,16 @@ internal sealed class BotPlayer : IDisposable
             case "form": good = Settle(); break;
             case "hands": good = Settle(); break;
             case "gone": good = Settle(); break;
-            case "detained": good = Settle(); break;
+            case "detained":
+            {
+                if (words.Length == 1) { good = Settle(); break; }
+                // The Confiscator answers with equipment and a window, without a second dialogue page.
+                int previous;
+                lock (World.Sync) World.Seen.TryGetValue(1034, out previous);
+                wire.Send(Choose((int)Number(words, 1, 0), ""));
+                good = World.Wait(() => World.Seen.ContainsKey(1034) && World.Seen[1034] > previous, 5000);
+                break;
+            }
             case "traps": good = Settle(); break;
             case "pkmode": wire.Send(Data(World.Uid, 96, Number(words, 1, 0), 0, 0, 0)); Settle(); break; // original PkMode: 0 everybody, 3 only blue and black names
             case "attack": Attack(Number(words, 1, 0), false); Settle(); break;

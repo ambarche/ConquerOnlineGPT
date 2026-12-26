@@ -581,7 +581,7 @@ partial class Program
     // and then "removed" for each of them, a left knife without a right one goes to the bag, the killer has each thing once.
     // What testbot1 owned before the test goes back to it over the ground. The answer is the PK points at the end.
     // CF1: once the table DetainedItem is there, the Confiscator takes one worn thing at such a death. The first is redeemed, the second claimed.
-    static int BotDeathDrop(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,Func<string,string> saved,int points,string password,Func<int,string,bool> relogin)
+    static int BotDeathDrop(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,Func<string,string> saved,int points,string password,Func<int,string,Action,bool> relogin)
     {
         bool confiscator=BotKeeper(password,null)!=0;
         int rounds=0;
@@ -607,6 +607,26 @@ partial class Program
                     act(who,step+": pick up",null,new[]{"pickup "+g.Groups[1].Value});
         };
         bool worn=false;
+        // Before changing clothes the blade is still worn and nothing in the bag can fall.
+        if(confiscator && note(points>=100 && rows(start).Values.All(r=>r[2]!="0"),"CF1 guard: black name and empty bag",start))
+        {
+            Func<bool> clear=()=>{ string result=players[0].Ask("detained",clock,stop); return BotGood(result) && !Regex.IsMatch(result,"^detained ",RegexOptions.Multiline); };
+            note(clear(),"CF1 guard: no earlier detention",null);
+            // NewTwinCity.PlaceSpawn: the two guards at the Bird Island portal.
+            if(act(0,"CF1 beside a guard",@"^state .* map=1002 x=(522 y=333|533 y=322) ",new[]{"/map 522 333 1002","/map 533 322 1002"}))
+            {
+                string dead="";
+                for(int i=0;i<10 && BotAnswer.Life(dead)!=0;i++)
+                {
+                    players[0].Ask("wait 1000",clock,stop);
+                    dead=players[0].Ask("pk",clock,stop);
+                }
+                string seen=BotAnswer.Things(look(0));
+                note(BotAnswer.Life(dead)==0 && Regex.IsMatch(dead,@"^guardkills=1\r?$",RegexOptions.Multiline) && seen==BotAnswer.Things(start) &&
+                    saved(seen)==seen && clear(),"CF1 guard kills without detaining equipment",dead);
+                if(BotAnswer.Life(dead)==0) act(0,"CF1 revive at the guard","^state .* life=[1-9]",new[]{"/revive"});
+            }
+        }
         if(act(0,"DR1 place","^state .* map=1004 ",new[]{"/map 51 70 1004","/map 50 68 1004","/map 48 66 1004"}) &&
             act(0,"DR1 Archer","^state .* class=45 ",new[]{"/job 45"}))
         {
@@ -623,9 +643,16 @@ partial class Program
             act(0,"DR1 little life",null,new[]{"/vit 1"});
             act(1,"DR1 strong killer",null,new[]{"/str 275"});
             act(1,"DR1 PK mode",null,new[]{"pkmode 0"});
-            for(int death=1;death<=10 && (confiscator?rounds<2:!worn);death++)
+            for(int death=1;death<=(confiscator?16:10) && (confiscator?rounds<2:!worn);death++)
             {
                 string label="DR1 death "+death,before=look(0);
+                if(confiscator)
+                {
+                    string colour=players[0].Ask("pk",clock,stop);
+                    int pk=BotAnswer.Points(colour);
+                    label=rounds==0?"CF1 black death":"CF1 red death "+(death-1);
+                    if(!note((rounds==0?pk>=100 && pk<300:pk>=30 && pk<100) && BotAnswer.Coloured(colour,null,pk),label+": name before death",colour)) break;
+                }
                 var at=Regex.Match(before,@" map=1004 x=(\d+) y=(\d+) ");
                 if(!at.Success || !goTo(1,label+": testbot2 comes",at.Groups[1].Value,at.Groups[2].Value)) break;
                 players[0].Ask("wait 5500",clock,stop); // 5 seconds of protection after each revival
@@ -659,6 +686,7 @@ partial class Program
                     act(1,label+": testbot2 sees the hands of the dead one","^sees "+own+" right="+hand(4)+" left="+hand(5)+@"\r?$",new[]{"hands"});
                 }
                 var held=confiscator?lost.Where(row=>row[2]!="0").ToArray():new string[0][];
+                if(confiscator && rounds==0) note(held.Length==1,label+": guaranteed detention",after);
                 if(held.Length!=0)
                 {
                     lost=lost.Where(row=>row[2]=="0").ToArray();
@@ -689,15 +717,27 @@ partial class Program
                 if(held.Length!=0)
                 {
                     // A thing of its own always comes back to testbot1.
-                    BotConfiscator(players,act,look,note,clock,stop,held[0],rounds==0 || mine.Contains(held[0][0]),saved,password,relogin);
+                    BotConfiscator(players,act,look,note,clock,stop,held[0],rounds==0 || mine.Contains(held[0][0]),saved,password,(who,step)=>relogin(who,step,null));
                     rounds++;
+                    if(rounds==1 && !relogin(0,"CF1 red name",()=>
+                    {
+                        // Same isolated character as ClearBotPk, only while logged out.
+                        using(var c=new MySqlConnection(Conn(User,password)))
+                        using(var q=new MySqlCommand("UPDATE characters c JOIN accounts a ON a.UID=c.UID SET c.Pk=60 WHERE a.username=@name AND BINARY a.email=BINARY @mark AND c.Pk>=100",c))
+                        {
+                            c.Open(); Tls(c);
+                            q.Parameters.AddWithValue("@name",BotAccounts[0]);
+                            q.Parameters.AddWithValue("@mark",BotMark);
+                            note(q.ExecuteNonQuery()==1,"CF1 set 60 PK points on testbot1",null);
+                        }
+                    })) break;
                     if(!act(0,label+": back from the market","^state .* map=1004 ",new[]{"/map 51 70 1004","/map 50 68 1004","/map 48 66 1004"}) ||
                         !act(1,label+": testbot2 back from the market","^state .* map=1004 ",new[]{"/map 50 68 1004","/map 51 70 1004"})) break;
                     if(rows(look(1)).ContainsKey(held[0][0])) act(1,label+": testbot2 puts down the claimed thing",null,new[]{"item 37 "+held[0][0]});
                     act(1,label+": PK mode",null,new[]{"pkmode 0"}); // a new login forgets it
                 }
             }
-            note(confiscator?rounds==2:worn,confiscator?"CF1 two worn things were kept within ten deaths":"DR1 a worn thing fell within ten deaths",null);
+            note(confiscator?rounds==2:worn,confiscator?"CF1 black and red equipment detained":"DR1 a worn thing fell within ten deaths",null);
         }
         // Whatever failed above: everything back.
         string now=look(0);
@@ -766,6 +806,16 @@ partial class Program
             @" loser=\d+ hunter=\d+ pay="+(mode==2?price:0)+" price="+price+" days="+days+@"\r?$",RegexOptions.Multiline).Groups[1].Value;
         string id=entry(0,0,"[01]"),same=entry(1,1,"[01]");
         if(!note(id.Length!=0 && id==same,label+": both see the entry and its price",list(0)+"\n"+list(1))) return;
+        // Import-Albetros.sql npcs 4542 at 28,68. Use the JL1 landing tile and require a fresh 1034.
+        if(redeem)
+        {
+            for(int i=0;i<2;i++)
+            {
+                if(!act(i,label+": visit jail "+i,"^state .* map=6000 ",new[]{"/map 29 72 6000"}) ||
+                    !act(i,label+": jail page "+i,"^option "+(i+1)+" ",new[]{"npc 4542"})) continue;
+                act(i,label+": jail resends the entry "+i,"^detained "+id+" mode="+i+" ",new[]{"detained "+(i+1)});
+            }
+        }
         string[] near={"/map 213 216 1036","/map 211 212 1036","/map 215 214 1036"};
         for(int i=0;i<2;i++) if(!act(i,label+": to the Confiscator "+i,"^state .* map=1036 ",near)) return;
         for(int i=0;i<2;i++) act(i,label+": page of the Confiscator "+i,"^option "+(i+1)+" ",new[]{"npc 4450"});
@@ -784,6 +834,17 @@ partial class Program
             players[0].Ask("item 32 "+id,clock,stop);
             note(cps(0)==7,label+": a second click costs nothing",null);
             note(entry(1,2,"[0-7]")==id || Regex.IsMatch(list(1),"^detained "+id+" mode=2 .* pay="+price+" ",RegexOptions.Multiline),label+": the CPs wait for the killer",list(1));
+            // The hunter must have room even for a CP reward. Only clear the DragonBalls made here.
+            if(note(Regex.IsMatch(look(1),"^state .* bag=0 ",RegexOptions.Multiline),label+": hunter starts empty",null) &&
+                act(1,label+": fill the hunter's bag","^state .* bag=40 ",new[]{"/items 1088000 40"}))
+            {
+                players[1].Ask("wait 600",clock,stop);
+                act(1,label+": full bag refuses CPs",@"^text 2005 SYSTEM: Your bag is full\.\r?$",new[]{"item 33 "+id});
+                string full=look(1);
+                note(cps(1)==second && list(1).Contains("detained "+id+" mode=2 "),label+": reward still waiting",full);
+                if(note(Regex.Matches(full,@"^item \d+ type=1088000 place=0 ",RegexOptions.Multiline).Count==40,label+": only test DragonBalls",full))
+                    act(1,label+": make room for the reward","^state .* bag=0 ",new[]{"/clearinventory"});
+            }
             for(int i=1;i<=2;i++)
             {
                 answer=players[1].Ask("item 33 "+id,clock,stop);
@@ -1890,10 +1951,11 @@ partial class Program
                         return enter(0,"HW1 Warrior login with spear and shield");
                     });
                     pk=BotPk(players,act,note,clock,stop);
-                    pk=BotDeathDrop(players,act,look,note,clock,stop,knifeState,held=>BotSavedThings(databasePassword,0,held),pk,databasePassword,(who,step)=>
+                    pk=BotDeathDrop(players,act,look,note,clock,stop,knifeState,held=>BotSavedThings(databasePassword,0,held),pk,databasePassword,(who,step,offline)=>
                     {
                         if(!leave(who,step+": logout")) return false;
                         Thread.Sleep(5000); // the server first saves the player who left
+                        if(offline!=null) offline();
                         return enter(who,step);
                     });
                     trader=Regex.Match(players[0].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;

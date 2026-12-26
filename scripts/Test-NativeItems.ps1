@@ -4137,5 +4137,23 @@ foreach ($pulseAS3 in 1,2) {
 }
 Check 'AS3 pulses leave the next charge intact' ((Wound-AS2) -eq 1200)
 $playerType.GetMethod('EndFocus',$all).Invoke($archerAS2,$null)
+# CF1: BotWorld reads the sender and victim of 1022 against the monster seen in 10014.
+$guardWorldCF1 = [Activator]::CreateInstance($worldSK11,$true)
+$worldSK11.GetField('Uid',$all).SetValue($guardWorldCF1,[uint32]101)
+$killsCF1 = $worldSK11.GetField('GuardKills',$all)
+$countsCF1 = foreach ($caseCF1 in @(104,101,14), @(900,102,14), @(900,101,24), @(900,101,14)) {
+    [byte[]]$spawnCF1 = New-Object byte[] 266
+    [BitConverter]::GetBytes([uint16]10014).CopyTo($spawnCF1,2)
+    [BitConverter]::GetBytes([uint32]$caseCF1[0]).CopyTo($spawnCF1,8)
+    [BitConverter]::GetBytes([uint32]400001).CopyTo($spawnCF1,12)
+    [byte[]]$hitCF1 = New-Object byte[] 40
+    [BitConverter]::GetBytes([uint16]1022).CopyTo($hitCF1,2)
+    [BitConverter]::GetBytes([uint32]400001).CopyTo($hitCF1,12)
+    [BitConverter]::GetBytes([uint32]$caseCF1[1]).CopyTo($hitCF1,16)
+    [BitConverter]::GetBytes([uint16]$caseCF1[2]).CopyTo($hitCF1,24)
+    foreach ($packetCF1 in $spawnCF1,$hitCF1) { [void]$worldSK11.GetMethod('Apply',$all).Invoke($guardWorldCF1,[object[]](,$packetCF1)) }
+    $killsCF1.GetValue($guardWorldCF1)
+}
+Check 'CF1 bot counts only its own death by a guard' (($countsCF1 -join ',') -eq '0,0,0,1')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -95,6 +95,7 @@ internal sealed class BotWorld
     internal readonly Dictionary<uint, BotItem> Items = new Dictionary<uint, BotItem>(); // place 0 is the bag
     internal readonly Dictionary<int, int> Skills = new Dictionary<int, int>(), Weapons = new Dictionary<int, int>();
     internal readonly Dictionary<uint, BotRole> Roles = new Dictionary<uint, BotRole>();
+    internal uint GuardKills;
     internal readonly Dictionary<uint, BotItem> Ground = new Dictionary<uint, BotItem>();
     internal readonly Dictionary<uint, int[]> GroundPlace = new Dictionary<uint, int[]>();
     internal readonly List<BotText> Texts = new List<BotText>();
@@ -261,6 +262,9 @@ internal sealed class BotWorld
             case 1022:
                 Hits.Add(new BotHit { From = U32(p, 12), To = U32(p, 16), Action = U16(p, 24), Damage = U32(p, 28), Struck = true });
                 BotRole fallen;
+                BotRole killer;
+                if (U16(p, 24) == 14 && U32(p, 16) == Uid && Roles.TryGetValue(U32(p, 12), out killer) &&
+                    killer.Kind == "monster" && killer.Look == 900) GuardKills++;
                 if (U16(p, 24) == 14 && Roles.TryGetValue(U32(p, 16), out fallen)) fallen.Dead = true;
                 break;
             case 1105:
@@ -410,6 +414,7 @@ internal sealed class BotWorld
     internal string Names()
     {
         return "pk " + Uid + " points=" + Value(PkPoints) + " name=" + Colour(Value(Effects)) + " life=" + Value(Hp) + " reborn=" + Reborns + "\n" +
+            "guardkills=" + GuardKills + "\n" +
             String.Concat(Roles.Values.Where(r => r.Kind == "player").Select(r => "sees " + r.Uid + " name=" + Colour(r.Flags) + "\n").ToArray());
     }
 
