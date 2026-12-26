@@ -4420,7 +4420,7 @@ Check 'AS3 two timed hits from one trap on the same target' (
     !$pairAS3.Invoke($null,[object[]]@(($firstAS3+$secondAS3.Replace('123','124')),'123')))
 Check 'AS3 verify saved vitality on the marked peer' ($botAS3 -match 'SELECT COUNT\(\*\) FROM Characters c JOIN accounts a ON a.UID=c.UID WHERE c.UID=@peer AND a.username=@peerName AND BINARY a.email=BINARY @peerMark AND c.Vitality=@vitality";\s*if\(Convert.ToInt32\(q.ExecuteScalar\(\)\)!=1\) throw')
 $atAS3 = 0
-$missingAS3 = @(foreach ($partAS3 in '"/vit 275"','ask("/heal")','ready1[2]==275','all(" on a monster"','{ ask("/heal"); return mob; }','testbot1 lives after the storm','"/map 300 278 1002"','"/vit "+body[2]','back[2]==body[2]','all(" on a player"') {
+$missingAS3 = @(foreach ($partAS3 in '"/level 140"','"/vit 275"','ask("/heal")','ready1[2]==275','all(" on a monster"','{ ask("/heal"); return mob; }','testbot1 lives after the storm','"/map 300 278 1002"','"/level "+rank','change=ask("/vit "+body[2])','ask("/heal")','same=ask("stats")','if(!note(BotArcherRestored(initial,change,same,rank)','all(" on a player"') {
     $nextAS3 = $skillsAS3.IndexOf($partAS3,$atAS3,[StringComparison]::Ordinal)
     if ($nextAS3 -lt 0) { $partAS3 } else { $atAS3 = $nextAS3 }
 })
@@ -5453,5 +5453,13 @@ Check 'AS3 Spark off requires a living knife user and a real flag transition' (
     !$sparkFormAS3.Invoke($null,@($liveSparkAS3.Replace('life=300','life=0'),'45',$true)) -and
     !$sparkFormAS3.Invoke($null,@($liveSparkAS3,'45',$false)) -and
     !$sparkFormAS3.Invoke($null,@($liveSparkAS3.Replace('655360','0'),'45',$false)))
+$restoreAS3 = $program1.GetMethod('BotArcherRestored',$all)
+$healthyAS3 = "stats 0 32 4 0 0 252 252 0 0`r`nstate TestBot1 map=1002 x=300 y=278 class=45 level=11 life=252/252 mana=0 money=4000 cp=0 bag=1"
+$deadAS3 = "text 2005 SYSTEM: /vit: not possible now.`r`nstats 10 34 5 0 0 0 300 0 0`r`nstate TestBot1 map=1020 x=797 y=598 class=45 level=14 life=0/300 mana=0 money=4000 cp=0 bag=0"
+Check 'AS3 requires a living restored Archer before PvP even when a rejected command returns state' (
+    $restoreAS3.Invoke($null,@($healthyAS3,$healthyAS3,$healthyAS3,11)) -and
+    !$restoreAS3.Invoke($null,@($healthyAS3,$deadAS3,$healthyAS3,11)) -and
+    !$restoreAS3.Invoke($null,@($healthyAS3,$healthyAS3,$deadAS3,11)) -and
+    !$restoreAS3.Invoke($null,@($healthyAS3,$healthyAS3,$healthyAS3.Replace('32 4 ','32 5 '),11)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

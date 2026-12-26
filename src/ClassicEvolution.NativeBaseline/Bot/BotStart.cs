@@ -1890,6 +1890,16 @@ partial class Program
         }
     }
 
+    static bool BotArcherRestored(string initial,string change,string same,int rank)
+    {
+        var body=BotAnswer.Stats(initial);
+        var back=BotAnswer.Stats(same);
+        return BotGood(change) && !change.Contains("/vit: not possible now.") && BotGood(same) &&
+            body!=null && back!=null && back.Take(5).SequenceEqual(body.Take(5)) &&
+            back[5]>0 && back[5]==back[6] &&
+            Regex.IsMatch(same,"^state .* level="+rank+" life="+back[5]+"/"+back[6]+" ",RegexOptions.Multiline);
+    }
+
     static bool BotStormSurvival(string answer)
     {
         // A level-up can erase /vit even when the last Macaque hit leaves some life.
@@ -2079,11 +2089,10 @@ partial class Program
         });
         act(0,label+": original level","^state .* level="+rank+" ",new[]{"/level "+rank});
         ask("/str "+body[0]); ask("/agi "+body[1]); ask("/spi "+body[3]); ask("/stat "+body[4]);
-        act(0,label+": testbot1 vitality as before",null,new[]{"/vit "+body[2]});
+        string change=ask("/vit "+body[2]);
         ask("/heal");
         string same=ask("stats");
-        var back=BotAnswer.Stats(same);
-        note(back!=null && back[2]==body[2] && back.Take(5).SequenceEqual(body.Take(5)),label+": testbot1 has its own vitality",same);
+        if(!note(BotArcherRestored(initial,change,same,rank),label+": testbot1 has its own vitality",change+"\n"+same)) return;
         if(!readyForMobs || exitFailed) return;
 
         // The arena: cq_map 1005 has only PkField, and Kernel.FreePk gives no PK points. The Job Center has PkDisable, which MortalWound obeys.
