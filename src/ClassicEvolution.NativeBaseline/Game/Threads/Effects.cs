@@ -57,7 +57,8 @@ namespace Albetros.Game.Threads
                                 foreach (Stat2 toRem in possibleRemoves2)
                                 {
                                     if (toRem.flag == Core.Enum.Effect2.Oblivion) role.OblivionEnd();
-                                    role.RemoveFlag2(toRem.flag);
+                                    if (toRem.flag == Core.Enum.Effect2.AzureShield) role.ExpireAzure(toRem);
+                                    else role.RemoveFlag2(toRem.flag);
                                 }
                         }
                     }

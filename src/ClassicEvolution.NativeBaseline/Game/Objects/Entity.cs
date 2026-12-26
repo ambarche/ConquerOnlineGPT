@@ -212,6 +212,55 @@ namespace Albetros.Game
                 StatusEffect1 &= ~(ulong)flag;
             }
         }
+        private uint azureRemaining;
+
+        internal void CastAzure(SpellInformation spell)
+        {
+            lock (effectGate)
+            {
+                if (!Alive) return;
+                azureRemaining = (uint)spell.NativeStatusData0;
+                AddEffect2(Effect2.AzureShield, spell.Duration * 1000);
+                // Canyon StatusSet and MsgUserAttrib.UserAttribute pack two pairs of uints.
+                var update = UpdatePacket.Create(UID);
+                update.AddUpdate(UpdateType.AzureShield, ((ulong)spell.Duration << 32) | 93UL,
+                    ((ulong)spell.Level << 32) | azureRemaining);
+                Send(update);
+            }
+        }
+
+        internal void ExpireAzure(Stat2 expired)
+        {
+            lock (effectGate)
+            {
+                Stat2 current;
+                if (ActiveStat2.TryGetValue(Effect2.AzureShield, out current) && current.RemoveAt == expired.RemoveAt)
+                    RemoveFlag2(Effect2.AzureShield);
+            }
+        }
+
+        internal uint AbsorbAzure(uint damage)
+        {
+            lock (effectGate)
+            {
+                Stat2 current;
+                if (damage == 0 || azureRemaining == 0 || !ContainsFlag2(Effect2.AzureShield) ||
+                    !ActiveStat2.TryGetValue(Effect2.AzureShield, out current)) return damage;
+                if (DateTime.Now >= current.RemoveAt)
+                {
+                    RemoveFlag2(Effect2.AzureShield);
+                    return damage;
+                }
+                uint absorbed = Math.Min(damage, azureRemaining);
+                azureRemaining -= absorbed;
+                if (azureRemaining == 0) RemoveFlag2(Effect2.AzureShield);
+                // Canyon CharacterBattle AzureDmg, Data is the absorbed part of the hit.
+                SendToScreen(new InteractPacket { SenderId=UID, TargetId=UID, PositionX=X, PositionY=Y,
+                    Action=(InteractAction)55, Effect=absorbed }, true);
+                return damage - absorbed;
+            }
+        }
+
         public void AddFlag2(Core.Enum.Effect2 flag)
         {
             if (!ContainsFlag1(Core.Enum.Effect1.Dead) && !ContainsFlag1(Core.Enum.Effect1.Ghost))

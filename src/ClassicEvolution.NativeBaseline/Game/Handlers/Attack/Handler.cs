@@ -1077,7 +1077,8 @@ namespace Albetros.Game
                         (user as Player).AttackPacket = null;
                     return;
                 }
-                if ((spellID == 11650 || spellID == 11660 || spellID == 10309 || spellID == 11590 || spellID == 11600) && Target != user)
+                if (spellID == 30000 || spellID == 10310 ||
+                    ((spellID == 11650 || spellID == 11660 || spellID == 10309 || spellID == 11590 || spellID == 11600) && Target != user))
                 {
                     packet.PositionX = Target.X;
                     packet.PositionY = Target.Y;
@@ -1143,7 +1144,18 @@ namespace Albetros.Game
                             }
                             if (!Calculations.Damage.CanUseSkill(spell, user))
                                 return;
-                            Calculations.Damage.TakeCost(spell, user);
+                            // Canyon checks the chance before charging for the cast.
+                            if (spellID == 10310 && !Calculations.Damage.PercentSuccess(spell.Percent))
+                            {
+                                if (caller5987 != null)
+                                {
+                                    caller5987.AttackPacket = null;
+                                    caller5987.NextAttack = DateTime.Now.AddMilliseconds(nextSpellDelay);
+                                    global::Albetros.Game.Handler.PlayJournal.Write(caller5987, "skill_refused", "id=10310 chance");
+                                }
+                                return;
+                            }
+                            if (!Calculations.Damage.TakeCost(spell, user)) return;
                             int dmg = Calculations.Damage.MagicDamage(spell, user, Target);
 
                             Targ T = new Targ(Target, dmg);
@@ -1437,10 +1449,10 @@ namespace Albetros.Game
                         }
                     case 30000://azure shield
                         {
-                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                            if (!(Target is Player) || !Target.Alive || spell.NativeStatusData0 <= 0 ||
+                                !Calculations.Damage.CanUseSkill(spell, user) || !Calculations.Damage.TakeCost(spell, user))
                                 return;
-                            Calculations.Damage.TakeCost(spell, user);
-                            Target.AddEffect2(Core.Enum.Effect2.AzureShield, 60000, true);
+                            Target.CastAzure(spell);
                             ToSend.AddTarget(Target.UID, 0, true);
                             break;
                         }
@@ -2357,7 +2369,7 @@ namespace Albetros.Game
                 {
                     var r = user as Player;
                     if (expGain > 0 && user.Level < 140) r.GainExp(expGain);
-                    if (spellID == 11590) skillGain = 1; // one for each use (Canyon AWARDEXP_BY_TIMES)
+                    if (spellID == 11590 || spellID == 30000) skillGain = 1; // Canyon AWARDEXP_BY_TIMES
                     if (skillGain > 0) r.SkillExp(spellID, (uint)Math.Min(skillGain, uint.MaxValue));
                     if (procWeapon != 0 && weaponGain > 0) r.ProfExp(procWeapon, (uint)Math.Min(weaponGain, uint.MaxValue));
                     if (user.ContainsFlag1(Effect1.Cyclone))
@@ -2860,6 +2872,8 @@ namespace Albetros.Game
                 CombatDiagnostic.Health(attacker, attacked, "entry_hp", damage);
                 if (!attacked.Alive)
                     { CombatDiagnostic.Mark("APPLY", "target_no_longer_alive"); return; }
+                if (attacked is Player && attacked.ContainsFlag2(Effect2.AzureShield))
+                    damage = attacked.AbsorbAzure(damage);
                 uint before = attacked.Health;
                 if (attacked.Health > damage)
                 {

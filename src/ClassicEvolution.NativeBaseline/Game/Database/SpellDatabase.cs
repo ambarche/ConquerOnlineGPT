@@ -147,12 +147,26 @@ namespace Albetros.Game
             AddMissingPureRank(new SpellInformation { ID=10313, Sort=38, CanKill=true, Percent=90,
                 Range=11, Sector=220, Distance=14, NeedExperience=250000, NeedLevel=40,
                 WeaponSubtype=500, OnlyWithThisWeaponSubtype=500, UseStamina=50 },30100);
-            AddMissingPureRank(new SpellInformation { ID=30000, Sort=6, Target=1, UseMana=80,
-                Percent=100, Distance=17, Status=94, NeedExperience=950, NeedLevel=40, UseStamina=30 },0);
-            AddMissingPureRank(new SpellInformation { ID=10310, Sort=1, CanKill=true, UseMana=100,
-                Percent=70, Distance=9, NeedExperience=28028389, NeedLevel=40, UseStamina=30 },2500);
-            AddMissingPureRank(new SpellInformation { ID=10310, Sort=1, Level=1, CanKill=true, UseMana=100,
-                Percent=70, Distance=11, NeedExperience=56976183, NeedLevel=50, UseStamina=30 },3500);
+            // Canyon 10312,10335-38 and 10310,10314,10320-22. Albetros lacks status_data0/1.
+            byte[] levels = {40,50,70,90,110};
+            ushort[] mana = {80,123,169,280,405}, distance = {9,11,13,14,14};
+            int[] shield = {1200,2800,5200,8000,12000}, seconds = {30,35,40,50,60};
+            int[] blade = {2500,3500,5000,7000,10000};
+            uint[] waterExp = {950,1190,1442,1690,0}, fireExp = {28028389,56976183,136801964,298009073,0};
+            for (byte i = 0; i < levels.Length; i++)
+            {
+                AddMissingPureRank(new SpellInformation { ID=30000, Level=i, Sort=6, Target=1, UseMana=mana[i],
+                    Percent=100, Distance=17, Status=94, NeedExperience=waterExp[i], NeedLevel=levels[i], UseStamina=30 },0);
+                var azure = SpellInformations[30000][i];
+                azure.NativeStatusData0 = shield[i];
+                azure.Duration = seconds[i];
+                AddMissingPureRank(new SpellInformation { ID=10310, Sort=1, Level=i, CanKill=true, UseMana=100,
+                    Percent=70, Distance=distance[i], NeedExperience=fireExp[i], NeedLevel=levels[i], UseStamina=30 },blade[i]);
+                // FullBackup rows 10320-22 charge 2500-5000 MP and 100 stamina.
+                var heaven = SpellInformations[10310][i];
+                heaven.UseMana = 100;
+                heaven.UseStamina = 30;
+            }
             AddMissingPureRank(new SpellInformation { ID=10311, Sort=41, CanKill=true, Target=8, NeedXP=3 },0);
         }
 

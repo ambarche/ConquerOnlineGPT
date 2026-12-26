@@ -5390,5 +5390,17 @@ Check 'JM1 a rise of exactly 200 is allowed on foot and too high in flight' (
     $riseJM1.Invoke($null,@(1038,212,140,216,140,$false)) -and -not $riseJM1.Invoke($null,@(1038,212,140,216,140,$true)))
 Check 'JM1 Dreamland accepts the logged rise of 80 but refuses the peak of 5000 between two lower islands' (
     $riseJM1.Invoke($null,@(1012,234,205,229,195,$false)) -and -not $riseJM1.Invoke($null,@(1012,135,123,147,123,$false)))
+$waterPU2 = $r73[[uint16]30000]; $firePU2 = $r73[[uint16]10310][[byte]4]
+$firePU2.UseMana = 5000; $firePU2.UseStamina = 100
+[void]$ranksPU.Invoke($null,$null)
+Check 'PU2 correct FullBackup HeavenBlade costs and load AzureShield ranks' (
+    $firePU2.Power -eq 10000 -and $firePU2.Percent -eq 70 -and $firePU2.UseMana -eq 100 -and $firePU2.UseStamina -eq 30 -and
+    $waterPU2[[byte]0].Duration -eq 30 -and $waterPU2[[byte]4].Duration -eq 60 -and $waterPU2[[byte]4].UseMana -eq 405)
+$castPU2 = $monster11.BaseType.GetMethod('CastAzure',$all)
+$hitPU2 = $monster11.BaseType.GetMethod('AbsorbAzure',$all)
+$castPU2.Invoke($guard5,[object[]]@($waterPU2[[byte]0]))
+Check 'PU2 Azure absorbs 1200 over two hits and passes the excess through' (
+    $hitPU2.Invoke($guard5,@([uint32]700)) -eq 0 -and $guard5.ContainsFlag2('AzureShield') -and
+    $hitPU2.Invoke($guard5,@([uint32]550)) -eq 50 -and !$guard5.ContainsFlag2('AzureShield'))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
