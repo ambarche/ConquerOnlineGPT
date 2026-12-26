@@ -51,7 +51,9 @@ namespace Albetros.Game.Managers
                 long open = Database.GuildGiftOpen(gift);
                 if (open < 0) return false;
                 if (open == 0) { if (guild.Pending == gift) guild.Pending = null; return true; } // never paid, or paid back
-                if (guild.Money == gift.Before && guild.EMoney == gift.CpBefore && !guild.TryAddFunds((uint)(gift.After - gift.Before), (uint)(gift.CpAfter - gift.CpBefore), true)) return false;
+                // Less after than before: the fund bought something (Player.TryNativeBuyTeleporter).
+                if (guild.Money == gift.Before && guild.EMoney == gift.CpBefore && !(gift.After < gift.Before ? guild.SpendFunds((uint)(gift.Before - gift.After), true) :
+                    guild.TryAddFunds((uint)(gift.After - gift.Before), (uint)(gift.CpAfter - gift.CpBefore), true))) return false;
                 guild.Pending = null;
             }
             var donor = UserManager.GetUser(gift.Owner);

@@ -1653,6 +1653,23 @@ namespace Albetros.Game
                         travelPage.AddOption("Okay, I'll be back", 255);
                         travelPage.SendFinal(); return;
                     }
+                    // Option 2 of the script only says "This has not been coded yet". Texts of cq_action 150135 to 150363 of zf5517.
+                    if (GuildTeleporter.Sells(npcID) && linkBack == GuildTeleporter.BuyPage)
+                    {
+                        var shop = new NpcTalk(user, 130);
+                        shop.AddTextLine("A Teleporter costs 100,000 silver. After you buy one and place it at a good location, ");
+                        shop.AddTextLine("you can be teleported there directly.");
+                        for (int i = 0; i < 4; i++) shop.AddOption("Buy Teleporter " + (i + 1) + ".", (byte)(GuildTeleporter.FirstBuy + i));
+                        shop.AddOption("I changed my mind.", 255); shop.SendFinal(); return;
+                    }
+                    if (GuildTeleporter.Bought(npcID, linkBack) != 0)
+                    {
+                        bool done = user.TryNativeBuyTeleporter(npcID, linkBack);
+                        if (!user.CanAcceptSessionInput()) return;
+                        var shop = new NpcTalk(user, 130);
+                        shop.AddTextLine(done ? "You may go to find a good location to place your teleporter now." : user.NpcRefusal);
+                        shop.AddOption("I see.", 255); shop.SendFinal(); return;
+                    }
                     if (Player.IsNativePaidNpcOption(npcID, linkBack))
                     {
                         bool done = user.TryNativePaidNpcService(npcID, linkBack);
@@ -1685,7 +1702,6 @@ namespace Albetros.Game
                     if (linkBack != 0 && !(npcID == 5004 && linkBack == 1) &&
                         !(npcID == 42 && (linkBack == 1 || linkBack == 2)) &&
                         !(npcID == 43 && linkBack == 1) &&
-                        !((npcID == 101611 || npcID == 101613 || npcID == 101615 || npcID == 101617) && linkBack == 2) &&
                         !(npcID == 5322 && linkBack >= 1 && linkBack <= 4)) return;
                     // Execute only the exact verified bytes for the original read-only menu.
                     using (var scriptReader = new StreamReader(new MemoryStream(script)))

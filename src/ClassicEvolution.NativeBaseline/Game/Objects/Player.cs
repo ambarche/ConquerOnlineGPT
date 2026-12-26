@@ -2979,6 +2979,7 @@ namespace Albetros.Game
                     if (!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
                     var service = Database.PaidNpcService.For(npc, option, PkPoints);
                     if (service == null) return RefuseNpc("With " + PkPoints + " PK points I cannot let you out. Wait until they go down.");
+                    service = GuildTeleporter.Lead(npc, service);
                     if (Database.PaidNpcService.IsConductor(npc) && GuildWar.RidesFree(Guild)) service = service.Free();
                     if (!service.CanAfford(_money)) return RefuseNpc(service.Price);
                     if (service.Skill != 0)
@@ -3001,6 +3002,64 @@ namespace Albetros.Game
                         RefuseNpc("This could not be saved. Please try again.");
                 }
             });
+        }
+
+        // The leader of the winner buys it from the fund of the guild.
+        internal bool TryNativeBuyTeleporter(uint npc, uint option)
+        {
+            int number = GuildTeleporter.Bought(npc, option);
+            if (number == 0) return false;
+            return RunNativeNpcItemMutation(npc, () =>
+            {
+                var guild = Guild;
+                if (!GuildWar.RidesFree(guild) || GuildRank != GuildRank.GuildLeader) return RefuseNpc(GuildTeleporter.NotTheWinner);
+                uint type = GuildTeleporter.FirstItem + (uint)number - 1;
+                if (!Kernel.Itemtypes.ContainsKey(type)) return RefuseNpc("This teleporter cannot be sold now.");
+                if (Inventory.Count >= 40) return RefuseNpc("Your bag is full. Please make room first.");
+                lock (guild.Funds)
+                {
+                    if (guild.Pending != null && !GuildManager.Finish(guild.Pending)) return RefuseNpc("The guild fund cannot be used now. Please try again later.");
+                    if (guild.Money < GuildTeleporter.Price) return RefuseNpc("Your guild fund is less than 100,000 silver.");
+                    var paid = new Database.GuildGift { Owner = UID, Guild = guild.Id, Before = guild.Money, After = guild.Money - GuildTeleporter.Price,
+                        CpBefore = guild.EMoney, CpAfter = guild.EMoney };
+                    bool bought = CommitNativeInventoryWrites(() =>
+                    {
+                        var item = new Structures.ItemInfo(type);
+                        item.Plus = item.Bless = item.Enchant = item.Gem1 = item.Gem2 = 0; item.Free = false;
+                        return new[] { new Database.InventoryWrite(item, 0, item.Amount, true) { More = c => Database.WriteGuildPurchase(c, Name, paid) } };
+                    });
+                    if (!bought)
+                    {
+                        if (!CanAcceptSessionInput()) guild.Pending = paid; // nobody knows whether it was saved: its line tells it
+                        return RefuseNpc("This could not be saved. Please try again.");
+                    }
+                    // A fund that cannot be written now pays before anybody uses it again, or at the next start.
+                    if (guild.SpendFunds(GuildTeleporter.Price)) Database.CloseGuildGift(paid); else guild.Pending = paid;
+                }
+                Console.WriteLine("GUILD_TELEPORTER_BOUGHT guild=" + guild.Id + " player=" + Name + " number=" + number);
+                return true;
+            });
+        }
+
+        // The item goes and the figure stands where the player stands, in one transaction. The original also lets the conductor
+        // lead to the place of the player (cq_action 150163), the figure itself stood on a tile chosen beside him.
+        internal bool TryNativePlaceTeleporter(Structures.ItemInfo item)
+        {
+            int number = GuildTeleporter.Number(item.StaticID);
+            uint map = 0; ushort x = 0, y = 0; string refusal = null;
+            bool done = number != 0 && CommitNativeInventoryWrites(() =>
+            {
+                if (!Kernel.ExclusiveItemWorldBoundaryHeld || !Alive || Trade != null || (Shop != null && Shop.Vending)) return null;
+                refusal = GuildTeleporter.Refusal(this, number);
+                if (refusal != null) return null;
+                map = MapID; x = X; y = Y;
+                return new[] { new Database.InventoryWrite(item, item.Amount, item.Amount > 1 ? (ushort?)(item.Amount - 1) : null)
+                    { More = c => Database.WriteTeleporterPlace(c, GuildTeleporter.Figure(number), map, x, y) } };
+            }, announce: () => GuildTeleporter.Move(number, map, x, y));
+            if (!CanAcceptSessionInput()) { Disconnect(false); return done; }
+            SendSystemMsg(done ? "Guild Teleporter " + number + " stands here now. Its conductor in the Guild Area leads to this place." :
+                refusal ?? "The teleporter cannot be placed now. It is still in your bag.");
+            return done;
         }
 
         internal static bool IsNativeNovicePackOption(uint npc, uint option)
@@ -6245,6 +6304,11 @@ namespace Albetros.Game
                 if (opcode == 2030)
                 {
                     packet = SpawnNpc.EncodeNative(packet);
+                    if (packet == null) return;
+                }
+                if (opcode == 1109)
+                {
+                    packet = SpawnSob.EncodeNative(packet);
                     if (packet == null) return;
                 }
                 if (opcode == 1033)

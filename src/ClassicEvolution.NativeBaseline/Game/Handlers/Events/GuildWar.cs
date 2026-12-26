@@ -59,6 +59,67 @@ namespace Albetros.Game
         }
     }
 
+    // "Buy Guild Teleporter" of the four conductors of 1038. Rules and texts: cq_action 150135 to 150363 and cq_dynanpc 815 to 818
+    // of zf5517. The items (720021 to 720024) and the figures are in the original database of Albetros: conductor and teleporter
+    // of one way have the same look (1457, 1467, 1477, 1487), the IDs of the conductors are 815 to 818.
+    // The place is the row of the teleporter in Npcs, so it is the same after a restart.
+    internal static class GuildTeleporter
+    {
+        internal const uint Price = 100000, FirstItem = 720021, BuyPage = 2, FirstBuy = 21;
+        internal const string NotTheWinner = "Sorry, only the guild leader who won the guild war can buy a Guild Teleporter.";
+        internal const string WrongPlace = "Sorry, you cannot place your Teleporter here.";
+        // conductor, its teleporter, map, X and Y of that in the original database
+        private static readonly uint[][] ways = {
+            new uint[]{101617,102093,1015,743,627}, new uint[]{101615,102091,1000,492,669},
+            new uint[]{101613,102097,1020,567,584}, new uint[]{101611,102063,2054,383,454} };
+        private static readonly Npc[] standing = new Npc[4];
+        private static readonly bool[] moved = new bool[4];
+
+        internal static bool Sells(uint npc) { return ways.Any(w => w[0] == npc); }
+        // Number of the teleporter, 1 to 4, or 0.
+        internal static int Bought(uint npc, uint option) { return Sells(npc) && option >= FirstBuy && option < FirstBuy + 4 ? (int)(option - FirstBuy) + 1 : 0; }
+        internal static int Number(uint item) { return item >= FirstItem && item < FirstItem + 4 ? (int)(item - FirstItem) + 1 : 0; }
+        internal static uint Figure(int number) { return ways[number - 1][1]; }
+
+        internal static void Loaded(Npc npc, uint map, ushort x, ushort y)
+        {
+            int i = Array.FindIndex(ways, w => w[1] == npc.UID);
+            if (i < 0) return;
+            lock (ways) { standing[i] = npc; moved[i] = map != ways[i][2] || x != ways[i][3] || y != ways[i][4]; }
+        }
+        // A conductor leads to the teleporter that was placed, else where it always did.
+        internal static Database.PaidNpcService Lead(uint npc, Database.PaidNpcService service)
+        {
+            int i = Array.FindIndex(ways, w => w[0] == npc);
+            if (i < 0) return service;
+            lock (ways) return moved[i] ? service.LeadTo(standing[i].MapID, (ushort)standing[i].X, (ushort)standing[i].Y) : service;
+        }
+        // cq_action 150150 asks for bit 2 of the map, placing itself for TeleportDisable. A map that only lives in memory or belongs
+        // to an event is no place that stays.
+        internal static bool MapAllows(uint type) { return (type & 2) == 0 && (type & (uint)MapTypeFlags.TeleportDisable) == 0; }
+        internal static string Refusal(Player who, int number)
+        {
+            uint map = who.MapID;
+            if (who.Map == null || who.Map.ID != who.Map.DynamicID || who.Jailed || map == 1038 || map == 1616 || map == 2060 ||
+                Kernel.EventMaps.Any(e => e.MapID == map) || !Kernel.CQMAP.ContainsKey(map) || !MapAllows(Kernel.CQMAP[map].Type) ||
+                !Kernel.Maps.ContainsKey(map) || !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
+                !Kernel.DmapHandler.Maps[(int)map].Check(who.X, who.Y)) return WrongPlace;
+            lock (ways) return standing[number - 1] == null ? "This teleporter cannot be placed now." : null;
+        }
+        internal static void Move(int number, uint map, ushort x, ushort y)
+        {
+            lock (ways)
+            {
+                var npc = standing[number - 1];
+                var old = npc.Map as Map;
+                if (old != null) old.Remove(npc, true);
+                npc.Location = new Point(x, y);
+                Kernel.Maps[map].Insert(npc);
+                moved[number - 1] = true;
+            }
+        }
+    }
+
     public static class GuildWar
     {
         internal const string NoHolder = "NONE"; // SpawnSob sends no name then

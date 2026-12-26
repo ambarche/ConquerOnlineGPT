@@ -25,6 +25,8 @@ namespace Albetros.Game
                 return user.TryNativeNovicePackOpen(item.UniqueID);
             if(user.UsesNative5987Game && Database.VipLine.Star(item.StaticID)!=0)
                 return user.TryNativeVipPack(item);
+            if(user.UsesNative5987Game && GuildTeleporter.Number(item.StaticID)!=0)
+                return user.TryNativePlaceTeleporter(item);
             bool native = user.UsesNative5987Game;
             bool remove;
             try

@@ -2436,7 +2436,8 @@ function State-FX12([bool]$alive, [bool]$trading, [bool]$vending, [bool]$near) {
 Check 'FX12 dead, trading, selling and far away each have their own line' ($null -eq (State-FX12 $true $false $false $true) -and
     @((State-FX12 $false $false $false $true), (State-FX12 $true $true $false $true), (State-FX12 $true $false $true $true), (State-FX12 $true $false $false $false) | Where-Object { $_ } | Select-Object -Unique).Count -eq 4)
 $npcFX12 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Npc.cs')
-Check 'FX12 the pages say the reason' ([regex]::Matches($npcFX12, 'user\.NpcRefusal').Count -eq 5)
+Check 'FX12 the pages say the reason' ([regex]::Matches($npcFX12, 'user\.NpcRefusal').Count -eq 6 -and # the sixth is "Buy Guild Teleporter" of D7
+    $npcFX12 -match 'TryNativeBuyTeleporter\(npcID, linkBack\);[^}]*to place your teleporter now\." : user\.NpcRefusal\)')
 Check 'FX12 login passes the previous map through the shared resolver to WayBack' (
     $loginFX1 -match 'ResolveLoginPlace\(ref mapId, ref x, ref y, player\.PreviousMap, out reason\)' -and
     $loginFX1 -match 'mapId = Handlers\.WayBack\.Find\(previous, out x, out y\)')
@@ -4551,6 +4552,58 @@ try {
     Check 'D7 conductor is free for the winner and 1000 for others' ($freeD7.Invoke($null, @($aD7)) -and !$freeD7.Invoke($null, @($cD7)) -and !$freeD7.Invoke($null, @($null)) -and
         (Find-Field $service 'Cost').GetValue($tripD7) -eq 1000 -and (Find-Field $service 'Cost').GetValue($giftD7) -eq 0 -and
         (Find-Field $service 'Map').GetValue($giftD7) -eq 1214 -and $service.GetMethod('CanAfford', $all).Invoke($giftD7, @([uint32]0)))
+    # Part 3: the 1109 frame as the client reads it, and the teleporters of the four conductors.
+    $spawnD7 = $game.GetType('Albetros.Game.Packet.SpawnSob', $true)
+    function Frame-D7([string]$name) {
+        $sob = [Activator]::CreateInstance($game.GetType('Albetros.Game.SOB', $true))
+        $sob.UID = 6700; $sob.MaxHP = 20000000; $sob.Health = 1234567; $sob.Mesh = 1137; $sob.Flag = 10; $sob.Name = $name
+        $made = $spawnD7.GetMethod('Create', $all).Invoke($null, [object[]]@($sob.PSObject.BaseObject))
+        [byte[]]$old = $spawnD7.GetMethod('op_Implicit', $all).Invoke($null, [object[]]@($made.PSObject.BaseObject))
+        , [byte[]]$spawnD7.GetMethod('EncodeNative', $all).Invoke($null, [object[]](, $old))
+    }
+    [byte[]]$namedD7 = Frame-D7 'SecondD7'; [byte[]]$blankD7 = Frame-D7 'NONE'
+    Check 'D7 the client finds name and health of the pole' ($namedD7.Length -eq 54 -and [BitConverter]::ToUInt16($namedD7, 0) -eq 46 -and [BitConverter]::ToUInt16($namedD7, 2) -eq 1109 -and
+        [BitConverter]::ToUInt32($namedD7, 4) -eq 6700 -and [BitConverter]::ToUInt32($namedD7, 12) -eq 20000000 -and [BitConverter]::ToUInt32($namedD7, 16) -eq 1234567 -and
+        [BitConverter]::ToUInt16($namedD7, 24) -eq 1137 -and [BitConverter]::ToUInt16($namedD7, 26) -eq 10 -and $namedD7[36] -eq 1 -and $namedD7[37] -eq 8 -and
+        [Text.Encoding]::ASCII.GetString($namedD7, 38, 8) -ceq 'SecondD7' -and ($namedD7[30..35] -join '') -eq '000000')
+    Check 'D7 a pole without a holder has an empty name list' ($blankD7.Length -eq 45 -and [BitConverter]::ToUInt16($blankD7, 0) -eq 37 -and $blankD7[36] -eq 0)
+    $wayD7 = $game.GetType('Albetros.Game.GuildTeleporter', $true)
+    function Way-D7([string]$name, [object[]]$values) { $wayD7.GetMethod($name, $all).Invoke($null, $values) }
+    Check 'D7 options and items of the four teleporters' ((Way-D7 'Bought' @([uint32]101617, [uint32]21)) -eq 1 -and (Way-D7 'Bought' @([uint32]101611, [uint32]24)) -eq 4 -and
+        (Way-D7 'Bought' @([uint32]101611, [uint32]25)) -eq 0 -and (Way-D7 'Bought' @([uint32]102063, [uint32]21)) -eq 0 -and
+        (Way-D7 'Number' @([uint32]720021)) -eq 1 -and (Way-D7 'Number' @([uint32]720024)) -eq 4 -and (Way-D7 'Number' @([uint32]720025)) -eq 0 -and
+        (@(1..4 | ForEach-Object { Way-D7 'Figure' @([int]$_) }) -join ' ') -eq '102093 102091 102097 102063')
+    Check 'D7 maps without teleport take no teleporter' ((Way-D7 'MapAllows' @([uint32]0)) -and !(Way-D7 'MapAllows' @([uint32]2)) -and !(Way-D7 'MapAllows' @([uint32]64)))
+    function Goal-D7 {
+        $trip = $service.GetMethod('For', $all).Invoke($null, [object[]]@([uint32]101615, [uint32]1, [int16]0))
+        $led = Way-D7 'Lead' @([uint32]101615, $trip.PSObject.BaseObject)
+        $led = $service.GetMethod('Free', $all).Invoke($led, $null)
+        (@('Map','X','Y') | ForEach-Object { (Find-Field $service $_).GetValue($led) }) -join ' '
+    }
+    $figureD7 = [Activator]::CreateInstance($game.GetType('Albetros.Game.Npc', $true)); $figureD7.UID = 102091
+    $placeD7 = [Activator]::CreateInstance($floorMap, [object[]]@([uint32]7999, [uint32]7999)); $mapsEV.Add([uint32]7999, $placeD7)
+    try {
+        [void](Way-D7 'Loaded' @($figureD7.PSObject.BaseObject, [uint32]1000, [uint16]492, [uint16]669))
+        $firstD7 = Goal-D7
+        [void](Way-D7 'Move' @([int]2, [uint32]7999, [uint16]438, [uint16]382))
+        Check 'D7 a placed teleporter stands there and its conductor leads to it' ($firstD7 -eq '1000 492 669' -and (Goal-D7) -eq '7999 438 382' -and
+            [object]::ReferenceEquals($placeD7.Search([uint32]102091), $figureD7.PSObject.BaseObject))
+        [void](Way-D7 'Loaded' @($figureD7.PSObject.BaseObject, [uint32]7999, [uint16]438, [uint16]382))
+        Check 'D7 the place is the same after a restart' ((Goal-D7) -eq '7999 438 382')
+    } finally {
+        [void](Way-D7 'Loaded' @($figureD7.PSObject.BaseObject, [uint32]1000, [uint16]492, [uint16]669))
+        [void]$mapsEV.Remove([uint32]7999)
+    }
+    function Place-D7([string]$reject) {
+        $db = New-Object FakeDb; if ($reject) { $db.RejectRead = $reject }
+        $pay = $payType.GetConstructors($all)[0].Invoke([object[]]@([uint32]500, [uint32]1000, [uint32]500, [uint32]1000, $null))
+        $write = $dbType.GetMethod('WriteTeleporterPlace', $all)
+        $work = [Action[Data.IDbCommand]] { param($c) [void]$write.Invoke($null, [object[]]@($c.PSObject.BaseObject, [uint32]102091, [uint32]1002, [uint16]300, [uint16]278)) }.GetNewClosure()
+        $r = $dbType.GetMethod('ExecuteWithPayment', $all).Invoke($null, [object[]]@($db.PSObject.BaseObject, [uint32]10000043, $pay.PSObject.BaseObject, $work, ([Func[bool]] { $true })))
+        "$r/$($db.Done)/$(@($db.Log | Where-Object { $_ -match '^UPDATE Npcs SET Map=' }).Count)"
+    }
+    Check 'D7 the place is saved, and a missing figure undoes everything' ((Place-D7 '') -eq 'Committed/True/1' -and (Place-D7 'FROM Npcs') -eq 'Rejected/False/1')
+    Check 'D7 a fund that is too small pays nothing' (!$aD7.GetType().GetMethod('SpendFunds', $all).Invoke($aD7, [object[]]@([uint32]100000, $false)) -and $aD7.Money -eq 0)
     Check 'D7 an empty fund gives nothing' ($aD7.GetType().GetMethod('TakeFunds', $all).Invoke($aD7, [object[]]@([uint32]10)) -eq 0 -and $aD7.Money -eq 0)
 } finally {
     [void]$changeWarEV.Invoke($null, @($true))

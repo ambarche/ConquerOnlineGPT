@@ -1245,8 +1245,9 @@ namespace Albetros.Game
             internal readonly ushort X, Y, Skill;
             private readonly bool allowExactBalance;
             internal readonly bool ClearDuelist;
-            private PaidNpcService(uint map, ushort x, ushort y, uint previous, uint cost, bool exact, uint tokenType = 0, uint grantType = 0, bool clearDuelist = false)
-            { Handlers.NewTwinCity.Arrive(map, ref x, ref y); Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; allowExactBalance=exact; TokenType=tokenType; GrantType=grantType; ClearDuelist=clearDuelist; }
+            private readonly bool placed; // a place somebody chose on the map of today, not one of the original database
+            private PaidNpcService(uint map, ushort x, ushort y, uint previous, uint cost, bool exact, uint tokenType = 0, uint grantType = 0, bool clearDuelist = false, bool placed = false)
+            { this.placed=placed; if(!placed) Handlers.NewTwinCity.Arrive(map, ref x, ref y); Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; allowExactBalance=exact; TokenType=tokenType; GrantType=grantType; ClearDuelist=clearDuelist; }
             internal static PaidNpcService Scroll(uint map, ushort x, ushort y, uint previous, uint type)
             { return new PaidNpcService(map,x,y,previous,0,false,type); }
             private PaidNpcService(ushort skill, uint cost) { Skill=skill; Cost=cost; }
@@ -1254,10 +1255,16 @@ namespace Albetros.Game
             // Instances originate only from the audited server-owned recipe below, never raw wire fields.
             internal bool Valid { get { return Skill != 0 ? Map == 0 && Cost != 0 : Map != 0; } }
             internal PaidNpcService WithPreviousMap(uint previous)
-            { return Skill == 0 ? new PaidNpcService(Map,X,Y,previous,Cost,allowExactBalance,TokenType,GrantType,ClearDuelist) : this; }
-            // The four GuildConductors of 1038: "free for our members, 1,000 for others".
-            internal static bool IsConductor(uint npc) { return npc == 101611 || npc == 101613 || npc == 101615 || npc == 101617; }
-            internal PaidNpcService Free() { return Skill == 0 ? new PaidNpcService(Map,X,Y,PreviousMap,0,true,TokenType,GrantType,ClearDuelist) : this; }
+            { return Skill == 0 ? new PaidNpcService(Map,X,Y,previous,Cost,allowExactBalance,TokenType,GrantType,ClearDuelist,placed) : this; }
+            // The four GuildConductors of 1038 ("free for our members, 1,000 for others") and those that lead back to it
+            // ("our members there free and charge nonmembers 500"; cq_action 150110 of zf5517 asks for the guild as well).
+            internal static bool IsConductor(uint npc)
+            {
+                return npc == 101611 || npc == 101613 || npc == 101615 || npc == 101617 || npc == 102063 || npc == 102091 ||
+                    npc == 102093 || npc == 102097 || npc == 102105 || npc == 102109 || npc == 102113;
+            }
+            internal PaidNpcService Free() { return Skill == 0 ? new PaidNpcService(Map,X,Y,PreviousMap,0,true,TokenType,GrantType,ClearDuelist,placed) : this; }
+            internal PaidNpcService LeadTo(uint map, ushort x, ushort y) { return new PaidNpcService(map,x,y,PreviousMap,Cost,allowExactBalance,TokenType,GrantType,ClearDuelist,true); }
             // Source NPC placement is from the historical recovery snapshot; NPC10 also exists
             // in the original player-owned dynamic DuelistSession. No wire-supplied coordinates.
             internal static bool IsFreeTravelNpc(uint npc)
@@ -2445,6 +2452,7 @@ namespace Albetros.Game
             internal readonly ushort Position;
             internal readonly bool RequireUnrestricted;
             internal RefineWrite Refine; // what this material, which is used up, gives to another item
+            internal Action<System.Data.IDbCommand> More; // rows that change together with this item or not at all
             internal InventoryWrite(Structures.ItemInfo item, ushort expected, ushort? next, bool insert = false,
                 ItemAttributeChange attributes = null, ushort position = 0, bool requireUnrestricted = false)
             { Item = item; Expected = expected; Next = next; Insert = insert; Attributes = attributes;
@@ -2713,6 +2721,7 @@ namespace Albetros.Game
                             throw new InvalidOperationException("Inventory readback conflict");
                     }
                     foreach (var w in writes) if (w.Refine != null) WriteRefine(c, owner, w.Refine);
+                    foreach (var w in writes) if (w.More != null) w.More(c);
                     if (currency != null)
                     {
                         c.Parameters.Clear();
@@ -3171,6 +3180,25 @@ namespace Albetros.Game
             if (Run(c, "INSERT INTO bugs (user_id,user_name,time,bug) VALUES ({0},{1},{2},{3})", gift.Owner, player, UnixNow(), gift.Text) != 1) throw new InvalidOperationException("Guild gift conflict");
             gift.Line = Convert.ToInt64(Ask(c, "SELECT LAST_INSERT_ID()"));
         }
+        private static void NeedTransactions(System.Data.IDbCommand c, string table)
+        {
+            if (Convert.ToInt64(Ask(c, "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)={0} AND ENGINE='InnoDB'", table)) != 1)
+                throw new InvalidOperationException("Transactional storage is required: " + table);
+        }
+        // What the fund of a guild buys: the item and this line are one transaction, then the fund pays, then the line goes.
+        // It is a gift with less after than before, so a stop in between is finished by GuildManager.FinishGifts.
+        internal static void WriteGuildPurchase(System.Data.IDbCommand c, string player, GuildGift gift)
+        {
+            NeedTransactions(c, "bugs");
+            WriteGuildGift(c, player, gift);
+        }
+        internal static void WriteTeleporterPlace(System.Data.IDbCommand c, uint uid, uint map, ushort x, ushort y)
+        {
+            NeedTransactions(c, "npcs");
+            Run(c, "UPDATE Npcs SET Map={0},X={1},Y={2} WHERE UID={3}", map, x, y, uid);
+            if (Convert.ToInt64(Ask(c, "SELECT COUNT(*) FROM Npcs WHERE UID={0} AND Map={1} AND X={2} AND Y={3}", uid, map, x, y)) != 1)
+                throw new InvalidOperationException("Guild teleporter conflict");
+        }
         internal static void DeleteGuildGift(System.Data.IDbCommand c, GuildGift gift)
         { if (Run(c, "DELETE FROM bugs WHERE id={0} AND user_id={1}", gift.Line, gift.Owner) != 1) throw new InvalidOperationException("Guild gift not found"); }
         internal static long GuildGiftOpen(GuildGift gift) { return AskAlone("SELECT COUNT(*) FROM bugs WHERE id={0} AND user_id={1} AND bug={2}", gift.Line, gift.Owner, gift.Text); }
@@ -3593,6 +3621,7 @@ namespace Albetros.Game
                 if (reader.ReadString("name") != "NONE")
                     npc.Name = reader.ReadString("name");
                 npc.Map.Insert(npc);
+                GuildTeleporter.Loaded(npc, reader.ReadUInt16("Map"), reader.ReadUInt16("X"), reader.ReadUInt16("Y"));
                 if (npc.UID == NpcServices.Tinter) tinter = true;
                 if (npc.UID == NpcServices.WorldFlag) worldFlag = true;
                 count++;

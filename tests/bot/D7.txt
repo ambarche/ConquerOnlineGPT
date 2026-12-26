@@ -15,3 +15,8 @@
 # A player without a guild hits the pole: he reads the notice at most every 10 seconds, no points.
 # Points on the board: who enters 1038 has the list at once, who leaves it has none, after the stop nobody has one.
 # Conductors 101611, 101613, 101615, 101617: members of the winner pay nothing, others 1,000.
+# D7 part 3. In the 5987 window the name of the holder stands at the pole and changes with the holder.
+# Conductor 101615, "Buy Guild Teleporter", "Buy Teleporter 2.": a deputy or another guild is refused, a fund below 100,000 is refused.
+# The leader of the winner gets item 720022, the fund has 100,000 less. In jail, on 1038 and in an event it cannot be placed and stays in the bag.
+# Use it on 1002: the item is gone, NPC 102091 stands there and nowhere else, conductor 101615 leads there. Restart: the same.
+# NPC 102091 leads back to 1038: free for the winner, 500 for others.

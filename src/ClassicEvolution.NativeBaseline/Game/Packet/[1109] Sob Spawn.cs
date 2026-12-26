@@ -31,6 +31,27 @@ namespace Albetros.Game.Packet
             obj.Name = who.Name;
             return obj;
         }
+        // 5987 MsgNpcInfoEx, file offsets in Conquer.exe (SHA256 2108607E): 0x3D043D..0x3D0452 gives the string list
+        // packet + 36; 0x3D062A..0x3D0DD8 reads identity +4, owner +8, most health +12, health +16, X/Y +20/+22,
+        // look +24, type +26. Only the list moved, the old one stood at +30.
+        internal static byte[] EncodeNative(byte[] legacy)
+        {
+            const int oldList = 30, newList = 36;
+            if (legacy == null || legacy.Length < oldList + 1 + 8 ||
+                BitConverter.ToUInt16(legacy, 0) != legacy.Length - 8 ||
+                BitConverter.ToUInt16(legacy, 2) != 1109 || legacy[oldList] > 1) return null;
+            int list = 1;
+            if (legacy[oldList] == 1)
+            {
+                list = 2 + legacy[oldList + 1];
+                if (oldList + list > legacy.Length - 8) return null;
+            }
+            var frame = new byte[newList + list + 8];
+            Buffer.BlockCopy(legacy, 0, frame, 0, oldList);
+            Buffer.BlockCopy(BitConverter.GetBytes((ushort)(frame.Length - 8)), 0, frame, 0, 2);
+            Buffer.BlockCopy(legacy, oldList, frame, newList, list);
+            return frame;
+        }
         public static implicit operator byte[](SpawnSob packet)
         {
             int len = 32 + 8;

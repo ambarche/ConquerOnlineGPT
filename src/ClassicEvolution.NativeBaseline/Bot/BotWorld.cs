@@ -233,7 +233,7 @@ internal sealed class BotWorld
                 Roles[U32(p, 8)] = new BotRole { Uid = U32(p, 8), Look = (uint)U16(p, 20), Kind = "npc", Name = npc.Count == 0 ? "" : npc[0], X = U16(p, 16), Y = U16(p, 18) };
                 break;
             case 1109:
-                var sob = Strings(p, 30);
+                var sob = Strings(p, 36); // as the client: Conquer.exe 0x3D043D
                 Roles[U32(p, 4)] = new BotRole { Uid = U32(p, 4), Look = (uint)U16(p, 24), Kind = "stake", Name = sob.Count == 0 ? "" : sob[0], X = U16(p, 20), Y = U16(p, 22), Life = U32(p, 16) };
                 break;
             case 1008:

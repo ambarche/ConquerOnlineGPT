@@ -155,6 +155,22 @@ namespace Albetros.Game
                     }
                 }
             }
+            // The whole price or nothing.
+            internal bool SpendFunds(uint silver, bool finishing = false)
+            {
+                lock (_funds)
+                {
+                    if (Pending != null && !finishing || _data.Money < silver) return false;
+                    _data.Money -= silver;
+                    try { SaveInfo(); return true; }
+                    catch (Exception error)
+                    {
+                        _data.Money += silver;
+                        Console.WriteLine("NATIVE_GUILD_FUND_FAIL " + Albetros.Game.Kernel.WriteFailure(error));
+                        return false;
+                    }
+                }
+            }
             // Takes what is there, never more. A gift that is still open keeps the fund as it is.
             internal uint TakeFunds(uint silver)
             {
