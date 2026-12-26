@@ -46,12 +46,15 @@ namespace Albetros.Game
             {
                 uint targetGuildID = reader.ReadUInt32("GuildWarWinner");
                 GuildWar.CurrentWinner = Managers.GuildManager.GetGuild(targetGuildID);
-                if (GuildWar.CurrentWinner != null)
-                {
-                    MySqlCommand cmd = new MySqlCommand(MySqlCommandType.UPDATE);
-                    cmd.Update("Sobs").Set("Name", GuildWar.CurrentWinner.Name).Where("UID", 6700).Execute();
-                }
             }
+            // The name on the pole says who holds it, also in the middle of a war. Guild names are unique.
+            command = new MySqlCommand(MySqlCommandType.SELECT);
+            command.Select("Sobs").Where("UID", 6700);
+            reader = new MySqlReader(command);
+            if (!reader.Read()) return;
+            string holder = reader.ReadString("Name");
+            GuildWar.CurrentHolder = Managers.GuildManager.GetGuildByName(holder);
+            if (GuildWar.CurrentHolder == null && holder != GuildWar.NoHolder) SetGwHolder(GuildWar.NoHolder);
         }
         public static void LogChat(Packet.TalkPacket pack)
         {
@@ -87,10 +90,21 @@ namespace Albetros.Game
         }
         public static void SetGwWinner(Structures.Guild winner)
         {
-            MySqlCommand c1 = new MySqlCommand(MySqlCommandType.UPDATE);
-            c1.Update("Events").Set("GuildWarWinner", winner.Id).Execute();
-            MySqlCommand c2 = new MySqlCommand(MySqlCommandType.UPDATE);
-            c2.Update("Sobs").Set("Name", winner.Name).Where("UID",6700).Execute();            
+            WriteGuildWar("UPDATE Events SET GuildWarWinner={0}", winner == null ? 0u : winner.Id);
+        }
+        internal static void SetGwHolder(string name)
+        {
+            WriteGuildWar("UPDATE Sobs SET Name={0} WHERE UID=6700", name);
+        }
+        private static void WriteGuildWar(string sql, object value)
+        {
+            using (var connection = OpenGroundConnection())
+            using (var command = connection.CreateCommand())
+            {
+                connection.Open();
+                command.CommandTimeout = 5;
+                Run(command, sql, value);
+            }
         }
         public static void DeleteNpc(uint ID)
         {

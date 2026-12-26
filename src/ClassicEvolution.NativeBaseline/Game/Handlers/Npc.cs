@@ -1500,7 +1500,7 @@ namespace Albetros.Game
                             gatePage.AddOption("Thanks",255); gatePage.SendFinal(); return;
                         }
                         // Both scripts say nothing at all to anybody else.
-                        if((npcID==6701 || npcID==6702) && linkBack==0 && (user.Guild==null || user.Guild!=GuildWar.CurrentWinner))
+                        if((npcID==6701 || npcID==6702) && linkBack==0 && (user.Guild==null || user.Guild!=GuildWar.CurrentHolder))
                         {
                             var shutPage=new NpcTalk(user,7);
                             shutPage.AddTextLine(Player.GateRefusal);
@@ -2631,17 +2631,17 @@ namespace Albetros.Game
                     }));
                     scope.SetVariable("CurrentWinner", new Func<Structures.Guild>(delegate()
                     {
-                        return GuildWar.CurrentWinner;
+                        return GuildWar.CurrentHolder;
                     }));
                     scope.SetVariable("ToggleLeft", new Func<int>(delegate()
                     {
-                        if (!user.UsesNative5987Game && GuildWar.CurrentWinner != null && user.Guild == GuildWar.CurrentWinner && user.GuildRank > GuildRank.TulipSupervisor)
+                        if (!user.UsesNative5987Game && GuildWar.CurrentHolder != null && user.Guild == GuildWar.CurrentHolder && user.GuildRank > GuildRank.TulipSupervisor)
                             GuildWar.ToggleLeftGate();
                          return 0;
                     }));
                     scope.SetVariable("ToggleRight", new Func<int>(delegate()
                     {
-                        if (!user.UsesNative5987Game && GuildWar.CurrentWinner != null && user.Guild == GuildWar.CurrentWinner && user.GuildRank > GuildRank.TulipSupervisor)
+                        if (!user.UsesNative5987Game && GuildWar.CurrentHolder != null && user.Guild == GuildWar.CurrentHolder && user.GuildRank > GuildRank.TulipSupervisor)
                             GuildWar.ToggleRightGate();
                         return 0;
                     }));

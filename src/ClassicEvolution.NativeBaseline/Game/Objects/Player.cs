@@ -188,6 +188,7 @@ namespace Albetros.Game
             RemoveFlag1(Effect1.Ghost);
             RemoveFlag1(Effect1.Dead);
             ShowNameColour();
+            GuildWar.Title(this);
             Transformation = 0;
             RefreshRevivedAppearance();
             var mq = Map.QueryScreen(this);
@@ -2777,7 +2778,7 @@ namespace Albetros.Game
             return RunNativeNpcItemMutation(npc, () =>
             {
                 if(Map.ID!=1038 || Map.DynamicID!=1038 || Guild==null ||
-                    Guild!=GuildWar.CurrentWinner) return RefuseNpc(GateRefusal);
+                    Guild!=GuildWar.CurrentHolder) return RefuseNpc(GateRefusal);
                 if(GuildRank<=GuildRank.TulipSupervisor) return RefuseNpc("Your rank in the guild is too low to move the gate.");
                 return (npc==6701 ? GuildWar.ToggleLeftGate() : GuildWar.ToggleRightGate()) || RefuseNpc("The gate cannot be moved now.");
             });
@@ -2943,7 +2944,7 @@ namespace Albetros.Game
                         Map==null || MapID!=Map.ID || !object.ReferenceEquals(Map.Search(UID),this)) return false;
                     if(!Database.PaidNpcService.FreeTravelSource(npc,Map.ID,Map.DynamicID,UID)) return RefuseNpc("This way is not open from here.");
                     if(npc==1152 && Level<70) return RefuseNpc("You must reach level 70 first.");
-                    if((npc==6701 || npc==6702) && (Guild==null || Guild!=GuildWar.CurrentWinner)) return RefuseNpc(GateRefusal);
+                    if((npc==6701 || npc==6702) && (Guild==null || Guild!=GuildWar.CurrentHolder)) return RefuseNpc(GateRefusal);
                     var service=npc==45 || npc==600075 ? Database.PaidNpcService.PreviousMapFor(npc,option,PreviousMap) :
                         Database.PaidNpcService.FreeTravelFor(npc,option);
                     if(service!=null && !MayTravel(service.Map)) return RefuseNpc(global::Albetros.Game.Handlers.WayBack.JailRefusal);
@@ -5253,6 +5254,7 @@ namespace Albetros.Game
                     RemoveFlag1(Effect1.Ghost);
                     RemoveFlag1(Effect1.Dead);
                     ShowNameColour();
+                    GuildWar.Title(this);
                     Transformation = 0;
                     Stamina = MaxStamina;
                     Health = NativeCityReviveHealth(MaxHealth);

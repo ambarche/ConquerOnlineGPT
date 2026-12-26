@@ -2753,7 +2753,7 @@ namespace Albetros.Game
             if (attacked is SOB && attacked.Map != null && GuildWar.IsObjective(attacked.Map.ID, attacked.UID))
             {
                 lock (GuildWar.RoundLock)
-                    if (GuildWar.Running) ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
+                    if (GuildWar.Running && !GuildWar.Barred(attacker)) ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
                 return;
             }
             ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
@@ -2814,8 +2814,8 @@ namespace Albetros.Game
                                     case 6700://pole 
                                         role.GuildAttribute.BoostDonateMoney(damage / 500);
                                         role.Money += damage / 250;
-                                        if (GuildWar.CurrentWinner != null)
-                                            GuildWar.CurrentWinner.Money -= damage / 500;
+                                        var holder = GuildWar.CurrentHolder;
+                                        if (holder != null) holder.TakeFunds(damage / 500);
                                         GuildWar.RecordDamage(role.Guild, damage, false);
                                         break;
                                 }
@@ -2969,14 +2969,15 @@ namespace Albetros.Game
                             }
                             #endregion
                             #region GuildWar Sobs
-                            if (role.Guild != null && attacker.Map.ID == 1038 && GuildWar.Running)
+                            if (attacker.Map.ID == 1038 && GuildWar.Running)
                             {
-                                if (sobatk.UID != 6700) GuildWar.RecordDamage(role.Guild, 0, true);
+                                // Without a guild no points, but the pole and the gates fall all the same.
+                                var side = role.Guild;
+                                if (side != null) GuildWar.RecordDamage(side, sobatk.UID == 6700 ? damage : 0, true);
 
                                 switch (sobatk.UID)
                                 {
                                     case 6700://pole
-                                        GuildWar.RecordDamage(role.Guild, damage, true);
                                         GuildWar.RoundEnd();
                                         break;
                                     case 6701://left gate
@@ -3269,24 +3270,7 @@ namespace Albetros.Game
                     {
                         //Handle ctf and other sobs
                         var minor = attacked as SOB;
-                        if (GuildWar.CurrentWinner != null && attacker.Map.ID == 1038)
-                        {
-                            if (main.GuildId != 0)
-                        {
-                            var winningGuild = GuildWar.CurrentWinner;
-                            if (winningGuild.Id == main.GuildId)
-                                return false;
-                            var memberGuild = GuildManager.GetGuild(main.GuildId);
-                            // Membership without a current GuildManager entry is stale.
-                            if (memberGuild == null)
-                                return false;
-                            // The verified fealty/master-guild contract defines this affiliation,
-                            // not the cached Player.Guild object or guessed ally semantics.
-                            if (memberGuild.MasterGuildId == winningGuild.MasterGuildId)
-                                return false;
-                        }
-                        }
-                        return true;
+                        return attacker.Map.ID != 1038 || !GuildWar.Barred(main);
                     }
                 }
                 else if (attacker is Monster)

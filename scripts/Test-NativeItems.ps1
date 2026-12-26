@@ -3038,8 +3038,13 @@ Check 'EV1 Elite PK stop suppresses Friday window and allows manual restart' (
 $mapsEV = $kernel.GetField('Maps',$all).GetValue($null)
 $warMapEV = [Activator]::CreateInstance($floorMap,[object[]]@([uint32]1038,[uint32]1038))
 $changeWarEV = $war68.GetMethod('ChangeRunning',$all)
-$holderEV = $war68.GetField('CurrentWinner')
+$holderEV = $war68.GetField('CurrentHolder')
 $priorEV = $holderEV.GetValue($null)
+$wonEV = $war68.GetField('CurrentWinner')
+$priorWonEV = $wonEV.GetValue($null)
+$keepEV = $war68.GetField('KeepWinner',$all)
+$priorKeepEV = $keepEV.GetValue($null)
+$keepEV.SetValue($null,({ param($g) } -as $keepEV.FieldType)) # no database here
 $mapsEV.Add([uint32]1038,$warMapEV)
 try {
     $dataEV = $guild68.GetType().GetField('_data',$all)
@@ -3054,8 +3059,9 @@ try {
         if (!$warMapEV.Insert($sobEV)) { throw 'EV1 cannot insert Guild War objective' }
         $sobEV
     }
-    Check 'EV1 stop resets gates and pole without settlement' ($changeWarEV.Invoke($null,@($false)) -and
+    Check 'EV1 stop resets gates and pole, the holder stays and wins' ($changeWarEV.Invoke($null,@($false)) -and
         !$changeWarEV.Invoke($null,@($false)) -and !$scores68.Count -and $holderEV.GetValue($null) -eq $guild68 -and
+        $wonEV.GetValue($null) -eq $guild68 -and
         $targetsEV[0].Name -eq 'Holder' -and $targetsEV[0].Health -eq 20000000 -and
         $targetsEV[1].Mesh -eq 241 -and $targetsEV[2].Mesh -eq 271)
     $hitEV = [Activator]::CreateInstance($fight)
@@ -3069,6 +3075,8 @@ try {
         !$changeWarEV.Invoke($null,@($true)) -and (Measure-FX8 1038 6700 900 321) -eq '321 0')
 } finally {
     $holderEV.SetValue($null,$priorEV)
+    $wonEV.SetValue($null,$priorWonEV)
+    $keepEV.SetValue($null,$priorKeepEV)
     $scores68.Clear()
     [void]$mapsEV.Remove([uint32]1038)
 }
@@ -4446,5 +4454,85 @@ Check 'BN1 hit and kill of a player ask the rule, only a guard gives the name di
     [regex]::Matches($hitBN1, 'AddEffect1\(Effect1\.BlueName').Count -eq 3 -and
     [regex]::Matches($hitBN1, 'IsGuard\(attacked as Monster\)\)\s*\w+\.AddEffect1\(Effect1\.BlueName, 10000\);').Count -eq 2)
 Check 'BN1 no PK points on the Guild War map' ($kernel.GetField('FreePk', $all).GetValue($null).Contains([uint32]1038))
+# D7: who breaks the pole holds it, who holds it at the end of the war is the winner.
+$guildsD7 = $game.GetType('Albetros.Game.Managers.GuildManager', $true).GetField('_guilds', $all).GetValue($null)
+$usersD7 = $game.GetType('Albetros.Game.Managers.UserManager', $true).GetField('_userList', $all).GetValue($null)
+function New-GuildD7([uint32]$id, [string]$name, [uint32]$ally = 0) {
+    $one = New-Raw $guild68.GetType()
+    $row = $guild68.GetType().GetField('_data', $all)
+    $row.SetValue($one, (New-Raw $row.FieldType))
+    $one.Id = $id; $one.Name = $name
+    Set-Field $one '_allies' ([uint32[]]@($ally, 0, 0, 0, 0))
+    Set-Field $one '_funds' ([object]::new())
+    if (!$guildsD7.TryAdd($id, $one)) { throw 'D7 guild fixture' }
+    $one
+}
+$attrD7 = $game.GetType('Albetros.Game.Structures+GuildAttr', $true)
+function New-MemberD7([uint32]$uid, [uint32]$guildId, [string]$rank) {
+    $one = New-Raw $playerType
+    Set-Field $one 'ActiveStat1' ([Activator]::CreateInstance($oneBN1.ActiveStat1.GetType()))
+    $attr = [Activator]::CreateInstance($attrD7, [object[]]@($one.PSObject.BaseObject))
+    $row = $attrD7.GetField('_data', $all)
+    $row.SetValue($attr, (New-Raw $row.FieldType))
+    $attr.GuildId = $guildId; $attr.Rank = $rank
+    $one.GuildAttribute = $attr
+    if (!$usersD7.TryAdd($uid, $one)) { throw 'D7 player fixture' }
+    $one
+}
+$winnerD7 = $war68.GetField('CurrentWinner', $all); $poleD7 = $war68.GetField('CurrentHolder', $all)
+$barD7 = $war68.GetMethod('Barred', $all, $null, [type[]]@([uint32]), $null)
+$endD7 = $war68.GetMethod('RoundEnd', $all)
+$savedD7 = New-Object 'System.Collections.Generic.List[string]'
+$writesD7 = @{}
+foreach ($nameD7 in 'KeepWinner','KeepHolder') { $writesD7[$nameD7] = $war68.GetField($nameD7, $all).GetValue($null) }
+$mapD7 = [Activator]::CreateInstance($floorMap, [object[]]@([uint32]1038, [uint32]1038))
+$mapsEV.Add([uint32]1038, $mapD7)
+try {
+    $war68.GetField('KeepWinner', $all).SetValue($null, ({ param($g) $savedD7.Add("winner=$($g.Id)") }.GetNewClosure() -as $war68.GetField('KeepWinner', $all).FieldType))
+    $war68.GetField('KeepHolder', $all).SetValue($null, ({ param($n) $savedD7.Add("holder=$n") }.GetNewClosure() -as $war68.GetField('KeepHolder', $all).FieldType))
+    $aD7 = New-GuildD7 7001 'FirstD7'; $bD7 = New-GuildD7 7002 'SecondD7' 7003; $cD7 = New-GuildD7 7003 'AllyD7' 7002
+    $leaderA = New-MemberD7 71 7001 'GuildLeader'; $leaderB = New-MemberD7 72 7002 'GuildLeader'
+    $deputyB = New-MemberD7 73 7002 'DeputyLeader'; $memberB = New-MemberD7 74 7002 'Member'
+    function Titles-D7 { @(foreach ($p in $leaderA, $leaderB, $deputyB, $memberB) { "$([int]$p.ContainsFlag1('TopGuild'))$([int]$p.ContainsFlag1('TopDep'))" }) -join ' ' }
+    $sobsD7 = foreach ($idD7 in 6700..6702) {
+        $sobD7 = [Activator]::CreateInstance($game.GetType('Albetros.Game.SOB', $true))
+        $sobD7.UID = $idD7; $sobD7.Health = 100
+        if (!$mapD7.Insert($sobD7)) { throw 'D7 objective fixture' }
+        $sobD7
+    }
+    $winnerD7.SetValue($null, $aD7); $poleD7.SetValue($null, $aD7)
+    foreach ($p in $leaderA, $leaderB, $deputyB, $memberB) { [void]$war68.GetMethod('Title', $all).Invoke($null, [object[]]@($p.PSObject.BaseObject)) }
+    Check 'D7 only the leader of the winner has the title' ((Titles-D7) -eq '10 00 00 00')
+    Check 'D7 the holder is barred, others and a player without a guild are not' ($barD7.Invoke($null, @([uint32]7001)) -and
+        !$barD7.Invoke($null, @([uint32]7002)) -and !$barD7.Invoke($null, @([uint32]7003)) -and !$barD7.Invoke($null, @([uint32]0)))
+    $record68.Invoke($null, [object[]]@($bD7, [uint32]90, $false))
+    [void]$endD7.Invoke($null, $null)
+    Check 'D7 the fall of the pole changes the holder and not the winner' ($poleD7.GetValue($null) -eq $bD7 -and $winnerD7.GetValue($null) -eq $aD7 -and
+        $sobsD7[0].Name -ceq 'SecondD7' -and (Titles-D7) -eq '10 00 00 00' -and ($savedD7 -join ',') -ceq 'holder=SecondD7')
+    Check 'D7 new holder and its ally are barred, the old holder is free' ($barD7.Invoke($null, @([uint32]7002)) -and
+        $barD7.Invoke($null, @([uint32]7003)) -and !$barD7.Invoke($null, @([uint32]7001)))
+    $attackV1.GetMethod('DealDamage', $all).Invoke($null, [object[]]@($hitEV, $leaderB, $sobsD7[1], [uint32]50))
+    Check 'D7 a hit of the holder on its gate does nothing' ($sobsD7[1].Health -eq 100)
+    Check 'D7 the end of the war makes the holder the winner' ($changeWarEV.Invoke($null, @($false)) -and $winnerD7.GetValue($null) -eq $bD7 -and
+        $poleD7.GetValue($null) -eq $bD7 -and (Titles-D7) -eq '00 10 01 00' -and ($savedD7 -join ',') -ceq 'holder=SecondD7,winner=7002' -and
+        $sobsD7[0].Name -ceq 'SecondD7' -and $sobsD7[0].Health -eq 20000000)
+    [void]$changeWarEV.Invoke($null, @($true))
+    $record68.Invoke($null, [object[]]@($aD7, [uint32]900, $false))
+    Check 'D7 points without a fallen pole change nobody' ($changeWarEV.Invoke($null, @($false)) -and $winnerD7.GetValue($null) -eq $bD7 -and $poleD7.GetValue($null) -eq $bD7)
+    $savedD7.Clear()
+    [void]$war68.GetMethod('GuildGone', $all).Invoke($null, [object[]]@($bD7))
+    Check 'D7 a dissolved guild holds nothing' ($null -eq $winnerD7.GetValue($null) -and $null -eq $poleD7.GetValue($null) -and
+        $sobsD7[0].Name -ceq 'NONE' -and ($savedD7 -join ',') -ceq 'winner=,holder=NONE')
+    [void]$changeWarEV.Invoke($null, @($true))
+    [void]$changeWarEV.Invoke($null, @($false))
+    Check 'D7 a war that nobody holds has no winner' ($null -eq $winnerD7.GetValue($null) -and $savedD7.Count -eq 2)
+    Check 'D7 an empty fund gives nothing' ($aD7.GetType().GetMethod('TakeFunds', $all).Invoke($aD7, [object[]]@([uint32]10)) -eq 0 -and $aD7.Money -eq 0)
+} finally {
+    [void]$changeWarEV.Invoke($null, @($true))
+    $winnerD7.SetValue($null, $null); $poleD7.SetValue($null, $null)
+    foreach ($nameD7 in 'KeepWinner','KeepHolder') { $war68.GetField($nameD7, $all).SetValue($null, $writesD7[$nameD7]) }
+    $scores68.Clear(); $guildsD7.Clear(); $usersD7.Clear()
+    [void]$mapsEV.Remove([uint32]1038)
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

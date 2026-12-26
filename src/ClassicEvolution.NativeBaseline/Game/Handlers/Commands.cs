@@ -294,8 +294,8 @@ namespace Albetros.Game
 
         internal static string GuildWarStatus()
         {
-            return GuildWar.Running ? "Guild War gates and pole are open for combat (continuous)." :
-                "Guild War combat stopped. The holder keeps the pole until fighting resumes.";
+            return GuildWar.Running ? "The Guild War is on. Break the gates and the pole at 87,98 in the Guild Area. Only members of a guild score, and who holds the pole at the end wins." :
+                "The Guild War is over. The holder keeps the pole and the gates until the next war.";
         }
 
         private const int MatchInterval = 20;
@@ -692,7 +692,7 @@ namespace Albetros.Game
                     {
                         bool changed = GuildWar.ChangeRunning(startEvent);
                         string status = GuildWarStatus();
-                        if (changed) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, status));
+                        if (changed && startEvent) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, status));
                         user.SendSystemMsg(status);
                         return changed;
                     }

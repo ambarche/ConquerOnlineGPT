@@ -212,6 +212,7 @@ namespace Albetros.Game.Managers
                 }
                 Structures.Guild removedGuild;
                 _guilds.TryRemove(id, out removedGuild);
+                GuildWar.GuildGone(guild);
             }
             return true;
         }

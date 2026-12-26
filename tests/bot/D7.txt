@@ -1,0 +1,12 @@
+# D7 part 1, Guild War on 1038. Isolated accounts, guilds A, B, C, leader and deputy each. D is a guild allied with B. A won the last war.
+# /event guildwar start. A holds the pole and has TopGuild and TopDep, B and C have none.
+# B breaks the pole (87,98) with the most points. Require one line "<B> now holds the pole of the Guild War." and no line with "winner".
+# Name B in the 1109 frame of every player on the map. A keeps its titles. Events.GuildWarWinner is still A, Sobs.Name of 6700 is B.
+# B and D hit pole and gates: no damage, no points, no running attack. A and C can hit. Only B moves the gates 6701 and 6702.
+# Restart the server during the war. B still holds, A still has the titles.
+# C breaks the pole, then /event guildwar stop. Require one line that names C as the winner. Titles only at C, none at A.
+# Restart. C holds, C has the titles after login. Score points without breaking the pole and stop: C stays.
+# A dead leader of C at the stop gets the title when revived. A deputy who leaves C or loses the rank loses the title at once.
+# A player without a guild breaks the pole: the round goes on after 10 seconds, the holder stays unless a guild has points.
+# Dissolve C. No name on the pole, no titles, gates refuse everybody. Stop: "Nobody holds the pole, so there is no new winner."
+# The fund of the holder never goes below zero while its pole is hit.

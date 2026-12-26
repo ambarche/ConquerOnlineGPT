@@ -4508,11 +4508,7 @@ namespace Albetros.Game
 
                                             if (user.UsesNative5987Game) { Clans.Login(user); DemonQuest.Login(user); }
 
-                                            if (GuildWar.CurrentWinner == user.Guild)
-                                                if (user.GuildRank == GuildRank.GuildLeader)
-                                                    user.AddFlag1(Effect1.TopGuild);
-                                                else if (user.GuildRank == GuildRank.DeputyLeader)
-                                                    user.AddFlag1(Effect1.TopDep); 
+                                            GuildWar.Title(user);
                                             if (Database.CanVote(user))
                                             {
                                                 user.LastNPC = 123;

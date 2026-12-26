@@ -197,6 +197,7 @@ namespace Albetros.Game
                 _data.GuildId = guildId;
                 _data.Rank = rank;
                 SaveInfo();
+                GuildWar.Title(_client);
 
                 if (synchro) SynchroInfo();
                 return true;
@@ -212,6 +213,7 @@ namespace Albetros.Game
 
                 _data.Rank = rank;
                 SaveInfo();
+                GuildWar.Title(_client);
 
                 if (!guild.EditMemberList(_client.Name, rank))
                     return false;
@@ -504,6 +506,7 @@ namespace Albetros.Game
 
                 if (deleteRecord) ServerDatabase.Context.GuildAttributes.Remove(_data);
                 _data = null;
+                GuildWar.Title(_client);
 
                 if (synchro)
                 {

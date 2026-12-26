@@ -155,6 +155,23 @@ namespace Albetros.Game
                     }
                 }
             }
+            // Takes what is there, never more. A gift that is still open keeps the fund as it is.
+            internal uint TakeFunds(uint silver)
+            {
+                lock (_funds)
+                {
+                    uint taken = Pending != null ? 0 : (uint)Math.Min(silver, Math.Max(0L, (long)_data.Money));
+                    if (taken == 0) return 0;
+                    _data.Money -= taken;
+                    try { SaveInfo(); return taken; }
+                    catch (Exception error)
+                    {
+                        _data.Money += taken;
+                        Console.WriteLine("NATIVE_GUILD_FUND_FAIL " + Albetros.Game.Kernel.WriteFailure(error));
+                        return 0;
+                    }
+                }
+            }
             internal bool SetLeader(uint uid, string name)
             {
                 uint oldId = _data.LeaderId; string oldName = _data.LeaderName;
