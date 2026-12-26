@@ -5213,7 +5213,7 @@ $buildB5 = Join-Path $PSScriptRoot "..\$relayOutput"
 $iniB5 = if ($relayOutput -eq 'build-next') { "$buildB5\Client\ini" } else { 'D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client\ini' }
 $pinsB5 = @{
     'Cn_Res.ini' = '824FD300CD1D2280F552D376E3DBD82996514FADA91DB44FD219BABB41B8431A'
-    'StrRes.ini' = '952B5C7CB5BF23E8F297442C89BF53CEFCD602347EDC5F52524D528FDE699A13'
+    'StrRes.ini' = '249318DAFADA04D90E9ED2209C6BAD8046689D6FE9CE59E3088347B5A0AF0D00'
 }
 foreach ($nameB5 in $pinsB5.Keys) {
     $fileB5 = Join-Path $iniB5 $nameB5
@@ -5228,8 +5228,30 @@ foreach ($tierB5 in 1..6) {
     foreach ($keyB5 in @((11327+$tierB5),(11333+$tierB5))) {
         $lineB5 = @(Select-String -LiteralPath "$iniB5\StrRes.ini" -Pattern "^$keyB5=Level $tierB5 VIP:.*Free Labyrinth entry from level 70\.$")
         Check "B5 warehouse cities and Labyrinth on page $keyB5" ($lineB5.Count -eq 1 -and $lineB5[0].Line.Contains($warehousesB5))
+        Check "B5 VIP barber help $keyB5" ($lineB5.Count -eq 1 -and $lineB5[0].Line.Contains('VIP cut and dye') -eq ($tierB5 -ge 4))
     }
 }
 Check 'B5 seven free Labyrinth tips' (@(Select-String -LiteralPath "$iniB5\Cn_Res.ini" -Pattern '^STR_VIP_MINE_[1-7]=Enter the Labyrinth for free at level 70 or above\.$').Count -eq 7)
+$vipCutB5 = $barberVP2.GetMethod('ForVipBarber',$all)
+$vipDyeB5 = $barberVP2.GetMethod('VipBarberDye',$all)
+foreach ($linkB5 in 59..95) {
+    $colourB5 = 3 + [Math]::Floor(($linkB5-60)/5)
+    $lookB5 = [uint16]($colourB5*100+47+($linkB5-60)%5)
+    $oldB5 = if ($colourB5 -eq 3) { 410 } else { 310 }
+    foreach ($tierB5 in 3,4,6) {
+        $argsB5 = [object[]]@([uint32]$linkB5,[byte]$tierB5,[byte]10,[byte]30,[uint16]$oldB5)
+        $planB5 = $vipCutB5.Invoke($null,$argsB5)
+        if ($tierB5 -lt 4 -or $linkB5 -lt 60 -or $linkB5 -gt 94) {
+            Check "B5 reject barber $linkB5 VIP $tierB5" ($null -eq $planB5)
+            continue
+        }
+        Check "B5 VIP look $lookB5 tier $tierB5" ($null -ne $planB5 -and
+            $barberVP2.GetField('NewHair',$all).GetValue($planB5) -eq $lookB5 -and
+            $vipDyeB5.Invoke($null,@([uint32](50+$colourB5))) -eq (1060000+10*$colourB5) -and
+            $repairVP2.Invoke($null,@($lookB5)) -eq $lookB5)
+        $argsB5[4] = $lookB5
+        Check "B5 no duplicate dye $lookB5" ($null -eq $vipCutB5.Invoke($null,$argsB5))
+    }
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

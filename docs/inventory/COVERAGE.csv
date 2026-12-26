@@ -14685,3 +14685,4 @@ Game,B5,Albetros 1019 + FriendRepository + ItemRefinery 62/87 + 1152.npc 5/8 + 5
 Game,B5 training time,Albetros BlessingEnds + Redux Process_OfflineTG 900 + 5987 STR_VIP_Acrobatics_2-7 + Canyon MsgTraining 2044 and Character.CurrentTrainingMinutes,8,Test-NativeItems caps accrual expiry and frame checks,UNVERIFIED
 Game,B5 training claim,Albetros GainExpBall + Canyon MsgTraining 2044 MsgTrainingInfo 2043 and Character.GetAutoExerciseExpTimes,8,Test-NativeItems frozen minutes reward and preview + SaveTogether journal,UNVERIFIED
 Game,B5 training room,Albetros cq_map 601 + Canyon MsgAction 238 and Character.LeaveAutoExerciseAsync,8,Test-NativeItems temporary spawn and saved return tile,UNVERIFIED
+Game,B5 VIP barber,5987 STR_VIP_HAIR_1/2 + armet/3dobj/3dtexture 47-51 x 3-9 + Albetros UseItem 94-101 and Player 2538-39,8,Test-NativeItems VIP4 combined cuts with owned dye and replay rejection + Check pages,UNVERIFIED

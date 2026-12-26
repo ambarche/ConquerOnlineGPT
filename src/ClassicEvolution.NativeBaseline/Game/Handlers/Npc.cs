@@ -1575,6 +1575,41 @@ namespace Albetros.Game
                     if(npcID==10002)
                     {
                         if(linkBack==255) return;
+                        // 5987 STR_VIP_HAIR_1/2. Use mapped cut/dye combinations only.
+                        if(linkBack>=52 && linkBack<=94)
+                        {
+                            if(user.VipLevel<4) return;
+                            var vipSalon=new NpcTalk(user,111);
+                            if(linkBack==52)
+                            {
+                                vipSalon.AddTextLine("Choose a new colour, then a cut. Bring one hair dye. To keep your colour, use the free cuts.");
+                                for(byte page=53;page<=59;page++)
+                                {
+                                    uint dye=Database.ClassNpcChange.VipBarberDye(page);
+                                    if(user.HairColor!=dye/10%100 && Kernel.Itemtypes.ContainsKey(dye))
+                                        vipSalon.AddOption(Kernel.Itemtypes[dye].Name,page);
+                                }
+                            }
+                            else if(linkBack<60)
+                            {
+                                uint dye=Database.ClassNpcChange.VipBarberDye(linkBack);
+                                if(!Kernel.Itemtypes.ContainsKey(dye)) return;
+                                vipSalon.AddTextLine("Choose a cut to use one "+Kernel.Itemtypes[dye].Name+". Take off your helmet to see it.");
+                                for(uint n=0;n<5;n++)
+                                    vipSalon.AddOption("Hairstyle "+Database.ClassNpcChange.BarberStyle(41+n),(byte)(60+(linkBack-53)*5+n));
+                                vipSalon.AddOption("Other colours",52);
+                            }
+                            else
+                            {
+                                bool applied=user.TryNativeBarber(npcID,linkBack);
+                                if(!user.CanAcceptSessionInput()) return;
+                                vipSalon.AddTextLine(applied ? "Your new cut and colour are ready!" :
+                                    "Could not apply that look. Check your dye and choose a different colour.");
+                                vipSalon.AddOption("Other colours",52);
+                            }
+                            vipSalon.AddOption("Free cuts",3);
+                            vipSalon.SendFinal(); return;
+                        }
                         if(Database.ClassNpcChange.BarberStyle(linkBack)!=0)
                         {
                             bool done=user.TryNativeBarber(npcID,linkBack);
@@ -1604,6 +1639,7 @@ namespace Albetros.Game
                             salon.AddOption("Hairstyles 10 - 31",4);
                             salon.AddOption("Hairstyles 32 - 46",22);
                             salon.AddOption("Hairstyles 47 - 51",40);
+                            if(user.VipLevel>=4) salon.AddOption("VIP cut and dye",52);
                         }
                         else
                         {

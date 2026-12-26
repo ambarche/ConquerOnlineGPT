@@ -65,7 +65,7 @@ def vip_help(b):
         if tier >= 3:
             page += b' Portal Teleport and team City Teleport.'
         if tier >= 4:
-            page += b' VIP avatars.'
+            page += b' VIP avatars. Twin City Barber: VIP cut and dye (bring dye).'
         if tier == 6:
             page += b' Team Portal Teleport.'
         page += b' Free Labyrinth entry from level 70.'

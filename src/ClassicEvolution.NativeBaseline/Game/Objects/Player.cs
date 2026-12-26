@@ -3073,6 +3073,18 @@ namespace Albetros.Game
 
         internal bool TryNativeBarber(uint npc, uint option)
         {
+            if(npc==10002 && option>=60 && option<=94)
+            {
+                Database.ClassNpcChange cut=null;
+                return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+                {
+                    cut=Database.ClassNpcChange.ForVipBarber(option,VipLevel,Profession,Level,_hair);
+                    if(cut==null) return null;
+                    var writes=new List<Database.InventoryWrite>();
+                    uint dye=Database.ClassNpcChange.VipBarberDye(53+(option-60)/5);
+                    return AppendNativeMaterials(writes,dye,1,0) ? writes.ToArray() : null;
+                }, characterPlan: () => cut));
+            }
             if(npc!=10002 || Database.ClassNpcChange.BarberStyle(option)==0) return false;
             return RunNativeNpcItemMutation(npc, () =>
             {

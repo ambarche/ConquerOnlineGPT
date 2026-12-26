@@ -1766,6 +1766,19 @@ namespace Albetros.Game
                 if(option==1 || option==2) return level<10;
                 return option>=4 && option<=40 && (option-4)%6==0;
             }
+            // Seven dye pages (53..59), each with the last five verified barber cuts.
+            internal static uint VipBarberDye(uint page)
+            {
+                return page>=53 && page<=59 ? 1060030u+(page-53)*10 : 0u;
+            }
+            internal static ClassNpcChange ForVipBarber(uint option, byte vip, byte job, byte level, ushort hair)
+            {
+                if(vip<4 || option<60 || option>94) return null;
+                uint colour=VipBarberDye(53+(option-60)/5)/10%100;
+                if(colour==hair/100) return null; // Never spend a dye twice on a repeated reply.
+                ushort next=(ushort)(colour*100+BarberStyle(41+(option-60)%5));
+                return new ClassNpcChange(job,job,level,new ushort[0],0,null,hair,next);
+            }
             internal static ClassNpcChange ForBarber(uint option, byte job, byte level, ushort hair)
             {
                 ushort style=BarberStyle(option);
