@@ -1,0 +1,5 @@
+# Two isolated players, one wearing a garment and one with slot 9 empty. Record equipped UID and bag before signup.
+# Run Freeze War, TDM, Infection and CTF. Capture each temporary slot 9 UID from 1008. Try Unequip, drop, trade and sell using it. Verify unchanged equipment, inventory and money.
+# On Infection team change require exactly one 1009 Unequip(slot 9) then Remove for the previous UID before the replacement 1008.
+# On stop, normal finish, NPC exit, scroll and /map require the same pair for the final UID. Only the dressed player gets personal 1008 then Equip(slot 9). Check both windows and a nearby observer.
+# Disconnect mid-round and repeat after restart. Check personal UID, empty slot, no temporary inventory or database rows and no second cleanup on stop.

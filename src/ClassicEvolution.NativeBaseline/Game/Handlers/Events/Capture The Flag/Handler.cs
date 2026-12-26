@@ -154,28 +154,28 @@ namespace Albetros.Game.Capture_The_Flag
             foreach (Player role in Red.Members)
             {
                 role.AddEffect1(Core.Enum.Effect1.IceBlock, 10000);
-                role.SetDisguiseGarment(181625);
-                role.ChangeMap(64, 64, 2060);
+                if (role.ChangeMap(64, 64, 2060))
+                    role.SetDisguiseGarment(181625);
             }
             foreach (Player role in Blue.Members)
             {
                 role.AddEffect1(Core.Enum.Effect1.IceBlock, 10000);
-                role.SetDisguiseGarment(181825);
-                role.ChangeMap(194, 197, 2060);
+                if (role.ChangeMap(194, 197, 2060))
+                    role.SetDisguiseGarment(181825);
             }
             if (fourPerson)
             {
                 foreach (Player role in Black.Members)
                 {
                     role.AddEffect1(Core.Enum.Effect1.IceBlock, 10000);
-                    role.SetDisguiseGarment(181625);
-                    role.ChangeMap(182, 92, 2060);
+                    if (role.ChangeMap(182, 92, 2060))
+                        role.SetDisguiseGarment(181625);
                 }
                 foreach (Player role in White.Members)
                 {
                     role.AddEffect1(Core.Enum.Effect1.IceBlock, 10000);
-                    role.SetDisguiseGarment(181825);
-                    role.ChangeMap(89, 181, 2060);
+                    if (role.ChangeMap(89, 181, 2060))
+                        role.SetDisguiseGarment(181825);
                 }
             }
             Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "Capture the flag has started! Those who did not join must wait till next time!"));

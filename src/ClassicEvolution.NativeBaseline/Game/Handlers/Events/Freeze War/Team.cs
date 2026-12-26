@@ -70,8 +70,8 @@ namespace Albetros.Game.Handlers.Events.Freeze_War
             Members.Add(role);
             role.EventTeam = this;
             role.Tournament = TournamentType.FreezeTourny;
-            role.SetDisguiseGarment(GetDisguiseType());
-            role.ChangeMap((ushort)StartLoc.X, (ushort)StartLoc.Y, (ushort)(Owner as Handler).Map.MapID);            
+            if (role.ChangeMap((ushort)StartLoc.X, (ushort)StartLoc.Y, (ushort)(Owner as Handler).Map.MapID))
+                role.SetDisguiseGarment(GetDisguiseType());
         }
         public void Win()
         {

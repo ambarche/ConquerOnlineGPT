@@ -914,23 +914,39 @@ namespace Albetros.Game
                 SetUpdate(UpdateType.HP, value, SynchroType.True);
             }
         }
+        internal static void SendGarmentChange(Structures.ItemInfo old, Structures.ItemInfo overlay,
+            Structures.ItemInfo own, Action<byte[]> send)
+        {
+            if (old != null)
+            {
+                send(new ItemPacket { Id = old.UniqueID, Action = ItemAction.Unequip, Data1Low = (ushort)ItemLocation.Garment });
+                send(new ItemPacket { Id = old.UniqueID, Action = ItemAction.Remove });
+            }
+            if (overlay != null)
+                send(Packet.ItemInfoPacket.Create(overlay, 1));
+            else if (old != null && own != null)
+            {
+                send(Packet.ItemInfoPacket.Create(own, 1));
+                send(new ItemPacket { Id = own.UniqueID, Action = ItemAction.Equip, Data1Low = (ushort)ItemLocation.Garment });
+            }
+        }
+
         public void SetDisguiseGarment(uint ID)
         {
             if (UsesNative5987Game)
             {
-                // Cosmetic overlay only: keep the durable garment and its stats equipped.
-                if (!FinishedLogin || !CanAcceptSessionInput() || (ID != 0 &&
-                    (!Kernel.Itemtypes.ContainsKey(ID) || Calculations.Items.ItemPosition(ID) != ItemLocation.Garment))) return;
-                if (ID == 0) _disguiseGarment = null;
-                else
+                lock (persistenceGate)
                 {
-                    var overlay = new Structures.ItemInfo(ID);
-                    overlay.Location = (ushort)ItemLocation.Garment;
-                    _disguiseGarment = overlay;
-                    Send(Packet.ItemInfoPacket.Create(overlay, 1));
+                    // Cosmetic only. Allow cleanup after disconnectStarted, but never issue a new look then.
+                    if (ID != 0 && (!FinishedLogin || !CanAcceptSessionInput() ||
+                        !Kernel.Itemtypes.ContainsKey(ID) || Calculations.Items.ItemPosition(ID) != ItemLocation.Garment)) return;
+                    var old = _disguiseGarment;
+                    if (old == null && ID == 0) return;
+                    _disguiseGarment = ID == 0 ? null : new Structures.ItemInfo(ID) { Location = (ushort)ItemLocation.Garment };
+                    SendGarmentChange(old, _disguiseGarment, Equipment.Garment, Send);
+                    Equipment.ShowOthersGear(ItemLocation.Garment);
+                    Equipment.DisplayGears();
                 }
-                Equipment.ShowOthersGear(ItemLocation.Garment);
-                Equipment.DisplayGears();
                 return;
             }
             else
@@ -5286,6 +5302,7 @@ namespace Albetros.Game
             if (!TryBeginDisconnect(ref disconnectStarted)) return false;
             Kernel.SessionLifecycle.EndCreation(UID, this);
             if (!OwnsSession()) { CleanupStep("socket", () => Client.Close()); return false; }
+            if (UsesNative5987Game) CleanupStep("logout_garment", () => SetDisguiseGarment(0));
             var elimination = Event as Handlers.Events.EliminationMatch;
             if (elimination != null) CleanupStep("event_leave", () => elimination.Leave(this));
             var deathmatch = Event as Handlers.Events.TDM.Handler;
@@ -6963,6 +6980,7 @@ namespace Albetros.Game
                     Map.Remove(this, true);
                     DetachNativeMonsterTracking();
                     ClearDepartingScreen();
+                    if (UsesNative5987Game && InEventFight) SetDisguiseGarment(0);
                     MapID = map;
                     X = x;
                     Y = y;
@@ -7103,6 +7121,7 @@ namespace Albetros.Game
                     if (!Map.Remove(this, true) && positionCommitted) return false;
                     DetachNativeMonsterTracking();
                     ClearDepartingScreen();
+                    if (UsesNative5987Game && InEventFight && MapID != map) SetDisguiseGarment(0);
                     MapID = map;
                     X = x;
                     Y = y;

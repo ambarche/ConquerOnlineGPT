@@ -119,7 +119,7 @@
       "group": "Game",
       "file": "Game/Handlers/Events/Freeze War/Team.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Events\\Freeze War\\Team.cs",
-      "sha256": "CB9B57F66FAA5668FD03B6CBCAA585C09C809368B3C89CEDDFAA085188D34AC9"
+      "sha256": "A2CDF6E4653B9C2D746E918809A66CB2A333A57D9217F8661F559013B3EF7A00"
     },
     {
       "group": "Game",
@@ -143,7 +143,7 @@
       "group": "Game",
       "file": "Game/Handlers/Events/Infection/Team.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Events\\Infection\\Team.cs",
-      "sha256": "20D3C9A6A747FAF1A54B848BBF73AFE0CB45ACD2E913670DA627C14637CB9771"
+      "sha256": "C94273660E1EDA9CD03F306D20DB8C8E15F3933310BFCE6E87BB7625E48364AF"
     },
     {
       "group": "Game",
@@ -173,7 +173,7 @@
       "group": "Game",
       "file": "Game/Handlers/Events/Capture The Flag/Handler.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Events\\Capture The Flag\\Handler.cs",
-      "sha256": "F35E1AD6FF8382CC2214F72BBFADC50CC55EEC3A8801A2336CF91F6C3336FC58"
+      "sha256": "CB2C18AFBE0B986AF58090AC97E6169689E8983F596CB5AC20D1FA9DB2D97D26"
     },
     {
       "group": "Game",
@@ -197,7 +197,7 @@
       "group": "Game",
       "file": "Game/Handlers/Events/TDM/Team.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Events\\TDM\\Team.cs",
-      "sha256": "62C9626E42FD4771D0CCC72CEF7E8DD937BCFA65ED9B8F6E5DA54D57F9566D8A"
+      "sha256": "BED86B15DE55B4D3E180AE53CDCBAA873AC6B00ADBC37C57DF8F0CF180BBEFF1"
     },
     {
       "group": "Game",
@@ -683,7 +683,7 @@
       "group": "Game",
       "file": "Game/Packet/PacketHandler.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Combat5517-Portal5517\\PacketHandler.cs",
-      "sha256": "59469BC82C1DABD894862B761467C869A65F1A6C8A1CD5239FE2E7FA6438E688"
+      "sha256": "AC25821A928F5CC9ADC60A1900B5603811E15C8DB68BA6ED0C705D58B315654E"
     },
     {
       "group": "Game",
@@ -695,7 +695,7 @@
       "group": "Game",
       "file": "Game/Objects/Player.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Player.cs",
-      "sha256": "368896041DE9A1292B5D30022C064747E44CCA3CDFED3741E4A4B277508AB302"
+      "sha256": "75FF5AFA24C6B724F2123A5E3867D3E7222CBA857B4248F5BBBC77F82E971C3B"
     },
     {
       "group": "Game",

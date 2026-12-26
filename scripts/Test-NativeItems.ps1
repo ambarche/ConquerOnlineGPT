@@ -4229,5 +4229,34 @@ $spawnEV3 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/Class
 Check 'EV3 spawn includes name guild event garment and current colour and ice flags' ($spawnEV3.Contains('packet.Strings.AddString(entity.Name)') -and
     $spawnEV3.Contains('packet.GuildId = entity.GuildId') -and $spawnEV3.Contains('packet.GarmentType = entity._disguiseGarment.StaticID') -and
     $spawnEV3.Contains('packet.Effect1 = entity.StatusEffect1'))
+$changeP2 = $playerType.GetMethod('SendGarmentChange',$all)
+$actionP2 = $game.GetType('Albetros.Game.Packet.ItemPacket').GetField('Action',$all).FieldType
+$redP2 = Item 701 181625 0 $false $false $false
+$blueP2 = Item 702 181825 0 $false $false $false
+$ownP2 = Item 703 181625 0 $false $false $false
+$redP2.Location = $blueP2.Location = $ownP2.Location = [uint16]9
+function Frames-P2($previous,$next,$personal) {
+    $frames = New-Object 'System.Collections.Generic.List[byte[]]'
+    $watch = [Action[byte[]]]{ param([byte[]]$frame) $frames.Add($frame) }
+    $argumentsP2 = [object[]]@($previous,$next,$personal,$watch)
+    for ($n = 0; $n -lt 3; $n++) {
+        if ($null -ne $argumentsP2[$n]) { $argumentsP2[$n] = $argumentsP2[$n].PSObject.BaseObject }
+    }
+    [void]$changeP2.Invoke($null,$argumentsP2)
+    $lines = @(foreach ($frame in $frames) {
+        $uid = [BitConverter]::ToUInt32($frame,4)
+        switch ([BitConverter]::ToUInt16($frame,2)) {
+            1009 { "$([Enum]::ToObject($actionP2,[BitConverter]::ToUInt32($frame,12))) $uid $([BitConverter]::ToUInt16($frame,8))" }
+            1008 { "Item $uid $([BitConverter]::ToUInt16($frame,18))" }
+            default { 'unexpected' }
+        }
+    })
+    $lines -join ','
+}
+Check 'P2 empty slot and repeated cleanup' ((Frames-P2 $redP2 $null $null) -eq 'Unequip 701 9,Remove 701 0' -and
+    (Frames-P2 $null $null $ownP2) -eq '')
+Check 'P2 team switch and restore personal garment even with matching type' (
+    (Frames-P2 $blueP2 $redP2 $ownP2) -eq 'Unequip 702 9,Remove 702 0,Item 701 9' -and
+    (Frames-P2 $redP2 $null $ownP2) -eq 'Unequip 701 9,Remove 701 0,Item 703 9,Equip 703 9')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

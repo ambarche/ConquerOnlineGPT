@@ -591,6 +591,12 @@ namespace Albetros.Game
                 case ItemAction.DrawMoney: MoveNativeWarehouseMoney(request, false); return;
                 case ItemAction.Unequip:
                     var place = (ItemLocation)request.Data1;
+                    // Unequip works by slot. Never let the team look take off the real garment.
+                    if (place == ItemLocation.Garment && user._disguiseGarment != null)
+                    {
+                        user.Equipment.DisplayGears();
+                        return;
+                    }
                     var before = user.Equipment.GetItemBySlot(place);
                     user.Equipment.MoveRefusal = null;
                     UnequipItem(request);
