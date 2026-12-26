@@ -25,15 +25,19 @@ def scene_parts(data):
     count = struct.unpack_from('<I', data)[0]; at = 4; parts = []
     for _ in range(count):
         at += 332; w, h, _, x, y, _ = struct.unpack_from('<IIIiiI', data, at); at += 24
-        parts.append((w, h, x, y, struct.unpack_from('<%di' % (w * h * 3), data, at)[0::3])); at += w * h * 12
+        cells = struct.unpack_from('<%di' % (w * h * 3), data, at); at += w * h * 12
+        parts.append((w, h, x, y, cells[0::3], cells[2::3]))
     if at != len(data): raise RuntimeError('A scene has another format')
     return parts
 
 def walkable(data, read_scene):
-    """One byte for each tile, 1 = a player can stand there; and the portals (x, y)."""
+    """Standing cells, portals and signed little-endian heights, including closed cells crossed in flight."""
     w, h = struct.unpack_from('<II', data, 268); at = 276; free = bytearray()
-    for _ in range(h):
+    heights = bytearray(w * h * 2)
+    for row in range(h):
         if any(data[at + 1:at + w * 6:6]): raise RuntimeError('A tile has another format')
+        for b in (0, 1):
+            heights[row*w*2+b:(row+1)*w*2:2] = data[at+4+b:at+w*6:6]
         free += data[at:at + w * 6:6].translate(FREE); at += w * 6 + 4
     count = struct.unpack_from('<I', data, at)[0]; at += 4
     portals = [struct.unpack_from('<II', data, at + 12 * i) for i in range(count)]; at += 12 * count
@@ -46,14 +50,19 @@ def walkable(data, read_scene):
             # (OpenConquer, DMapTerrainAttachmentSource.cs). Log of 25 Dec on 1012: the client went to 229,195, 171,145 and
             # 157,134, the anchors of stand04 and stand03, whose only open corner is the first tile. The rails of
             # bridgeA also meet at its end parts only this way.
-            for pw, ph, sx, sy, mask in read_scene(path):
+            for pw, ph, sx, sy, mask, delta in read_scene(path):
                 for j in range(ph):
                     for i in range(pw):
                         x, y = ox + sx - i, oy + sy - j
-                        if 0 <= x < w and 0 <= y < h: free[y * w + x] = int(mask[j * pw + i] == 0)
+                        if 0 <= x < w and 0 <= y < h:
+                            cell, part = y * w + x, j * pw + i
+                            free[cell] = int(mask[part] == 0)
+                            # OpenConquer MapTerrainCollisionComposer adds each layer in file order.
+                            z = struct.unpack_from('<h', heights, cell * 2)[0] + delta[part]
+                            struct.pack_into('<H', heights, cell * 2, z & 65535)
         elif kind in (4, 10, 15): at += {4: 416, 10: 72, 15: 276}[kind]
         else: raise RuntimeError('Unknown layer in a map: %d' % kind)
-    return w, h, bytes(free), portals
+    return w, h, bytes(free), portals, heights
 
 def server_tiles(data):
     _, count, w, h = struct.unpack_from('<IIII', data)
@@ -69,7 +78,7 @@ def compared(number, name, w, h, free, ow, oh, old):
 def server_map(number, w, free, portals):
     cells = w * w; packed = 0
     for bit in range(8): packed |= int.from_bytes(free[bit::8], 'little') << bit
-    # Heights are zero: the server only shows them in one command.
+    # The legacy packed field cannot hold signed client heights. Keep those separately.
     return (struct.pack('<IIII', number, cells // 8 + 1, w, w) + packed.to_bytes(cells // 8, 'little') + bytes(1 + 4 + cells // 4 - 1 + 5) +
             struct.pack('<I', len(portals)) + b''.join(struct.pack('<HH', x, y) for x, y in portals))
 
@@ -103,12 +112,15 @@ def write(client, pinned, server, target):
         name = names[number]; data = read(name)
         if name.lower().endswith('.7z'):
             data = subprocess.run([r'C:\Windows\System32\tar.exe', '-xOf', str(client / name)], stdout=subprocess.PIPE, check=True).stdout
-        w, h, free, portals = walkable(data, scene); ow, oh, old = server_tiles(f.read_bytes())
+        w, h, free, portals, heights = walkable(data, scene); ow, oh, old = server_tiles(f.read_bytes())
         cells.append(compared(number, name, w, h, free, ow, oh, old))
         # Another size means other places, so without a translation the map stays as it is.
-        if w != h or w % 4 or number not in TRANSLATED and ((w, h) != (ow, oh) or free == old): continue
+        if w != h or w % 4 or number not in TRANSLATED and (w, h) != (ow, oh): continue
+        if heights.count(0) != len(heights):
+            files['heights/%d.bin' % number] = (0, struct.pack('<I', w) + heights)
+        if number not in TRANSLATED and free == old: continue
         files['map/smap/%d.smap' % number] = (w, server_map(number, w, free, portals))
-    numbers = [int(n.split('/')[2][:-5]) for n in files]; listing = [struct.pack('<I', len(numbers))]
+    numbers = [int(n.split('/')[2][:-5]) for n in files if n.endswith('.smap')]; listing = [struct.pack('<I', len(numbers))]
     for n in numbers: path = ('map/map/%d.DMap' % n).encode('ascii'); listing.append(struct.pack('<II', n, len(path)) + path + struct.pack('<I', 256))
     files['ini/GameMap.dat'] = (0, b''.join(listing)); lines = []
     for name, (w, data) in files.items():

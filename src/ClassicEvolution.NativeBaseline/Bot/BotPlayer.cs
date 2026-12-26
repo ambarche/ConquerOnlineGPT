@@ -9,9 +9,15 @@ using System.Text;
 using System.Threading;
 
 // JM1: the way of a test player over the open cells of a map that scripts\native_maps.py made from the client.
-// It knows no heights: a jump that the client may find too high is not told apart here.
 internal static class BotWay
 {
+    internal static Albetros.Game.JumpTerrain Terrain(string folder, uint map)
+    {
+        string root = Path.Combine(folder, "Native5987Maps"), name = "heights/" + map + ".bin";
+        return File.ReadLines(Path.Combine(root, "maps.txt")).Any(line => line.StartsWith(name + " ", StringComparison.Ordinal))
+            ? new Albetros.Game.JumpTerrain(Path.Combine(root, name)) : null;
+    }
+
     // The map as native_maps.py server_map writes it: number, bytes of the cells, width, height, then one bit for each cell.
     internal static bool[] Load(string folder, uint map, out int width)
     {
@@ -26,7 +32,7 @@ internal static class BotWay
     }
 
     // The fewest jumps of at most 17 tiles (PacketHandler.NativeJumpAllowed), each after up to two steps towards its end.
-    internal static List<int[]> Find(bool[] open, int width, int x, int y, int toX, int toY)
+    internal static List<int[]> Find(bool[] open, int width, int x, int y, int toX, int toY, Albetros.Game.JumpTerrain terrain)
     {
         int height = open.Length / width;
         if (x < 0 || y < 0 || x >= width || y >= height || toX < 0 || toY < 0 || toX >= width || toY >= height) return null;
@@ -45,6 +51,8 @@ internal static class BotWay
                 {
                     int next = ny * width + nx;
                     if (!open[next] || from[next] >= 0) continue;
+                    if (terrain != null && (Math.Abs(nx - ax) > 1 || Math.Abs(ny - ay) > 1) &&
+                        !terrain.Allows(ax, ay, nx, ny, false)) continue;
                     from[next] = at;
                     queue.Enqueue(next);
                 }
@@ -61,6 +69,8 @@ internal static class BotWay
             {
                 int sx = x + Math.Sign(hx - x), sy = y + Math.Sign(hy - y);
                 if (sx == hx && sy == hy || !open[sy * width + sx]) break;
+                if (terrain != null && (Math.Abs(hx - sx) > 1 || Math.Abs(hy - sy) > 1) &&
+                    !terrain.Allows(sx, sy, hx, hy, false)) break;
                 way.Add(new[] { sx, sy });
                 x = sx; y = sy;
             }
@@ -424,7 +434,7 @@ internal sealed class BotPlayer : IDisposable
         int width;
         var open = BotWay.Load(AppDomain.CurrentDomain.BaseDirectory, map, out width);
         if (open == null) return "no map " + map;
-        var way = BotWay.Find(open, width, x, y, toX, toY);
+        var way = BotWay.Find(open, width, x, y, toX, toY, BotWay.Terrain(AppDomain.CurrentDomain.BaseDirectory, map));
         if (way == null) return "no way from " + x + "," + y;
         foreach (var next in way)
         {

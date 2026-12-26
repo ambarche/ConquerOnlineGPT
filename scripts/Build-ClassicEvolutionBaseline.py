@@ -287,7 +287,7 @@ maps_hash=re.search(r'NativeMapsHash = "([0-9A-F]{64})"',(tree/'Game'/'Kernel.cs
 if not native_maps.verified(out/'Native5987Maps',maps_hash):
     made=native_maps.write(staged_client,pinned,out/'Map'/'Map'/'smap',out/'Native5987Maps')
     if made!=maps_hash:raise RuntimeError('Maps of the client gave '+made+', Kernel.cs expects '+maps_hash)
-print('CLIENT_MAPS=PASS '+str(len((out/'Native5987Maps'/'maps.txt').read_text('ascii').splitlines())-1))
+print('CLIENT_MAPS=PASS '+str(sum(line.startswith('map/smap/') for line in (out/'Native5987Maps'/'maps.txt').read_text('ascii').splitlines())))
 # itemtype.dat: the cipher of the client, seed 9527 (docs/SOURCE_MAP.md), with a period of 128 bytes.
 def client_dat(name):
     raw=client_ini(name);plain=bytearray(len(raw));seed=9527

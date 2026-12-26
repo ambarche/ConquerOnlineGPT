@@ -196,6 +196,40 @@ namespace Albetros.Game
     }
 
 
+    public sealed class JumpTerrain
+    {
+        private readonly int width;
+        private readonly short[] cells;
+
+        public JumpTerrain(string path)
+        {
+            byte[] data = File.ReadAllBytes(path);
+            width = BitConverter.ToInt32(data, 0);
+            if (width <= 0 || data.Length != checked(4 + width * width * 2))
+                throw new InvalidDataException("Invalid jump terrain: " + path);
+            cells = new short[width * width];
+            Buffer.BlockCopy(data, 4, cells, 0, data.Length - 4);
+        }
+
+        // 5987 Conquer.exe file offsets: 287CE4 checks the peak (3E1E52) minus the start.
+        // 28C237/29049C set 200, 287D1B selects 100 for flag 27. 3E15EB rounds
+        // signed offsets from the start, including ties away from zero and the landing cell.
+        public bool Allows(int x, int y, int tx, int ty, bool flying)
+        {
+            if ((uint)x >= width || (uint)y >= width || (uint)tx >= width || (uint)ty >= width) return false;
+            int dx = tx - x, dy = ty - y, steps = Math.Max(Math.Abs(dx), Math.Abs(dy));
+            int limit = cells[y * width + x] + (flying ? 100 : 200);
+            int bx = Math.Sign(dx) * steps, by = Math.Sign(dy) * steps;
+            for (int i = 1; i <= steps; i++)
+            {
+                int px = x + (2 * i * dx + bx) / (2 * steps);
+                int py = y + (2 * i * dy + by) / (2 * steps);
+                if (cells[py * width + px] > limit) return false;
+            }
+            return true;
+        }
+    }
+
     public static class Kernel
     {
         private static int shutdownRequested;
@@ -426,7 +460,13 @@ namespace Albetros.Game
 
         // Made by scripts\native_maps.py from the maps of the 5987 client: every map whose walls differ from the
         // server's of 2011. maps.txt names each file with its width and hash, this is the hash of maps.txt.
-        internal const string NativeMapsHash = "877E4125F8B7B1BA41592CCDD9988A930BBFE6896280954BE9068313D539F3C3";
+        internal const string NativeMapsHash = "873BE4BC61688F1499D13E82415CFD66DB784B5A5B49444A99FCE0E8C10A0708";
+        private static Dictionary<int, JumpTerrain> nativeHeights = new Dictionary<int, JumpTerrain>();
+        internal static bool NativeJumpHeight(int id, int x, int y, int tx, int ty, bool flying)
+        {
+            JumpTerrain terrain;
+            return !nativeHeights.TryGetValue(id, out terrain) || terrain.Allows(x, y, tx, ty, flying);
+        }
         internal static readonly HashSet<uint> NativeMaps = new HashSet<uint>();
         internal static Dictionary<int, DMap> LoadNativeMaps(string root)
         {
@@ -448,6 +488,12 @@ namespace Albetros.Game
                         throw new InvalidOperationException("Native map dimensions invalid: " + id);
                     maps.Add(id, map);
                 }
+                var heights = new Dictionary<int, JumpTerrain>();
+                foreach (var file in listed.Where(f => f[0].StartsWith("heights/", StringComparison.Ordinal)))
+                    heights.Add(int.Parse(Path.GetFileNameWithoutExtension(file[0])), new JumpTerrain(Path.Combine(root, file[0])));
+                JumpTerrain jail;
+                if (heights.TryGetValue(6000, out jail) && !heights.ContainsKey(6001)) heights.Add(6001, jail);
+                nativeHeights = heights;
                 return maps;
             }
             finally { loader.ConquerPath = previous; }

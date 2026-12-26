@@ -324,6 +324,7 @@ namespace Albetros.Game
             DMapLoader.DMap map;
             if (!Kernel.DmapHandler.Maps.TryGetValue((int)user.MapID, out map) || map == null ||
                 !IsWalkableSpawn(map.Width, map.Height, jump.Data1Low, jump.Data1High, map.Check) ||
+                !Kernel.NativeJumpHeight((int)user.MapID, user.X, user.Y, jump.Data1Low, jump.Data1High, user.ContainsFlag1(Effect1.Fly)) ||
                 !MoveWithPortalHistory(new Point(jump.Data1Low, jump.Data1High)))
             { CorrectNativePosition("jump_rejected_map", jump.Data1Low, jump.Data1High); return; }
             if (ride != 0) { user.Vigor -= ride; user.Send(Packet.SteedVigor.Create(user.Vigor)); }
