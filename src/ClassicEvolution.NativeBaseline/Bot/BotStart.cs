@@ -607,9 +607,28 @@ partial class Program
                     act(who,step+": pick up",null,new[]{"pickup "+g.Groups[1].Value});
         };
         bool worn=false;
+        // Keep both names away from the five-minute PK decay boundary. Only edit the marked bot while offline.
+        Func<int,string,bool> setName=(target,step)=>
+        {
+            if(!relogin(0,step,()=>
+            {
+                using(var c=new MySqlConnection(Conn(User,password)))
+                using(var q=new MySqlCommand("UPDATE characters c JOIN accounts a ON a.UID=c.UID SET c.Pk=@pk WHERE a.username=@name AND BINARY a.email=BINARY @mark",c))
+                {
+                    c.Open(); Tls(c);
+                    q.Parameters.AddWithValue("@pk",target);
+                    q.Parameters.AddWithValue("@name",BotAccounts[0]);
+                    q.Parameters.AddWithValue("@mark",BotMark);
+                    note(q.ExecuteNonQuery()==1,"CF1 set "+target+" PK points on testbot1",null);
+                }
+            })) return false;
+            string answer=players[0].Ask("pk",clock,stop);
+            return note(BotAnswer.Points(answer)==target && BotAnswer.Coloured(answer,null,target),step+": points and colour",answer);
+        };
         // Before changing clothes the blade is still worn and nothing in the bag can fall.
         if(confiscator && note(points>=100 && rows(start).Values.All(r=>r[2]!="0"),"CF1 guard: black name and empty bag",start))
         {
+            if(!setName(150,"CF1 black name")) return points;
             Func<bool> clear=()=>{ string result=players[0].Ask("detained",clock,stop); return BotGood(result) && !Regex.IsMatch(result,"^detained ",RegexOptions.Multiline); };
             note(clear(),"CF1 guard: no earlier detention",null);
             // NewTwinCity.PlaceSpawn: the two guards at the Bird Island portal.
@@ -624,7 +643,13 @@ partial class Program
                 string seen=BotAnswer.Things(look(0));
                 note(BotAnswer.Life(dead)==0 && Regex.IsMatch(dead,@"^guardkills=1\r?$",RegexOptions.Multiline) && seen==BotAnswer.Things(start) &&
                     saved(seen)==seen && clear(),"CF1 guard kills without detaining equipment",dead);
-                if(BotAnswer.Life(dead)==0) act(0,"CF1 revive at the guard","^state .* life=[1-9]",new[]{"/revive"});
+                // RecoverNativeDeathOnLogin moves the dead player to the square, outside the portal guards' view.
+                if(BotAnswer.Life(dead)!=0 || !relogin(0,"CF1 city recovery",null)) return points;
+                string city=players[0].Ask("state",clock,stop);
+                string alive=players[0].Ask("pk",clock,stop);
+                if(!note(Regex.IsMatch(city,@"^state .* map=1002 x=300 y=278 ",RegexOptions.Multiline) &&
+                    BotAnswer.Life(alive)>0 && BotAnswer.Points(alive)>=100 && BotAnswer.Coloured(alive,null,150),
+                    "CF1 alive in the square with black name",city+"\n"+alive)) return points;
             }
         }
         if(act(0,"DR1 place","^state .* map=1004 ",new[]{"/map 51 70 1004","/map 50 68 1004","/map 48 66 1004"}) &&
@@ -719,18 +744,7 @@ partial class Program
                     // A thing of its own always comes back to testbot1.
                     BotConfiscator(players,act,look,note,clock,stop,held[0],rounds==0 || mine.Contains(held[0][0]),saved,password,(who,step)=>relogin(who,step,null));
                     rounds++;
-                    if(rounds==1 && !relogin(0,"CF1 red name",()=>
-                    {
-                        // Same isolated character as ClearBotPk, only while logged out.
-                        using(var c=new MySqlConnection(Conn(User,password)))
-                        using(var q=new MySqlCommand("UPDATE characters c JOIN accounts a ON a.UID=c.UID SET c.Pk=60 WHERE a.username=@name AND BINARY a.email=BINARY @mark AND c.Pk>=100",c))
-                        {
-                            c.Open(); Tls(c);
-                            q.Parameters.AddWithValue("@name",BotAccounts[0]);
-                            q.Parameters.AddWithValue("@mark",BotMark);
-                            note(q.ExecuteNonQuery()==1,"CF1 set 60 PK points on testbot1",null);
-                        }
-                    })) break;
+                    if(rounds==1 && !setName(60,"CF1 red name")) break;
                     if(!act(0,label+": back from the market","^state .* map=1004 ",new[]{"/map 51 70 1004","/map 50 68 1004","/map 48 66 1004"}) ||
                         !act(1,label+": testbot2 back from the market","^state .* map=1004 ",new[]{"/map 50 68 1004","/map 51 70 1004"})) break;
                     if(rows(look(1)).ContainsKey(held[0][0])) act(1,label+": testbot2 puts down the claimed thing",null,new[]{"item 37 "+held[0][0]});

@@ -2466,6 +2466,16 @@ $loginArgsFX14 = [object[]]@($deadFX14.PSObject.BaseObject)
 Check 'FX14 dead in practice can log back in at Twin City' ($handlerFX14.GetMethod('RecoverNativeDeathOnLogin', $all).Invoke($null, $loginArgsFX14) -and
     $handlerFX14.GetMethod('ValidateWorldSpawn', $all).Invoke($null, $loginArgsFX14) -and $deadFX14.Health -eq 1 -and
     $deadFX14.MapID -eq 1002 -and $deadFX14.X -eq 300 -and $deadFX14.Y -eq 278)
+foreach ($tileCF1 in @(522,333), @(533,322)) {
+    $deadFX14.MapID = 1002
+    $deadFX14.X = $tileCF1[0]
+    $deadFX14.Y = $tileCF1[1]
+    (Find-Field $playerType '_health').SetValue($deadFX14.PSObject.BaseObject, [uint32]0)
+    Check "CF1 dead at guard $tileCF1 logs back in alive in the square" (
+        $handlerFX14.GetMethod('RecoverNativeDeathOnLogin', $all).Invoke($null, $loginArgsFX14) -and
+        $handlerFX14.GetMethod('ValidateWorldSpawn', $all).Invoke($null, $loginArgsFX14) -and
+        $deadFX14.Health -gt 0 -and $deadFX14.MapID -eq 1002 -and $deadFX14.X -eq 300 -and $deadFX14.Y -eq 278)
+}
 Check 'FX14 all original maps loaded' ($mapsFX12.Count -eq 216)
 $validateP1 = $handlerFX14.GetMethod('ValidateWorldSpawn', $all)
 $noticeP1 = Find-Field $playerType 'LoginLocationNotice'
@@ -4155,5 +4165,11 @@ $countsCF1 = foreach ($caseCF1 in @(104,101,14), @(900,102,14), @(900,101,24), @
     $killsCF1.GetValue($guardWorldCF1)
 }
 Check 'CF1 bot counts only its own death by a guard' (($countsCF1 -join ',') -eq '0,0,0,1')
+Check 'CF1 bot sets black above decay threshold and red independently of old PK' (
+    $botDR1 -match '(?s)setName\(150,"CF1 black name".*?"CF1 beside a guard".*?setName\(60,"CF1 red name"' -and
+    $botDR1.Contains('SET c.Pk=@pk WHERE a.username=@name AND BINARY a.email=BINARY @mark"'))
+Check 'CF1 bot requires a living player after city recovery before DR1' (
+    $botDR1 -match '(?s)"CF1 guard kills without detaining equipment".*?relogin\(0,"CF1 city recovery",null\).*?BotAnswer.Life\(alive\)>0.*?return points;\s*}\s*}\s*if\(act\(0,"DR1 place"' -and
+    -not $botDR1.Contains('CF1 revive at the guard'))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
