@@ -248,7 +248,7 @@ $thrift
 In the same unit update the line in docs\STATUS.md (at most 61 lines in that file), docs\INTEGRATION_BACKLOG.md and docs\inventory\COVERAGE.csv, each in one short line; the other agent refuses a change without them.
 For a fixed item use scripts\TrackerState.ps1 . -Expected '<exact old line>' -To FIXED-UNTESTED under the lock. Leave independent tracker edits alone.
 Guess no packets, offsets or formulas. Remove or switch off nothing to pass a check.
-Where possible add a check for the change to scripts\Test-NativeItems.ps1 (Windows PowerShell 5.1, before its last line).
+Write a scene in Bot\BotStart.cs only when the unit name begins with BOT. Add one or two short checks for the change to scripts\Test-NativeItems.ps1 (Windows PowerShell 5.1, before its last line). Avoid a separate check for every branch.
 A big work is done in parts: finish one part that works by itself, as big as you can, and name the rest. Unfinished neighbours are no reason to stop; what the work needs and is missing you write first. Whoever comes next goes on from there.
 The last line of your answer is exactly one of these: DONE: <one English sentence, what a player gets> or NOTHING: <the unit, and why it cannot be done now>. NOTHING is only for a work where you changed no file, because NOTHING throws the changes away.
 If something of the work is left after DONE, the line before it is REST: <what is left, in one line, with the file where to go on>. Without that line the work counts as finished. REST is only for code or data that still has to be written; what Relay, the bots or the owner check afterwards is no REST.
