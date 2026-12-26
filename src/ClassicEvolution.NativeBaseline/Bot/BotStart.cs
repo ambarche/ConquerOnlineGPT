@@ -641,6 +641,9 @@ partial class Program
         string job=Regex.Match(look(0),@" class=(\d+) ").Groups[1].Value;
         string victim=Regex.Match(players[1].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
         if(!note(job.Length>0 && victim.Length>0,"JL3 class and target",job+" "+victim)) return;
+        string body=players[0].Ask("stats",clock,stop);
+        var first=BotAnswer.Stats(body);
+        if(!note(first!=null && first.Take(5).All(x=>x<=275),"JL3 attributes before the test",body)) return;
         Func<string,bool> kill=step=>
         {
             players[1].Ask("wait 5500",clock,stop);
@@ -669,10 +672,24 @@ partial class Program
             {
                 if(!act(0,"JL3 Water Taoist","^state .* class=135 ",new[]{"/job 135"}) ||
                     !act(0,"JL3 learn Revive",null,new[]{"/skill 1100 0"}) ||
+                    !act(0,"JL3 spirit for Revive",null,new[]{"/spi 40"}) || // 40 * 5 * 6 = 1200 mana, skill 1100 takes 1000
+                    !act(0,"JL3 full mana",null,new[]{"/heal"})) return;
+                string body135=players[0].Ask("stats",clock,stop);
+                var water=BotAnswer.Stats(body135);
+                if(!note(water!=null && water[7]>=1000,"JL3 mana for Revive",body135) ||
                     !act(0,"JL3 Water casts on the fallen player","^hit .* to "+victim+" action=24 skill=1100 ",new[]{"skill 1100 "+victim}) ||
                     !act(1,"JL3 alive on the same tile",here,new[]{"state"})) return;
             }
-            finally { act(0,"JL3 restore class","^state .* class="+job+" ",new[]{"/job "+job}); }
+            finally
+            {
+                act(0,"JL3 restore class","^state .* class="+job+" ",new[]{"/job "+job});
+                string[] names={"/str ","/agi ","/vit ","/spi ","/stat "};
+                for(int i=0;i<names.Length;i++) act(0,"JL3 restore "+names[i].Trim(),null,new[]{names[i]+first[i]});
+                act(0,"JL3 restore life",null,new[]{"/heal"});
+                string back=players[0].Ask("stats",clock,stop);
+                var last=BotAnswer.Stats(back);
+                note(last!=null && last.Take(5).SequenceEqual(first.Take(5)),"JL3 attributes as before the test",back);
+            }
             if(!kill("JL3 second")) return;
             waitForButton();
             if(!act(1,"JL3 button to war jail",jail,new[]{"cityrevive"})) return;

@@ -221,10 +221,10 @@ internal sealed class BotPlayer : IDisposable
         return p;
     }
 
-    // 0x750910 and 0x750C27.
     // DataPacket.TryDecodeNativeCityRevive, ordinary button (mode zero).
     internal static byte[] CityRevive(uint uid) { return Data(uid, 94, 0, 0, 0, 0); }
 
+    // 0x750910 and 0x750C27.
     internal static byte[] Data(uint uid, int action, uint data, int direction, int x, int y)
     {
         var p = BotBytes.Frame(42, 10010);
