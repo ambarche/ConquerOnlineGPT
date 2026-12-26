@@ -1709,7 +1709,17 @@ partial class Program
                 full(step,v[0]);
                 string seen=read(1);
                 note(seen==fresh,"TW1 "+step+" observer",fresh+" -> "+seen);
+                // The necklace alone already lowers a Macaque hit to 1. Without it only the Tower can.
+                string neckItem=BotAnswer.Thing(look(0),120269,2);
+                if(!act(0,"TW1 "+step+" necklace off",null,neckItem==null?new string[0]:new[]{"item 6 "+neckItem+" 2"})) return;
+                string open=read(0);
+                if(!note(BotAnswer.Thing(look(0),120269,2)==null && BotAnswer.TowerAlone(fresh,open),
+                    "TW1 "+step+" only the Tower can stop the monster hit",fresh+" -> "+open)) return;
                 BotWindowFight(ask,note,uid,step,v[4]);
+                if(!BotWear(act,look,note,state,"TW1 "+step+" necklace on again",120269,2)) return;
+                string back=read(0);
+                if(!note(back==fresh,"TW1 "+step+" status with the necklace again",fresh+" -> "+back)) return;
+                ask("/heal");
             }
             foreach(int slot in new[]{10,11})
             {

@@ -4923,6 +4923,13 @@ Check 'TW1 bot reads native life, attack, defence and final bonuses only for the
     $stat.GetMethod('TryDecodeNativeRequest',$all).Invoke($null,$argsTW) -and $argsTW[1] -eq 1000321 -and
     $readTW.Invoke($null,[object[]]@($requestTW,[uint32]1000321)) -eq '1001 1003 1004 1005 1024 1025 1026 1027' -and
     $null -eq $readTW.Invoke($null,[object[]]@($requestTW,[uint32]1001)))
+$aloneTW = $botSK11.GetType('BotAnswer',$true).GetMethod('TowerAlone',$all)
+$wornTW = '6000 400 390 3235 4000 3000 3100 3100'
+Check 'TW1 bot fight proves the Tower only without the necklace' (
+    $aloneTW.Invoke($null,[object[]]@($wornTW,'3447 400 390 53 4000 3000 3100 3100')) -and
+    -not $aloneTW.Invoke($null,[object[]]@($wornTW,$wornTW)) -and
+    -not $aloneTW.Invoke($null,[object[]]@($wornTW,'3447 400 390 2192 4000 3000 3100 3100')) -and
+    -not $aloneTW.Invoke($null,[object[]]@($wornTW,'3447 400 390 53 4000 3000 0 0')))
 # TW1: FullBackup itemtype and refinerytype, original PacketHandler 2076.
 $canWearTW = $game.GetType('Albetros.Game.Calculations.Items',$true).GetMethod('CanEquip',$all)
 foreach ($slotTW in 'Fan','Tower') {

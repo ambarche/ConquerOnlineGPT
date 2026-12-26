@@ -52,6 +52,16 @@ internal static class BotAnswer
         return m.Success?m.Groups[1].Value:null;
     }
 
+    // Window values: life, two attacks, defence, four final bonuses. The +12 necklace gives 2553 life.
+    // FullBackup Macaque: at least 156*.85=132 before defence. Up to 120 defence leaves more than 1 for the Tower.
+    internal static bool TowerAlone(string worn,string open)
+    {
+        if(String.IsNullOrEmpty(worn) || String.IsNullOrEmpty(open)) return false;
+        long[] a=worn.Split(' ').Select(x=>Int64.Parse(x)).ToArray(),b=open.Split(' ').Select(x=>Int64.Parse(x)).ToArray();
+        return a.Length==8 && b.Length==8 && b[0]+2553<=a[0] && b[3]<=120 && b[6]>1000 &&
+            new[]{1,2,4,5,6,7}.All(i=>a[i]==b[i]);
+    }
+
     internal static string NewBagItem(string before,string now,uint type)
     {
         var original=new HashSet<string>(before.Split('\n').Select(row=>row.Split(' ')[0]));
