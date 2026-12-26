@@ -83,7 +83,7 @@
       "group": "Game",
       "file": "Game/Database/Database.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Combat5517-GuildMagicDef\\Database.cs",
-      "sha256": "25727F5C29F2F377F53D3C643E81F715B47F636D2A9F012F1AB0F899C6B28D78"
+      "sha256": "D14F57EABE2310F2162DFB18DAAC4ECBB92F39EE867571475AE3CC6E3990CD36"
     },
     {
       "group": "Game",
@@ -683,7 +683,7 @@
       "group": "Game",
       "file": "Game/Packet/PacketHandler.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Combat5517-Portal5517\\PacketHandler.cs",
-      "sha256": "634FE288CBB076D2ADAE7ECCB20207790DFAABA797A87DFBED0557AD4BD3E96C"
+      "sha256": "56D82D3B57F0E5EB7ED56D20F71423693ADAB08C7CCA102E44835DFA99C9D661"
     },
     {
       "group": "Game",
@@ -695,7 +695,7 @@
       "group": "Game",
       "file": "Game/Objects/Player.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Player.cs",
-      "sha256": "65F16E4D30D9397804E5C95A7B2C0656978A044A902A4233A4E5DC7EE0A134AF"
+      "sha256": "2230E60D6087DAE0756881F7F2D009FBC7107C0DCFA7DACCD7C4594EA1E02400"
     },
     {
       "group": "Game",

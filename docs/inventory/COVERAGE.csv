@@ -14684,3 +14684,4 @@ Relay,US1,Owner 26 Dec 14:25 + Quota.ps1 and Relay.ps1,1,Test-RelayQuota passed 
 Game,B5,Albetros 1019 + FriendRepository + ItemRefinery 62/87 + 1152.npc options 5/8 + 5987 Cn_Res Friendadd TIME_EXTEND MINE and StrRes 11328-39,8,Test-NativeItems lists terms and level 70 + bulletin.py VIP help,UNVERIFIED
 Game,B5 training time,Albetros BlessingEnds + Redux Process_OfflineTG 900 + 5987 STR_VIP_Acrobatics_2-7 + Canyon MsgTraining 2044 and Character.CurrentTrainingMinutes,8,Test-NativeItems caps accrual expiry and frame checks,UNVERIFIED
 Game,B5 training claim,Albetros GainExpBall + Canyon MsgTraining 2044 MsgTrainingInfo 2043 and Character.GetAutoExerciseExpTimes,8,Test-NativeItems frozen minutes reward and preview + SaveTogether journal,UNVERIFIED
+Game,B5 training room,Albetros cq_map 601 + Canyon MsgAction 238 and Character.LeaveAutoExerciseAsync,8,Test-NativeItems temporary spawn and saved return tile,UNVERIFIED

@@ -35,7 +35,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 ## Open units
 - VP2 UNVERIFIED. 35 mapped cuts and VIP4 portraits. OPEN ordinary portraits (0x683041). Canyon 70-74 lack 5987 mappings.
 - VP3 UNVERIFIED. Server clock expiry and notices share the lock with packs 723745-723750 and online /vip. Offline /vip supported. Bots check use, refusal, relogin and end. Next VP1 buttons and refusals.
-- VP1/W2/B4/B5 UNVERIFIED. VIP buttons, trips, boxes, blessing, roses, lists, terms, Labyrinth 70, Check, offline training entry/save/preview/claim. OPEN VIP cuts and map 601 login/exit.
+- VP1/W2/B4/B5 UNVERIFIED. VIP buttons, trips, boxes, blessing, roses, lists, terms, Labyrinth 70, Check, offline training entry/save/preview/claim and 601 login/return. OPEN VIP cuts.
 - W3/C1 [OPEN] Yesterday, daily honor, watching, reset, logout recovery. Verify atomic purchases, signup, 2206, 2207 and relogin.
 - W4 [OPEN] Capture the Flag: list, flags, scoring, prize. W5 [OPEN] Team Qualifier: signup, fights, storage, lists.
 - W6, W7 [OPEN] Elite, Team and Skill Team PK: signup, matches, rankings, rewards, bulletin. W8 [OPEN] Champion: replies, signup, matches, rewards.

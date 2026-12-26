@@ -5189,5 +5189,23 @@ Check 'B5 training preview used remaining level progress' ($previewB5.Length -eq
     [BitConverter]::ToUInt16($previewB5,0) -eq 16 -and [BitConverter]::ToUInt16($previewB5,2) -eq 2043 -and
     [BitConverter]::ToUInt16($previewB5,4) -eq 480 -and [BitConverter]::ToUInt16($previewB5,6) -eq 780 -and
     [BitConverter]::ToInt32($previewB5,8) -eq 107 -and [BitConverter]::ToInt32($previewB5,12) -eq 2500000)
+$roomB5 = New-Raw $playerType
+$cipherFX14.SetValue($roomB5, (New-Raw $cipherFX14.FieldType))
+$roomB5.MapID = 1002
+$roomB5.X = 438
+$roomB5.Y = 382
+$enterB5 = $playerType.GetMethod('EnterTrainingRoom',$all)
+$enterB5.Invoke($roomB5,$null)
+$enterB5.Invoke($roomB5,$null)
+$landingB5 = [object[]]@($roomB5.PSObject.BaseObject,[uint32]0,[uint16]0,[uint16]0,[uint32]0)
+$snapshotEX1.Invoke($null,$landingB5)
+Check 'B5 training login and autosave preserve the original return tile' (
+    $roomB5.MapID -eq 601 -and $roomB5.X -eq 61 -and $roomB5.Y -eq 54 -and
+    ($landingB5[1..3] -join ' ') -eq '1002 438 382')
+$roomB5.MapID = 1010
+$roomB5.X = 200
+$roomB5.Y = 201
+$snapshotEX1.Invoke($null,$landingB5)
+Check 'B5 after leaving training saves follow the player again' (($landingB5[1..3] -join ' ') -eq '1010 200 201')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

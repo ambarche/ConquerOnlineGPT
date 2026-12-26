@@ -3719,6 +3719,11 @@ namespace Albetros.Game
             y = player.Y;
             // Persist the exit without moving a connected participant during an autosave.
             health = player.OwnHealth;
+            if (player.InTrainingRoom)
+            {
+                player.TrainingLanding(out map, out x, out y);
+                return;
+            }
             uint currentMap = map;
             if (player.UsesNative5987Game && (map == 1616 || map == 2060 || Kernel.EventMaps.Any(e => e.MapID == currentMap)))
             {

@@ -1351,8 +1351,14 @@ namespace Albetros.Game
             return true;
         }
 
+        internal static bool TrainingRoomAvailable()
+        {
+            return Kernel.CQMAP.ContainsKey(601) && IsNativeRecoveryTile(601, 61, 54);
+        }
+
         private static bool ValidateWorldSpawn(Player player)
         {
+            if (player.InTrainingRoom) return TrainingRoomAvailable();
             uint mapId = player.MapID;
             ushort x = player.X, y = player.Y;
             string reason;
@@ -2856,6 +2862,7 @@ namespace Albetros.Game
                                 {
                                     if (!RecoverNativeDeathOnLogin(user)) { Console.WriteLine("NATIVE_DEATH_RELOG_REJECTED"); user.Client.Close(); return; }
                                     if (!ValidateWorldSpawn(user)) { Console.WriteLine("WORLD_SPAWN_REJECTED"); user.Client.Close(); return; }
+                                    if (user.UsesNative5987Game) user.PrepareTrainingLogin();
                                     if (!Kernel.SessionLifecycle.TryPublish(authenticatedUid, user)) { user.Client.Close(); return; }
                                     Database.UpdateOnline();
                                     var response = new TalkPacket("SYSTEM", "ALLUSERS", "ANSWER_OK", string.Empty, 0xffffff, ChatType.Entrance);
@@ -4531,7 +4538,7 @@ namespace Albetros.Game
                                                               Data1Low = (ushort)PkMode.Capture,
                                                               Id = user.UID
                                                           });
-                                            if (!user.FinishedLogin) user.TrainingLoginUtc = DateTime.UtcNow;
+                                            if (!user.FinishedLogin && user.TrainingLoginUtc == DateTime.MinValue) user.TrainingLoginUtc = DateTime.UtcNow;
                                             user.FinishedLogin = true;
                                             if (user.UsesNative5987Game && !user.Equipment.SeparateNativeHands())
                                             {

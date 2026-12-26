@@ -426,6 +426,37 @@ namespace Albetros.Game
         private bool trainingLoaded, trainingLeaving;
         private long trainingLine;
         private int trainingBudget, trainingUsed;
+        private uint trainingReturnMap;
+        private ushort trainingReturnX, trainingReturnY;
+
+        internal void PrepareTrainingLogin()
+        {
+            TrainingLoginUtc = DateTime.UtcNow;
+            if (LoadTraining() && trainingBudget > 0 && !Jailed && PacketHandler.TrainingRoomAvailable())
+                EnterTrainingRoom();
+        }
+
+        // Canyon MsgAction uses a temporary location. Keep the validated login
+        // tile as the record position until the claim and XP are saved together.
+        internal void EnterTrainingRoom()
+        {
+            if (MapID == 601) return;
+            trainingReturnMap = MapID;
+            trainingReturnX = X;
+            trainingReturnY = Y;
+            MapID = 601;
+            X = 61;
+            Y = 54;
+        }
+
+        internal bool InTrainingRoom { get { return MapID == 601 && trainingReturnMap != 0; } }
+
+        internal void TrainingLanding(out uint map, out ushort x, out ushort y)
+        {
+            map = trainingReturnMap;
+            x = trainingReturnX;
+            y = trainingReturnY;
+        }
 
         // A zero start marks a frozen balance. Reconnecting before claiming
         // must never include time spent playing after the first return.
@@ -510,11 +541,25 @@ namespace Albetros.Game
                     if (!LoadTraining() || trainingBudget == 0) return;
                     long line = trainingLine;
                     int reward = TrainingReward(trainingUsed);
-                    SaveTogether(() => {
+                    bool claimed = SaveTogether(() => {
                         if (reward > 0 && Level < 140 && !GainExpBall(reward, true)) return false;
                         trainingUsed = trainingBudget = 0;
                         return true;
                     }, c => Database.PutLine(c, UID, Name, TrainingKey + "claimed", line));
+                    if (claimed && InTrainingRoom)
+                    {
+                        bool returned = false;
+                        try
+                        {
+                            returned = !SavePending && ChangeMapCore(trainingReturnX, trainingReturnY, trainingReturnMap, true)
+                                && Map != null && Map.ID == trainingReturnMap && X == trainingReturnX && Y == trainingReturnY
+                                && object.ReferenceEquals(Map.Search(UID), this);
+                        }
+                        finally
+                        {
+                            if (!returned) Disconnect(true);
+                        }
+                    }
                     return;
                 }
                 if (action != 0 && action != 1) return;
