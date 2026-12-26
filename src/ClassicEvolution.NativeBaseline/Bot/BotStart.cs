@@ -271,7 +271,9 @@ partial class Program
             bool there=false;
             if(ask!="portal")
             {
-                if(act(0,"PT1 beside Conductress","^npc 10056 ",new[]{"/map 791 568 1015"}) &&
+                // Only state lists the individual roles counted in the teleport reply.
+                if(act(0,"PT1 arrive on Bird Island","^state .* map=1015 x=791 y=568 ",new[]{"/map 791 568 1015"}) &&
+                    act(0,"PT1 beside Conductress","^npc 10056 ",new[]{"state"}) &&
                     act(0,"PT1 page of Conductress","^option 1 ",new[]{"npc 10056"}))
                 {
                     players[0].Ask("answer 1",clock,stop); // no page comes after a journey, only the new place
