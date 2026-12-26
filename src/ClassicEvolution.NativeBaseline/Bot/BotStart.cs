@@ -635,6 +635,81 @@ partial class Program
         for(int i=0;i<2;i++) act(i,"BN1 return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
     }
 
+    static void BotWarJail(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop)
+    {
+        const string jail="^state .* map=6001 x=30 y=76 .* life=[1-9]",city="^state .* map=1002 .* life=[1-9]";
+        string job=Regex.Match(look(0),@" class=(\d+) ").Groups[1].Value;
+        string victim=Regex.Match(players[1].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
+        if(!note(job.Length>0 && victim.Length>0,"JL3 class and target",job+" "+victim)) return;
+        Func<string,bool> kill=step=>
+        {
+            players[1].Ask("wait 5500",clock,stop);
+            string view=players[1].Ask("pk",clock,stop);
+            if(!note(BotAnswer.Life(view)>0 && view.Contains(" map=1038 "),step+" alive at the pole",view)) return false;
+            for(int i=0;i<60 && BotAnswer.Life(view)!=0;i++)
+            {
+                players[0].Ask("attack "+victim,clock,stop);
+                view=players[1].Ask("pk",clock,stop);
+            }
+            return note(BotAnswer.Life(view)==0 && view.Contains(" map=1038 "),step+" killed at the pole",view);
+        };
+        Func<string,bool> warden=step=>act(1,step+" Warden hours",@"^page .*00-05.*30-35",new[]{"npc 140"});
+        Action waitForButton=()=>players[1].Ask("wait 20000",clock,stop); // Player.ReviveSecondsLeft
+        bool stopped=false;
+        try
+        {
+            if(!act(0,"JL3 start","The Guild War is on",new[]{"/event guildwar start"}) ||
+                !act(0,"JL3 beside the pole","^state .* map=1038 ",new[]{"/map 88 98 1038","/map 87 99 1038","/map 86 98 1038","/map 87 97 1038"})) return;
+            var tile=Regex.Match(look(0),@" map=1038 x=(\d+) y=(\d+) ");
+            if(!note(tile.Success,"JL3 pole coordinates",tile.Value)) return;
+            string here="^state .*"+tile.Value+".* life=[1-9]";
+            string[] join={"/map "+tile.Groups[1].Value+" "+tile.Groups[2].Value+" 1038"};
+            if(!act(1,"JL3 join at the pole",here,join) || !act(0,"JL3 PK mode",null,new[]{"pkmode 0"}) || !kill("JL3 first")) return;
+            try
+            {
+                if(!act(0,"JL3 Water Taoist","^state .* class=135 ",new[]{"/job 135"}) ||
+                    !act(0,"JL3 learn Revive",null,new[]{"/skill 1100 0"}) ||
+                    !act(0,"JL3 Water casts on the fallen player","^hit .* to "+victim+" action=24 skill=1100 ",new[]{"skill 1100 "+victim}) ||
+                    !act(1,"JL3 alive on the same tile",here,new[]{"state"})) return;
+            }
+            finally { act(0,"JL3 restore class","^state .* class="+job+" ",new[]{"/job "+job}); }
+            if(!kill("JL3 second")) return;
+            waitForButton();
+            if(!act(1,"JL3 button to war jail",jail,new[]{"cityrevive"})) return;
+            string bag=BotAnswer.Things(look(1));
+            act(1,"JL3 Twin City scroll",null,new[]{"/itemid 1060020"});
+            string scroll=BotAnswer.NewBagItem(bag,look(1),1060020);
+            if(!act(1,"JL3 scroll refused",jail,scroll==null?new string[0]:new[]{"item 4 "+scroll})) return;
+            string after=look(1);
+            note(BotAnswer.NewBagItem(bag,after,1060020)==scroll,"JL3 same scroll kept",after);
+            if(!warden("JL3 running")) return;
+            DateTime before=DateTime.Now;
+            string reply=players[1].Ask("answer 1",clock,stop);
+            Func<DateTime,bool> open=t=>t.DayOfWeek!=DayOfWeek.Saturday || t.Hour<12 || t.Hour>=15 || t.Minute%30<6;
+            bool offer=reply.Contains("option 2 Thanks.");
+            bool refused=reply.Contains("option 255 I see.") && !reply.Contains("option 2 ");
+            note(BotGood(reply) && (offer || refused) &&
+                (offer==open(before) || offer==open(DateTime.Now)),"JL3 Warden follows pardon hours",reply);
+            stopped=act(0,"JL3 stop","The Guild War is over",new[]{"/event guildwar stop"});
+            if(!stopped || !warden("JL3 stopped") ||
+                !act(1,"JL3 immediate pardon","^option 2 Thanks",new[]{"answer 1"})) return;
+            players[1].Ask("answer 2",clock,stop); // Travel ends the dialogue without another page.
+            if(!act(1,"JL3 Warden releases to Twin City",city,new[]{"state"})) return;
+            act(1,"JL3 use the same scroll outside jail",city,new[]{"item 4 "+scroll});
+            string released=look(1);
+            note(BotGood(released) && !released.Contains("item "+scroll+" "),"JL3 scroll consumed outside jail",released);
+            if(!act(1,"JL3 return to idle pole",here,join) || !kill("JL3 outside war")) return;
+            waitForButton();
+            act(1,"JL3 button outside war","^state .* map=1002 x=300 y=278 .* life=[1-9]",new[]{"cityrevive"});
+        }
+        finally
+        {
+            if(!stopped) act(0,"JL3 stop on cleanup","The Guild War is over",new[]{"/event guildwar stop"});
+            if(BotAnswer.Life(players[1].Ask("pk",clock,stop))==0) act(1,"JL3 cleanup revive","^state .* life=[1-9]",new[]{"/revive"});
+            for(int i=0;i<2;i++) act(i,"JL3 return "+i,city,new[]{"/map 300 278 1002"});
+        }
+    }
+
     // FX1: testbot1 kills testbot2 until its name is black. The answer is the points at the end, -1 when it could not begin.
     static int BotPk(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop)
     {
@@ -1200,7 +1275,7 @@ partial class Program
                 if(BotCount(c,tx,"SELECT UID FROM accounts WHERE username=@name AND BINARY email=BINARY @mark",0)!=owner ||
                     BotCount(c,tx,"SELECT COUNT(*) FROM accounts a JOIN accounts b ON a.UID=b.UID WHERE a.username=@name",0)!=1)
                     throw new InvalidOperationException("Unexpected testbot1 account");
-                foreach(int id in new[]{11620,8001,11650,11660,11670,8000,10311,11590,11600,11610})
+                foreach(int id in new[]{11620,8001,11650,11660,11670,8000,10311,11590,11600,11610,1100})
                 {
                     const string where=" WHERE Owner=@owner AND ID=@id";
                     q.Parameters.Clear();
@@ -2169,6 +2244,7 @@ partial class Program
                         return enter(0,"HW1 Warrior login with spear and shield");
                     });
                     BotWarNames(players,act,note,clock,stop);
+                    BotWarJail(players,act,look,note,clock,stop);
                     pk=BotPk(players,act,note,clock,stop);
                     pk=BotDeathDrop(players,act,look,note,clock,stop,knifeState,held=>BotSavedThings(databasePassword,0,held),pk,databasePassword,(who,step,offline)=>
                     {

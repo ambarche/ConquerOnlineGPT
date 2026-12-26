@@ -222,6 +222,9 @@ internal sealed class BotPlayer : IDisposable
     }
 
     // 0x750910 and 0x750C27.
+    // DataPacket.TryDecodeNativeCityRevive, ordinary button (mode zero).
+    internal static byte[] CityRevive(uint uid) { return Data(uid, 94, 0, 0, 0, 0); }
+
     internal static byte[] Data(uint uid, int action, uint data, int direction, int x, int y)
     {
         var p = BotBytes.Frame(42, 10010);
@@ -752,6 +755,7 @@ internal sealed class BotPlayer : IDisposable
             }
             case "traps": good = Settle(); break;
             case "pkmode": wire.Send(Data(World.Uid, 96, Number(words, 1, 0), 0, 0, 0)); Settle(); break; // original PkMode: 0 everybody, 3 only blue and black names
+            case "cityrevive": wire.Send(CityRevive(World.Uid)); Settle(); break;
             case "attack": Attack(Number(words, 1, 0), false); Settle(); break;
             case "shoot": Attack(Number(words, 1, 0), true); Settle(); break;
             case "skill": Skill((int)Number(words, 1, 0), Number(words, 2, World.Uid)); Settle(); break;

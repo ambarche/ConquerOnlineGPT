@@ -2541,6 +2541,11 @@ try {
     Check 'JL1 no jail floor means no city fallback' ((Out-JL1 1039 6001) -eq '0 0 0' -and
         (Test-LoginPlaceP1 1039 217 215 6001) -eq 'invalid' -and (Test-LoginPlaceP1 6001 0 0 1002) -eq 'invalid')
 } finally { $wallsJL1[6001] = $wallsJL1[6000] }
+$buttonJL3 = $botSK11.GetType('BotPlayer',$true).GetMethod('CityRevive',$all).Invoke($null,[object[]]@([uint32]1000001))
+$decodeJL3 = $game.GetType('Albetros.Game.Packet.DataPacket',$true).GetMethod('TryDecodeNativeCityRevive',$all)
+Check 'JL3 bot sends the native revive button for its own player' (
+    $decodeJL3.Invoke($null,[object[]]@($buttonJL3,[uint32]1000001)) -and
+    -not $decodeJL3.Invoke($null,[object[]]@($buttonJL3,[uint32]1000002)))
 $runningJL3 = $war68.GetField('Running', $all)
 $wasJL3 = $runningJL3.GetValue($null)
 $spawnJL3 = $handlerFX14.GetMethod('TryResolveGuildWarDeath', $all)
