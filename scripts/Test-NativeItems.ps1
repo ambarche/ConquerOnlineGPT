@@ -4818,5 +4818,55 @@ Check 'HW2 a second 613 knife selects slot 5 before 1009 Use' (
     (Bytes-AS3 0x74440A 7) -eq '85 C0 74 03 89 75 D0' -and
     (Bytes-AS3 0x7445AF 5) -eq '6A 04 FF 75 D0' -and (Call-AS3 0x7445BD) -eq 0x75A011 -and
     (Bytes-AS3 0x75A056 7) -eq '8B 4C 24 10 89 48 0C' -and (Call-AS3 0x7445CC) -eq 0x74D8C9)
+# HW2. The UID-only caller excludes the 5BACC4 special case. The normal gear
+# selection table at 624036 instead sends case 4 to the two-hand lookup.
+Check 'HW2 ordinary weapon selection reads both hands and accepts current Warrior 25' (
+    (Call-AS3 0x6190CD) -eq 0x5BACC4 -and (Bytes-AS3 0x6190D2 4) -eq '85 C0 75 1E' -and
+    (Call-AS3 0x61F3FE) -eq 0x73D70B -and (Bytes-AS3 0x61F40D 7) -eq 'FF 24 85 36 40 62 00' -and
+    (Bytes-AS3 0x624042 4) -eq '29 F4 61 00' -and (Bytes-AS3 0x61F42E 4) -eq '6A 04 5E 56' -and
+    (Call-AS3 0x61F438) -eq 0x742925 -and (Bytes-AS3 0x61F446 4) -eq '6A 05 5F 57' -and
+    (Call-AS3 0x61F453) -eq 0x742925 -and (Call-AS3 0x61F46D) -eq 0x6740BB -and
+    (Bytes-AS3 0x6740BB 6) -eq '8B 81 44 09 00 00' -and
+    (Bytes-AS3 0x6740CB 10) -eq '83 F8 14 72 05 83 F8 19 76 32' -and (Bytes-AS3 0x674107 3) -eq 'B0 01 C3')
+# EDI starts at 5. An occupied left slot branches to mov edi,esi (4).
+# Matching ordinary blades skip every special pair and keep EDI at 5.
+Check 'HW2 empty left selects 5 for two blades while a shield selects 4' (
+    (Call-AS3 0x61F47D) -eq 0x73D70B -and (Bytes-AS3 0x61F482 8) -eq '3B C6 0F 85 B0 00 00 00' -and
+    (Call-AS3 0x61F48D) -eq 0x73CFD5 -and (Bytes-AS3 0x61F49A 12) -eq '39 85 58 FE FF FF 0F 85 94 00 00 00' -and
+    (Bytes-AS3 0x61F53A 2) -eq '8B FE' -and (Call-AS3 0x61F4A9) -eq 0x73CFB3 -and
+    (Call-AS3 0x61F4CD) -eq 0x73CFB3 -and (Call-AS3 0x61F4D9) -eq 0x73CE85 -and
+    (Call-AS3 0x61F4F1) -eq 0x73CEA7 -and (Call-AS3 0x61F509) -eq 0x73CEC9 -and
+    (Call-AS3 0x61F52D) -eq 0x73CEC9 -and (Bytes-AS3 0x61F532 4) -eq '85 C0 74 25' -and
+    (Bytes-AS3 0x61F5D7 4) -eq '85 FF 75 45' -and (Bytes-AS3 0x61F632 6) -eq '50 57 8B 4D DC E8' -and
+    (Call-AS3 0x61F637) -eq 0x7457F2)
+# Both login and Job update write the same current class. After requirements,
+# slot 5 tests (current % 1000) / 10 in {1,4,5,6,7,8}. No past job here.
+Check 'HW2 explicit slot 5 applies a narrower current class test after requirements' (
+    (Call-AS3 0x7C7F53) -eq 0x676AA3 -and (Call-AS3 0x745C85) -eq 0x742611 -and
+    (Bytes-AS3 0x7459B7 3) -eq '6A 05 5E' -and (Call-AS3 0x745DD5) -eq 0x73D70B -and
+    (Bytes-AS3 0x7467D6 4) -eq '44 5E 74 00' -and (Bytes-AS3 0x745E44 11) -eq '39 75 6C 0F 85 F1 02 00 00 6A 04' -and
+    (Call-AS3 0x745E55) -eq 0x7446E2 -and (Call-AS3 0x745E65) -eq 0x73D70B -and
+    (Bytes-AS3 0x745E6A 5) -eq '83 F8 04 75 74' -and (Call-AS3 0x745E71) -eq 0x674874 -and
+    (Bytes-AS3 0x674874 5) -eq 'E9 15 F8 FF FF' -and
+    (Bytes-AS3 0x67408E 24) -eq '8B 81 44 09 00 00 33 D2 B9 E8 03 00 00 F7 F1 6A 0A 59 8B C2 33 D2 F7 F1' -and
+    (Bytes-AS3 0x6740A6 21) -eq '83 F8 01 74 0D 83 F8 03 76 05 83 F8 08 76 03 32 C0 C3 B0 01 C3')
+# Warrior falls through the special weapon checks to a local message and
+# returns false. A matching 613 pair jumps to the send path even for Warrior.
+Check 'HW2 Warrior blade stops before Use but paired knives reach the server' (
+    (Bytes-AS3 0x745E76 4) -eq '84 C0 74 69' -and (Call-AS3 0x745EEE) -eq 0x73CFF7 -and
+    (Call-AS3 0x745F56) -eq 0x73CFB3 -and (Call-AS3 0x745F66) -eq 0x73CFB3 -and
+    (Bytes-AS3 0x745F6B 4) -eq '85 C0 75 4D' -and (Call-AS3 0x745FC7) -eq 0x73CE85 -and
+    (Call-AS3 0x746038) -eq 0x73CEA7 -and (Call-AS3 0x74609C) -eq 0x73CEC9 -and
+    (Bytes-AS3 0x7460A1 8) -eq '85 C0 0F 84 75 03 00 00' -and
+    (Bytes-AS3 0x73CFEC 5) -eq '2D 63 02 00 00' -and (Bytes-AS3 0x73D00E 5) -eq '2D 64 02 00 00' -and
+    (Bytes-AS3 0x73CE9C 5) -eq '2D 66 02 00 00' -and (Bytes-AS3 0x73CEBE 5) -eq '2D 68 02 00 00' -and
+    (Bytes-AS3 0x73CEE0 5) -eq '2D 69 02 00 00' -and
+    (Call-AS3 0x746429) -eq 0x73CFF7 -and (Call-AS3 0x746435) -eq 0x73CFB3 -and
+    (Bytes-AS3 0x74643A 8) -eq '85 C0 0F 84 C8 FC FF FF' -and
+    (Call-AS3 0x746134) -eq 0x6176C2 -and (Bytes-AS3 0x746139 5) -eq 'E9 00 F9 FF FF' -and
+    (Bytes-AS3 0x745A44 5) -eq 'E9 58 FF FF FF' -and (Bytes-AS3 0x7459A3 6) -eq '0F 84 EE 0D 00 00' -and
+    (Bytes-AS3 0x7467A7 2) -eq '32 C0' -and (Bytes-AS3 0x746455 5) -eq 'E9 55 02 00 00' -and
+    (Bytes-AS3 0x7466BE 5) -eq '6A 04 FF 75 6C' -and (Call-AS3 0x7466CC) -eq 0x75A011 -and
+    (Call-AS3 0x7466DB) -eq 0x74D8C9)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
