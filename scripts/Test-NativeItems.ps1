@@ -5483,5 +5483,11 @@ Check 'AS2 requires active Focus on a living knife user at the stake before form
     $readyAS2.Invoke($null,@($formAS2,'45','473 522')) -and
     !$readyAS2.Invoke($null,@($formAS2.Replace('focus on','focus off'),'45','473 522')) -and
     !$readyAS2.Invoke($null,@(($formAS2+"`n"+$deadAS3),'45','473 522')))
+$returnedAS1 = $program1.GetMethod('BotKnivesReturned',$all)
+$bagAS1 = $formAS2.Replace('bag=0','bag=2') + "`nitem 4540 type=613019 place=0 amount=0`nitem 4541 type=613019 place=0 amount=0"
+Check 'AS1 right removal must return both original knives and empty both hands' (
+    $returnedAS1.Invoke($null,@($bagAS1,'4540','4541')) -and
+    !$returnedAS1.Invoke($null,@($bagAS1,'4540','4542')) -and
+    !$returnedAS1.Invoke($null,@(($bagAS1+"`nitem 4515 type=410005 place=5 amount=0"),'4540','4541')))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

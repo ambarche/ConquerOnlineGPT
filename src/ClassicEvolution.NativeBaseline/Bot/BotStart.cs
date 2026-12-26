@@ -1590,14 +1590,6 @@ partial class Program
             act(1,step+", testbot2","^sees "+own+" third="+value+@"\r?$",new[]{"form"});
         };
         Func<string,uint,int,bool> wear=(step,type,place)=>BotWear(act,look,note,state,step,type,place);
-        Func<string,uint,int,bool> takeOff=(step,type,place)=>
-        {
-            string mine=BotAnswer.Thing(look(0),type,place);
-            act(0,step,null,mine==null?new string[0]:new[]{"item 6 "+mine+" "+place});
-            string now=look(0);
-            return note(mine!=null && BotAnswer.Thing(now,type,place)==null && Regex.IsMatch(now,"^item "+mine+" type="+type+" place=0 ",RegexOptions.Multiline),
-                step+": it is in the bag",now);
-        };
         if(act(0,"AS1 Training Ground","^state .* map=1039 ",BotTraining) &&
             act(0,"AS1 Archer","^state .* class=45 ",new[]{"/job 45"}) &&
             act(0,"AS2 fixed strength",null,new[]{"/str 275"}) &&
@@ -1720,10 +1712,16 @@ partial class Program
                     string chargedForm=players[0].Ask("form",clock,stop);
                     if(!note(BotFocusReady(chargedForm,own,spot),"AS2 Focus active before removing knife",chargedForm)) goto RestoreKnives;
                 }
-                takeOff("AS1 right knife off",knife,4);
+                // HW1 returns the pair together when the right weapon comes off.
+                string hands=look(0),rightKnife=BotAnswer.Thing(hands,knife,4),leftKnife=BotAnswer.Thing(hands,knife,5);
+                if(!note(BotGood(hands) && rightKnife!=null && leftKnife!=null && rightKnife!=leftKnife,
+                    "AS1 both knives before removal",hands)) goto RestoreKnives;
+                if(!act(0,"AS1 right knife off",null,new[]{"item 6 "+rightKnife+" 4"})) goto RestoreKnives;
+                string bag=look(0);
+                if(!note(BotKnivesReturned(bag,rightKnife,leftKnife),"AS1 left knife off",bag)) goto RestoreKnives;
                 shown("AS1 the form ends with the right knife",off);
-                act(0,"AS1 the sentence with only the left knife",sentence,cast("skill 11620"));
-                if(takeOff("AS1 left knife off",knife,5) && act(0,"AS1 bow",null,new[]{"/itemid "+bow}) && wear("AS1 bow in the right hand",bow,4) && stake!=null)
+                act(0,"AS1 the sentence after both knives come off",sentence,cast("skill 11620"));
+                if(act(0,"AS1 bow",null,new[]{"/itemid "+bow}) && wear("AS1 bow in the right hand",bow,4) && stake!=null)
                 {
                     // FullBackup itemtype 500003 (9-12), spellinfo 8000 (30150).
                     // PlayerToSob halves attack. Only the first shot adds 150 percent.
@@ -1960,6 +1958,14 @@ partial class Program
         if(!BotSparkToggle(ask,note,own,step,ask("skill 11590"),false)) return;
         string after=ask("form");
         note(BotSparkForm(after,own,false),step+" confirmed in knife form",after);
+    }
+
+    static bool BotKnivesReturned(string answer,string right,string left)
+    {
+        return BotGood(answer) && right!=left &&
+            !Regex.IsMatch(answer,@"^item \d+ type=\d+ place=[45] ",RegexOptions.Multiline) &&
+            Regex.IsMatch(answer,"^item "+right+" type=613019 place=0 ",RegexOptions.Multiline) &&
+            Regex.IsMatch(answer,"^item "+left+" type=613019 place=0 ",RegexOptions.Multiline);
     }
 
     static bool BotFocusReady(string answer,string own,string spot)
