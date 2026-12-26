@@ -250,6 +250,7 @@ For a fixed item use scripts\TrackerState.ps1 . -Expected '<exact old line>' -To
 Guess no packets, offsets or formulas. Remove or switch off nothing to pass a check.
 Write a scene in Bot\BotStart.cs only when the unit name begins with BOT. Add one or two short checks for the change to scripts\Test-NativeItems.ps1 (Windows PowerShell 5.1, before its last line). Avoid a separate check for every branch.
 A big work is done in parts: finish one part that works by itself, as big as you can, and name the rest. Unfinished neighbours are no reason to stop; what the work needs and is missing you write first. Whoever comes next goes on from there.
+If a part would only prove or measure something with no difference a player could notice, leave files unchanged. End with NOTHING: followed on the same line by what you ruled out and what to try next. Do not save a check alone. This rule does not apply to repairs of refused changes.
 The last line of your answer is exactly one of these: DONE: <one English sentence, what a player gets> or NOTHING: <the unit, and why it cannot be done now>. NOTHING is only for a work where you changed no file, because NOTHING throws the changes away.
 If something of the work is left after DONE, the line before it is REST: <what is left, in one line, with the file where to go on>. Without that line the work counts as finished. REST is only for code or data that still has to be written; what Relay, the bots or the owner check afterwards is no REST.
 "@
@@ -409,8 +410,8 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
                 $part = if ($planned -match ' \[part (\d+), left: ') { 1 + [int]$Matches[1] } else { 2 }
                 # The refusal has its repair now, so its own line goes; the rest is a unit like any other.
                 $next = "$($planned -replace '^Repair change ', 'The rest of the repair of ' -replace ' \[stash .*$', '' -replace ' \[part \d+, left: .*$', '') [part $part, left: $left]"
-                # At its place; from the tenth part on behind the others, so that nothing blocks the list.
-                $rest = if ($part -lt 10) { $before + [string[]]@($next) + $after } else { $before + $after + [string[]]@($next) }
+                # Keep part two in place and send later parts to the back.
+                $rest = if ($part -lt 3) { $before + [string[]]@($next) + $after } else { $before + $after + [string[]]@($next) }
             }
             if ($at -ge 0) { $bytes = (New-Object Text.UTF8Encoding $false).GetBytes((@($rest | ForEach-Object { $_ + "`r`n" }) -join '')); $file.SetLength(0); $file.Write($bytes, 0, $bytes.Length) }
         } finally { $file.Dispose() }

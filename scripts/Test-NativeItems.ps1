@@ -5337,5 +5337,8 @@ Check 'IC1 direct status mode calls omit 9 and new icons start in mode 3' (
     ($modesIC1 -join ',') -eq '8,10,10,3,11,11,11,3,10,6,5,5,EBX,11,0,0,0' -and
     (Call-AS3 0x75E57F) -eq 0x75D55C -and (Call-AS3 0x761492) -eq 0x75D55C -and
     [BitConverter]::ToString($imageAS,(0x76148E-0x400C00),4) -eq '6A-FF-6A-03')
+$relayUS3 = [IO.File]::ReadAllText("$PSScriptRoot\Relay.ps1")
+Check 'US3 Relay moves part three and later behind waiting units' (
+    $relayUS3.Contains('$rest = if ($part -lt 3) { $before + [string[]]@($next) + $after } else { $before + $after + [string[]]@($next) }'))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

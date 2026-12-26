@@ -14692,3 +14692,4 @@ Client,IC1,NewGeneration + stage StatusTips.ini via effect.ani and 3DEffect.ini 
 Client,IC1,5987 Conquer 7C77A3/75D7F0 + GameData 100123E4 + statuseffect.ini + original PacketHandler.cs:2550,1,Only 10148 selects generic tip 148. Merchant 38/255 sets bit 63 separately from Chinese-only updates 32-35,UNVERIFIED
 Client,IC1,5987 Conquer 7639BC/76081A + 760A63/760AE9 + StatusTips.ini + Control.ani vs original PacketHandler.cs:2550,2,PublicSelect U/D present above Col=5. Mode 9 Icon_Glisten has zero frames. Trigger OPEN,UNVERIFIED
 Client,IC1,NewGeneration vs stage GUI [0-3] + Conquer 76148E/75E526/75D55C vs original PacketHandler.cs:2550,17,Geometry only. No immediate mode 9. EBX at 7C86D5 targets Soul Shackle 98. Square OPEN,UNVERIFIED
+Relay,US3,Owner 26 Dec 17:30 + Relay.ps1,1,Queue part three onward last and skip proof-only saves outside repairs,UNVERIFIED
