@@ -10,7 +10,7 @@
 5. W6/W7 [OPEN] Elite PK 2219, Team and Skill Team PK 2232/2252: idle status UNVERIFIED. D1 NPC 8713 + bulletin UNVERIFIED, check room maps. D2-D4 matches, ranks, prizes, team signup OPEN.
 6. W8 [OPEN] Champion: requests 2600-2604 (35/16/32/32/6 bytes), weekdays 20:55-20:59, L70+, seven grades, streaks. Open: reply fields, actions, scoring, play.
 7. W4/F69 [OPEN] Capture the Flag: tab status, invitation 8589, exit UNVERIFIED. Open: list, flags, scoring, prize, rewards 1063 of the own CTF.
-8. F68 [OPEN] Guild War: pole score and six leaders UNVERIFIED. Open: ownership and NPC parity. Also left: Freeze War, Infection.
+8. F68 [OPEN] Guild War: pole score and six leaders UNVERIFIED. BN1 UNVERIFIED: no blue name on 1038, bot pending Relay. Who dies there today (type 65666: GuildMap, no PkField) drops each bag item with 15%, no worn things. Open: ownership and NPC parity. Also left: Freeze War, Infection.
 9. F06/F72 [OPEN] 1134 empty. E1-E3 [UNVERIFIED] Test 31 duel and 10 exit, LoveStone to 2 and two-client wedding save, 2005 opening only (original has no quest actions).
 10. F73 [OPEN] New skills: 28 Trojan ranks UNVERIFIED. Open: lessons, combat, the other classes (docs/F73.md).
 11. F08/F51/F71 [OPEN] Guild and clan UNVERIFIED. Clan tables are there (server log 25 Dec: CLANS=4 MEMBERS=5). Open: BP sharing (upgrades warn), clan war. Paid ranks and arsenal are not in the original.

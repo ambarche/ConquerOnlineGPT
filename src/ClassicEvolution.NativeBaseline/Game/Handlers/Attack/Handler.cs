@@ -2759,6 +2759,13 @@ namespace Albetros.Game
             ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
         }
 
+        // BN1 (owner, 26 Dec): who hits or kills a player on the Guild War map keeps the name colour, war or not. A blue name from another map runs out by itself.
+        internal static void GiveBlueName(Entity attacker, int time)
+        {
+            if (attacker.Map != null && attacker.Map.ID == 1038) return;
+            attacker.AddEffect1(Effect1.BlueName, time);
+        }
+
         private static void ApplyHitCore(Packet.InteractPacket packet, Entity attacker, Entity attacked, uint damage,
             string attack, bool critical, bool counter)
         {
@@ -2795,7 +2802,7 @@ namespace Albetros.Game
                             role.AddEffect1(Effect1.BlueName, 10000);
                         else if (attacked is Player)
                             if (!attacked.ContainsFlag1(Effect1.BlueName) && !attacked.ContainsFlag1(Effect1.BlackName))
-                                role.AddEffect1(Effect1.BlueName, 10000);
+                                GiveBlueName(role, 10000);
                         if (attacked is SOB)
                         {
                             SOB sobatk = attacked as SOB;
@@ -2988,7 +2995,7 @@ namespace Albetros.Game
                         {  
                             if (!role.InEventFight && !((Player)attacked).InEventFight && !attacked.ContainsFlag1(Effect1.BlueName) && !attacked.ContainsFlag1(Effect1.BlackName))
                             {
-                                role.AddEffect1(Effect1.BlueName, 20000);
+                                GiveBlueName(role, 20000);
                                 pkPoints = 10;//reduce based on enemies and such
                                 if (attacked.ContainsFlag1(Effect1.RedName))
                                     pkPoints = 3;

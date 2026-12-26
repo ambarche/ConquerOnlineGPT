@@ -490,6 +490,7 @@ internal static class BotCheck
                 Must(BotAnswer.Points(pkNames) == 0 && BotAnswer.Life(pkNames) == 93 && BotAnswer.Coloured(pkNames, Uid.ToString(), 29) && !BotAnswer.Coloured(pkNames, null, 30), "PK points in the answer");
                 Must(BotWorld.Colour(1UL << 14 | 1) == "red" && BotWorld.Colour(1UL << 15) == "black" && BotWorld.Colour(1UL | 1UL << 5) == "white" &&
                     BotAnswer.Coloured("sees 7 name=red", "7", 30) && !BotAnswer.Coloured("sees 7 name=red", "7", 100) && !BotAnswer.Coloured("sees 7 name=red", "8", 30), "name colours");
+                Must(BotAnswer.Blue("pk 7 points=0\n" + BotWorld.BlueLine(7, 1UL << 14 | 1), "7") && !BotAnswer.Blue(BotWorld.BlueLine(71, 1), "7") && BotWorld.BlueLine(7, 1UL << 14) == "", "BN1 blue name");
                 var figures = BotAnswer.Stats(player.Do("points 1 2 3 4294967295"));
                 Must(game.Done.Contains("points 1,2,3,4294967295") && figures != null && figures[5] == 93 && figures[6] == 110 && BotAnswer.Stats("state") == null, "attribute points");
                 Must(BotAnswer.LifeOf(10, 10) == 240 && BotAnswer.LifeOf(15, 10) == 276 && BotAnswer.LifeOf(135, 10) == 240, "life of the vitality");

@@ -600,6 +600,41 @@ partial class Program
         }
     }
 
+    // BN1: testbot1 hits and kills testbot2 on the Guild War map. Nobody gets a blue name on either screen and the PK points stay; BotPk sees the blue name on another map.
+    static void BotWarNames(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop)
+    {
+        string own="",other="",hit="",blue="";
+        for(int i=0;i<8;i++) // a blue name of the steps before runs out by itself
+        {
+            own=players[0].Ask("pk",clock,stop); other=players[1].Ask("pk",clock,stop);
+            if(!Regex.IsMatch(own+"\n"+other,"^blue ",RegexOptions.Multiline)) break;
+            players[0].Ask("wait 5000",clock,stop);
+        }
+        string victim=Regex.Match(other,@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
+        int points=BotAnswer.Points(own);
+        if(!note(points>=0 && victim.Length!=0 && !Regex.IsMatch(own+"\n"+other,"^blue ",RegexOptions.Multiline),"BN1 begins without a blue name",own+"\n"+other)) return;
+        if(act(0,"BN1 Guild War map","^state .* map=1038 ",new[]{"/map 350 339 1038","/map 162 199 1038","/map 209 177 1038"}))
+        {
+            var at=Regex.Match(players[0].Ask("state",clock,stop),@" map=1038 x=(\d+) y=(\d+) ");
+            if(act(1,"BN1 testbot2 on the Guild War map","^state .* map=1038 ",new[]{"/map "+at.Groups[1].Value+" "+at.Groups[2].Value+" 1038"}))
+            {
+                act(0,"BN1 PK mode",null,new[]{"pkmode 0"});
+                other="";
+                for(int i=0;i<60 && BotAnswer.Life(other)!=0;i++) // a hit can miss
+                {
+                    hit=players[0].Ask("attack "+victim,clock,stop);
+                    own=players[0].Ask("pk",clock,stop); other=players[1].Ask("pk",clock,stop);
+                    if(Regex.IsMatch(own+"\n"+other,"^blue ",RegexOptions.Multiline)) blue+=own+"\n"+other+"\n";
+                }
+                bool dead=BotAnswer.Life(other)==0;
+                note(dead,"BN1 testbot2 is dead",hit+"\n"+other);
+                note(dead && blue.Length==0 && BotAnswer.Points(own)==points,"BN1 no blue name and no PK points on the Guild War map",blue.Length==0?own+"\n"+other:blue);
+                if(dead) act(1,"BN1 revive","^state .* life=[1-9]",new[]{"/revive"});
+            }
+        }
+        for(int i=0;i<2;i++) act(i,"BN1 return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+    }
+
     // FX1: testbot1 kills testbot2 until its name is black. The answer is the points at the end, -1 when it could not begin.
     static int BotPk(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop)
     {
@@ -630,6 +665,7 @@ partial class Program
             own=players[0].Ask("pk",clock,stop);
             string other=players[1].Ask("pk",clock,stop);
             int now=BotAnswer.Points(own);
+            if(kills==1) note(BotAnswer.Blue(own,killer) && BotAnswer.Blue(other,killer),"BN1 blue name for both on another map",own+"\n"+other);
             // Every five minutes one point goes; that can fall between two looks.
             bool good=(now==points+10 || now==points+9) && BotAnswer.Coloured(own,killer,now) && BotAnswer.Coloured(other,killer,now);
             bool turnsRed=now>29 && !red;
@@ -2099,6 +2135,7 @@ partial class Program
                         note(BotKnifeSkills(databasePassword,ids[0],null).ContainsKey(10311),"HW1 saved Perseverance","Expected skill 10311 before login");
                         return enter(0,"HW1 Warrior login with spear and shield");
                     });
+                    BotWarNames(players,act,note,clock,stop);
                     pk=BotPk(players,act,note,clock,stop);
                     pk=BotDeathDrop(players,act,look,note,clock,stop,knifeState,held=>BotSavedThings(databasePassword,0,held),pk,databasePassword,(who,step,offline)=>
                     {

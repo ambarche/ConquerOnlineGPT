@@ -115,6 +115,9 @@ internal static class BotAnswer
         return Regex.IsMatch(answer,(uid==null?@"^pk \d+":"^(pk|sees) "+uid)+@" (points=\d+ )?name="+(points>99?"black":points>29?"red":"white")+@"\b",RegexOptions.Multiline);
     }
 
+    // BN1: this player has the blue name of an attacker.
+    internal static bool Blue(string answer,string uid) { return Regex.IsMatch(answer,"^blue "+uid+@"\r?$",RegexOptions.Multiline); }
+
     static string Sorted(IEnumerable<string> lines) { return String.Join("\n",lines.OrderBy(x=>x,StringComparer.Ordinal)); }
 
     // The number of a living one of this kind at most so many steps away. Null: there is none.

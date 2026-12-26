@@ -414,10 +414,14 @@ internal sealed class BotWorld
     // Original Effect1: RedName is bit 14, BlackName bit 15.
     internal static string Colour(ulong flags) { return (flags & 1UL << 15) != 0 ? "black" : (flags & 1UL << 14) != 0 ? "red" : "white"; }
 
+    // Original Effect1: BlueName is bit 0. One line for each blue name, own or on the screen.
+    internal static string BlueLine(uint uid, ulong flags) { return (flags & 1UL) != 0 ? "blue " + uid + "\n" : ""; }
+
     internal string Names()
     {
         return "pk " + Uid + " points=" + Value(PkPoints) + " name=" + Colour(Value(Effects)) + " life=" + Value(Hp) + " reborn=" + Reborns + "\n" +
-            "guardkills=" + GuardKills + "\n" +
+            "guardkills=" + GuardKills + "\n" + BlueLine(Uid, Value(Effects)) +
+            String.Concat(Roles.Values.Where(r => r.Kind == "player").Select(r => BlueLine(r.Uid, r.Flags)).ToArray()) +
             String.Concat(Roles.Values.Where(r => r.Kind == "player").Select(r => "sees " + r.Uid + " name=" + Colour(r.Flags) + "\n").ToArray());
     }
 

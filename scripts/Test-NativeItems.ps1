@@ -4419,5 +4419,32 @@ Check 'VP3 a line that is not the newest gives nothing and takes nothing' ((Open
 Check 'AS3 testbot1 is strong and healed beside the Macaques, leaves them and gets its vitality back' ($missingAS3.Count -eq 0 -and
     $skillsAS3 -match 'ask\("wait 5000"\);[^\r\n]*\s*if\(leave!=null\) leave\(\);' -and
     $skillsAS3 -match 'if\(skill==11600 && leave!=null\) leave\(\);\s*continue;')
+# BN1: no blue name for a hit or a kill on the Guild War map; one from another map stays until its time ends.
+$blueBN1 = $attackV1.GetMethod('GiveBlueName', $all)
+function New-FighterBN1([uint32]$map) {
+    $one = [Activator]::CreateInstance($monster11, [object[]]@($mob15.BaseMonster))
+    $one.Map = [Activator]::CreateInstance($floorMap, [object[]]@($map, $map))
+    $one
+}
+foreach ($mapBN1 in 1038, 1000, 1002, 1005, 2060, 6000) {
+    foreach ($timeBN1 in 10000, 20000) {
+        $oneBN1 = New-FighterBN1 $mapBN1
+        [void]$blueBN1.Invoke($null, [object[]]@($oneBN1.PSObject.BaseObject, $timeBN1))
+        Check "BN1 map $mapBN1 blue name for $timeBN1 ms" ($oneBN1.ContainsFlag1('BlueName') -eq ($mapBN1 -ne 1038))
+    }
+}
+$oneBN1 = New-FighterBN1 1002
+[void]$blueBN1.Invoke($null, [object[]]@($oneBN1.PSObject.BaseObject, 20000))
+$oneBN1.Map = [Activator]::CreateInstance($floorMap, [object[]]@([uint32]1038, [uint32]1038))
+[void]$blueBN1.Invoke($null, [object[]]@($oneBN1.PSObject.BaseObject, 90000))
+$keptBN1 = $oneBN1.ContainsFlag1('BlueName')
+$tick5.Invoke($null, [object[]]@([datetime]::Now.AddSeconds(30)))
+Check 'BN1 a blue name brought in runs out by itself and is not renewed' ($keptBN1 -and !$oneBN1.ContainsFlag1('BlueName'))
+$hitBN1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Attack/Handler.cs')
+Check 'BN1 hit and kill of a player ask the rule, only a guard gives the name directly' (
+    [regex]::Matches($hitBN1, 'GiveBlueName\(role, (?:10000|20000)\);').Count -eq 2 -and
+    [regex]::Matches($hitBN1, 'AddEffect1\(Effect1\.BlueName').Count -eq 3 -and
+    [regex]::Matches($hitBN1, 'IsGuard\(attacked as Monster\)\)\s*\w+\.AddEffect1\(Effect1\.BlueName, 10000\);').Count -eq 2)
+Check 'BN1 no PK points on the Guild War map' ($kernel.GetField('FreePk', $all).GetValue($null).Contains([uint32]1038))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -55,6 +55,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - FX8 UNVERIFIED. Gates and pole train skills and weapons only. Stakes grant 1/10. Bot, chance and damage comparisons remain.
 - DR1 UNVERIFIED. Death drop sends Unequip with the slot before Remove, others see armor changes, left hand leaves with the right one, without room both stay. Bot (Archer with all slots worn) and 5987 window pending.
 - CF1 UNVERIFIED. Confiscator class in Npc.cs, table DetainedItem. Price is GetDetainPrice with its last factor 5; one socket 500 and two 150 are the same in Fox. Bot checks 150/60 PK, guard death and city relog, jail, market, full bag, CPs and expiry. OPEN: windows 336/337 seen in the game, effect at the kill (10010 actions 153/155, 1101 DetainItem not proven for 5987).
+- BN1 UNVERIFIED. No blue name for a hit or kill on 1038 (GiveBlueName in Attack/Handler.cs); bots check both own screens there and the blue name on 1004, a third onlooker is not tested.
 - FX14 UNVERIFIED. Revive both fighters in practice, keep Guild War and flag rules, check death recovery across cq_map.
 - T2 OPEN. Verify fan/tower display, persistence and refinery. EM1 UNVERIFIED. Check weapon swap, in-window reselection, socket order and talisman limits.
 ## CP03 priority
