@@ -658,6 +658,23 @@ internal sealed class BotPlayer : IDisposable
             UpgradeBlade(false, 410039, 1, 0, true);
     }
 
+    internal static byte[] StatusRequest(uint target)
+    {
+        var p = BotBytes.Frame(140, 1040);
+        BotBytes.Put32(p, 4, Tick);
+        BotBytes.Put32(p, 8, target);
+        return p;
+    }
+
+    // StatWindow.EncodeNative: max life, attack range, defence and the four flat bonuses.
+    internal static string StatusValues(byte[] p, uint target)
+    {
+        if (p == null || p.Length != 148 || BitConverter.ToUInt16(p, 0) != 140 ||
+            BitConverter.ToUInt16(p, 2) != 1040 || BitConverter.ToUInt32(p, 8) != target) return null;
+        return String.Join(" ", new[] { 12, 20, 24, 28, 104, 108, 112, 116 }
+            .Select(at => BitConverter.ToUInt32(p, at).ToString()).ToArray());
+    }
+
     // One line, one action. The answer is what the server showed, or REFUSED.
     internal string Do(string line)
     {
@@ -668,6 +685,7 @@ internal sealed class BotPlayer : IDisposable
         lock (World.Sync) hits = World.Hits.Count;
         string rest = line.Length > words[0].Length ? line.Substring(words[0].Length).Trim() : "";
         bool good = true;
+        string window = null;
         if (line[0] == '/') { Talk(line); Settle(); }
         else switch (words[0])
         {
@@ -738,6 +756,19 @@ internal sealed class BotPlayer : IDisposable
             case "item": Item((int)Number(words, 1, 0), Number(words, 2, 0), Number(words, 3, 0), Number(words, 4, 0)); Settle(); break;
             case "pickup": good = PickUp(Number(words, 1, 0)); break;
             case "stats": good = Settle(); break;
+            case "window":
+            {
+                uint target = Number(words, 1, World.Uid);
+                byte[] previous;
+                lock (World.Sync) World.Last.TryGetValue(1040, out previous);
+                wire.Send(StatusRequest(target));
+                good = World.Wait(() => {
+                    byte[] reply;
+                    return World.Last.TryGetValue(1040, out reply) && reply != previous &&
+                        (window = StatusValues(reply, target)) != null;
+                }, 5000);
+                break;
+            }
             case "points": wire.Send(Points(World.Uid, Enumerable.Range(1, 4).Select(i => Number(words, i, 0)).ToArray())); good = Settle(); break;
             case "pk": good = Settle(); break;
             case "form": good = Settle(); break;
@@ -796,6 +827,8 @@ internal sealed class BotPlayer : IDisposable
             if (words[0] == "pk") answer.Append(World.Names());
             if (words[0] == "form") answer.Append(World.Forms());
             if (words[0] == "hands") answer.Append(World.Hands());
+            if (window != null) answer.Append("window " + window + "\n");
+            if (words[0] == "stats") answer.Append("experience " + World.Value(BotWorld.Experience) + "\n");
             if (words[0] == "gone") answer.Append(World.Gone());
             if (words[0] == "detained") answer.Append(World.Detained());
             if (words[0] == "traps") answer.Append(World.Storms());

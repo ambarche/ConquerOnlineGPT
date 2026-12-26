@@ -1130,8 +1130,10 @@ partial class Program
         internal int Reborns=-1; // before BeReborn; -1: not changed
         internal uint Peer; // testbot2, once its vitality is changed
         internal long PeerVitality;
+        internal int WindowLevel;
+        internal ulong WindowExperience;
         // What AS1, HW1 and DR1 make: knives, bow, blade, katana, spear, shield, arrows, the DragonBalls of the full bag and DeathDress.
-        const string Fixtures="613019,500003,410003,601003,560003,900003,1050000,1088000,113003,120003,133003,150003,160013";
+        const string Fixtures="613019,500003,410003,601003,560003,900003,1050000,1088000,113003,120003,133003,150003,160013,201009,202009,120269";
 
         // The starting bag can contain the weapon returned by EM1. Keep every original UID.
         string Keep(MySqlCommand q)
@@ -1205,7 +1207,13 @@ partial class Program
             q.Parameters.AddWithValue("@blade",Blade);
             q.Parameters.AddWithValue("@job",Job);
             for(int i=0;i<5;i++) q.Parameters.AddWithValue("@s"+i,Stats[i]);
-            const string attributes="Profession1=@job,Strength=@s0,Agility=@s1,Vitality=@s2,Spirit=@s3,StatPoints=@s4";
+            string attributes="Profession1=@job,Strength=@s0,Agility=@s1,Vitality=@s2,Spirit=@s3,StatPoints=@s4";
+            if(WindowLevel!=0)
+            {
+                q.Parameters.AddWithValue("@rank",WindowLevel);
+                q.Parameters.AddWithValue("@xp",WindowExperience);
+                attributes+=",Level=@rank,Experience=@xp";
+            }
             q.CommandText="UPDATE Characters SET "+attributes+" WHERE UID=@owner";
             q.ExecuteNonQuery();
             q.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND "+attributes.Replace(","," AND ");
@@ -1231,7 +1239,7 @@ partial class Program
             }
 
             string keep=Keep(q);
-            q.CommandText="DELETE FROM Items WHERE Owner=@owner AND ID IN ("+Fixtures+") AND Position IN (0,1,2,3,4,5,6,8,250) AND UID NOT IN ("+keep+")";
+            q.CommandText="DELETE FROM Items WHERE Owner=@owner AND ID IN ("+Fixtures+") AND Position IN (0,1,2,3,4,5,6,8,10,11,250) AND UID NOT IN ("+keep+")";
             q.ExecuteNonQuery();
             // CF1 stopped half way: its own things come back from the Confiscator, and his entries of testbot1 go.
             q.CommandText="UPDATE Items SET Position=0 WHERE Owner=@owner AND Position=250 AND UID IN ("+keep+")";
@@ -1579,6 +1587,128 @@ partial class Program
         act(0,step,null,mine==null?new string[0]:new[]{"item 4 "+mine+" "+place});
         string now=look(0);
         return note(mine!=null && BotAnswer.Thing(now,type,place)==mine,step+": it is there",now);
+    }
+
+    // Use the same Macaque groups and adjacent tiles as BotKnifeTargets. Capture both
+    // directions before leaving the map, including hits that arrive during the move.
+    static void BotWindowFight(Func<string,string> ask,Func<bool,string,string,bool> note,string uid,string step,long fan)
+    {
+        string incoming="",outgoing="",last="";
+        foreach(string spot in new[]{"800 593","775 617","757 594"})
+        {
+            string now=ask("/map "+spot+" 1020");
+            if(!BotGood(now) || !now.Contains(" map=1020 ")) continue;
+            now=ask("state");
+            string mob=BotAnswer.Near(now,"monster",9);
+            if(mob==null) continue;
+            var at=Regex.Match(now,"^monster "+mob+@" .*?(\d+),(\d+) level=",RegexOptions.Multiline);
+            if(!at.Success) continue;
+            int x=Int32.Parse(at.Groups[1].Value),y=Int32.Parse(at.Groups[2].Value);
+            foreach(var side in BotSides)
+            {
+                int tx=x+side[0],ty=y+side[1];
+                last=ask("/map "+tx+" "+ty+" 1020");
+                if(!BotGood(last) || !last.Contains(" x="+tx+" y="+ty+" ")) continue;
+                last+="\n"+ask("wait 3500");
+                if(Regex.IsMatch(last,@"^hit 4\d{5} to "+uid+@" action=2 skill=0 damage=1\r?$",RegexOptions.Multiline)) incoming=last;
+                last+="\n"+ask("attack "+mob)+"\n"+ask("wait 1500");
+                var hit=Regex.Match(last,"^hit "+uid+" to "+mob+@" action=2 skill=0 damage=([1-9]\d*)",RegexOptions.Multiline);
+                if(hit.Success && Int64.Parse(hit.Groups[1].Value)>=fan) outgoing=last;
+                break;
+            }
+            if(incoming!="" && outgoing!="") break;
+        }
+        note(incoming!="","TW1 "+step+" Tower monster hit at minimum damage",last);
+        note(outgoing!="","TW1 "+step+" melee hit includes at least the Fan points",last);
+        ask("/map 300 278 1002");
+        ask("/heal");
+    }
+
+    static void BotWindowGear(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,
+        Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,Func<bool> reconnect)
+    {
+        if(state.Items==null) return;
+        Func<string,string> ask=line=>players[0].Ask(line,clock,stop);
+        string start=look(0),stats=ask("stats");
+        string uid=Regex.Match(ask("form"),@"^form (\d+) ",RegexOptions.Multiline).Groups[1].Value;
+        int rank;
+        if(!note(uid!="" && BotGood(start) && start.Contains(" bag=0 ") &&
+            !Regex.IsMatch(start,@"^item \d+ type=\d+ place=(2|3|10|11) ",RegexOptions.Multiline) &&
+            UInt64.TryParse(Regex.Match(stats,@"^experience (\d+)",RegexOptions.Multiline).Groups[1].Value,out state.WindowExperience),
+            "TW1 empty bag and free slots",start)) return;
+        if(!Int32.TryParse(Regex.Match(start,@" level=(\d+) ").Groups[1].Value,out rank) || rank<1)
+        { note(false,"TW1 starting level",start); return; }
+        state.WindowLevel=rank;
+        Func<int,string> read=who=>{
+            string answer=players[who].Ask("window "+uid,clock,stop);
+            return Regex.Match(answer,@"^window (\d+(?: \d+){7})\r?$",RegexOptions.Multiline).Groups[1].Value;
+        };
+        Func<string,long[]> values=s=>s.Split(' ').Select(x=>Int64.Parse(x)).ToArray();
+        Func<uint,int,string,bool> wear=(type,slot,args)=>
+            act(0,"TW1 create "+type,null,new[]{"/itemid "+type+" 12"+args}) &&
+            BotWear(act,look,note,state,"TW1 wear "+type,type,slot);
+        Action<string,long> full=(step,max)=>{
+            var hp=BotAnswer.Stats(ask("stats"));
+            note(hp!=null && hp[5]==max && hp[6]==max,"TW1 "+step+" life matches 1040",hp==null?"missing":String.Join(" ",hp)+" expected "+max);
+        };
+        try
+        {
+            if(!act(0,"TW1 Archer","^state .* class=45 ",new[]{"/job 45"}) ||
+               !act(0,"TW1 level","^state .* level=130 ",new[]{"/level 130"}) ||
+               !act(0,"TW1 strength",null,new[]{"/str 275"})) return;
+            string bare=read(0);
+            if(!note(bare!="" && bare.EndsWith(" 0 0 0 0"),"TW1 before talismans",bare)) return;
+            if(!wear(120269,2,"")) return;
+            string neck=read(0);
+            if(!note(neck!="" && values(neck)[0]>=values(bare)[0]+2553,"TW1 necklace adds its +12 life",bare+" -> "+neck)) return;
+            ask("/heal"); full("fresh necklace",values(neck)[0]);
+            if(!wear(613019,4,"") || !wear(133003,3,"") || !wear(201009,10," 7 0 103 103") || !wear(202009,11," 7 0 123 123")) return;
+            string fresh=read(0);
+            if(!note(fresh!="","TW1 fresh status",look(0))) return;
+            var v=values(fresh);
+            note(v[4]==4000 && v[5]>1000 && v[6]>1000 && v[7]>1000,"TW1 Fan and Tower with both gems",fresh);
+            ask("/heal");
+            string worn=BotAnswer.Things(look(0));
+            foreach(string step in new[]{"fresh","reloaded"})
+            {
+                if(step=="reloaded")
+                {
+                    if(!reconnect()) return;
+                    string again=read(0);
+                    note(again==fresh && BotAnswer.Things(look(0))==worn,"TW1 saved items and status",fresh+" -> "+again);
+                }
+                full(step,v[0]);
+                string seen=read(1);
+                note(seen==fresh,"TW1 "+step+" observer",fresh+" -> "+seen);
+                BotWindowFight(ask,note,uid,step,v[4]);
+            }
+            foreach(int slot in new[]{10,11})
+            {
+                string item=BotAnswer.Thing(look(0),slot==10?201009u:202009u,slot);
+                if(item!=null) ask("item 6 "+item+" "+slot);
+            }
+            string off=read(0);
+            note(off.EndsWith(" 0 0 0 0") && read(1)==off,"TW1 both players see bonuses removed",off);
+        }
+        finally
+        {
+            if(players[0]!=null)
+            {
+                foreach(int slot in new[]{10,11,2,3,4})
+                {
+                    string item=Regex.Match(look(0),@"^item (\d+) type=\d+ place="+slot+" ",RegexOptions.Multiline).Groups[1].Value;
+                    if(item!="" && item!=state.Blade.ToString()) ask("item 6 "+item+" "+slot);
+                }
+                ask("/job "+state.Job);
+                ask("/level "+rank);
+                string[] names={"/str ","/agi ","/vit ","/spi ","/stat "};
+                for(int i=0;i<names.Length;i++) ask(names[i]+state.Stats[i]);
+                if(BotAnswer.Thing(look(0),410005,4)!=state.Blade.ToString()) ask("item 4 "+state.Blade+" 4");
+                if(note(BotAnswer.Thing(look(0),410005,4)==state.Blade.ToString(),"TW1 blade restored",look(0)))
+                    act(0,"TW1 empty bag","^state .* bag=0 ",new[]{"/clearinventory"});
+                ask("/heal");
+            }
+        }
     }
 
     static bool BotStormPair(string answer,string target)
@@ -2259,6 +2389,11 @@ partial class Program
                         act(i,"Chain Bolt return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
                     knifeSkills=BotKnifeSkills(databasePassword,ids[0],null);
                     BotKnives(players,act,look,note,clock,stop,knifeState);
+                    BotWindowGear(players,act,look,note,clock,stop,knifeState,()=>{
+                        if(!leave(0,"TW1 logout wearing +12 gear")) return false;
+                        Thread.Sleep(5000);
+                        return enter(0,"TW1 login wearing +12 gear");
+                    });
                     BotHands(players,act,look,note,clock,stop,knifeState,held=>BotSavedThings(databasePassword,0,held),knifeSkills.ContainsKey(10311),()=>
                     {
                         leave(0,"HW1 logout with spear and shield");

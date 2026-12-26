@@ -4912,5 +4912,14 @@ Check 'TW1 unequip and clear plus remove bonuses' ($null -eq $neckTW.AdditionDat
 $neckTW.Plus = 12
 $neckTW.StaticID = 120279
 Check 'TW1 type change invalidates the cached row' ($null -eq $resolveTW.Invoke($neckTW,[object[]]@($none62.PSObject.BaseObject)))
+$botTW = $botSK11.GetType('BotPlayer',$true)
+[byte[]]$requestTW = $botTW.GetMethod('StatusRequest',$all).Invoke($null,[object[]]@([uint32]1000321))
+$argsTW = [object[]]@($requestTW,[uint32]0)
+$readTW = $botTW.GetMethod('StatusValues',$all)
+foreach ($iTW in 1..32) { [BitConverter]::GetBytes([uint32](1000+$iTW)).CopyTo($requestTW,8+4*$iTW) }
+Check 'TW1 bot reads native life, attack, defence and final bonuses only for the requested player' (
+    $stat.GetMethod('TryDecodeNativeRequest',$all).Invoke($null,$argsTW) -and $argsTW[1] -eq 1000321 -and
+    $readTW.Invoke($null,[object[]]@($requestTW,[uint32]1000321)) -eq '1001 1003 1004 1005 1024 1025 1026 1027' -and
+    $null -eq $readTW.Invoke($null,[object[]]@($requestTW,[uint32]1001)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
