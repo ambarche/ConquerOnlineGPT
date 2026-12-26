@@ -28,7 +28,7 @@
 - S6: first full run of Make-PlayerPackage.cmd (2.6 GB, make a new build first) and a Play from the package. S5: second PC and the Windows question.
 - Four old warnings in the Game build; the final gate wants zero. S4: the bigger windows were never seen in the game.
 # UNVERIFIED
-- PT1 UNVERIFIED. Exact named portals within five tiles. Relay pending HW1 atomic history and gear, SV1 consent deadline and script lock, TR1 final state, JL1 and FX1 colour. WAITING OWNER Does the portal at Bird Island 1018,710 bring you to Twin City? Its log line "PLAY portal named=" shows what the 5987 client sends.
+- PT2 UNVERIFIED. Bird Island 1014,706 to Twin City 523,330 and back pending Relay. HW1, SV1, TR1, JL1 and FX1 pending.
 - P1/EX1 UNVERIFIED. Relay to check both towns from 1616. GM stop, saved exits and late Revive 26/26. EX1.txt expulsion and 5987 screens pending.
 - F01-F04, F12, F13, F17: use, equip, shops, warehouse, ground items, item rewards, bound items, effects of drops, instance drops.
 - P2, P3, P13, F07, F15, F42, F54, F61: forging window, mall orders, 15 gems, artifacts, refineries, Permanent Stones (1038, 2077).

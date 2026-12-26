@@ -196,8 +196,17 @@ namespace Albetros.Game.Handlers
        internal static bool FindNearby(uint map, ushort x, ushort y, out ushort portalX, out ushort portalY)
        { return FindWithin(map, x, y, 2, out portalX, out portalY); }
 
-       // PT1: the 5987 client asks before the server has him on the tile of the portal: on 25 Dec at 1014,707 for 1018,710,
-       // with no refused move in the log before it. The original (PacketHandler 2662) allows five tiles to the portal.
+       // PT2: GameMap.dat selects island.7z (only portal 0), not the adjacent island.DMap.
+       // Keep PortalExit28 of Albetros and translate its arrival through NewTwinCity.Arrive.
+       private static readonly ushort[][] IslandPortals = { new ushort[]{1014,706,1002,232,190} };
+       private static ushort[][] ClientPortals(uint map)
+       {
+           if (!NewTwinCity.Active) return null;
+           if (map == 1015) return IslandPortals;
+           return map == NewTwinCity.MapId ? NewTwinCity.Portals : null;
+       }
+
+       // The original (PacketHandler 2662) allows five tiles to the portal.
        internal const int Reach = 5;
        internal static bool FindRequested(uint map, ushort x, ushort y, ushort namedX, ushort namedY, out ushort portalX, out ushort portalY)
        {
@@ -211,9 +220,10 @@ namespace Albetros.Game.Handlers
        {
            portalX = portalY = 0;
            int best = int.MaxValue;
-           if (NewTwinCity.Active && map == NewTwinCity.MapId)
+           var portals = ClientPortals(map);
+           if (portals != null)
            {
-               foreach (var p in NewTwinCity.Portals)
+               foreach (var p in portals)
                {
                    int away = Math.Max(Math.Abs(p[0] - x), Math.Abs(p[1] - y));
                    if (away <= far && away < best) { best = away; portalX = p[0]; portalY = p[1]; }
@@ -237,10 +247,16 @@ namespace Albetros.Game.Handlers
        public static bool FindPortal(uint MapID, ushort X, ushort Y, out uint DestMapID, out ushort DestX, out ushort DestY)
        {
            DestMapID = DestX = DestY = 0;
-           if (NewTwinCity.Active && MapID == NewTwinCity.MapId)
+           var portals = ClientPortals(MapID);
+           if (portals != null)
            {
-               foreach (var p in NewTwinCity.Portals)
-                   if (p[0] == X && p[1] == Y) { DestMapID = p[2]; DestX = p[3]; DestY = p[4]; return true; }
+               foreach (var p in portals)
+                   if (p[0] == X && p[1] == Y)
+                   {
+                       DestMapID = p[2]; DestX = p[3]; DestY = p[4];
+                       NewTwinCity.Arrive(DestMapID, ref DestX, ref DestY);
+                       return true;
+                   }
                return false;
            }
            try

@@ -21,7 +21,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 | 5 | Combat / PK / death | UNVERIFIED | FX1 kill, PK points and colour (Reach = PkTitle). A1 Wave. AS1 status, right knife swaps, skill and gear restore. AS2 Focus refresh, deadlines, ranks, MortalWound bounds and Focus on launch only, RapidFire after form exit. Relay and display pending. PU1 in P7. AS3 KineticSpark, BladeFlurry, DaggerStorm (trap 1058: two hits, 2 s apart, 6 steps) UNVERIFIED, bot steps on a monster, a player and after rebirth pending Relay. F73 OPEN. V1/P6/M2 in game. Boss parity, T45 monsterinfos.magic_def, magic and reduction OPEN. |
 | 6 | Monsters / spawn / drops | UNVERIFIED | F11 loot in the game, other normal drops; T46 observers, T55 map registration at revive. |
 | 7 | NPC / quests / services | UNVERIFIED | PU1 pure lessons and /pastjobs. NE3 Reincarnation Seer OPEN. F60, F66 in the game. EvilAbyss quest OPEN. F72 below. |
-| 8 | Maps / lifecycle | UNVERIFIED | P8, P10, P12 in the game; away and portals; T42 live 10010 route, T50 refused states; Market flags. |
+| 8 | Maps / lifecycle | UNVERIFIED | P8, P10, P12, away, PT2 island.7z round trip, T42 live 10010 route, T50 refused states, Market flags. |
 | 9 | Economy / trade / market | UNVERIFIED | P11, P13 in the game; T48 live trade. |
 | 10 | Social / chat / team | UNVERIFIED | F63 in the game; chat reply end to end, keyboard input. |
 | 11 | Family / Guild | UNVERIFIED | F71 BP sharing and clan war OPEN; T47/T49 CanJoin profession mask is inverted; T67/T68 atomic guild removal in MySQL. |

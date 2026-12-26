@@ -423,7 +423,7 @@ foreach ($p in $city.GetField('Portals', $all).GetValue($null)) {
     foreach ($spot in $city.GetField('Arrivals', $all).GetValue($null)) { if ([Math]::Max([Math]::Abs($spot[2] - $p[0]), [Math]::Abs($spot[3] - $p[1])) -le 2) { $missed += "arrival on portal $($p[0])" } } }
 $portals = $kernel.GetField('Portals', $all)
 if (-not $portals.GetValue($null)) { $portals.SetValue($null, [Activator]::CreateInstance($portals.FieldType, [object[]]@([string](Join-Path (Split-Path $game.Location) 'Misc\Portals.ini')))) }
-foreach ($way in @(1011, 5, 376), @(1020, 376, 8), @(1004, 51, 73), @(1006, 41, 31), @(1015, 1018, 710)) {
+foreach ($way in @(1011, 5, 376), @(1020, 376, 8), @(1004, 51, 73), @(1006, 41, 31), @(1015, 1014, 706)) {
     $a = [object[]]@([uint32]$way[0], [uint16]$way[1], [uint16]$way[2], [uint32]0, [uint16]0, [uint16]0)
     if (-not $portal.GetMethod('FindPortal', $all).Invoke($null, $a) -or $a[3] -ne 1002 -or -not (Free $a[4] $a[5])) { $missed += "back from $($way[0])" } }
 Check "the 6 portals of the client lead out ($missed)" (-not $missed)
@@ -2654,14 +2654,23 @@ function Ask-PT1([uint32]$map, [int]$x, [int]$y, [int]$namedX, [int]$namedY) {
 }
 # The new Twin City is loaded, as on the running server; without it the old arrival 232,190 and the old portals count.
 $activePT1 = $city.GetField('Active', $all); $wasPT1 = $activePT1.GetValue($null); $activePT1.SetValue($null, $true)
-$wayPT1 = [object[]]@([uint32]1015, [uint16]1018, [uint16]710, [uint32]0, [uint16]0, [uint16]0)
+$wayPT1 = [object[]]@([uint32]1015, [uint16]1014, [uint16]706, [uint32]0, [uint16]0, [uint16]0)
 Check 'PT1 the portal of Bird Island leads to Twin City 523,330' ($portal.GetMethod('FindPortal', $all).Invoke($null, $wayPT1) -and
     $wayPT1[3] -eq 1002 -and $wayPT1[4] -eq 523 -and $wayPT1[5] -eq 330 -and (Free-On 1002 523 330) -and (Free-On 1015 1014 707))
-Check 'PT1 he goes through from 1014,707, with and without a named place' ((Ask-PT1 1015 1014 707 1018 710) -eq '1018,710' -and
-    (Ask-PT1 1015 1014 707 0 0) -eq '1018,710' -and (Ask-PT1 1015 1014 707 1017 709) -eq 'refused')
-Check 'PT1 named and unnamed portals both require five tiles' ((Ask-PT1 1015 1001 710 1018 710) -eq 'refused' -and
-    (Ask-PT1 1015 1012 710 1018 710) -eq 'refused' -and (Ask-PT1 1015 1013 710 1018 710) -eq '1018,710' -and
-    (Ask-PT1 1015 1000 710 1018 710) -eq 'refused' -and (Ask-PT1 1015 1013 710 0 0) -eq '1018,710' -and (Ask-PT1 1015 1012 710 0 0) -eq 'refused')
+Check 'PT2 named and unnamed from the logged position and on the portal' ((Ask-PT1 1015 1014 707 1014 706) -eq '1014,706' -and
+    (Ask-PT1 1015 1014 707 0 0) -eq '1014,706' -and (Ask-PT1 1015 1014 706 0 0) -eq '1014,706' -and
+    (Ask-PT1 1015 1014 707 1017 709) -eq 'refused')
+Check 'PT2 named and unnamed portals both require five tiles' ((Ask-PT1 1015 1001 710 1014 706) -eq 'refused' -and
+    (Ask-PT1 1015 1008 710 1014 706) -eq 'refused' -and (Ask-PT1 1015 1009 710 1014 706) -eq '1014,706' -and
+    (Ask-PT1 1015 1000 710 1014 706) -eq 'refused' -and (Ask-PT1 1015 1009 710 0 0) -eq '1014,706' -and (Ask-PT1 1015 1008 710 0 0) -eq 'refused')
+$oldPT2 = [object[]]@([uint32]1015, [uint16]1018, [uint16]710, [uint32]0, [uint16]0, [uint16]0)
+Check 'PT2 old island tile never selects a legacy exit' ((Ask-PT1 1015 1018 710 1018 710) -eq 'refused' -and
+    (Ask-PT1 1015 1018 710 0 0) -eq '1014,706' -and (Ask-PT1 1015 1020 710 0 0) -eq 'refused' -and
+    -not $portal.GetMethod('FindPortal', $all).Invoke($null, $oldPT2))
+$backPT2 = [object[]]@([uint32]1002, [uint16]528, [uint16]328, [uint32]0, [uint16]0, [uint16]0)
+Check 'PT2 return from Twin City lands on free ground four tiles away' ((Ask-PT1 1002 523 330 528 328) -eq '528,328' -and
+    $portal.GetMethod('FindPortal', $all).Invoke($null, $backPT2) -and $backPT2[3] -eq 1015 -and
+    $backPT2[4] -eq 1010 -and $backPT2[5] -eq 710 -and (Free-On 1015 1010 710))
 Check 'PT1 nobody chooses a portal far away or one that is not listed' ((Ask-PT1 1002 300 278 528 328) -eq 'refused' -and
     (Ask-PT1 1002 300 278 301 279) -eq 'refused' -and (Ask-PT1 1002 520 328 528 328) -eq 'refused' -and (Ask-PT1 1002 523 328 528 328) -eq '528,328')
 $activePT1.SetValue($null, $wasPT1)

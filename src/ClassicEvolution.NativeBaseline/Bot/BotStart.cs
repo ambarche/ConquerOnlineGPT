@@ -265,8 +265,8 @@ partial class Program
     {
         const string square="^state .* map=1002 x=300 y=278 ",island="^state .* map=1015 x=1010 y=710 ";
         act(0,"PT1 silver for Conductress",null,new[]{"/set Money 5000"});
-        // Named and four tiles away as in his log, then without a name.
-        foreach(string ask in new[]{"portal 1018 710","portal"})
+        // PT2: reproduce the 26 Dec request from one tile away, then try unnamed on the portal.
+        foreach(string ask in new[]{"portal 1014 706","portal"})
         {
             bool there=false;
             if(ask!="portal")
@@ -279,8 +279,10 @@ partial class Program
                 }
             }
             else there=act(0,"PT1 back on Bird Island",island,new[]{"/map 1010 710 1015"});
-            if(there && act(0,"PT1 jump before "+ask,"^state .* map=1015 x=1014 y=707 ",new[]{"jump 1014 707"}))
-                act(0,"PT1 Bird Island by "+ask,"^state .* map=1002 x=523 y=330 ",new[]{ask});
+            string y=ask=="portal" ? "706" : "707";
+            if(there && act(0,"PT2 jump before "+ask,"^state .* map=1015 x=1014 y="+y+" ",new[]{"jump 1014 "+y}) &&
+                act(0,"PT2 Bird Island by "+ask,"^state .* map=1002 x=523 y=330 ",new[]{ask}))
+                act(0,"PT2 return after "+ask,island,new[]{"portal 528 328"});
         }
         // The arrival beside the portal, the portal itself (Misc\Portals.ini) and its arrival in Twin City (NewTwinCity.Arrivals).
         foreach(string[] way in new[]{new[]{"10 379 1011","5 376","805 y=523"},new[]{"381 13 1020","376 8","523 y=806"},new[]{"972 665 1000","977 668","72 y=350"}})
