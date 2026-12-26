@@ -41,7 +41,39 @@ def info(b):
         if n != 1: raise SystemExit('Not the untouched info.ini: ' + key.decode())
     return b
 
+def vip_help(b):
+    # StrRes has two six-page sets, including the old dollar purchase pitches.
+    for tier, (friends, days, roses, bonus) in enumerate(
+            ((55, 8, 2, 10), (60, 9, 3, 15), (70, 11, 5, 20),
+             (80, 14, 10, 30), (90, 14, 15, 30), (100, 14, 30, 30)), 1):
+        page = (b'Level %d VIP: %d friends, %d daily roses and %d lottery boxes per day. '
+                b'Refinery and purification last %d days. Praying Stones give %d percent more Blessing. '
+                b'Remote warehouse.' % (tier, friends, roses, 10 + tier * 10, days, bonus))
+        if tier >= 2:
+            page += b' Remote repair and City Teleport.'
+        if tier >= 3:
+            page += b' Portal Teleport and team City Teleport.'
+        if tier >= 4:
+            page += b' VIP avatars.'
+        if tier == 6:
+            page += b' Team Portal Teleport.'
+        page += b' Free Labyrinth entry from level 70.'
+        for key in (11327 + tier, 11333 + tier):
+            prefix = b'%d=Level %d VIP:' % (key, tier)
+            b, n = re.subn(rb'(?m)^' + prefix + rb'[^\r\n]*', b'%d=' % key + page, b)
+            if n != 1: raise SystemExit('Unexpected StrRes.ini VIP page %d' % key)
+    return b
+
+def labyrinth(b):
+    for key in range(1, 8):
+        prefix = b'STR_VIP_MINE_%d=' % key
+        b, n = re.subn(rb'(?m)^' + prefix + rb'[^\r\n]*Labyrinth[^\r\n]*',
+                       prefix + b'Enter the Labyrinth for free at level 70 or above.', b)
+        if n != 1: raise SystemExit('Unexpected Cn_Res.ini Labyrinth tip %d' % key)
+    return b
+
 if __name__ == '__main__':
-    for name, change in (('Activity.ini', activity), ('info.ini', info)):
+    for name, change in (('Activity.ini', activity), ('info.ini', info),
+                         ('StrRes.ini', vip_help), ('Cn_Res.ini', labyrinth)):
         b = change(open(os.path.join(sys.argv[1], 'ini', name), 'rb').read()); os.makedirs(os.path.join(sys.argv[2], 'ini'), exist_ok=True)
         open(os.path.join(sys.argv[2], 'ini', name), 'wb').write(b); print('READY', name, len(b))

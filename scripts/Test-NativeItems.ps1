@@ -1722,6 +1722,10 @@ function Notice-EM1([bool]$remove, [byte]$slot, [byte]$first) {
 Check 'EM1 reselect equipment before Remove after either insert' ((Notice-EM1 $false 1 11) -match 'double-click.*select it again.*destroys' -and (Notice-EM1 $false 2 11) -match 'double-click.*select it again.*destroys')
 Check 'EM1 report a shift only when socket 1 still holds a gem after removing its gem' ((Notice-EM1 $true 1 1) -match 'moved to socket 1' -and (Notice-EM1 $true 1 255) -eq 'Gem removed from socket 1.' -and (Notice-EM1 $true 2 11) -eq 'Gem removed from socket 2.')
 Check 'RL2 writer and reserve, CH1 one check and one release for each change' ((& "$PSScriptRoot\Test-RelayQuota.ps1") -eq 'RELAY_QUOTA=PASS')
+$entryB5 = $game.GetType('Albetros.Game.Handler',$true).GetMethod('CanEnterLabyrinth',$all)
+Check 'B5 1152 free entry starts at level 70' (
+    !$entryB5.Invoke($null,@([byte]69)) -and $entryB5.Invoke($null,@([byte]70)) -and
+    $entryB5.Invoke($null,@([byte]130)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)

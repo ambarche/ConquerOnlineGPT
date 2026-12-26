@@ -2964,7 +2964,7 @@ namespace Albetros.Game
                     if(!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld ||
                         Map==null || MapID!=Map.ID || !object.ReferenceEquals(Map.Search(UID),this)) return false;
                     if(!Database.PaidNpcService.FreeTravelSource(npc,Map.ID,Map.DynamicID,UID)) return RefuseNpc("This way is not open from here.");
-                    if(npc==1152 && Level<70) return RefuseNpc("You must reach level 70 first.");
+                    if(npc==1152 && !Albetros.Game.Handler.CanEnterLabyrinth(Level)) return RefuseNpc("You must reach level 70 first.");
                     if((npc==6701 || npc==6702) && (Guild==null || Guild!=GuildWar.CurrentHolder)) return RefuseNpc(GateRefusal);
                     var service=npc==45 || npc==600075 ? Database.PaidNpcService.PreviousMapFor(npc,option,PreviousMap) :
                         Database.PaidNpcService.FreeTravelFor(npc,option);

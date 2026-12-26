@@ -1406,6 +1406,9 @@ namespace Albetros.Game
             return npcID >= 4452 && npcID <= 4462;
         }
 
+        // 1152.npc option 8 only checks level, despite the fee quoted on page 5.
+        internal static bool CanEnterLabyrinth(byte level) { return level >= 70; }
+
         internal static bool NativeTravelReadOnly(uint npc,uint option)
         {
             if(npc==1152) return option<=5 || (option>=9 && option<=14);
@@ -1527,11 +1530,19 @@ namespace Albetros.Game
                             shutPage.AddTextLine(Player.GateRefusal);
                             shutPage.AddOption("Thanks",255); shutPage.SendFinal(); return;
                         }
-                        if(npcID==1152 && linkBack==8 && user.Level<70)
+                        if(npcID==1152 && (linkBack==5 || linkBack==8))
                         {
-                            var low=new NpcTalk(user,63);
-                            low.AddTextLine("Your Level is not high enough, or you currently dont have enough virture points");
-                            low.AddOption("OK, Thanks",255); low.SendFinal(); return;
+                            if(!CanEnterLabyrinth(user.Level))
+                            {
+                                NpcServices.Page(user,63,"Reach level 70 to enter the Labyrinth for free.","Thanks",255);
+                                return;
+                            }
+                            if(linkBack==5)
+                            {
+                                NpcServices.Page(user,63,"Labyrinth entry is free. You keep all your Virtue Points.",
+                                    "Enter the Labyrinth",8,"Maybe later",255);
+                                return;
+                            }
                         }
                         if(Database.PaidNpcService.FreeTravelOption(npcID,linkBack))
                         {

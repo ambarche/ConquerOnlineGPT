@@ -14681,4 +14681,4 @@ combat,SF1 Spirit Focus charge and early end,Albetros StringAction + 5987 MsgNam
 Game,VP1,5987 CDlgVip 5B6DEF + GUI.ini 338 + Info.ini Forum + Albetros TeamActionID and Import-Albetros npcs/eventspawns + Canyon MsgVipUserHandle,8,Local buttons traced. Team consent and four refusal checks pending Relay,UNVERIFIED
 Game,B4,Original UseItem 71-89 + 5987 Cn_Res 1577-1631 + Canyon MsgFlower 164,8,VIP lottery limits and stone minutes plus daily sender claim and recipient roses in one transaction,UNVERIFIED
 Relay,US1,Owner 26 Dec 14:25 + Quota.ps1 and Relay.ps1,1,Test-RelayQuota passed for review only and 40 and legacy and malformed limits plus reset times,UNVERIFIED
-Game,B5,Albetros 1019 + FriendRepository + ItemRefinery 62/87 + 5987 Cn_Res Friendadd and TIME_EXTEND,8,Test-NativeItems seven tiers for social limits and temporary equipment days,UNVERIFIED
+Game,B5,Albetros 1019 + FriendRepository + ItemRefinery 62/87 + 1152.npc options 5/8 + 5987 Cn_Res Friendadd TIME_EXTEND MINE and StrRes 11328-39,8,Test-NativeItems lists terms and level 70 + bulletin.py VIP help,UNVERIFIED
