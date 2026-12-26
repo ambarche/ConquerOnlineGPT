@@ -4980,7 +4980,7 @@ function Worn-TW {
 Check 'TW1 broken talismans keep Bless, Enchant, life and mana and lose dodge' ((Worn-TW) -eq '14/380/60/0')
 Check 'TW1 broken talismans lose all four final bonuses' ($heroTW.FinalDmgPlus -eq 0 -and $heroTW.FinalMagicDmgPlus -eq 0 -and
     $heroTW.FinalDmgReduct -eq 0 -and $heroTW.FinalMagicDmgReduct -eq 0)
-# The real repair of a worn item: its change, its database transaction and what the publication takes from it.
+# Isolated transaction and stat checks. BotWindowGear exercises Remote Repair through the server.
 $writeTW = $playerType.GetMethod('AttributeWrite',$all)
 foreach ($gearTW in $heroTW.Equipment.Fan,$heroTW.Equipment.Tower) {
     $rawTW = $gearTW.PSObject.BaseObject
@@ -5000,6 +5000,14 @@ Check 'TW1 repaired talismans restore base, plus, gems and dodge' ((Worn-TW) -eq
     $heroTW.FinalDmgPlus -eq 4000 -and $heroTW.FinalMagicDmgReduct -eq 3100)
 Check 'TW1 a saved repair sets the durability and recalculates what is worn' (
     $playerAS1 -match 'w\.Item\.CurrentDura = w\.Attributes\.Dura;' -and $playerAS1 -match 'if \(equipped\)\s*\{\s*Recalculate\(\);')
+$repairTW = $botSK11.GetType('BotAnswer',$true).GetMethod('TalismansRepaired',$all)
+$brokenTW = '6000 400 390 3235 0 0 0 0'
+Check 'TW1 Remote Repair requires all four bonuses to disappear and return for both players' (
+    $repairTW.Invoke($null,[object[]]@($wornTW,$brokenTW,$wornTW,$wornTW)) -and
+    -not $repairTW.Invoke($null,[object[]]@($wornTW,$wornTW,$wornTW,$wornTW)) -and
+    -not $repairTW.Invoke($null,[object[]]@($wornTW,$brokenTW,$brokenTW,$wornTW)) -and
+    -not $repairTW.Invoke($null,[object[]]@($wornTW,$brokenTW,$wornTW,$brokenTW)) -and
+    -not $repairTW.Invoke($null,[object[]]@($wornTW,$brokenTW,'6000 400 390 3235 4000 3000 3100 0',$wornTW)))
 # The gear swap: a broken or too high Fan or Tower on either side moves with the armor.
 $heroTW.Map = New-Raw $floorMap
 (Find-Field $playerType 'Inventory').SetValue($heroTW,[Activator]::CreateInstance($bagType,[object[]]@(40)))

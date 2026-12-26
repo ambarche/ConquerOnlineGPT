@@ -62,6 +62,14 @@ internal static class BotAnswer
             new[]{1,2,4,5,6,7}.All(i=>a[i]==b[i]);
     }
 
+    internal static bool TalismansRepaired(string fresh,string broken,string repaired,string observer)
+    {
+        if(String.IsNullOrEmpty(fresh) || repaired!=fresh || observer!=fresh) return false;
+        string[] fields=fresh.Split(' ');
+        return fields.Length==8 && fields.Skip(4).All(x=>Regex.IsMatch(x,@"^[1-9]\d*$")) &&
+            broken==String.Join(" ",fields.Take(4))+" 0 0 0 0";
+    }
+
     internal static string NewBagItem(string before,string now,uint type)
     {
         var original=new HashSet<string>(before.Split('\n').Select(row=>row.Split(' ')[0]));

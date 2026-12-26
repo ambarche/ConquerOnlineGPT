@@ -1183,7 +1183,31 @@ partial class Program
         internal int WindowLevel;
         internal ulong WindowExperience;
         // What AS1, HW1 and DR1 make: knives, bow, blade, katana, spear, shield, arrows, the DragonBalls of the full bag and DeathDress.
-        const string Fixtures="613019,500003,410003,601003,560003,900003,1050000,1088000,113003,120003,133003,150003,160013,201009,202009,120269";
+        const string Fixtures="613019,500003,410003,601003,560003,900003,1050000,1088000,1088001,113003,120003,133003,150003,160013,201009,202009,120269";
+
+        // Only break newly created test gear while logged out. After Remote Repair just read the committed rows.
+        internal bool Talismans(string password,uint owner,bool damage)
+        {
+            using(var c=new MySqlConnection(Conn(User,password)))
+            {
+                c.Open(); Tls(c);
+                if(owner==0 || Convert.ToString(Query(c,"SELECT DATABASE()"))!=Db) throw new InvalidOperationException("Unexpected bot database or owner");
+                using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
+                using(var q=new MySqlCommand("",c,tx))
+                {
+                    if(BotCount(c,tx,"SELECT UID FROM accounts WHERE username=@name AND BINARY email=BINARY @mark",0)!=owner)
+                        throw new InvalidOperationException("Unexpected testbot1 account");
+                    q.Parameters.AddWithValue("@owner",owner);
+                    string filter=" WHERE Owner=@owner AND UID NOT IN ("+Keep(q)+") AND MaxDura>0 AND "+
+                        "((ID=201009 AND Position=10) OR (ID=202009 AND Position=11))";
+                    q.CommandText=damage ? "UPDATE Items SET Dura=0"+filter+" AND Dura>0" :
+                        "SELECT COUNT(DISTINCT Position) FROM Items"+filter+" AND Dura=MaxDura";
+                    if((damage?q.ExecuteNonQuery():Convert.ToInt32(q.ExecuteScalar()))!=2) return false;
+                    tx.Commit();
+                    return true;
+                }
+            }
+        }
 
         // The starting bag can contain the weapon returned by EM1. Keep every original UID.
         string Keep(MySqlCommand q)
@@ -1695,7 +1719,7 @@ partial class Program
     }
 
     static void BotWindowGear(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,
-        Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,Func<bool> reconnect)
+        Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,Func<bool,bool> reconnect,Func<bool> savedRepair)
     {
         if(state.Items==null) return;
         Func<string,string> ask=line=>players[0].Ask(line,clock,stop);
@@ -1743,7 +1767,7 @@ partial class Program
             {
                 if(step=="reloaded")
                 {
-                    if(!reconnect()) return;
+                    if(!reconnect(false)) return;
                     string again=read(0);
                     note(again==fresh && BotAnswer.Things(look(0))==worn,"TW1 saved items and status",fresh+" -> "+again);
                 }
@@ -1762,6 +1786,22 @@ partial class Program
                 if(!note(back==fresh,"TW1 "+step+" status with the necklace again",fresh+" -> "+back)) return;
                 ask("/heal");
             }
+            if(!reconnect(true)) return;
+            string broken=read(0);
+            if(!note(broken.EndsWith(" 0 0 0 0") && read(1)==broken && BotAnswer.Things(look(0))==worn,
+                "TW1 broken Fan and Tower still worn without final bonuses",broken)) return;
+            try
+            {
+                if(!act(0,"TW1 Remote Repair VIP",null,new[]{"/vip 2"}) ||
+                   !act(0,"TW1 five Meteors per talisman",null,new[]{"/items 1088001 10"}) ||
+                   !note(Regex.Matches(look(0),@"^item \d+ type=1088001 place=0 ",RegexOptions.Multiline).Count==10,"TW1 ten Meteors ready",look(0)) ||
+                   !act(0,"TW1 Remote Repair",@"^text \d+ SYSTEM: All your worn equipment is repaired\.",new[]{"remoterepair"})) return;
+                string repaired=read(0),observer=read(1),after=look(0);
+                note(BotAnswer.TalismansRepaired(fresh,broken,repaired,observer) &&
+                    BotAnswer.Things(after)==worn && savedRepair(),"TW1 repair immediately restores both windows and saves full durability",
+                    fresh+" -> "+broken+" -> "+repaired+" observer "+observer+"\n"+after);
+            }
+            finally { act(0,"TW1 remove repair VIP",null,new[]{"/vip 0"}); }
             foreach(int slot in new[]{10,11})
             {
                 string item=BotAnswer.Thing(look(0),slot==10?201009u:202009u,slot);
@@ -2470,11 +2510,12 @@ partial class Program
                         act(i,"Chain Bolt return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
                     knifeSkills=BotKnifeSkills(databasePassword,ids[0],null);
                     BotKnives(players,act,look,note,clock,stop,knifeState);
-                    BotWindowGear(players,act,look,note,clock,stop,knifeState,()=>{
+                    BotWindowGear(players,act,look,note,clock,stop,knifeState,damage=>{
                         if(!leave(0,"TW1 logout wearing +12 gear")) return false;
                         Thread.Sleep(5000);
+                        if(damage && !note(knifeState.Talismans(databasePassword,ids[0],true),"TW1 break both test talismans offline",null)) return false;
                         return enter(0,"TW1 login wearing +12 gear");
-                    });
+                    },()=>knifeState.Talismans(databasePassword,ids[0],false));
                     BotHands(players,act,look,note,clock,stop,knifeState,held=>BotSavedThings(databasePassword,0,held),knifeSkills.ContainsKey(10311),()=>
                     {
                         leave(0,"HW1 logout with spear and shield");
