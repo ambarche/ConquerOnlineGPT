@@ -261,6 +261,12 @@ namespace Albetros.Game
             return hit;
         }
 
+        // An open gate gives no experience of any kind (GT1).
+        internal static uint StructureHit(Entity target, uint damage, out uint levelExp)
+        {
+            return StructureExp(target.Map.ID, target.UID, GuildWar.IsOpenGate(target) ? 0 : target.Health, damage, out levelExp);
+        }
+
         #region Process Packet
         public static void ProcessAttackPacket(Packet.InteractPacket packet, Entity user)
         {
@@ -878,7 +884,7 @@ namespace Albetros.Game
 
             uint levelAward = 0, skillAward = 0;
             if (beast != null) skillAward = levelAward = (uint)Calculations.Experience.GiveExp(target, user, damage);
-            else if (target is SOB) skillAward = StructureExp(user.Map.ID, target.UID, target.Health, damage, out levelAward);
+            else if (target is SOB) skillAward = StructureHit(target, damage, out levelAward);
             if (levelAward > 0 && user.Level < 140) user.GainExp(levelAward);
             if (skillAward > 0) user.SkillExp(1051, skillAward);
             ApplyHit(packet, user, target, damage, "1051/" + spell.Level, critical, false);
@@ -2231,6 +2237,7 @@ namespace Albetros.Game
                         }
                 }
                 ulong expGain = 0, skillGain = 0, weaponGain = 0;
+                var struck = new HashSet<uint>();
                 // Canyon LaunchAsync 660: every skill uses the focus up, only a buff (sort 6) does not. All damage is counted by now.
                 if (caller5987 != null && spell.Sort != SpellSort.XP) caller5987.ConsumeFocus();
 
@@ -2292,12 +2299,14 @@ namespace Albetros.Game
                         else if (t.Hit && t.Dmg > 0 && t.Who is SOB)
                         {
                             uint levelAward;
-                            uint earned = StructureExp(user.Map.ID, t.Who.UID, t.Who.Health, (uint)t.Dmg, out levelAward);
+                            uint earned = StructureHit(t.Who, (uint)t.Dmg, out levelAward);
                             expGain += levelAward;
                             skillGain += earned;
                             weaponGain += earned;
                         }
                         ToSend.AddTarget(t.Who.UID, (uint)t.Dmg, true, t.ActivationType, t.ActivationValue);
+                        // An open gate gives one point for one stroke, also when this stroke broke it.
+                        if (t.Hit && !struck.Add(t.Who.UID) && GuildWar.IsOpenGate(t.Who)) continue;
                         if(t.Hit)
                             ApplyHit(packet, user, t.Who, (uint)t.Dmg, spell.ID + "/" + spell.Level, t.ActivationType == 4, false);
                         else
@@ -2309,6 +2318,7 @@ namespace Albetros.Game
                     return;
                 }
                 user.SendToScreen(ToSend, true);
+                foreach (Targ t in SpellTargets.ToArray()) GuildWar.ShowHealth(t.Who); // the frame of the skill comes after its hits
                 if (user is Player)
                 {
                     var r = user as Player;
@@ -2439,7 +2449,7 @@ namespace Albetros.Game
                         else if (targ is SOB)
                         {
                             uint levelAward;
-                            uint profDmg = StructureExp(user.Map.ID, targ.UID, targ.Health, dmg, out levelAward);
+                            uint profDmg = StructureHit(targ, dmg, out levelAward);
                             if (profDmg > 0) ((Player)user).ProfExp(500, profDmg);
                             if (levelAward > 0 && user.Level < 140) ((Player)user).GainExp(levelAward);
                         }
@@ -2686,7 +2696,7 @@ namespace Albetros.Game
                         else if (targ is SOB)
                         {
                             uint levelAward;
-                            uint profDmg = StructureExp(user.Map.ID, targ.UID, targ.Health, dmg, out levelAward);
+                            uint profDmg = StructureHit(targ, dmg, out levelAward);
                             var fighter = (Player)user;
                             if (levelAward > 0 && user.Level < 140) fighter.GainExp(levelAward);
                             if (profDmg > 0 && wep1Type != 0) fighter.ProfExp(wep1Type, profDmg);
@@ -2752,12 +2762,16 @@ namespace Albetros.Game
         {
             if (attacked is SOB && attacked.Map != null && GuildWar.IsObjective(attacked.Map.ID, attacked.UID))
             {
+                bool open;
                 lock (GuildWar.RoundLock)
-                    if (GuildWar.Running && !GuildWar.Barred(attacker))
-                    {
-                        if (attacked.UID == 6700 && attacker is Player) GuildWar.TellGuildless((Player)attacker, DateTime.Now);
-                        ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
-                    }
+                {
+                    if (!GuildWar.Running || GuildWar.Barred(attacker)) return;
+                    open = GuildWar.IsOpenGate(attacked);
+                    if (attacked.UID == 6700 && attacker is Player) GuildWar.TellGuildless((Player)attacker, DateTime.Now);
+                    if (!open) ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
+                    GuildWar.ShowHealth(attacked);
+                }
+                if (open && damage > 0 && attacker is Player) GuildWar.FillCircle((Player)attacker);
                 return;
             }
             ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
@@ -3072,12 +3086,13 @@ namespace Albetros.Game
                             }
                         }
                     }
-                    attacked.Health = 0;
+                    bool opened = GuildWar.IsOpenGate(attacked); // this hit broke the gate: it stays a target, so nobody is told that it died
+                    if (!opened) attacked.Health = 0;
                     global::Albetros.Game.Handler.PlayJournal.Hit(attacker, attacked, damage, before, attack, critical, counter, false);
                     CombatDiagnostic.Health(attacker, attacked, "lethal_hp_after", damage);
                     var hunter = attacker as Player;
                     ulong expBefore = hunter == null ? 0 : hunter.Experience; int levelBefore = hunter == null ? 0 : hunter.Level;
-                    attacked.Kill(attacker);
+                    if (!opened) attacked.Kill(attacker);
                     if (hunter != null && pkPoints != 0) hunter.PkPoints += pkPoints;
                     global::Albetros.Game.Handler.PlayJournal.Write(hunter ?? attacked as Player, hunter == null ? "died" : "kill",
                         hunter == null ? "damage=" + damage : "target=" + attacked.UID + " damage=" + damage + " exp=" + expBefore + "->" +
@@ -3094,7 +3109,7 @@ namespace Albetros.Game
                     };
                     if (attacker is Player && (attacker as Player).KoSpellActive)
                         killpack.KoCount = (ushort)(attacker as Player).KoCount;
-                    attacker.SendToScreen(killpack, true);
+                    if (!opened) attacker.SendToScreen(killpack, true);
                     //User has killed someone inside an event
                     if (attacker is Player)
                     {

@@ -180,6 +180,37 @@ namespace Albetros.Game
             gate.MaxHP = GateLife;
             gate.Health = GateLife;
         }
+        // GT1 (owner, 26 Dec): an open gate stays a target. In zf5517 (cq_action 5030121, 5030160/61, 5030220/21) it changes only its look
+        // and keeps life above zero; here the client sees full life, and LeftGateHp and RightGateHp hold what the shut gate had.
+        internal static bool IsOpenGate(Entity target)
+        {
+            var gate = target as SOB;
+            return gate != null && gate.Map != null && gate.Map.ID == 1038 &&
+                (gate.UID == 6701 && gate.Mesh == 251 || gate.UID == 6702 && gate.Mesh == 287);
+        }
+        private static void ShowOpen(SOB gate, ushort mesh)
+        {
+            gate.Mesh = mesh;
+            gate.MaxHP = GateLife;
+            gate.Health = GateLife;
+            gate.SendToScreen(Packet.SpawnSob.Create(gate), true);
+        }
+        // The life of pole or gate for all who see it, as DynamicNpc of Canyon sends it after each hit.
+        internal static void ShowHealth(Entity target)
+        {
+            if (target is SOB && target.Map != null && IsObjective(target.Map.ID, target.UID) && target.Health > 0)
+                target.SendToScreen(Packet.UpdatePacket.Create(target.UID, UpdateType.HP, target.Health), true);
+        }
+        // One point in the XP circle, as for one killed monster, and nothing else.
+        internal static bool FillCircle(Player hitter)
+        {
+            if (hitter.ContainsFlag1(Effect1.StartXp) || hitter.KoSpellActive || hitter.ContainsFlag1(Effect1.Vortex) ||
+                hitter.ContainsFlag1(Effect1.FatalStrike) || hitter.ContainsFlag2(Effect2.ChainBoltActive) ||
+                hitter.ContainsFlag3(Effect3.BladeFlurry)) return false;
+            hitter.XP = (byte)Math.Min(100, hitter.XP + 1);
+            if (hitter.XP >= 100) hitter.AddEffect1(Effect1.StartXp, 20000);
+            return true;
+        }
 
         // The holder pays for a hit on its pole as in the original, but the hitter and his guild share what was
         // really taken, two parts to one as in the original.
@@ -428,11 +459,8 @@ namespace Albetros.Game
                 SOB leftGate = Kernel.Maps[1038].Search<SOB>(6701);
                 if (leftGate.Mesh == 241)
                 {
-                    leftGate.MaxHP = 0;
                     LeftGateHp = leftGate.Health;
-                    leftGate.Mesh = 251;
-                    leftGate.Health = 0;
-                    leftGate.SendToScreen(Packet.SpawnSob.Create(leftGate), true);
+                    ShowOpen(leftGate, 251);
                 }
                 else
                 {
@@ -457,11 +485,8 @@ namespace Albetros.Game
                 SOB rightgate = Kernel.Maps[1038].Search<SOB>(6702);
                 if (rightgate.Mesh == 271)
                 {
-                    rightgate.MaxHP = 0;
                     RightGateHp = rightgate.Health;
-                    rightgate.Mesh = 287;
-                    rightgate.Health = 0;
-                    rightgate.SendToScreen(Packet.SpawnSob.Create(rightgate), true);
+                    ShowOpen(rightgate, 287);
                 }
                 else
                 {

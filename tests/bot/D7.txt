@@ -20,3 +20,8 @@
 # The leader of the winner gets item 720022, the fund has 100,000 less. In jail, on 1038 and in an event it cannot be placed and stays in the bag.
 # Use it on 1002: the item is gone, NPC 102091 stands there and nowhere else, conductor 101615 leads there. Restart: the same.
 # NPC 102091 leads back to 1038: free for the winner, 500 for others.
+# GT1. A breaks gate 6701 of B: 1109 with look 251 and health above 0, no Kill frame. The way through is free.
+# A hits the open gate with plain hits, FastBlade, ScentSword and Scatter: one XP point for each stroke that lands, at 100 the XP skill can be used.
+# No silver, points, experience, skill or weapon experience, no KO; the gate stays open. No XP point while the XP skill runs or with BladeFlurry.
+# B and its ally cannot hit it. After the stop every hit is refused. New round: look 241, health 5000000 of 5000000.
+# Shut gates and the pole: every player who sees them gets the lower health after each hit.

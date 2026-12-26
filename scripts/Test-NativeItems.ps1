@@ -4534,6 +4534,39 @@ try {
     [void]$moveD7.Invoke($null, $null); [void]$rightD7.Invoke($null, $null)
     Check 'D7 an opened and shut gate keeps its health of 5000000' ($openD7 -and $sobsD7[1].Mesh -eq 241 -and $sobsD7[2].Mesh -eq 271 -and
         $sobsD7[1].Health -eq 1234 -and $sobsD7[2].Health -eq 4321 -and $sobsD7[1].MaxHealth -eq 5000000 -and $sobsD7[2].MaxHealth -eq 5000000)
+    # GT1: a broken gate stays a target; each hit is one point in the XP circle and nothing else.
+    [void]$changeWarEV.Invoke($null, @($true))
+    $poleD7.SetValue($null, $bD7)
+    Set-Field $leaderA 'effectGate' (New-Object object)
+    $leaderA.Map = $mapD7
+    $gateGT1 = $sobsD7[1]; $gateGT1.Health = 40
+    $xpGT1 = Find-Field $playerType '_xp'; $xpGT1.SetValue($leaderA, [byte]80)
+    function Hit-GT1($who) { $attackV1.GetMethod('DealDamage', $all).Invoke($null, [object[]]@($hitEV, $who.PSObject.BaseObject, $gateGT1, [uint32]50)) }
+    function Exp-GT1 { $v = [object[]]@($gateGT1, [uint32]50, [uint32]0); "$($attackV1.GetMethod('StructureHit', $all).Invoke($null, $v)) $($v[2])" }
+    $shutGT1 = Exp-GT1
+    Hit-GT1 $leaderA
+    Check 'GT1 the broken gate opens and stays a target with health' ($gateGT1.Mesh -eq 251 -and $gateGT1.Alive -and $gateGT1.MaxHealth -eq 5000000 -and
+        $leaderA.XP -eq 80 -and $attackV1.GetMethod('ValidTarget', $all).Invoke($null, [object[]]@($leaderA.PSObject.BaseObject, $gateGT1)))
+    Check 'GT1 a shut gate trains, an open one does not' ($shutGT1 -eq '40 0' -and (Exp-GT1) -eq '0 0')
+    Hit-GT1 $leaderB
+    $scoreGT1 = if ($scores68.ContainsKey($aD7)) { $scores68[$aD7] } else { 0 }
+    $koGT1 = $leaderA.KoCount; $moneyGT1 = $leaderA.Money
+    for ($i = 0; $i -lt 19; $i++) { Hit-GT1 $leaderA }
+    $nearGT1 = $leaderA.XP -eq 99 -and !$leaderA.ContainsFlag1('StartXp')
+    Hit-GT1 $leaderA; $fullGT1 = $leaderA.XP -eq 100 -and $leaderA.ContainsFlag1('StartXp'); Hit-GT1 $leaderA
+    Check 'GT1 twenty hits are twenty points until the circle is full' ($nearGT1 -and $fullGT1 -and $leaderA.XP -eq 100 -and $leaderB.XP -eq 0)
+    Check 'GT1 a hit on the open gate gives nothing else and leaves it open' ($gateGT1.Mesh -eq 251 -and $gateGT1.Health -eq 5000000 -and
+        $leaderA.KoCount -eq $koGT1 -and $leaderA.Money -eq $moneyGT1 -and $(if ($scores68.ContainsKey($aD7)) { $scores68[$aD7] } else { 0 }) -eq $scoreGT1)
+    $leaderA.RemoveFlag1('StartXp'); $xpGT1.SetValue($leaderA, [byte]10)
+    [void]$leaderA.AddFlag1('Cyclone'); Hit-GT1 $leaderA; $leaderA.RemoveFlag1('Cyclone')
+    Check 'GT1 no point while the XP skill runs' ($leaderA.XP -eq 10)
+    [void]$changeWarEV.Invoke($null, @($false)); Hit-GT1 $leaderA
+    Check 'GT1 the stop shuts the gate with full health and gives no point' ($gateGT1.Mesh -eq 241 -and $gateGT1.Health -eq 5000000 -and $leaderA.XP -eq 10 -and
+        !$attackV1.GetMethod('ValidTarget', $all).Invoke($null, [object[]]@($leaderA.PSObject.BaseObject, $gateGT1)))
+    $hitGT1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Attack/Handler.cs')
+    Check 'GT1 one stroke of a skill counts once for one open gate' ($hitGT1 -match '!struck\.Add\(t\.Who\.UID\) && GuildWar\.IsOpenGate\(t\.Who\)\) continue;' -and
+        [regex]::Matches($hitGT1, 'StructureHit\(').Count -eq 5)
+    $leaderA.Map = $null; $winnerD7.SetValue($null, $null); $poleD7.SetValue($null, $null); $savedD7.Clear()
     $addressD7 = $war68.GetMethod('OtherPublicAddress', $all)
     function Earns-D7([string]$own, [string[]]$others) { $addressD7.Invoke($null, [object[]]@([Net.IPAddress]::Parse($own), [Net.IPAddress[]]@($others | ForEach-Object { [Net.IPAddress]::Parse($_) }))) }
     Check 'D7 silver for hits needs another public address' ((Earns-D7 '8.8.8.8' @('8.8.8.8','9.9.9.9')) -and !(Earns-D7 '8.8.8.8' @('8.8.8.8')) -and
