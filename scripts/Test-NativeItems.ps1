@@ -4788,5 +4788,35 @@ Check 'HW2 rebirth and /pastjobs update the same two classes as login' (
     [BitConverter]::ToUInt32($framesHW2[0],44) -eq 50 -and
     [BitConverter]::ToUInt32($framesHW2[0],48) -eq $loginHW2[77] -and
     ([regex]::Matches($playerAS1,'Send\(NativePastJobs\(UID, FirstProfession, PreviousProfession\)\)')).Count -eq 2)
+# HW2. Follow the single-UID Use path, not the explicit destination path at 7457F2.
+# 743EE5 branches over the message on success. These requirements precede hand selection.
+Check 'HW2 Use checks both stat words and proficiency before choosing a hand' (
+    (Call-AS3 0x6190EA) -eq 0x743DDA -and (Call-AS3 0x743EE5) -eq 0x742611 -and
+    (Bytes-AS3 0x743EEA 4) -eq '3B C3 75 3A' -and (Call-AS3 0x743F21) -eq 0x613F91 -and
+    (Bytes-AS3 0x742783 4) -eq '0F B7 48 40' -and (Bytes-AS3 0x74278F 6) -eq '8B 97 14 06 00 00' -and
+    (Bytes-AS3 0x7427A0 4) -eq '0F B7 48 42' -and (Bytes-AS3 0x7427AC 6) -eq '8B 97 1C 06 00 00' -and
+    (Call-AS3 0x74282E) -eq 0x742003 -and (Bytes-AS3 0x74201E 8) -eq '0F B6 79 3D 85 FF 7F 14' -and
+    (Call-AS3 0x742063) -eq 0x73D774 -and (Call-AS3 0x74206F) -eq 0x788D3F -and
+    (Bytes-AS3 0x74207F 5) -eq '39 78 08 7C 12')
+# Login +75 writes hero +944. Ordinary class requirements compare family and promotion.
+Check 'HW2 Use compares the current class from login' (
+    (Call-AS3 0x7D7351) -eq 0x676AA3 -and (Bytes-AS3 0x676AAF 6) -eq '89 B9 44 09 00 00' -and
+    (Bytes-AS3 0x74283E 4) -eq '0F B6 40 3C' -and (Bytes-AS3 0x74286A 6) -eq '8B 87 44 09 00 00' -and
+    (Bytes-AS3 0x7428A2 5) -eq '39 45 F0 0F 85' -and (Bytes-AS3 0x7428B1 5) -eq '3B 55 E8 0F 8C')
+# 73C1EF groups 410005 and 613023 under case 4. Only case 5 starts by reading slot 5.
+Check 'HW2 Use starts blades and knives in slot 4' (
+    (Call-AS3 0x744074) -eq 0x73D70B -and (Call-AS3 0x73D70E) -eq 0x73C1EF -and
+    (Bytes-AS3 0x73C2D3 13) -eq '83 E8 03 74 06 48 74 07 48 75 5D 6A 04' -and
+    (Bytes-AS3 0x74469A 8) -eq 'D2 41 74 00 DE 41 74 00' -and
+    (Bytes-AS3 0x7441D2 12) -eq 'C7 45 D0 04 00 00 00 E9 E1 01 00 00' -and
+    (Bytes-AS3 0x7441DE 2) -eq '6A 05' -and (Call-AS3 0x7441E6) -eq 0x742925)
+# Both tests use (itemID % 1000000) / 1000. A missing or different right weapon skips the write.
+Check 'HW2 a second 613 knife selects slot 5 before 1009 Use' (
+    (Bytes-AS3 0x7443CF 3) -eq '6A 05 5E' -and (Call-AS3 0x7443E4) -eq 0x73CFB3 -and
+    (Bytes-AS3 0x73CFCA 5) -eq '2D 65 02 00 00' -and (Bytes-AS3 0x7443ED 2) -eq '6A 04' -and
+    (Call-AS3 0x7443F5) -eq 0x742925 -and (Call-AS3 0x744405) -eq 0x73CFB3 -and
+    (Bytes-AS3 0x74440A 7) -eq '85 C0 74 03 89 75 D0' -and
+    (Bytes-AS3 0x7445AF 5) -eq '6A 04 FF 75 D0' -and (Call-AS3 0x7445BD) -eq 0x75A011 -and
+    (Bytes-AS3 0x75A056 7) -eq '8B 4C 24 10 89 48 0C' -and (Call-AS3 0x7445CC) -eq 0x74D8C9)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
