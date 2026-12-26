@@ -101,7 +101,7 @@ internal sealed class BotWorld
     internal readonly Dictionary<uint, BotItem> Ground = new Dictionary<uint, BotItem>();
     internal readonly Dictionary<uint, int[]> GroundPlace = new Dictionary<uint, int[]>();
     internal readonly List<BotText> Texts = new List<BotText>();
-    private int focusPictures, focusSounds;
+    private int focusPictures, focusSounds, focusEnds;
     private uint focusCaster;
     internal readonly List<BotHit> Hits = new List<BotHit>();
 
@@ -265,9 +265,11 @@ internal sealed class BotWorld
                 break;
             case 2032: Dialog(p); break;
             case 1015:
-                if (p[12] == 10 || p[12] == 20)
+                if (p[12] == 10 || p[12] == 20 || p[12] == 24)
                 {
                     var cues = Strings(p, 13);
+                    if (p[12] == 24 && cues.Count == 1 && cues[0] == "zf2-e058" && U32(p, 8) == focusCaster)
+                        focusEnds++;
                     if (p[12] == 10 && cues.Count == 1 && cues[0] == "zf2-e058")
                     {
                         focusCaster = U32(p, 8);
@@ -450,6 +452,7 @@ internal sealed class BotWorld
     {
         return "charge " + focusCaster + " pictures=" + focusPictures + " sounds=" + focusSounds +
             " finishes=" + Hits.Count(h => h.Skill == 11670 && h.From == focusCaster && h.To == focusCaster) + "\n" +
+            "broken " + focusCaster + " pictures=" + focusPictures + " ends=" + focusEnds + "\n" +
             String.Concat(Roles.Values.Where(r => r.Kind == "player").Select(r => "focus " + r.Uid +
                 ((r.Flags & (1UL << 28)) != 0 ? " on\n" : " off\n")).ToArray());
     }

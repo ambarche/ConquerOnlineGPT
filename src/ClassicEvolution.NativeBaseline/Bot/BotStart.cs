@@ -1534,6 +1534,14 @@ partial class Program
                     double focused=wound("AS2 MortalWound with SpiritFocus");
                     act(0,"SF1 caster spent the charge",@"^focus off\r?$",new[]{"form"});
                     act(1,"SF1 observer sees it spent","^focus "+own+@" off\r?$",new[]{"charge"});
+                    // A finished charge ends its picture itself. A broken one is taken away from both, once.
+                    for(int viewer=0;viewer<2;viewer++)
+                        act(viewer,"SF1 no early end of a full charge for testbot"+(viewer+1),"^broken "+own+@" pictures=1 ends=0\r?$",new[]{"charge"});
+                    act(0,"SF1 a charge to break",null,cast("skill 11670"));
+                    act(0,"SF1 leaving the form breaks the charge",ends,cast("skill 11620"));
+                    for(int viewer=0;viewer<2;viewer++)
+                        act(viewer,"SF1 the picture of a broken charge ends for testbot"+(viewer+1),"^broken "+own+@" pictures=2 ends=1\r?$",new[]{"charge"});
+                    act(0,"SF1 the form again",begins,cast("skill 11620"));
                     // Client5987Itemtypes 613019: 93-115. CalculateAttack halves the left knife.
                     // Check each roll independently against PlayerToSob at rank zero (4x, then 4x * 2.5).
                     const int low=275+93+93/2, high=275+115+115/2;

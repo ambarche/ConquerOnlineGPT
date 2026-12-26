@@ -5050,5 +5050,16 @@ Check 'SF1 PlayerWave requires two strings at 7A783F and decrements count at 7A7
     $waveSF[12] -eq 20 -and $waveSF[13] -eq 2 -and $waveSF[14] -eq $wavSF.Length -and
     [Text.Encoding]::ASCII.GetString($waveSF,15,$wavSF.Length) -ceq $wavSF -and
     $waveSF[$endSF] -eq 1 -and $waveSF[$endSF+1] -eq 49)
+# Table 7A80AD starts at action 21. Case 24 calls 668743, which removes the effect by its name.
+$stopSF = Encode StringPacket EncodeNative ($attackV1.GetMethod('SpiritFocusPictureEnd',$all).Invoke($null,[object[]]@([uint32]10000048))) 77
+Check 'SF1 MsgName 24 removes the charge picture from the caster' (
+    [BitConverter]::ToInt32($imageAS,(0x7A80AD-0x400C00+(24-21)*4)) -eq 0x7A7AA0 -and
+    $imageAS[0x7A7AD5-0x400C00] -eq 0xE8 -and
+    (0x7A7ADA + [BitConverter]::ToInt32($imageAS,(0x7A7AD6-0x400C00))) -eq 0x668743 -and
+    $stopSF.Length -eq $pictureSF.Length -and $stopSF[12] -eq 24 -and
+    @(0..($stopSF.Length-1) | Where-Object { $stopSF[$_] -ne $pictureSF[$_] }).Count -eq 1)
+Check 'SF1 a broken charge ends its picture once, in order with the beginning' (
+    $player16 -match 'private void CancelFocus\(\)\s*\{\s*if \([^\r\n]*Exchange\(ref focusReady, 0\) == 0\) return;\s*SendToScreen\(AttackProcessor\.SpiritFocusPictureEnd\(UID\), true\);' -and
+    $player16 -match 'void BeginFocus\(int milliseconds\)\s*\{[^{}]*lock \(focusGate\)\s*\{\s*CancelFocus\(\);[^{}]*SendToScreen\(AttackProcessor\.SpiritFocusPicture\(UID\), true\);')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

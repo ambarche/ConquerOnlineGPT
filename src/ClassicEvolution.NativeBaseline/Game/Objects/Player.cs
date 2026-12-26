@@ -6694,10 +6694,13 @@ namespace Albetros.Game
             if (focusGate == null) System.Threading.Interlocked.CompareExchange(ref focusGate, new object(), null);
             lock (focusGate)
             {
+                CancelFocus(); // a second cast replaces the first charge and its picture
                 focusX = X;
                 focusY = Y;
                 focusMap = MapID;
                 System.Threading.Interlocked.Exchange(ref focusReady, DateTime.UtcNow.AddMilliseconds(milliseconds).Ticks);
+                // Under the gate, so that a step at the same moment cannot send the end before the beginning.
+                SendToScreen(AttackProcessor.SpiritFocusPicture(UID), true);
             }
         }
 
@@ -6715,8 +6718,9 @@ namespace Albetros.Game
         // Called only while holding focusGate.
         private void CancelFocus()
         {
-            if (System.Threading.Interlocked.Exchange(ref focusReady, 0) != 0)
-                global::Albetros.Game.Handler.PlayJournal.Write(this, "skill_refused", "id=11670 reason=charge interrupted");
+            if (System.Threading.Interlocked.Exchange(ref focusReady, 0) == 0) return;
+            SendToScreen(AttackProcessor.SpiritFocusPictureEnd(UID), true);
+            global::Albetros.Game.Handler.PlayJournal.Write(this, "skill_refused", "id=11670 reason=charge interrupted");
         }
 
         internal void StartFocus(int percent, int seconds)

@@ -768,6 +768,14 @@ namespace Albetros.Game
             return Packet.StringPacket.Create(StringAction.RoleEffect, "zf2-e058", uid);
         }
 
+        // 5987 MsgName jump table 7A80AD: action 24 (7A7AA0) removes the named effect from the role (668743),
+        // out of the list that action 10 fills. 1022 action 22 has no case in the receiver 76A594, and
+        // 10010 action 103 (7520D8, 765477) ends only a charge which the own client began itself.
+        internal static byte[] SpiritFocusPictureEnd(uint uid)
+        {
+            return Packet.StringPacket.Create((StringAction)24, "zf2-e058", uid);
+        }
+
         internal static byte[] SpiritFocusSound()
         {
             var wave = Packet.StringPacket.Create(StringAction.PlayerWave, @"sound\Gathering.wav");
@@ -784,8 +792,7 @@ namespace Albetros.Game
                 global::Albetros.Game.Handler.PlayJournal.Write(user, "skill_refused", "id=11670 reason=" + (spell == null ? "no rank" : "dead or busy"));
                 return;
             }
-            user.BeginFocus(spell.NativeIntone);
-            user.SendToScreen(SpiritFocusPicture(user.UID), true);
+            user.BeginFocus(spell.NativeIntone); // shows the picture
             user.SendToScreen(SpiritFocusSound(), true);
             user.NextAttack = DateTime.Now.AddMilliseconds(750);
             global::Albetros.Game.Handler.PlayJournal.Write(user, "spirit_focus", "charging");
