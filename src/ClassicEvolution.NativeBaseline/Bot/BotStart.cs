@@ -2566,6 +2566,15 @@ partial class Program
                 string seen=players[0].Ask("state",clock,stop);
                 note(BotGood(seen),"state",seen);
                 act(0,"NPC page","^page .*\\S",Regex.Matches(seen,@"^npc (\d+) ",RegexOptions.Multiline).Cast<Match>().Take(8).Select(m=>"npc "+m.Groups[1].Value).ToArray());
+                // An interrupted run can leave a pair equipped. UP1 replaces only the right knife.
+                string savedKnife=BotAnswer.Thing(seen,613019,5);
+                if(savedKnife!=null)
+                {
+                    act(0,"AS1 unequip saved left knife",null,new[]{"item 6 "+savedKnife+" 5"});
+                    string unpacked=look(0);
+                    note(BotGood(unpacked) && Regex.IsMatch(unpacked,"^item "+savedKnife+" type=613019 place=0 ",RegexOptions.Multiline) &&
+                        !Regex.IsMatch(unpacked,@"^item \d+ type=\d+ place=5 ",RegexOptions.Multiline),"AS1 saved knife in bag and left hand empty",unpacked);
+                }
                 if(act(0,"UP1 empty bag","^state .* bag=0 ",new[]{"/clearinventory"}) &&
                     act(0,"UP1 normal blade","^state .* bag=1 ",new[]{"/itemid 410005"}) &&
                     act(0,"UP1 fund ten Meteors and twelve DragonBalls",null,new[]{"/set CP 2710"}))
