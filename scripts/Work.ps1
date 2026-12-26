@@ -12,17 +12,19 @@ The one way to change this project. Codex, Claude and Gemini all use it, in this
 begin   takes the lock, so only one agent changes files at a time.
 finish  builds, commits and uploads. A failed build commits nothing.
 undo    puts the last good version back; the failed change is kept in git stash.
+takeout (Relay) takes saved changes back in the folder, -Text "<commit> <commit>", the youngest first. finish saves that as a new commit.
 tracker saves independent edits separately. Use TrackerState.ps1 . -Expected <line> -To <state> for unit edits.
 #>
 param(
-    [Parameter(Position = 0)][ValidateSet('status', 'begin', 'finish', 'undo', 'resume', 'find', 'index', 'tracker')][string]$Action = 'status',
+    [Parameter(Position = 0)][ValidateSet('status', 'begin', 'finish', 'undo', 'resume', 'takeout', 'find', 'index', 'tracker')][string]$Action = 'status',
     [ValidateSet('codex', 'claude', 'gemini')][string]$Agent,
     [string]$Text,
     [ValidateSet('codex', 'claude', 'gemini', 'pending')][string]$Review,
     [ValidateSet('codex', 'claude', 'gemini')][string]$Writer,
     [switch]$TakeOver,
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$RelayTested,
-    [ValidateSet('none','codex','claude')][string]$RepairAuthor = 'none'
+    # The refused change that this one mends (Relay).
+    [Alias('RepairAuthor')][ValidatePattern('^(none|codex|claude|[a-f0-9]{40})$')][string]$Repair = 'none'
 )
 $repo = Split-Path -Parent $PSScriptRoot
 $state = Join-Path $repo '.worker-state'
@@ -75,7 +77,7 @@ function Save-Commit([string]$message) {
     Invoke-Git commit --quiet --file $file
 }
 
-if ($Action -in 'begin', 'finish', 'undo', 'resume') {
+if ($Action -in 'begin', 'finish', 'undo', 'resume', 'takeout') {
     if (-not $Agent) { Stop-Work 'Say who you are: -Agent codex, claude or gemini.' }
     if (-not $Text) { Stop-Work 'Say what this is about: -Text "...".' }
 }
@@ -145,8 +147,9 @@ switch ($Action) {
         if ($RelayTested) {
             # Publish the exact local commit before releasing the driver or waiting for the backup.
             . (Join-Path $PSScriptRoot 'RelayRelease.ps1')
+            . (Join-Path $PSScriptRoot 'RelayReview.ps1')
             $guard = Open-ReleaseLock $repo
-            try { Save-TestedUnit $repo (Invoke-Git rev-parse HEAD) $Writer $Review $RelayTested $RepairAuthor }
+            try { Save-TestedUnit $repo (Invoke-Git rev-parse HEAD) $Writer $Review $RelayTested $Repair }
             finally { $guard.Dispose() }
         }
         Remove-Item -LiteralPath $lock
@@ -182,6 +185,30 @@ switch ($Action) {
             }
         }
         "RESUMED: $Text"
+    }
+    'takeout' {
+        $driver = Assert-Driver
+        if ((Get-Changes) -or $Text -notmatch '^[0-9a-f]{40}( [0-9a-f]{40})*$') { Stop-Work 'Takeout needs a clean folder and saved commits.' }
+        $file = "$state\takeout.diff"
+        foreach ($id in $Text -split ' ') {
+            & git.exe -C $repo merge-base --is-ancestor $id HEAD
+            $code = $LASTEXITCODE
+            if (!$code) {
+                # The notes in docs are changed by every unit and stay. The build writes its list of hashes anew.
+                Invoke-Git diff --binary --full-index "--output=$file" "$id^" $id '--' . ':(exclude)docs' ':(exclude)TRACKER.md'
+                if (!(Get-Item -LiteralPath $file).Length) { continue }
+                & git.exe -C $repo -c core.safecrlf=false apply --reverse --3way --whitespace=nowarn $file
+                $code = $LASTEXITCODE
+            }
+            if ($code) {
+                # The folder was clean, so only the halves of this attempt go. The tracker of the owner stays.
+                Invoke-Git restore --source=HEAD --staged --worktree '--' . ':(exclude)TRACKER.md'
+                Stop-Work "Younger changes touch the same lines as $id."
+            }
+        }
+        $line = "- $((Get-Date).ToString('yyyy-MM-dd HH:mm')) | $Agent | $($driver.unit) | taken out again | git show $Text`n"
+        [IO.File]::AppendAllText((Join-Path $repo 'docs\ATTEMPTS.md'), $line, $utf8)
+        "TAKEN OUT: $Text"
     }
     'undo' {
         $driver = Assert-Driver

@@ -179,6 +179,37 @@ try {
     Expect ((Get-Saved) -eq 'code.txt' -and (Read-Fixture 'TRACKER.md') -eq 'Portal TESTED OK') "finish claimed independent state: $answer"
     Save-Tracker
 
+    # CH1: a saved change and its repair are taken out of the folder again. What is younger, the notes in docs and the tracker stay.
+    $ids = @()
+    foreach ($step in 'ground','change','younger','repair') {
+        $null = Invoke-Work begin -Agent claude -Text $step
+        if ($step -eq 'ground') { Write-Fixture 'code.txt' ((1..20) -join "`r`n") }
+        if ($step -eq 'change') { Write-Fixture 'code.txt' ((1..20 -replace '^2$','bad') -join "`r`n"); Write-Fixture 'bad.txt' 'bad' }
+        if ($step -eq 'younger') { Write-Fixture 'code.txt' ((1..20 -replace '^2$','bad' -replace '^18$','good') -join "`r`n") }
+        if ($step -eq 'repair') { Write-Fixture 'bad.txt' 'worse' }
+        Write-Fixture 'docs\STATUS.md' $step
+        $answer = Invoke-Work finish -Agent claude -Text $step -Writer claude -Review pending
+        Expect ($answer -match '(?m)^SAVED') "$step`: $answer"
+        $ids += Invoke-FixtureGit rev-parse HEAD
+    }
+    $null = Invoke-Work begin -Agent claude -Text takeout
+    $answer = Invoke-Work takeout -Agent claude -Text "$($ids[3]) $($ids[1])"
+    Expect ($answer -match '(?m)^TAKEN OUT' -and !(Test-Path -LiteralPath "$repo\bad.txt")) "takeout: $answer"
+    Expect ((Read-Fixture 'code.txt') -eq ((1..20 -replace '^18$','good') -join "`r`n") -and (Read-Fixture 'docs\STATUS.md') -eq 'repair') 'took out something else'
+    $answer = Invoke-Work finish -Agent claude -Text takeout -Writer claude -Review pending
+    Expect ((Get-Saved) -eq 'bad.txt|code.txt|docs/ATTEMPTS.md') "takeout saved: $answer"
+    # The same lines were changed again: nothing is left half done.
+    $null = Invoke-Work begin -Agent claude -Text better
+    Write-Fixture 'code.txt' ((1..20 -replace '^18$','better') -join "`r`n")
+    $null = Invoke-Work finish -Agent claude -Text better -Writer claude -Review pending
+    Write-Fixture 'TRACKER.md' 'noon'
+    $null = Invoke-Work begin -Agent claude -Text overlap
+    $answer = Invoke-Work takeout -Agent claude -Text $ids[2]
+    Expect ($answer -match '(?m)^STOP: Younger changes touch' -and !(Get-Foreign) -and (Read-Fixture 'code.txt') -match 'better' -and (Read-Fixture 'TRACKER.md') -eq 'noon') "overlap: $answer"
+    $answer = Invoke-Work finish -Agent claude -Text nothing
+    Expect ($answer -match '^RELEASED') "overlap release: $answer"
+    Save-Tracker
+
     # 3: a foreign change stays as it is; the tracker beside it is saved all the same.
     Write-Fixture 'AGENTS.md' 'foreign'
     Write-Fixture 'TRACKER.md' 'evening'

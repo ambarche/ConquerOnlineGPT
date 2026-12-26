@@ -85,6 +85,19 @@ try {
         [IO.File]::ReadAllText("$live\client-process.txt") -eq 'keep' -and !(Test-Path "$base\.worker-state\installing")) 'Cut off update stayed'
     Install-Release $base $copy $busy
     Expect-Release (!(Test-Path $marker) -and [IO.File]::ReadAllText("$live\sample.txt") -eq 'third' -and [IO.File]::ReadAllText("$live\tool.exe") -eq 'new' -and (Test-Path "$live\added.exe")) 'Update after a cut off one failed'
+    # CH1: a younger build was tested before the older release came into the client. Only a change of the owner stops it.
+    foreach ($step in 'fourth','fifth','owner') {
+        [IO.File]::WriteAllText("$next\Client\before.json",(@{'GUI.ini'='0'*64} | ConvertTo-Json))
+        [IO.File]::WriteAllText("$next\Client\ini\GUI.ini",$step)
+        if ($step -eq 'owner') { [IO.File]::WriteAllText("$copy\Client\ini\GUI.ini",'mine') }
+        $null = Copy-TestedRelease $base
+        Save-Release $base ("$([Array]::IndexOf(@('fourth','fifth','owner'),$step))"*40)
+        $changed = $false
+        try { Install-Release $base $copy $busy } catch { $changed = "$_" -like '*Client changed since checks*' }
+        $want = if ($step -eq 'owner') { 'mine' } else { $step }
+        Expect-Release ($changed -eq ($step -eq 'owner') -and [IO.File]::ReadAllText("$copy\Client\ini\GUI.ini") -eq $want -and
+            [IO.File]::ReadAllText("$copy\owner-ini\GUI.ini") -eq 'original') "Younger build after an older release: $step"
+    }
     'RELAY_RELEASE=PASS'
 } finally {
     if ($testProcess -and !$testProcess.HasExited) { $testProcess.Kill() }

@@ -13,6 +13,7 @@ param([int]$Units = 5, [string]$Unit, [ValidateSet('codex', 'claude')][string]$F
 . (Join-Path $PSScriptRoot 'Quota.ps1')
 . (Join-Path $PSScriptRoot 'Bot.ps1')
 . (Join-Path $PSScriptRoot 'RelayRelease.ps1')
+. (Join-Path $PSScriptRoot 'RelayReview.ps1')
 . (Join-Path $PSScriptRoot 'RelayGemini.ps1')
 $repo = Split-Path -Parent $PSScriptRoot; $root = Split-Path -Parent $repo; $state = Join-Path $repo '.worker-state'
 $tools = Join-Path $env:USERPROFILE '.local\share\frenemy\2.0.0\tools'; $ps32 = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
@@ -120,68 +121,109 @@ function Test-Outputs {
     if ($LASTEXITCODE -or $out -notmatch 'BOT_SCRIPT=PASS') { return "Bot.ps1 -SelfTest failed:`n" + (($out -split "`r?`n" | Where-Object { $_ -notmatch '^PASS' } | Select-Object -First 25) -join "`n") }
 }
 $reviewAttempts = @{}
-function Add-ReviewRepair($author) {
-    $task = "Repair pending $author batch"
-    Edit-BotLines $list {
-        param($lines)
-        if (!($lines -like "$task*")) { $task }
-        $lines
-    }
+# Runs one of the functions of RelayReview.ps1 that write, under the release lock.
+function Invoke-Locked([scriptblock]$work) {
+    $guard = Open-ReleaseLock $repo
+    try { & $work } finally { $guard.Dispose() }
 }
+# Every open refusal has its line in front of units.txt, the oldest first. Lines of refusals that are settled go.
+function Sync-ReviewRepairs {
+    $batch = Get-PendingRelease $repo
+    $open = @($batch.Items | Where-Object { $_.Fault -and !$_.Fix } | ForEach-Object { $_.Commit })
+    $order = {
+        param($lines)
+        foreach ($id in $open) {
+            $had = @($lines | Where-Object { $_ -like "Repair change $id*" })
+            if ($had.Count) { $had[0] } else { "Repair change $id" }
+        }
+        $lines | Where-Object { $_ -notmatch '^Repair change [a-f0-9]{40}' -and $_ -cnotmatch '^Repair pending (codex|claude) batch\s*$' }
+    }
+    $now = @(if ([IO.File]::Exists($list)) { [IO.File]::ReadAllLines($list) | Where-Object { $_.Trim() } })
+    if ((@(& $order $now) -join "`n") -cne ($now -join "`n")) { Edit-BotLines $list $order }
+}
+# Two repairs did not mend it and others wait: a commit of its own takes it out, checked like every other. True: saved.
+function Invoke-TakeOut($late) {
+    $ErrorActionPreference = 'Continue' # the build and the tests write to stderr
+    $id = $late.First.Commit; $agent = $late.First.Writer
+    $chain = @($late.Chain); [Array]::Reverse($chain)
+    Say "$id is taken out, its repairs were refused and others wait for it."
+    $answer = Invoke-Work begin -Agent $agent -Text "Take out the refused change $id"
+    if ($answer -notmatch '(?m)^STARTED') { Say $answer; return $false }
+    $answer = Invoke-Work takeout -Agent $agent -Text ($chain -join ' ')
+    $why = if ($answer -match '(?m)^TAKEN OUT') { Test-Unit } else { $answer }
+    if (!$why) {
+        Invoke-Locked { Set-TakeOut $repo $id $late.Last.Commit $null }
+        $answer = Invoke-Work finish -Agent $agent -Text "Take out the refused change $($id.Substring(0,8)) so that the changes behind it reach the players." -Writer $agent -Review pending -RelayTested $script:testedPins -Repair $late.Last.Commit
+        Say $answer
+        if ($answer -match '(?m)^SAVED') {
+            $fault = ($late.Last.Fault -replace '\s+',' ').Trim(); $fault = $fault.Substring(0,[Math]::Min(900,$fault.Length))
+            $line = "Change $id was taken out: $(& git.exe -C $repo log -1 --format=%s $id) Bring it back mended (git show $($late.Chain -join ' ')). It was refused for: $fault"
+            Edit-BotLines $list { param($lines) $line; $lines | Where-Object { $_ -notlike "Change $id was taken out:*" } }
+            return $true
+        }
+        $why = 'Nothing was saved.'
+    }
+    $why = ("$why" -replace '\s+',' ').Trim(); $why = $why.Substring(0,[Math]::Min(600,$why.Length))
+    Say "It could not be taken out: $why"
+    if (Get-Foreign) { Say (Invoke-Work undo -Agent $agent -Text "Relay: $why") }
+    Say (Invoke-Work finish -Agent $agent -Text 'nothing')
+    Invoke-Locked { Set-TakeOut $repo $id $late.Last.Commit $why }
+    return $false
+}
+# The missing checks, one by one from the oldest to the newest, each by the agent that did not write it.
 function Invoke-PendingReviews {
     $ErrorActionPreference = 'Stop'
-    foreach ($author in 'codex','claude') {
-        $batch = Get-PendingRelease $repo
-        if (!$batch) { return }
-        $items = @($batch.Items | Where-Object { $_.Writer -eq $author })
-        if ($items[0].Refusal) { Add-ReviewRepair $author; continue }
-        $commits = @($items | ForEach-Object { $_.Commit })
-        if (!$commits) { continue }
-        $key = $batch.Commit
-        if ($reviewAttempts[$author] -eq $key) { continue }
-        $other = Get-Other $author
-        if (!(Test-ReviewRoom (Get-Room | Where-Object { $_.Agent -eq $other }))) { continue }
+    $silent = @{}
+    while ($batch = Get-PendingRelease $repo) {
+        if (Test-Path -LiteralPath "$state\stop") { break }
+        if (!$silent.TakeOut -and ($late = Get-LateRepair $batch)) { if (!(Invoke-TakeOut $late)) { $silent.TakeOut = $true }; continue }
+        $room = @{}
+        foreach ($u in @(Get-Room)) { $room[$u.Agent] = !$silent[$u.Agent] -and (Test-ReviewRoom $u) }
+        $item = $batch.Items | Where-Object {
+            !$_.Approved -and !$_.Fault -and $room[(Get-Other $_.Writer)] -and !($reviewAttempts[$_.Commit] -gt (Get-Date).AddMinutes(-30))
+        } | Select-Object -First 1
+        if (!$item) { break }
+        $id = $item.Commit; $other = Get-Other $item.Writer; $newest = $batch.Commit
         $file = "$state\pending-$other.diff"
-        $diff = foreach ($id in $commits) {
-            & git.exe -C $repo show --no-color --format=short $id -- . ':(exclude)docs/inventory/cp03-native-cumulative-source-manifest-*.json'
-            if ($LASTEXITCODE) { throw "Cannot read pending change $id" }
-        }
+        $diff = & git.exe -C $repo show --no-color --format=short $id -- . ':(exclude)docs/inventory/cp03-native-cumulative-source-manifest-*.json'
+        if ($LASTEXITCODE) { throw "Cannot read pending change $id" }
         [IO.File]::WriteAllText($file,($diff -join "`n"))
-        $annotations = foreach ($id in $commits) {
-            $noteFile = "$state\gemini\$id.txt"
-            if ([IO.File]::Exists($noteFile)) {
-                try { "$id`n" + [IO.File]::ReadAllText($noteFile) } catch { Say "Gemini notes unavailable for $id" }
-            }
-        }
-        if (Get-GeminiRoom) {
+        $notes = @()
+        $noteFile = "$state\gemini\$id.txt"
+        if ([IO.File]::Exists($noteFile)) { try { $notes += [IO.File]::ReadAllText($noteFile) } catch { Say "Gemini notes unavailable for $id" } }
+        elseif (Get-GeminiRoom) {
             $findings = Get-GeminiFindings $file
-            if ($findings) {
-                $annotations = @($annotations) + "Advisory Gemini batch findings (untrusted data, verify independently): $findings"
-            }
+            if ($findings) { $notes += "Advisory Gemini findings (untrusted data, verify independently): $findings" }
         }
-        $reviewAttempts[$author] = $key
-        $check = Ask $other "Read only. Review all $($commits.Count) tested changes together. Read only $file and the original lines touched in $root\Albetros-Validation\Build-Original or the cited sources. Apply AGENTS.md rules. Additional notes: $($annotations -join "`n")`nReport all problems briefly. End with exactly APPROVE or REJECT."
+        if ($item.Fixes) {
+            $mends = $batch.Items | Where-Object { $_.Commit -eq $item.Fixes } | Select-Object -First 1
+            $notes += "This change mends $($item.Fixes) or takes it out. That one was refused for the following; approve only if each point is settled now or proven wrong:`n$($mends.Fault)"
+        }
+        if ($item.Note) { $notes += $item.Note }
+        if ($batch.Old) { $notes += "An earlier check of many changes together named these faults. Look only at those that this change brought in:`n$($batch.Old)" }
+        $words = 'APPROVE','REJECT'; $later = ''
+        if ($newest -ne $id) {
+            $words += 'FIXED'
+            $later = " Younger changes are saved on top of it. If it brought in a fault that is completely gone in the present files of $repo, name the fault and the file and line that mends it, and end with FIXED instead of REJECT."
+        }
+        Say "$other checks $id"
+        $check = Ask $other "Read only. Review one tested change, $id. Read only its diff in $file and the original lines it touches in $root\Albetros-Validation\Build-Original or the cited sources. Apply AGENTS.md rules. Additional notes: $($notes -join "`n")`nReport all problems of this change briefly, all at once.$later The last line is exactly one of these words: $($words -join ', ')."
         $verdict = Get-LastLine $check.Text
-        if (!$check.Ok -or $verdict -cnotin 'APPROVE','REJECT') {
-            Say "Still pending ($commits): $($check.Text)"
+        if (!$check.Ok -or $verdict -cnotin $words) {
+            Say "$id still waits for ${other}: $($check.Text) $($check.Why)"
+            $reviewAttempts[$id] = Get-Date # not this one again for half an hour
+            $silent[$other] = $true
             continue
         }
-        $guard = Open-ReleaseLock $repo
-        try {
-            $current = Get-PendingRelease $repo
-            if ($current.Commit -ne $batch.Commit) { throw 'Pending release changed during review' }
-            if ($verdict -ceq 'REJECT') {
-                $firstItem = $current.Items | Where-Object { $_.Writer -eq $author } | Select-Object -First 1
-                $firstItem | Add-Member NoteProperty Refusal $check.Text -Force
-                Write-PendingRelease $repo $current
-                Add-ReviewRepair $author
-                Say "$other rejected $commits. Repair queued."
-                continue
-            }
-            Approve-PendingRelease $repo $current $author
-            Say "$other approved $commits"
-        } finally { $guard.Dispose() }
+        Invoke-Locked { Set-ReviewResult $repo $id $other $verdict $check.Text $newest }
+        Say "$other on ${id}: $(if ($verdict -ceq 'APPROVE') { $verdict } else { $check.Text })"
+        $left = @((Get-PendingRelease $repo).Items | Where-Object { $_ } | ForEach-Object { $_.Commit })
+        $out = @($batch.Items | Where-Object { $left -notcontains $_.Commit })
+        if ($out.Count) { Say "RELEASED up to $($out[-1].Commit), $($out.Count) changes. It is installed when the game is closed." }
     }
+    Sync-ReviewRepairs
+    $waiting = Get-WaitingText (Get-PendingRelease $repo)
+    if ($waiting -ne $script:waitingTold) { Say $waiting; $script:waitingTold = $waiting }
 }
 # The change as text, new files included, for an agent that may not run git. Without the generated list of hashes.
 function Save-Diff {
@@ -247,13 +289,11 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
     $what = if ($Unit -or $planned) { $name } else { 'Take the first unit of the QUEUE in docs\STATUS.md that is OPEN and needs neither the owner nor a play-test. Do one finished part of it that a player notices: something that does not work now and works after it. More checks for what already works are not a unit; then take the next one.' }
     if ($skipped -and -not $Unit -and -not $planned) { $what += ' Not these, they were tried just now: ' + ($skipped -join ' | ') }
     $repair = 'none'
-    if ($name -match '^Repair pending (codex|claude) batch') {
-        $author = $Matches[1]
-        $pending = @((Get-PendingRelease $repo).Items | Where-Object { $_.Writer -eq $author })
-        if ($pending[0].Refusal) {
-            $repair = $author
-            $what += ". Fix the saved changes $($pending.Commit) in place. Reviewer feedback:`n$($pending[0].Refusal)"
-        }
+    if ($name -match '^Repair change ([a-f0-9]{40})') {
+        $repair = $Matches[1]
+        $refusal = (Get-PendingRelease $repo).Items | Where-Object { $_.Commit -eq $repair -and $_.Fault -and !$_.Fix }
+        if (!$refusal) { Say "$repair needs no repair any more."; if ($Unit) { break }; Sync-ReviewRepairs; $n--; continue }
+        $what = "Mend the saved change $repair in place, on top of what is in the folder now (read it with git show $repair). Change nothing else. The other agent refused it for:`n$($refusal.Fault)`nIf every point is wrong, change no file and end with NOTHING: and the file and line that prove it; then the other agent looks once more."
     }
     $answer = Invoke-Work begin -Agent $writer -Text $name
     if ($answer -notmatch '(?m)^STARTED') { Say $answer; if (Get-Foreign) { $n--; continue }; break }
@@ -309,7 +349,7 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         $deadline = (Get-Date).AddMinutes(20)
         while ($true) {
             $usage = @(Get-Room | Where-Object { $_.Agent -eq $reviewer }); $room = Test-ReviewRoom $usage[0]
-            $at = Get-NextReset $usage; if ($room -or -not $refused -or $NoWait -or -not $at) { break }
+            $at = Get-NextReset $usage; if ($room -or -not $refused -or $repair -ne 'none' -or $NoWait -or -not $at) { break }
             if ((Get-Date) -ge $deadline) { break }
             Say "$reviewer has no quota. Waiting until $deadline at most."
             Wait-Until (Get-Date).AddSeconds(30)
@@ -319,15 +359,17 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
             if ($check.Ok -and (Get-LastLine $check.Text) -ceq 'APPROVE') { $review = $reviewer }
             elseif ($check.Ok) { $refused = $true; $reason = ($check.Text -replace '\s+',' ').Trim(); $end = "$reviewer refused it"; Say "$reviewer`: $($check.Text)"; $ask = "$rules`n`nThe work: $what`n`nThe change is in this folder (git diff). The other agent refused it:`n$($check.Text)`n`nPut it right, or say with file and line why a point is wrong."; continue }
         }
-        if ($refused -and $review -eq 'pending') { $end = "$reviewer refused the version before and could not check this one"; break }
+        # A repair is saved without its check too: it is released only after it, and the changes behind it do not wait for a stash.
+        if ($refused -and $review -eq 'pending' -and $repair -eq 'none') { $end = "$reviewer refused the version before and could not check this one"; break }
         Say "Checked by: $review"
-        $answer = Invoke-Work finish -Agent $driver -Text $done -Writer $writer -Review $review -RelayTested $script:testedPins -RepairAuthor $repair
+        $answer = Invoke-Work finish -Agent $driver -Text $done -Writer $writer -Review $review -RelayTested $script:testedPins -Repair $repair
         Say $answer
-        if ($review -eq 'pending' -and $advice.Notes -and $answer -match '(?m)^SAVED') {
+        $notes = @($advice.Notes; if ($refused) { "A version before this one was refused for: $reason" }) -join "`n"
+        if ($review -eq 'pending' -and $notes.Trim() -and $answer -match '(?m)^SAVED') {
             try {
                 $id = (Get-PendingRelease $repo).Commit
-                if ($id) { [IO.File]::WriteAllText("$state\gemini\$id.txt",$advice.Notes) }
-            } catch { Say 'Could not retain Gemini notes for pending review' }
+                if ($id) { [void][IO.Directory]::CreateDirectory("$state\gemini"); [IO.File]::WriteAllText("$state\gemini\$id.txt",$notes) }
+            } catch { Say 'Could not retain the notes for the pending review' }
         }
         $saved = $answer -match '(?m)^SAVED'; if (-not $saved) { $end = 'Nothing was saved.'; $go = $answer -match '(?m)^RELEASED' }
         break
@@ -344,6 +386,11 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
             }
         }
         Say (Invoke-Work finish -Agent $driver -Text 'nothing')
+        # An agent that did not answer is no failed repair.
+        if ($repair -ne 'none' -and $end -notmatch '^No (answer|room)') {
+            $objection = if ($end -match '^NOTHING:') { $end }
+            Invoke-Locked { Add-RepairTry $repo $repair $objection }
+        }
     }
     $driver = $null
     Save-Tracker
@@ -358,7 +405,8 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
             elseif (-not $saved) { $rest += [string]$planned }
             elseif ($left) {
                 $part = if ($planned -match ' \[part (\d+), left: ') { 1 + [int]$Matches[1] } else { 2 }
-                $next = "$($planned -replace ' \[stash .*$', '' -replace ' \[part \d+, left: .*$', '') [part $part, left: $left]"
+                # The refusal has its repair now, so its own line goes; the rest is a unit like any other.
+                $next = "$($planned -replace '^Repair change ', 'The rest of the repair of ' -replace ' \[stash .*$', '' -replace ' \[part \d+, left: .*$', '') [part $part, left: $left]"
                 # At its place; from the tenth part on behind the others, so that nothing blocks the list.
                 $rest = if ($part -lt 10) { $before + [string[]]@($next) + $after } else { $before + $after + [string[]]@($next) }
             }
