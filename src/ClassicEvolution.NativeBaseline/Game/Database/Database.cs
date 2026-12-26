@@ -3732,6 +3732,7 @@ namespace Albetros.Game
             y = player.Y;
             // Persist the exit without moving a connected participant during an autosave.
             health = player.OwnHealth;
+            if (player.Map is NpcServices.MonthlyRoom && player.MaxLife > 0) health = (uint)player.MaxLife;
             if (player.InTrainingRoom)
             {
                 player.TrainingLanding(out map, out x, out y);

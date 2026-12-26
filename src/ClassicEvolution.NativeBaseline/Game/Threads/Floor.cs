@@ -20,6 +20,7 @@ namespace Albetros.Game.Threads
                 if (!Kernel.TryEnterWorldActivity()) break;
                 try
                 {
+                    NpcServices.TickMonthly(DateTime.Now);
                     if (Kernel.Clients.Count > 0)
                     {
                         // Return waiting players at closing until D2 handles matches.

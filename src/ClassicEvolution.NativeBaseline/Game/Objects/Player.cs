@@ -5594,6 +5594,7 @@ namespace Albetros.Game
         {
             lock (persistenceGate)
             {
+                if (Map is NpcServices.MonthlyRoom) return false;
                 if (!UsesNative5987Game || !FinishedLogin || !OwnsSession() || Health != 0 || Map == null ||
                     Permission != PlayerPermission.GM || System.Threading.Volatile.Read(ref disconnectStarted) != 0) return false;
                 ReviveNOCHECKS();
@@ -5963,6 +5964,8 @@ namespace Albetros.Game
             XP = 0;
             Stamina = 0;
           
+            var monthly = Map as NpcServices.MonthlyRoom;
+            if (monthly != null) { NpcServices.MonthlyDeath(monthly, this); return; }
             if (!InEventFight) DropItems(killer);
         }
         // CF1: one worn thing, chosen by chance, goes to the Confiscator instead of the ground (Canyon ItemManager.DetainItemAsync).
@@ -7468,7 +7471,7 @@ namespace Albetros.Game
             lock (persistenceGate)
             {
                 if (!UsesNative5987Game || !FinishedLogin || !CanAcceptSessionInput() || !Alive ||
-                    MapID != 1002 || Map == null || Map.DynamicID != Map.ID || Trade != null ||
+                    InTrainingRoom || MapID != 1002 || Map == null || Map.DynamicID != Map.ID || Trade != null ||
                     Shop != null && Shop.Vending || Transformation != 0 || QualifierMatch != null ||
                     Event != null || InEventFight || Tournament != TournamentType.None ||
                     NpcServices.MonthlyPkGroup(Level) != room.Group) return false;
@@ -7483,8 +7486,9 @@ namespace Albetros.Game
             lock (persistenceGate)
             {
                 if (Map != room || !CanAcceptSessionInput()) return;
+                string reason = Alive ? room.ExitMessage : "You were eliminated from Monthly PK.";
                 if (ChangeMapToRecordedPlace(monthlyX, monthlyY, 1002))
-                    SendSystemMsg("Your Monthly PK wait has ended. You are back in Twin City.");
+                    SendSystemMsg(reason + " You are back in Twin City.");
             }
         }
 
@@ -7531,6 +7535,13 @@ namespace Albetros.Game
         // A committed journey was checked before it was paid; byCommand is the command of a GM.
         private bool ChangeMapCore(ushort x, ushort y, uint map, bool positionCommitted, bool byCommand = false)
         {
+            bool leavingMonthly = Map is NpcServices.MonthlyRoom;
+            if (leavingMonthly && !positionCommitted && !byCommand)
+            {
+                map = 1002;
+                x = monthlyX;
+                y = monthlyY;
+            }
             if (UsesNative5987Game && !positionCommitted && !byCommand && !MayTravel(map)) { RefuseJailed(); return false; }
             if (StatusSet.ContainsKey(StatusType.ReviveProtection))
                 DetachStatus(StatusType.ReviveProtection);
@@ -7594,6 +7605,7 @@ namespace Albetros.Game
                         Send(Packet.MapInfoPacket.Create(toSend.MapID, toSend.DocID, toSend.Type));
                     }
                     GuildWar.MapChanged(this, leftMap);
+                    if (leavingMonthly) RestoreAfterEvent();
                     return true;
                 }
             return false;

@@ -1246,7 +1246,7 @@ namespace Albetros.Game
                     case 1050:
                     case 1100:
                         {
-                            if (Target == null)
+                            if (Target == null || Target.Map is NpcServices.MonthlyRoom)
                                 break;
                             if (Target is Player)
                             {
@@ -2809,7 +2809,14 @@ namespace Albetros.Game
         private static uint ApplyHit(Packet.InteractPacket packet, Entity attacker, Entity attacked, uint damage,
             string attack, bool critical, bool counter, HashSet<uint> struck = null)
         {
-            if (attacker.Map is NpcServices.MonthlyRoom || attacked.Map is NpcServices.MonthlyRoom) return 0;
+            var monthly = attacker.Map as NpcServices.MonthlyRoom;
+            if (monthly != null || attacked.Map is NpcServices.MonthlyRoom)
+            {
+                if (!NpcServices.MonthlyTarget(monthly, attacker as Player, attacked as Player, true)) return 0;
+                try { ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter); }
+                finally { NpcServices.EndMonthlyHit(monthly); }
+                return 0;
+            }
             if (attacked is SOB && attacked.Map != null && GuildWar.IsObjective(attacked.Map.ID, attacked.UID))
             {
                 bool open;
@@ -2840,6 +2847,7 @@ namespace Albetros.Game
         // BN1 (owner, 26 Dec): who hits or kills a player on the Guild War map keeps the name colour, war or not. A blue name from another map runs out by itself.
         internal static void GiveBlueName(Entity attacker, int time)
         {
+            if (attacker.Map is NpcServices.MonthlyRoom) return;
             if (attacker.Map != null && attacker.Map.ID == 1038) return;
             attacker.AddEffect1(Effect1.BlueName, time);
         }
@@ -3074,7 +3082,7 @@ namespace Albetros.Game
                             role.XP++;
                         if (attacked is Player)
                         {  
-                            if (!role.InEventFight && !((Player)attacked).InEventFight && !attacked.ContainsFlag1(Effect1.BlueName) && !attacked.ContainsFlag1(Effect1.BlackName))
+                            if (!(role.Map is NpcServices.MonthlyRoom) && !role.InEventFight && !((Player)attacked).InEventFight && !attacked.ContainsFlag1(Effect1.BlueName) && !attacked.ContainsFlag1(Effect1.BlackName))
                             {
                                 GiveBlueName(role, 20000);
                                 pkPoints = 10;//reduce based on enemies and such
@@ -3217,7 +3225,8 @@ namespace Albetros.Game
         {
             try
             {
-                if (attacker.Map is NpcServices.MonthlyRoom || attacked.Map is NpcServices.MonthlyRoom) return false;
+                if (attacker.Map is NpcServices.MonthlyRoom || attacked.Map is NpcServices.MonthlyRoom)
+                    return NpcServices.MonthlyTarget(attacker.Map as NpcServices.MonthlyRoom, attacker as Player, attacked as Player, false);
                 if (!GuildWar.Running && attacked is SOB && attacked.Map != null && GuildWar.IsObjective(attacked.Map.ID, attacked.UID))
                     return false;
                 if (attacker.UID == attacked.UID)

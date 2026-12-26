@@ -846,6 +846,9 @@ namespace Albetros.Game
         internal sealed class MonthlyRoom : Map
         {
             internal readonly string Group;
+            internal HashSet<Player> Fighters;
+            internal int Hits;
+            internal string ExitMessage = "Monthly PK was stopped.";
             internal MonthlyRoom(uint founder, string group) : base(founder, 700) { Group = group; }
         }
 
@@ -856,6 +859,7 @@ namespace Albetros.Game
         {
             if (manualMonthly != DateTime.MinValue && manualMonthly <= now && now < manualMonthly.AddMinutes(5)) return manualMonthly;
             DateTime scheduled = MonthlyPkOpening(now);
+            if (monthlyRooms.Count != 0 && roomOpening != scheduled) return DateTime.MinValue;
             return scheduled <= now && scheduled != skipMonthly ? scheduled : DateTime.MinValue;
         }
 
@@ -863,7 +867,7 @@ namespace Albetros.Game
         {
             lock (monthlyRooms)
             {
-                if ((MonthlySignup(now) != DateTime.MinValue) == start) return false;
+                if ((MonthlySignup(now) != DateTime.MinValue || monthlyRooms.Count != 0) == start) return false;
                 DateTime scheduled = MonthlyPkOpening(now);
                 if (scheduled <= now) skipMonthly = scheduled;
                 else if (start && scheduled < now.AddMinutes(5)) skipMonthly = scheduled;
@@ -881,12 +885,90 @@ namespace Albetros.Game
                 DateTime opened = MonthlySignup(now);
                 if (opened != DateTime.MinValue)
                     return "Monthly PK signup at GeneralBravery until " + opened.AddMinutes(5).ToString("HH:mm:ss") +
-                        ". Waiting rooms only. Combat is not ready yet.";
+                        ". Fighting starts when signup closes.";
+                if (monthlyRooms.Count != 0) return "Monthly PK fights are in progress. Signup has closed.";
                 DateTime next = MonthlyPkOpening(now);
                 if (next == skipMonthly) next = next.AddMonths(1);
                 return "Monthly PK closed. Next signup " + next.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
                     + " to 20:35 server time.";
             }
+        }
+
+        internal static string MonthlyPhase(DateTime opened, DateTime now, bool started, int alive)
+        {
+            DateTime bell = opened.AddMinutes(5);
+            if (now < bell) return "waiting";
+            if (now >= bell.Date.AddDays(1)) return "timeout";
+            if (alive < 2) return started && alive == 1 ? "champion" : "insufficient";
+            return "fight";
+        }
+
+        private static bool MonthlyEligible(Player p, MonthlyRoom room)
+        {
+            return p != null && p.Map == room && p.FinishedLogin && p.Alive && p.CanAcceptSessionInput()
+                && MonthlyPkGroup(p.Level) == room.Group;
+        }
+
+        // Freeze the field once. A disconnect or map change cannot be undone by logging in again.
+        internal static void TickMonthly(DateTime now)
+        {
+            List<string> notices;
+            lock (monthlyRooms)
+            {
+                if (monthlyRooms.Count == 0 || now < roomOpening.AddMinutes(5)) return;
+                notices = new List<string>();
+                foreach (var room in monthlyRooms.Values.ToArray())
+                {
+                    if (room.Hits != 0) continue;
+                    bool started = room.Fighters != null;
+                    if (!started)
+                        room.Fighters = new HashSet<Player>(Kernel.Clients.Values.Where(p => MonthlyEligible(p, room)));
+                    else room.Fighters.RemoveWhere(p => !MonthlyEligible(p, room));
+                    string phase = MonthlyPhase(roomOpening, now, started, room.Fighters.Count);
+                    if (phase == "fight")
+                    {
+                        if (!started) notices.Add("Monthly PK " + room.Group + " has begun. Last survivor wins!");
+                        continue;
+                    }
+                    monthlyRooms.Remove(room.Group);
+                    if (phase == "champion")
+                    {
+                        Player winner = room.Fighters.Single();
+                        notices.Add(winner.Name + " is the Monthly PK champion for group " + room.Group + "!");
+                        room.ExitMessage = "Monthly PK has ended.";
+                    }
+                    else room.ExitMessage = phase == "timeout" ? "Midnight. No Monthly PK champion."
+                        : "No champion. Monthly PK needs at least two players at the start.";
+                }
+            }
+            foreach (string notice in notices) Kernel.SendToServer(notice);
+        }
+
+        internal static bool MonthlyTarget(MonthlyRoom room, Player from, Player to, bool beginHit)
+        {
+            lock (monthlyRooms)
+            {
+                MonthlyRoom active;
+                if (room == null || from == to || !monthlyRooms.TryGetValue(room.Group, out active) || active != room ||
+                    room.Fighters == null || !room.Fighters.Contains(from) || !room.Fighters.Contains(to) ||
+                    !MonthlyEligible(from, room) || !MonthlyEligible(to, room) ||
+                    to.StatusSet.ContainsKey(StatusType.ReviveProtection) ||
+                    MonthlyPhase(roomOpening, DateTime.Now, true, room.Fighters.Count) != "fight") return false;
+                if (beginHit) room.Hits++;
+                return true;
+            }
+        }
+
+        internal static void EndMonthlyHit(MonthlyRoom room)
+        {
+            lock (monthlyRooms) room.Hits--;
+        }
+
+        internal static void MonthlyDeath(MonthlyRoom room, Player loser)
+        {
+            // A heal arriving before the next floor tick cannot reinstate a defeated fighter.
+            lock (monthlyRooms)
+                if (room.Fighters != null) room.Fighters.Remove(loser);
         }
 
         internal static void CheckMonthlyRoom(Player user, DateTime now)
@@ -896,8 +978,9 @@ namespace Albetros.Game
             lock (monthlyRooms)
             {
                 MonthlyRoom current;
-                if (roomOpening == MonthlySignup(now) && monthlyRooms.TryGetValue(MonthlyPkGroup(user.Level), out current)
-                    && current == room) return;
+                if (room.Hits != 0) return;
+                if (monthlyRooms.TryGetValue(room.Group, out current) && current == room &&
+                    MonthlyEligible(user, room) && (room.Fighters == null || room.Fighters.Contains(user))) return;
             }
             user.LeaveMonthlyRoom(room);
         }

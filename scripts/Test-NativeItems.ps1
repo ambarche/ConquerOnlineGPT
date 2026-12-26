@@ -5368,5 +5368,12 @@ Check 'MP1 GM stop closes the scheduled signup for this month only' (
     $changeMP.Invoke($null,[object[]]@($false,$firstMP.AddMinutes(1))) -and
     $signupMP.Invoke($null,[object[]]@($firstMP.AddMinutes(2))) -eq [datetime]::MinValue -and
     $signupMP.Invoke($null,[object[]]@($firstMP.AddMonths(1))) -eq $firstMP.AddMonths(1))
+$phaseMP = $services.GetMethod('MonthlyPhase',$all)
+Check 'MP1 two entrants can fight at the bell and only a survivor wins' (
+    $phaseMP.Invoke($null,[object[]]@($firstMP,$firstMP.AddSeconds(299),$false,2)) -eq 'waiting' -and
+    $phaseMP.Invoke($null,[object[]]@($firstMP,$firstMP.AddMinutes(5),$false,2)) -eq 'fight' -and
+    $phaseMP.Invoke($null,[object[]]@($firstMP,$firstMP.AddMinutes(5),$false,1)) -eq 'insufficient' -and
+    $phaseMP.Invoke($null,[object[]]@($firstMP,$firstMP.AddMinutes(6),$true,1)) -eq 'champion' -and
+    $phaseMP.Invoke($null,[object[]]@($firstMP,$firstMP.Date.AddDays(1),$true,2)) -eq 'timeout')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
