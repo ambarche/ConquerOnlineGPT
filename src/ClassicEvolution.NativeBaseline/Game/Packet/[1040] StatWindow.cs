@@ -21,6 +21,7 @@ namespace Albetros.Game.Packet
         public uint AttackBoost;
         public uint MAtkBoost;
         public uint MDefPercent;
+        public uint Tortoise;
         public uint Bless;
         public uint FinalPdmg;
         public uint FinalMdmg;
@@ -59,7 +60,13 @@ namespace Albetros.Game.Packet
             packet.Bless = (uint)(user.BlessedPercentage*100);
             packet.Dodge = user.Dodge;
             packet.Agility = user.Agility;
-            //ACCURACY CALC
+            packet.Accuracy = (uint)user.EquipmentAccuracy;
+            packet.Tortoise = (uint)Math.Round(user.TortisePercentage * 100);
+            // MsgPlayerAttribInfo sends flat points at native 104/108/112/116.
+            packet.FinalPdmg = (uint)user.FinalDmgPlus;
+            packet.FinalMdmg = (uint)user.FinalMagicDmgPlus;
+            packet.FinalPdmgResist = (uint)user.FinalDmgReduct;
+            packet.FinalMdmgResist = (uint)user.FinalMagicDmgReduct;
             packet.AttackBoost = (uint)(user.DragonPercentage * 100);
             packet.MAtkBoost = (uint)(user.PhoenixPercentage * 100);
             int amt = 0;
@@ -120,7 +127,7 @@ namespace Albetros.Game.Packet
                 *((uint*)(ptr + 48)) = packet.AttackBoost;
                 *((uint*)(ptr + 52)) = packet.MAtkBoost;
                 *((uint*)(ptr + 56)) = packet.MDefPercent;
-                // At 48 we have Attack: X% AND 60 Damage: X%
+                *((uint*)(ptr + 60)) = packet.Tortoise;
                 *((uint*)(ptr + 64)) = packet.Bless;
                 *((uint*)(ptr + 68)) = packet.CriticalStrike;
                 *((uint*)(ptr + 72)) = packet.SkillCriticalStrike;

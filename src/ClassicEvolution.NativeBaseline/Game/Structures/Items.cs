@@ -77,7 +77,36 @@ namespace Albetros.Game
                }
            }
            public Itemtype? ItemtypeData;
-           public DbItemAddition AdditionData;
+           // Commands and drops set Plus after construction. Resolve on first use so
+           // inventory-only items never need a query and type upgrades refresh too.
+           private uint additionType;
+           private byte additionLevel;
+           private DbItemAddition additionRow;
+           public DbItemAddition AdditionData
+           {
+               get { return ResolveAddition(ItemAddition.Find); }
+               internal set
+               {
+                   additionType = StaticID;
+                   additionLevel = value == null ? (byte)0 : Plus;
+                   additionRow = value;
+               }
+           }
+
+           internal DbItemAddition ResolveAddition(Func<uint, byte, DbItemAddition> find)
+           {
+               uint type = StaticID;
+               byte level = Plus;
+               if (level == 0) return null;
+               if (additionType != type || additionLevel != level)
+               {
+                   var row = find(type, level);
+                   additionRow = row;
+                   additionType = type;
+                   additionLevel = level;
+               }
+               return additionRow;
+           }
            public ItemInfo(uint uid, uint id)
                : this(uid, id, 0, 0, 0, 0, 0, 0, false, 0, 0, false,false, (byte)Kernel.RandomNext(3,9), 0, 0, 0, 1)
            {
@@ -204,8 +233,8 @@ namespace Albetros.Game
                    if (addition == null) return false;
                }
 
-               AdditionData = addition;
                Plus = level;
+               AdditionData = addition;
                return true;
            }
 

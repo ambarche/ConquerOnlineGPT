@@ -4868,5 +4868,49 @@ Check 'HW2 Warrior blade stops before Use but paired knives reach the server' (
     (Bytes-AS3 0x7467A7 2) -eq '32 C0' -and (Bytes-AS3 0x746455 5) -eq 'E9 55 02 00 00' -and
     (Bytes-AS3 0x7466BE 5) -eq '6A 04 FF 75 6C' -and (Call-AS3 0x7466CC) -eq 0x75A011 -and
     (Call-AS3 0x7466DB) -eq 0x74D8C9)
+# TW1: use distinct synthetic bonuses to catch swapped 1040 fields without a live database.
+$resolveTW = $itemType.GetMethod('ResolveAddition', $all)
+$dataTW = $itemType.GetField('ItemtypeData', $all)
+$baseTW = [Nullable]::GetUnderlyingType($dataTW.FieldType)
+$heroTW = New-Raw $playerType
+$heroTW.Equipment = New-Raw (Find-Field $playerType 'Equipment').FieldType
+$heroTW.Equipment.Owner = $heroTW
+function Gear-TW([uint32]$id, [byte]$gem, $stats, $bonus) {
+    $gear = Item 9001 $id 12 $false $false $false
+    $gear.Gem1 = $gem
+    $gear.Gem2 = $gem
+    $raw = [Activator]::CreateInstance($baseTW)
+    foreach ($key in $stats.Keys) { $baseTW.GetField($key).SetValue($raw, [uint16]$stats[$key]) }
+    $dataTW.SetValue($gear, $raw)
+    $script:bonusTW = [Activator]::CreateInstance($rowType62)
+    foreach ($key in $bonus.Keys) { $rowType62.GetProperty($key).SetValue($script:bonusTW, [int16]$bonus[$key], $null) }
+    $lookup = { param($type,$level) if ($level -eq 12) { $script:bonusTW } } -as $source62
+    [void]$resolveTW.Invoke($gear, [object[]]@($lookup.PSObject.BaseObject))
+    $gear
+}
+$heroTW.Equipment.Fan = Gear-TW 201009 103 @{AttackMax=1200;MagicAttack=1100} @{AttackMax=1800;MagicAttack=1700}
+$heroTW.Equipment.Tower = Gear-TW 202009 123 @{MagicDefense=700} @{Defense=1500;MagicDefense=1400}
+$heroTW.Equipment.Necklace = Gear-TW 120269 73 @{} @{Life=2553;Agility=17}
+$heroTW.CalculateAttack()
+$heroTW.CalculateAttack()
+$packetTW = $stat.GetMethod('Create',$all).Invoke($null,[object[]]@($heroTW))
+[byte[]]$legacyTW = $stat.GetMethod('op_Implicit',$all).Invoke($null,[object[]]@($packetTW))
+[byte[]]$nativeTW = $stat.GetMethod('EncodeNative',$all).Invoke($null,[object[]]@($legacyTW,[uint32]77))
+Check 'TW1 fresh plus life, accuracy, Tortoise and flat talisman points survive recalculation' (
+    (Find-Field $playerType 'bonusHp').GetValue($heroTW) -eq 2553 -and
+    ((48,64,104,108,112,116 | ForEach-Object { [BitConverter]::ToUInt32($nativeTW,$_) }) -join '/') -eq '17/12/4000/3800/2500/3100')
+Check 'TW1 5987 receiver directly pushes native Tortoise, four final stats and accuracy' (
+    ((0x79AA9D,0x79AAC5,0x79AAD9,0x79AAED,0x79AB01,0x79AB15 | ForEach-Object { Bytes-AS3 $_ 3 }) -join '/') -eq
+    'FF 70 40/FF 70 68/FF 70 6C/FF 70 70/FF 70 74/FF 70 30')
+$neckTW = $heroTW.Equipment.Necklace
+$neckTW.Plus = 0
+$heroTW.Equipment.Fan = $heroTW.Equipment.Tower = $null
+$heroTW.CalculateAttack()
+Check 'TW1 unequip and clear plus remove bonuses' ($null -eq $neckTW.AdditionData -and
+    (Find-Field $playerType 'bonusHp').GetValue($heroTW) -eq 0 -and $heroTW.EquipmentAccuracy -eq 0 -and
+    $heroTW.FinalDmgPlus -eq 0 -and $heroTW.FinalMagicDmgReduct -eq 0)
+$neckTW.Plus = 12
+$neckTW.StaticID = 120279
+Check 'TW1 type change invalidates the cached row' ($null -eq $resolveTW.Invoke($neckTW,[object[]]@($none62.PSObject.BaseObject)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

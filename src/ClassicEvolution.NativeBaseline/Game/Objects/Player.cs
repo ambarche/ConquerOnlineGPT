@@ -3927,6 +3927,8 @@ namespace Albetros.Game
             }
         }
 
+        public int EquipmentAccuracy { get; private set; }
+
         public void AddGemBonus(byte gem)
         {
             switch (gem)
@@ -3976,11 +3978,18 @@ namespace Albetros.Game
                 case 63:
                     _moonPercent += .5;
                     break;
+                // Canyon Item.CalculateGemPercentage and CharacterBattle.TortoiseGemBonus.
+                case 71:
+                case 72:
+                case 73:
+                    _tortisePercent = Math.Min(.48, _tortisePercent + (gem - 70) * .02);
+                    break;
             }
         }
         public void CalculateAttack()
         {
             bonusHp = bonusMana = 0;
+            EquipmentAccuracy = 0;
             Counteraction = FinalMagicDmgPlus=FinalMagicDmgReduct = FinalDmgPlus = FinalDmgReduct = CriticalStrike = Immunity = Penetration = SkillCStrike = Intensification = Block = Breaktrough = Detoxication = 0;
             _physicalDefense = _mDef = _mAtk = _attackMin = _attackMax = 0;
                 _attackMin = _attackMax = Strength;
@@ -3993,11 +4002,14 @@ namespace Albetros.Game
                 var item = i == ItemLocation.WeaponL ? Equipment.ActiveWeaponL : Equipment.GetItemBySlot((ItemLocation)i);
                 if (item == null) continue;
                 if (item.ItemtypeData == null) continue;
+                var plus = item.AdditionData;
+                // Canyon Item.Accuracy uses the addition's dexterity column (Albetros Agility).
+                if (plus != null && item.CurrentDura != 0 && i != ItemLocation.Steed && i != ItemLocation.Crop)
+                    EquipmentAccuracy += plus.Agility;
                 bool fan = i == ItemLocation.Fan;
                 if (fan || i == ItemLocation.Tower)
                 {
                     var stats = item.ItemtypeData.Value;
-                    var plus = item.AdditionData;
                     int gems = TalismanGem(item.Gem1, fan) + TalismanGem(item.Gem2, fan);
                     if (fan)
                     {
@@ -4043,17 +4055,17 @@ namespace Albetros.Game
                     }
                     AddGemBonus(item.Gem1);
                     AddGemBonus(item.Gem2);
-                    if (item.AdditionData != null)
+                    if (plus != null)
                     {
                         if (item.Location == (ushort)ItemLocation.Steed)
-                            _maxVigor += (uint) item.AdditionData.Agility;
-                        _attackMin += item.AdditionData.AttackMin;
-                        _attackMax += item.AdditionData.AttackMax;
-                        _physicalDefense += item.AdditionData.Defense;
-                        _mAtk += item.AdditionData.MagicAttack;
-                        _mDef += item.AdditionData.MagicDefense;
-                        bonusHp += (ushort) item.AdditionData.Life;
-                        Dodge = (ushort)(_dodge + item.AdditionData.Dodge);
+                            _maxVigor += (uint)plus.Agility;
+                        _attackMin += plus.AttackMin;
+                        _attackMax += plus.AttackMax;
+                        _physicalDefense += plus.Defense;
+                        _mAtk += plus.MagicAttack;
+                        _mDef += plus.MagicDefense;
+                        bonusHp += (ushort)plus.Life;
+                        Dodge = (ushort)(_dodge + plus.Dodge);
                         //load other stats as they become actually... USED
                     }
                 }
