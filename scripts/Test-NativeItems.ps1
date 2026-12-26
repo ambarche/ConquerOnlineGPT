@@ -3695,6 +3695,11 @@ foreach ($kindDR1 in 6, 3) {
 }
 Check 'DR1 bot: it notes the slot and the order once' ($worldSK11.GetMethod('Gone', $all).Invoke($worldDR1, $null) -eq "off 77 slot=4`ngone 77`n" -and
     $worldSK11.GetMethod('Gone', $all).Invoke($worldDR1, $null) -eq '')
+$botDR1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Bot/BotStart.cs')
+$dressDR1 = if ($botDR1 -match 'DeathDress=\{(.*)\};') { @([regex]::Matches($Matches[1], '\{(\d+),(\d+)\}')) } else { @() }
+$fixturesDR1 = if ($botDR1 -match 'const string Fixtures="([\d,]+)"') { $Matches[1].Split(',') } else { @() }
+Check 'DR1 bot: hat, necklace, armor, ring and boots fit their slots and are cleaned up' ((@($dressDR1 | ForEach-Object { $_.Groups[1].Value }) -join ',') -eq '1,2,3,6,8' -and
+    @($dressDR1 | Where-Object { -not (Fits ([uint32]$_.Groups[2].Value) $_.Groups[1].Value 'Archer') -or $fixturesDR1 -notcontains $_.Groups[2].Value }).Count -eq 0)
 # AS3: KineticSpark, BladeFlurry and DaggerStorm. Canyon MagicDataProcessing 1090, 1967, 4234-4390, MapTrap.cs, cq_traptype 1058.
 $sparkAS3 = $attackV1.GetMethod('SparkDamage',$all)
 Check 'AS3 each further target takes 20 percent less, never below 20' ((@(0..5 | ForEach-Object { $sparkAS3.Invoke($null,[object[]]@(1000,[int]$_)) }) -join ',') -eq '1000,800,600,400,200,200')

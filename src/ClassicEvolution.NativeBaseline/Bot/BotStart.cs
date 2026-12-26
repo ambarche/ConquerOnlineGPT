@@ -573,14 +573,18 @@ partial class Program
         return points;
     }
 
-    // DR1: testbot1 with the black name of BotPk and two knives dies by testbot2 until worn things fall. Its client hears "taken off, slot"
+    // What else testbot1 wears in DR1, slot and type. Import-Albetros itemtype: BadgerHat and DeerskinCoat are for Archers (40),
+    // LightNecklace, IronRing and OxhideBoots for every class; none of them asks for a sex or a weapon skill.
+    static readonly uint[][] DeathDress={new uint[]{1,113003},new uint[]{2,120003},new uint[]{3,133003},new uint[]{6,150003},new uint[]{8,160013}};
+
+    // DR1: testbot1 with the black name of BotPk, hat, necklace, armor, ring, boots and two knives dies by testbot2 until worn things fall. Its client hears "taken off, slot"
     // and then "removed" for each of them, a left knife without a right one goes to the bag, the killer has each thing once.
     // What testbot1 owned before the test goes back to it over the ground. The answer is the PK points at the end.
     static int BotDeathDrop(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,Func<string,string> saved,int points)
     {
         const uint knife=613019;
         if(state.Items==null || points<30) return points; // BotKnives or BotPk has already said why
-        string start=look(0),blade=state.Blade.ToString(),knives="|"+knife+"|";
+        string start=look(0),blade=state.Blade.ToString(),made="|"+knife+"|"+String.Join("|",DeathDress.Select(x=>x[1].ToString()).ToArray())+"|";
         var peer=BotAnswer.Stats(players[1].Ask("stats",clock,stop));
         string own=Regex.Match(players[0].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
         if(!note(BotGood(start) && peer!=null && own.Length!=0 && BotAnswer.Thing(start,410005,4)==blade,"DR1 before the death",start)) return points;
@@ -607,6 +611,11 @@ partial class Program
             act(0,"DR1 strength for the knives",null,new[]{"/str 275"});
             BotWear(act,look,note,state,"DR1 right knife",knife,4);
             BotWear(act,look,note,state,"DR1 left knife",knife,5);
+            foreach(var part in DeathDress)
+            {
+                act(0,"DR1 make "+part[1],null,new[]{"/itemid "+part[1]});
+                BotWear(act,look,note,state,"DR1 slot "+part[0],part[1],(int)part[0]);
+            }
             act(0,"DR1 weak body",null,new[]{"/str 0"});
             act(0,"DR1 little life",null,new[]{"/vit 1"});
             act(1,"DR1 strong killer",null,new[]{"/str 275"});
@@ -663,9 +672,9 @@ partial class Program
                     string back=look(0);
                     note(rows(back).ContainsKey(row[0]),label+": testbot1 has its own thing again",back);
                 }
-                // The knives of the test do not stay with testbot2.
-                foreach(var row in lost.Where(row=>!mine.Contains(row[0]) && knives.Contains("|"+row[1]+"|")))
-                    act(1,label+": testbot2 puts the knife down",null,new[]{"item 37 "+row[0]});
+                // What the test made does not stay with testbot2.
+                foreach(var row in lost.Where(row=>!mine.Contains(row[0]) && made.Contains("|"+row[1]+"|")))
+                    act(1,label+": testbot2 puts down "+row[1],null,new[]{"item 37 "+row[0]});
             }
             note(worn,"DR1 a worn thing fell within ten deaths",null);
         }
@@ -676,6 +685,11 @@ partial class Program
             string held=BotAnswer.Thing(now,knife,place);
             if(held!=null) act(0,"DR1 back: hand "+place+" empty",null,new[]{"item 6 "+held+" "+place});
         }
+        foreach(var part in DeathDress)
+        {
+            string held=BotAnswer.Thing(now,part[1],(int)part[0]);
+            if(held!=null && !mine.Contains(held)) act(0,"DR1 back: slot "+part[0]+" empty",null,new[]{"item 6 "+held+" "+part[0]});
+        }
         act(0,"DR1 back: class","^state .* class="+state.Job+" ",new[]{"/job "+state.Job});
         string[] names={"/str ","/agi ","/vit ","/spi ","/stat "};
         for(int i=0;i<names.Length;i++)
@@ -684,8 +698,15 @@ partial class Program
             act(1,"DR1 back: testbot2 "+names[i].Trim(),null,new[]{names[i]+peer[i]});
         }
         if(BotAnswer.Thing(look(0),410005,4)!=blade) act(0,"DR1 back: blade",null,new[]{"item 4 "+blade+" 4"});
+        // Clothes of its own that the test replaced.
+        var clothes=rows(start).Values.Where(row=>row[2]!="0" && row[2]!="4").ToArray();
+        var bag=rows(look(0));
+        foreach(var row in clothes.Where(row=>bag.ContainsKey(row[0]) && bag[row[0]][2]=="0"))
+            act(0,"DR1 back: own thing in slot "+row[2],null,new[]{"item 4 "+row[0]+" "+row[2]});
         string end=look(0);
-        if(note(BotAnswer.Thing(end,410005,4)==blade,"DR1 back: the blade is in the right hand",end) &&
+        var last=rows(end);
+        if(note(BotAnswer.Thing(end,410005,4)==blade && clothes.All(row=>last.ContainsKey(row[0]) && last[row[0]][2]==row[2]) &&
+            last.Values.Count(row=>row[2]!="0")==clothes.Length+1,"DR1 back: it wears what it wore before",end) &&
             Regex.IsMatch(start,@"^state .* bag=0 ",RegexOptions.Multiline))
             act(0,"DR1 back: empty bag","^state .* bag=0 ",new[]{"/clearinventory"});
         for(int i=0;i<2;i++) act(i,"DR1 return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
@@ -703,8 +724,8 @@ partial class Program
         internal int Reborns=-1; // before BeReborn; -1: not changed
         internal uint Peer; // testbot2, once its vitality is changed
         internal long PeerVitality;
-        // What AS1 and HW1 make: knives, bow, blade, katana, spear, shield, arrows and the DragonBalls of the full bag.
-        const string Fixtures="613019,500003,410003,601003,560003,900003,1050000,1088000";
+        // What AS1, HW1 and DR1 make: knives, bow, blade, katana, spear, shield, arrows, the DragonBalls of the full bag and DeathDress.
+        const string Fixtures="613019,500003,410003,601003,560003,900003,1050000,1088000,113003,120003,133003,150003,160013";
 
         // The starting bag can contain the weapon returned by EM1. Keep every original UID.
         string Keep(MySqlCommand q)
@@ -802,13 +823,19 @@ partial class Program
             }
 
             string keep=Keep(q);
-            q.CommandText="DELETE FROM Items WHERE Owner=@owner AND ID IN ("+Fixtures+") AND Position IN (0,4,5) AND UID NOT IN ("+keep+")";
+            q.CommandText="DELETE FROM Items WHERE Owner=@owner AND ID IN ("+Fixtures+") AND Position IN (0,1,2,3,4,5,6,8) AND UID NOT IN ("+keep+")";
             q.ExecuteNonQuery();
             // Both hands were checked before the fixture (blade and empty). The login of HW1 can have left the blade in the left one.
             q.CommandText="UPDATE Items SET Position=0 WHERE Owner=@owner AND (ID IN ("+Fixtures+") AND Position IN (4,5) OR UID=@blade AND Position=5) AND UID IN ("+keep+")";
             q.ExecuteNonQuery();
             q.CommandText="UPDATE Items SET Position=4 WHERE Owner=@owner AND UID=@blade AND ID=410005 AND Position=0";
             q.ExecuteNonQuery();
+            // Clothes of its own that DR1 replaced go from the bag to their slot.
+            foreach(var row in Items.Split('\n').Select(line=>line.Split(' ')).Where(row=>DeathDress.Any(part=>part[0].ToString()==row[2])))
+            {
+                q.CommandText="UPDATE Items SET Position="+UInt32.Parse(row[2])+" WHERE Owner=@owner AND UID="+UInt32.Parse(row[0])+" AND Position=0";
+                q.ExecuteNonQuery();
+            }
             q.CommandText="SELECT UID,ID,Position,Amount,Plus FROM Items WHERE Owner=@owner";
             var rows=new List<string>();
             using(var reader=q.ExecuteReader())
