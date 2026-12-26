@@ -14688,7 +14688,7 @@ Game,B5 training room,Albetros cq_map 601 + Canyon MsgAction 238 and Character.L
 Game,B5 VIP barber,5987 STR_VIP_HAIR_1/2 + armet/3dobj/3dtexture 47-51 x 3-9 + Albetros UseItem 94-101 and Player 2538-39,8,Test-NativeItems VIP4 combined cuts with owned dye and replay rejection + Check pages,UNVERIFIED
 Relay,US2,Owner 26 Dec 16:17 + Relay.ps1 writer rules,1,BOT prefix for scenes and one or two short native checks per change,UNVERIFIED
 Client,IC1,5987 debug/2026_12_26.log 03:45:34 + emoneyshopv2.ini + ItemMinIcon.Ani,1,Recommend stocked 700073 instead of missing Item2152153 in slot zero,UNVERIFIED
-Client,IC1,NewGeneration + stage StatusTips.ini via effect.ani and 3DEffect.ini + original Entity.cs:399,83,Measure-StatusArt found missing Income0 at 33/34 and Income100 at 35. Bar trigger OPEN,UNVERIFIED
+Client,IC1,NewGeneration + stage StatusTips.ini via effect.ani and 3DEffect.ini + original Entity.cs:399,83,Measure-StatusArt found no loose file for Income0 at 33/34 or Income100 at 35. Packages unchecked. Bar trigger OPEN,UNVERIFIED
 Client,IC1,5987 Conquer 7C77A3/75D7F0 + GameData 100123E4 + statuseffect.ini + original PacketHandler.cs:2550,1,Only 10148 selects generic tip 148. Merchant 38/255 sets bit 63 separately from Chinese-only updates 32-35,UNVERIFIED
 Client,IC1,5987 Conquer 7639BC/76081A + 760A63/760AE9 + StatusTips.ini + Control.ani vs original PacketHandler.cs:2550,2,PublicSelect U/D present above Col=5. Mode 9 Icon_Glisten has zero frames. Trigger OPEN,UNVERIFIED
 Client,IC1,NewGeneration vs stage GUI [0-3] + Conquer 76148E/75E526/75D55C vs original PacketHandler.cs:2550,17,Geometry only. No immediate mode 9. EBX at 7C86D5 targets Soul Shackle 98. Square OPEN,UNVERIFIED

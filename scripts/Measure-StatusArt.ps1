@@ -39,12 +39,12 @@ foreach ($id in $tips.Keys | Sort-Object { [int]$_ }) {
         }
     )
     if (!$paths.Count -or $paths -contains '') { throw "Incomplete StatusTips entry [$id]" }
-    $missing = @()
+    $noLooseFile = @()
     $defaults = @()
     foreach ($path in $paths) {
         $file = Join-Path $Client $path
-        if (![IO.File]::Exists($file)) { $missing += $path }
+        if (![IO.File]::Exists($file)) { $noLooseFile += $path }
         elseif ((Get-FileHash -LiteralPath $file).Hash -eq $fallback) { $defaults += $path }
     }
-    [pscustomobject]@{ Id = $id; Art = "$($tip.Effect)$($tip.Icon)"; Missing = $missing; Defaults = $defaults }
+    [pscustomobject]@{ Id = $id; Art = "$($tip.Effect)$($tip.Icon)"; NoLooseFile = $noLooseFile; PackagesChecked = $false; Defaults = $defaults }
 }

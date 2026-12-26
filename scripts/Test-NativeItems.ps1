@@ -5260,11 +5260,11 @@ Check 'IC1 first mall recommendation has a 5987 icon and is sold' (
     (Sells 2888 700073) -and (Select-String -LiteralPath $iconsIC1 -Pattern '^\[Item700073\]$' -Quiet))
 $artIC1 = @(& "$PSScriptRoot\Measure-StatusArt.ps1" $stageAS)
 $knownIC1 = @{ '33'='Income0'; '34'='Income0'; '35'='Income100' }
-$gapsIC1 = @($artIC1 | Where-Object Missing)
-foreach ($gapIC1 in $gapsIC1) { "IC1 missing [$($gapIC1.Id)] $($gapIC1.Missing)" }
-Check 'IC1 5987 status art has no item placeholder or gaps beyond the original anti-addiction icons' (
+$gapsIC1 = @($artIC1 | Where-Object NoLooseFile)
+foreach ($gapIC1 in $gapsIC1) { "IC1 no loose file, packages unchecked [$($gapIC1.Id)] $($gapIC1.NoLooseFile)" }
+Check 'IC1 loose status art has no item placeholder and only anti-addiction icons may lack loose files (packages unchecked)' (
     $artIC1.Count -ge 83 -and !($artIC1 | Where-Object Defaults) -and
-    !($gapsIC1 | Where-Object { $_.Art -ne $knownIC1[$_.Id] -or ($_.Missing -join ',') -ne "Data/Pic/Antiaddict/$($_.Art).dds" }))
+    !($gapsIC1 | Where-Object { $_.Art -ne $knownIC1[$_.Id] -or ($_.NoLooseFile -join ',') -ne "Data/Pic/Antiaddict/$($_.Art).dds" }))
 # 10017 type 25 loops over 192 flags at 7C77A3. GameData reads column four
 # into RoleData+14C (1001DAA0), queried by vtable+5C (100123E4).
 $roleIC1 = [IO.File]::ReadAllBytes("$stageAS\GameData.dll")
@@ -5340,5 +5340,7 @@ Check 'IC1 direct status mode calls omit 9 and new icons start in mode 3' (
 $relayUS3 = [IO.File]::ReadAllText("$PSScriptRoot\Relay.ps1")
 Check 'US3 Relay moves part three and later behind waiting units' (
     $relayUS3.Contains('$rest = if ($part -lt 3) { $before + [string[]]@($next) + $after } else { $before + $after + [string[]]@($next) }'))
+Check 'IC1 StatusTips 33-35 report no loose file, packages unchecked' (
+    ($gapsIC1.Id -join ',') -eq '33,34,35' -and !($gapsIC1 | Where-Object { $_.PackagesChecked -ne $false }))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
