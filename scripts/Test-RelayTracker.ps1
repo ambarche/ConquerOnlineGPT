@@ -216,21 +216,23 @@ try {
     Expect ($answer -match '^RELEASED') "overlap release: $answer"
     Save-Tracker
     # A change of notes alone goes out too. When a younger one wrote over its sentence, it is not called taken out.
-    foreach ($turn in 'free','overwritten') {
+    foreach ($turn in 'free','overwritten','duplicate') {
         $before = Read-Fixture 'docs\STATUS.md'
         $null = Invoke-Work begin -Agent claude -Text notes
         Write-Fixture 'docs\STATUS.md' "$before Only notes."
         $null = Invoke-Work finish -Agent claude -Text notes -Writer claude -Review pending
         $id = Invoke-FixtureGit rev-parse HEAD
-        if ($turn -eq 'overwritten') {
+        if ($turn -ne 'free') {
             $null = Invoke-Work begin -Agent claude -Text again
-            Write-Fixture 'docs\STATUS.md' "$before Other notes."
+            $later = "$before Other notes."
+            if ($turn -eq 'duplicate') { $later += "`r`n- Unrelated. Only notes." }
+            Write-Fixture 'docs\STATUS.md' $later
             $null = Invoke-Work finish -Agent claude -Text again -Writer claude -Review pending
         }
         $null = Invoke-Work begin -Agent claude -Text notes
         $answer = Invoke-Work takeout -Agent claude -Text $id
         if ($turn -eq 'free') { Expect ($answer -match '(?m)^TAKEN OUT' -and (Read-Fixture 'docs\STATUS.md') -ceq $before) "notes alone: $answer" }
-        else { Expect ($answer -match '(?m)^STOP: Younger changes touch the same notes' -and !(Get-Foreign) -and (Read-Fixture 'docs\STATUS.md') -ceq "$before Other notes.") "notes overwritten: $answer" }
+        else { Expect ($answer -match '(?m)^STOP: Younger changes touch the same notes' -and !(Get-Foreign) -and (Read-Fixture 'docs\STATUS.md') -ceq $later) "notes $turn wrong: $answer" }
         $null = Invoke-Work finish -Agent claude -Text 'notes out' -Writer claude -Review pending
     }
 

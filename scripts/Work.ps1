@@ -109,6 +109,9 @@ function Undo-Notes([string]$name, [string]$id) {
     $text = $utf8.GetString([IO.File]::ReadAllBytes($path))
     $end = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
     $now = "`n" + (Split-Notes $text)
+    $saved = "`n" + $newText
+    $edits = New-Object Collections.Stack
+    $lastEnd = 0
     foreach ($line in [IO.File]::ReadAllText("$temp.diff", $utf8).Split("`n")) {
         if ($line -notmatch '^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@') { continue }
         $wasAt = [int]$Matches[1]; $wasCount = if ($Matches[2]) { [int]$Matches[2] } else { 1 }
@@ -119,22 +122,29 @@ function Undo-Notes([string]$name, [string]$id) {
         $mine = @($newParts | Select-Object -Skip $newAt -First $newCount)
         $left = @($newParts | Select-Object -Skip ([Math]::Max(0, $newAt - 2)) -First ([Math]::Min(2, $newAt)))
         $right = @($newParts | Select-Object -Skip ($newAt + $newCount) -First 2 | Where-Object { $_ })
-        $done = $false
-        # With its neighbours on both sides, on one side, or alone, but only where there is exactly one such place.
-        foreach ($sides in 3, 1, 2, 0) {
-            $before = @(if ($sides -band 1) { $left })
-            $after = @(if ($sides -band 2) { $right })
-            $parts = $before + $mine + $after
-            if (-not $parts.Count) { continue }
-            $find = "`n" + ($parts -join "`n") + "`n"
-            $at = $now.IndexOf($find, [StringComparison]::Ordinal)
-            if ($at -lt 0 -or $now.IndexOf($find, $at + 1, [StringComparison]::Ordinal) -ge 0) { continue }
-            $put = "`n" + (($before + $gone + $after + @('')) -join "`n")
-            $now = $now.Remove($at, $find.Length).Insert($at, $put)
-            $done = $true
-            break
+        # A sentence appended to the last line can move its terminator. Accept
+        # that only when the entire preceding text still matches in place.
+        if ($newCount -and $right.Count -eq 1 -and $right[0] -ceq [string][char]1 -and
+            $now.StartsWith($saved.Substring(0, $saved.Length - 2), [StringComparison]::Ordinal)) {
+            $right = @()
         }
-        if (-not $done) { return $false }
+        $parts = $left + $mine + $right
+        if (-not $parts.Count) { return $false }
+        $find = "`n" + ($parts -join "`n") + "`n"
+        # Never retry with less context. A duplicate may have survived a rewrite.
+        foreach ($version in $saved, $now) {
+            $at = $version.IndexOf($find, [StringComparison]::Ordinal)
+            if ($at -lt 0 -or $version.IndexOf($find, $at + 1, [StringComparison]::Ordinal) -ge 0) { return $false }
+        }
+        $start = $at + (($left + @('')) -join "`n").Length + 1
+        $length = (($mine + @('')) -join "`n").Length
+        if ($start -lt $lastEnd) { return $false }
+        $lastEnd = $start + $length
+        $edits.Push(@{ Start=$start; Length=$length; Put=(($gone + @('')) -join "`n") })
+    }
+    # Adjacent hunks can share context. Validate all before changing any offsets.
+    foreach ($edit in $edits) {
+        $now = $now.Remove($edit.Start, $edit.Length).Insert($edit.Start, $edit.Put)
     }
     $text = ($now.Substring(1) -replace '(?<!\x01)\n', '').Replace("$([char]1)`n", $end)
     [IO.File]::WriteAllText($path, $text, $utf8)
