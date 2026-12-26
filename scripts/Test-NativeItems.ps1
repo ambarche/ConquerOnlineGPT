@@ -5436,5 +5436,8 @@ Check 'AS3 requires survival and retained life capacity after the storm' (
     !$surviveAS3.Invoke($null,@($aliveAS3.Replace('life=25','life=0'))))
 Check 'AS3 records death before timed city revive and verifies a living return to Twin City' (
     $skillsAS3 -match '(?s)note\(BotStormSurvival\(alive\).*?if\(BotAnswer.Life\(alive\)==0\)\s*\{\s*ask\("wait 20000"\).*?if\(!act\(0,[^\n]+life=\[1-9\][^\n]+"cityrevive"[^\n]+return;.*?away from the Macaques[^\n]+map=1002 x=300 y=278 .*?life=\[1-9\][^\n]+return;\s*exitFailed=false;')
+Check 'AS3 only city revival recasts and verifies PathOfShadow before further knife attacks' (
+    $skillsAS3 -match '(?s)bool revived=false;.*?"cityrevive"[^\n]+return;\s*revived=true;\s*\}.*?away from the Macaques.*?if\(revived\)\s*\{.*?"skill 11620".*?third=131072.*?exitFailed=true;' -and
+    $skillsAS3 -match '(?s)strike\(label\+": DaggerStorm".*?if\(exitFailed\) return;.*?cast\("skill 11590"\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

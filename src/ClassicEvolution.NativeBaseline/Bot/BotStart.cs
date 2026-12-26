@@ -2036,6 +2036,7 @@ partial class Program
             return null;
         },()=>
         {
+            bool revived=false;
             string alive=ask("pk");
             note(BotStormSurvival(alive),label+": testbot1 lives after the storm",alive);
             // /revive stays among the attackers. City revive moves before restoring life.
@@ -2044,10 +2045,18 @@ partial class Program
             {
                 ask("wait 20000"); // Player.ReviveSecondsLeft
                 if(!act(0,label+": city revive after storm","^state .* life=[1-9]",new[]{"cityrevive"})) return;
+                revived=true;
             }
             if(!act(0,label+": away from the Macaques","^state .* map=1002 x=300 y=278 .* life=[1-9]",new[]{"/map 300 278 1002"})) return;
             exitFailed=false;
             ask("/heal");
+            // Death clears PathOfShadow. Another cast would turn it off for a survivor.
+            if(revived)
+            {
+                if(!act(0,label+": restore PathOfShadow after revive","^hit "+own+" to "+own+@" action=24 skill=11620 damage=1\r?$",new[]{"skill 11620"}) ||
+                   !act(0,label+": knife form restored","^form "+own+@" third=131072\r?$",new[]{"form"}))
+                    exitFailed=true;
+            }
         });
         act(0,label+": original level","^state .* level="+rank+" ",new[]{"/level "+rank});
         ask("/str "+body[0]); ask("/agi "+body[1]); ask("/spi "+body[3]); ask("/stat "+body[4]);
