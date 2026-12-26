@@ -3694,7 +3694,7 @@ namespace Albetros.Game
         }
 
         // Message 2076: an artifact (dragon soul) on an item in the bag for the meteors its row asks for, or a refinery on an item that is worn or in the bag.
-        // Seven days, as in the original. Answers why not, or null.
+        // Both temporary effects use the same term. Permanent effects keep their own expiry.
         internal string NativeRefine(uint uid, uint materialUid, bool artifact)
         {
             const string later = "It does not work now.";
@@ -3702,7 +3702,8 @@ namespace Albetros.Game
             if (!Alive || Trade != null || (Shop != null && Shop.Vending) || uid == materialUid || item == null || !Inventory.TryGetValue(materialUid, out material) ||
                 !NativeMaterialEligible(material)) return later;
             var given = material.ItemtypeData.Value; var gear = item.ItemtypeData.Value; int meteors = 0;
-            var refine = new Database.RefineWrite { Item = uid, Artifact = artifact, Time = Common.UnixTimestamp + 60 * 60 * 24 * 7 };
+            uint days = 0;
+            var refine = new Database.RefineWrite { Item = uid, Artifact = artifact };
             if (artifact)
             {
                 if (item.Location != 0) return "Please take the item off first.";
@@ -3722,6 +3723,8 @@ namespace Albetros.Game
                 Structures.ItemInfo now;
                 if (!Alive || Trade != null || !object.ReferenceEquals(NativeForgeItem(uid), item) || artifact && item.Location != 0 ||
                     !Inventory.TryGetValue(materialUid, out now) || !object.ReferenceEquals(now, material) || !NativeMaterialEligible(material)) return null;
+                days = Structures.ItemRefinery.TermDays(VipLevel);
+                refine.Time = Common.UnixTimestamp + days * 86400u;
                 var writes = new List<Database.InventoryWrite> { new Database.InventoryWrite(material, material.Amount, material.Amount > 1 ? (ushort?)(material.Amount - 1) : null) { Refine = refine } };
                 return meteors == 0 || AppendNativeMaterials(writes, 1088001, meteors, materialUid) ? writes.ToArray() : null;
             }, announce: () =>
@@ -3732,7 +3735,7 @@ namespace Albetros.Game
                 if (item.Location != 0) Recalculate();
             }));
             if (!done) return later;
-            SendSystemMsg("Success! The bonus of " + given.Name + " has been added to your " + gear.Name + " for 7 days.");
+            SendSystemMsg("Success! The bonus of " + given.Name + " has been added to your " + gear.Name + " for " + days + " days.");
             return null;
         }
 
@@ -4288,9 +4291,16 @@ namespace Albetros.Game
 
         #region Friends
 
+        // 5987 STR_VIP_Friendadd. Expiry limits new entries only.
+        private static readonly int[] FriendLimits = { 50, 55, 60, 70, 80, 90, 100 };
+        internal static int FriendLimit(byte level)
+        {
+            return FriendLimits[level < FriendLimits.Length ? level : 0];
+        }
+
         public bool CreateAllFriend()
         {
-            var result = ServerDatabase.Context.Friends.GetUserFriend(UID);
+            var result = ServerDatabase.Context.Friends.GetUserFriend(UID, FriendLimit(6));
             foreach (var res in result)
             {
                 _friends.Add(new Structures.Friend(res));
@@ -4309,9 +4319,6 @@ namespace Albetros.Game
         public void SendFriendInfo()
         {
             if (UsesNative5987Game) TellEnemies(true);
-            var amount = _friends.Count;
-            if (amount > 50) return;
-
             foreach (var friend in _friends)
             {
                 Player friendClient;
@@ -5747,7 +5754,7 @@ namespace Albetros.Game
             AttackPacket = null;
             KilledAt = DateTime.Now;
             // The client attacks in Revenge mode only those on its own list of enemies.
-            if (killer is Player && killer.UID != UID && Enemies.TryAdd(killer.UID, true) && UsesNative5987Game)
+            if (killer is Player && killer.UID != UID && Enemies.Count < FriendLimit(VipLevel) && Enemies.TryAdd(killer.UID, true) && UsesNative5987Game)
                 Send(FriendPacket.Create(FriendAction.EnemyAdd, killer.UID, ((Player)killer).Name, true));
             if (UsesNative5987Game && Handler != null) Handler.SetNativeAway(false);
             // AddFlag1 refuses further flags once Dead is set.
@@ -6871,8 +6878,6 @@ namespace Albetros.Game
         public void SendToFriends(byte[] buffer)
         {
             if (buffer == null || buffer.Length == 0) return;
-
-            if (_friends.Count > 50) return;
 
             foreach (var friend in _friends)
             {

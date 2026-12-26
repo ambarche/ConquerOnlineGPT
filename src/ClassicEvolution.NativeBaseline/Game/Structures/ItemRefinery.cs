@@ -91,7 +91,13 @@ namespace Albetros.Game
                 return true;
             }
 
-            public bool CreateRefinery(uint itemId, uint type)
+            // Albetros seven days plus 5987 STR_VIP_TIME_EXTEND, capped at VIP4.
+            internal static uint TermDays(byte level)
+            {
+                return 7u + (level >= 4 ? 7u : level == 3 ? 4u : level);
+            }
+
+            public bool CreateRefinery(uint itemId, uint type, byte vip = 0)
             {
                 var refinerytype = ServerDatabase.Context.Refinerytypes.GetByIdCached(type);
                 if (refinerytype == null) return false;
@@ -102,7 +108,7 @@ namespace Albetros.Game
                     _data.ItemId = itemId;
                     _data.Action = RefineryInfoAction.Unknown2;
 
-                    var time = 60 * 60 * 24 * 7u;
+                    var time = 86400u * TermDays(vip);
                     _data.Time = Common.UnixTimestamp + time;
                     _deleteTimer = new Timer(Timer_Delete, null, time * 1000, Timeout.Infinite);
                 }
@@ -114,7 +120,7 @@ namespace Albetros.Game
                 return true;
             }
 
-            public bool CreateArtifact(uint itemId, uint type)
+            public bool CreateArtifact(uint itemId, uint type, byte vip = 0)
             {
                 var itemtype = ServerDatabase.Context.Itemtypes.GetByIdCached(type);
                 if (itemtype == null) return false;
@@ -127,7 +133,7 @@ namespace Albetros.Game
                     _data.Type = itemtype.Id;
                     _data.Level = itemtype.DragonSoulPhase;
                     _data.Effect = 0;                   
-                    var time = 60 * 60 * 24 * 7u;
+                    var time = 86400u * TermDays(vip);
                     _data.Time = Common.UnixTimestamp + time;
                     _deleteTimer = new Timer(Timer_Delete, null, time * 1000, Timeout.Infinite);
                     _typeData = itemtype;

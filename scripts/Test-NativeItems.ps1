@@ -5128,5 +5128,14 @@ foreach ($usedB4 in 0,1) {
         ($usedB4 -eq 0 -and $okB4 -and $dbB4.Done -and $rowsB4 -eq 2) -or
         ($usedB4 -eq 1 -and !$okB4 -and $dbB4.RolledBack -and !$dbB4.Done -and $rowsB4 -eq 0))
 }
+# B5 Albetros 1019 and ItemRefinery, 5987 STR_VIP_Friendadd and STR_VIP_TIME_EXTEND.
+$friendsB5 = $game.GetType('Albetros.Game.Player',$true).GetMethod('FriendLimit',$all)
+$termB5 = $game.GetType('Albetros.Game.Structures+ItemRefinery',$true).GetMethod('TermDays',$all)
+foreach ($tierB5 in 0..6) {
+    Check "B5 friend and enemy capacity VIP $tierB5" (
+        $friendsB5.Invoke($null,@([byte]$tierB5)) -eq @(50,55,60,70,80,90,100)[$tierB5])
+    Check "B5 refinery and purification days VIP $tierB5" (
+        $termB5.Invoke($null,@([byte]$tierB5)) -eq @(7,8,9,11,14,14,14)[$tierB5])
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

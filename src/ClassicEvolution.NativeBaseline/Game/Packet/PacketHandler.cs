@@ -2383,7 +2383,13 @@ namespace Albetros.Game
 
                                             if (Calculations.Movement.Distance(user, target) > 18) break;
 
-                                            if (user.GetFriendAmount() >= 50)
+                                            if (user.GetFriendAmount() >= Player.FriendLimit(user.VipLevel))
+                                            {
+                                                user.SendSystemMsg("Your friend list is full.");
+                                                break;
+                                            }
+
+                                            if (target.GetFriendAmount() >= Player.FriendLimit(target.VipLevel))
                                             {
                                                 user.SendSystemMsg("The target's friend list is full.");
                                                 break;
@@ -3822,7 +3828,7 @@ namespace Albetros.Game
                                                 main.RefineryData.Delete();
                                             }
                                             main.RefineryData = new Structures.ItemRefinery();
-                                            main.RefineryData.CreateRefinery(main.UniqueID, minor.StaticID);
+                                            main.RefineryData.CreateRefinery(main.UniqueID, minor.StaticID, user.VipLevel);
 
                                             main.RefineryData.SaveInfo();
                                             user.Send(RefineryInfoPacket.Create(main));
@@ -3853,7 +3859,7 @@ namespace Albetros.Game
                                             if (main.ArtifactData != null)
                                                 main.ArtifactData.Delete();
                                             main.ArtifactData = new Structures.ItemRefinery();
-                                            main.ArtifactData.CreateArtifact(main.UniqueID, minor.StaticID);
+                                            main.ArtifactData.CreateArtifact(main.UniqueID, minor.StaticID, user.VipLevel);
                                             main.ArtifactData.SaveInfo();
                                             user.RemoveItem(minor);
                                             user.Send(RefineryInfoPacket.Create(main));
