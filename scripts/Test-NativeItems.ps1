@@ -3927,7 +3927,7 @@ Check 'HW1 compatible right hand restores the same left item' ($activeHW1.GetVal
 Check 'AS3 each storm target checks the original visit before targeting and after damage calculation' (
     $handlerAS2 -match 'foreach \(var role in storm\.Map\.QueryScreen[^\r\n]+\s*\{\s*if \(!storm\.OnOriginalMap\) break;\s*if \(!StormTarget[^\r\n]+\s*var hit = KnifeHit[^\r\n]+\s*if \(!storm\.OnOriginalMap\) break;')
 Check 'SV1 Play revokes consent even when the address wait throws' (
-    $roadSV1 -match 'Passage\.AwaitAddresses[^\r\n]+\s*\}\s*finally\s*\{\s*active\.Reset\(\);\s*try \{ Require\(gate\.WaitOne\(6000\)')
+    $roadSV1 -match 'Passage\.AwaitAddresses[^\r\n]+\s*\}\s*finally\s*\{\s*active\.Reset\(\);\s*owner\.ReleaseMutex\(\);\s*try \{ Require\(gate\.WaitOne\(6000\)')
 $playIdSV1 = [Guid]::NewGuid()
 $playEventSV1 = [Threading.EventWaitHandle]::new($true,[Threading.EventResetMode]::ManualReset,('ClassicEvolutionPlay'+$playIdSV1.ToString('N')))
 try {
@@ -3945,22 +3945,38 @@ try {
     }
 } finally { $playEventSV1.Dispose() }
 $waitChildSV1 = $launcher3.GetMethod('WaitPlayChild',$all)
-foreach ($expiredSV1 in $true,$false) {
-    $activeChildSV1 = [Threading.EventWaitHandle]::new($expiredSV1,[Threading.EventResetMode]::ManualReset)
+$ownerNameSV1 = 'PlayTest'+[Guid]::NewGuid().ToString('N')
+$ownerSV1 = [Threading.Mutex]::new($false,$ownerNameSV1)
+$readySV1 = [Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset,($ownerNameSV1+'Ready'))
+$holdSV1 = '$m=[Threading.Mutex]::OpenExisting('''+$ownerNameSV1+'''); $m.WaitOne(); [Threading.EventWaitHandle]::OpenExisting('''+$ownerNameSV1+'Ready'').Set(); Start-Sleep 60'
+$ownerInfoSV1 = [Diagnostics.ProcessStartInfo]::new("$PSHOME\powershell.exe",('-NoProfile -NonInteractive -EncodedCommand '+[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($holdSV1))))
+$ownerInfoSV1.UseShellExecute = $false
+$ownerInfoSV1.CreateNoWindow = $true
+$holderSV1 = [Diagnostics.Process]::Start($ownerInfoSV1)
+try {
+Check 'SV1 live launcher owns consent' ($readySV1.WaitOne(10000) -and $launcher3.GetMethod('PlayOwnerAlive',$all).Invoke($null,[object[]]@($ownerSV1)))
+foreach ($caseSV1 in 'expired','reset','crashed') {
+    $activeChildSV1 = [Threading.EventWaitHandle]::new(($caseSV1 -ne 'reset'),[Threading.EventResetMode]::ManualReset)
     $sleepInfoSV1 = [Diagnostics.ProcessStartInfo]::new("$PSHOME\powershell.exe",'-NoProfile -NonInteractive -Command "Start-Sleep -Seconds 60"')
     $sleepInfoSV1.UseShellExecute = $false
     $sleepInfoSV1.CreateNoWindow = $true
     $sleepChildSV1 = [Diagnostics.Process]::Start($sleepInfoSV1)
     try {
         $startTickSV1 = [Environment]::TickCount
-        if ($expiredSV1) { $startTickSV1 = $startTickSV1 -bxor [int]::MinValue }
-        $okSV1 = $waitChildSV1.Invoke($null,[object[]]@($sleepChildSV1,$activeChildSV1,$startTickSV1))
-        Check "SV1 address child exits before failure, deadline expired $expiredSV1" (!$okSV1 -and $sleepChildSV1.HasExited)
+        if ($caseSV1 -eq 'expired') { $startTickSV1 = $startTickSV1 -bxor [int]::MinValue }
+        if ($caseSV1 -eq 'crashed') { $holderSV1.Kill(); [void]$holderSV1.WaitForExit(5000) }
+        $watchSV1 = [Diagnostics.Stopwatch]::StartNew()
+        $okSV1 = $waitChildSV1.Invoke($null,[object[]]@($sleepChildSV1,$activeChildSV1,$startTickSV1,$ownerSV1))
+        Check "SV1 address child exits promptly after $caseSV1" (!$okSV1 -and $sleepChildSV1.HasExited -and $watchSV1.ElapsedMilliseconds -lt 10000)
     } finally {
         if (!$sleepChildSV1.HasExited) { $sleepChildSV1.Kill() }
         $sleepChildSV1.Dispose()
         $activeChildSV1.Dispose()
     }
+}
+} finally {
+    if (!$holderSV1.HasExited) { $holderSV1.Kill() }
+    $holderSV1.Dispose(); $readySV1.Dispose(); $ownerSV1.Dispose()
 }
 $startAS2.Invoke($archerAS2,[object[]]@(250,60))
 $placementAS3 = $playerType.GetMethod('ClaimFocus',$all).Invoke($archerAS2,$null)

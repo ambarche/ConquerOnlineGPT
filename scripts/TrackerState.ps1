@@ -1,46 +1,100 @@
 # A unit may change only the state of an existing item. Daily rewrites stay independent.
-param([string]$Repo, [switch]$Owned, [string]$Expected,
+param([string]$Repo, [switch]$Owned, [switch]$Stage, [switch]$Revert, [string]$Expected,
     [ValidateSet('PLANNED','IN WORK','FIXED-UNTESTED','TESTED OK')][string]$To)
 $Repo = (Resolve-Path -LiteralPath $Repo).Path
 $path = Join-Path $Repo 'TRACKER.md'
 $receipt = Join-Path $Repo '.worker-state\tracker-unit.txt'
 $driver = Join-Path $Repo '.worker-state\driver.json'
 $state = '(?<=[ \t])(?:PLANNED|IN WORK|FIXED-UNTESTED|TESTED OK)(?=[ \t]*$)'
-if ($Owned -or $Expected) {
+function Find-Entry([string]$text,[string]$entry) {
+    $pattern = '(?m)(?:^|(?<=^\uFEFF))' + [regex]::Escape($entry) + '(?=\r?$)'
+    $hits = [regex]::Matches($text,$pattern)
+    if ($hits.Count -gt 1) { throw 'Ambiguous tracker entry.' }
+    if ($hits.Count) { return $hits[0].Index }
+    return -1
+}
+if ($Owned -or $Expected -or $Stage -or $Revert) {
+    $ErrorActionPreference = 'Stop'
     if (!(Test-Path -LiteralPath $driver) -or !(Test-Path -LiteralPath $path)) { return $false }
     $id = ([IO.File]::ReadAllText($driver) | ConvertFrom-Json).trackerId
     if (!$id) { return $false }
-    $stamp = "$id $((Get-FileHash -LiteralPath $path).Hash)"
-    $ours = (Test-Path -LiteralPath $receipt) -and [IO.File]::ReadAllText($receipt) -ceq $stamp
-    if ($Expected) {
-        if (!$To -or $Expected -cnotmatch $state) { throw 'Supply the exact tracker line and new state.' }
-        if (!$ours) {
-            & git.exe -C $Repo diff --quiet HEAD -- TRACKER.md
-            if ($LASTEXITCODE) { throw 'Independent tracker edit pending.' }
-            & git.exe -C $Repo ls-files --error-unmatch -- TRACKER.md > $null
-            if ($LASTEXITCODE) { throw 'Tracker is not saved yet.' }
+    $unit = $null
+    if (Test-Path -LiteralPath $receipt) {
+        $raw = [IO.File]::ReadAllText($receipt)
+        if ($raw.StartsWith('{')) {
+            $saved = $raw | ConvertFrom-Json
+            if ($saved.id -ceq $id) { $unit = $saved }
         }
-        $encoding = [Text.UTF8Encoding]::new($false,$true)
-        $stream = [IO.File]::Open($path,'Open','ReadWrite','None')
-        try {
-            if ("$id $((Get-FileHash -InputStream $stream).Hash)" -cne $stamp) { throw "Tracker changed during edit." }
-            $stream.Position = 0
-            $bytes = [byte[]]::new($stream.Length)
-            if ($stream.Read($bytes,0,$bytes.Length) -ne $bytes.Length) { throw "Incomplete tracker read." }
-            $body = $encoding.GetString($bytes)
-            $pattern = '(?m)(?:^|(?<=^\uFEFF))' + [regex]::Escape($Expected) + '(?=\r?$)'
-            $hits = [regex]::Matches($body,$pattern)
-            if ($hits.Count -ne 1) { throw 'Tracker item moved or ambiguous.' }
-            $next = $encoding.GetBytes($body.Remove($hits[0].Index,$Expected.Length).Insert($hits[0].Index,($Expected -creplace $state,$To)))
-            $stream.Position = 0
-            $stream.Write($next,0,$next.Length)
-            $stream.SetLength($next.Length)
-            $stream.Position = 0
-            [IO.File]::WriteAllText($receipt,"$id $((Get-FileHash -InputStream $stream).Hash)")
-        } finally { $stream.Dispose() }
-        return
     }
-    if (!$ours) { return $false }
+    if (!$unit) {
+        if (!$Expected) { return $false }
+        $stamp = (Get-FileHash -LiteralPath $path).Hash
+        & git.exe -C $Repo diff --quiet HEAD -- TRACKER.md
+        if ($LASTEXITCODE) { throw 'Independent tracker edit pending.' }
+        & git.exe -C $Repo ls-files --error-unmatch -- TRACKER.md > $null
+        if ($LASTEXITCODE) { throw 'Tracker is not saved yet.' }
+    }
+    $encoding = [Text.UTF8Encoding]::new($false,$true)
+    $access = if ($Expected -or $Revert) { 'ReadWrite' } else { 'Read' }
+    $stream = [IO.File]::Open($path,'Open',$access,'None')
+    try {
+        if (!$unit) {
+            if ((Get-FileHash -InputStream $stream).Hash -cne $stamp) { throw 'Tracker changed during edit.' }
+            $stream.Position = 0
+        }
+        $bytes = [byte[]]::new($stream.Length)
+        if ($stream.Read($bytes,0,$bytes.Length) -ne $bytes.Length) { throw 'Incomplete tracker read.' }
+        $body = $encoding.GetString($bytes)
+        if (!$unit) { $unit = @{ id=$id; baseline=$body; edits=@() } }
+        if ($Expected) {
+            if (!$To -or $Expected -cnotmatch $state) { throw 'Supply the exact tracker line and new state.' }
+            $pos = Find-Entry $body $Expected
+            if ($pos -lt 0) { throw 'Tracker item changed.' }
+            $new = $Expected -creplace $state,$To
+            $prior = @($unit.edits | Where-Object { $_.after -ceq $Expected })
+            if ($prior.Count) { $prior[0].after = $new }
+            else {
+                if ((Find-Entry $unit.baseline $Expected) -lt 0 -or $unit.edits.before -ccontains $Expected) { throw 'Independent tracker edit pending.' }
+                $unit.edits = @($unit.edits) + @{ before=$Expected; after=$new }
+            }
+            $body = $body.Remove($pos,$Expected.Length).Insert($pos,$new)
+            [void](Find-Entry $body $new)
+            [IO.File]::WriteAllText($receipt,($unit | ConvertTo-Json -Depth 5 -Compress))
+        } else {
+            # Replay only surviving unit transitions on the clean baseline. Undo in the current layout.
+            $projected = $unit.baseline
+            $found = $false
+            foreach ($edit in $unit.edits) {
+                if ($edit.before -ceq $edit.after) { continue }
+                $pos = Find-Entry $body $edit.after
+                if ($pos -lt 0) { continue }
+                $found = $true
+                if ($Revert) {
+                    $body = $body.Remove($pos,$edit.after.Length).Insert($pos,$edit.before)
+                } elseif ($Stage) {
+                    $at = Find-Entry $projected $edit.before
+                    $projected = $projected.Remove($at,$edit.before.Length).Insert($at,$edit.after)
+                }
+            }
+            if ($Owned -or !$found) { return $found }
+            if ($Stage) {
+                $temp = "$receipt.tmp"
+                try {
+                    [IO.File]::WriteAllBytes($temp,$encoding.GetBytes($projected))
+                    $blob = & git.exe -C $Repo hash-object -w --path=TRACKER.md -- $temp
+                    if ($LASTEXITCODE) { throw 'Cannot prepare tracker entry.' }
+                    & git.exe -C $Repo update-index --cacheinfo "100644,$blob,TRACKER.md"
+                    if ($LASTEXITCODE) { throw 'Cannot stage tracker entry.' }
+                } finally { [IO.File]::Delete($temp) }
+                return
+            }
+        }
+        $next = $encoding.GetBytes($body)
+        $stream.Position = 0
+        $stream.Write($next,0,$next.Length)
+        $stream.SetLength($next.Length)
+    } finally { $stream.Dispose() }
+    return
 }
 $delta = @(& git.exe -C $Repo -c core.safecrlf=false diff --no-ext-diff --no-color --unified=0 HEAD -- TRACKER.md)
 if ($LASTEXITCODE) { throw 'Cannot check tracker changes.' }

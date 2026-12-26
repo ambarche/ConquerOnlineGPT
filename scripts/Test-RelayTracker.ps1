@@ -125,6 +125,26 @@ try {
     $answer = Invoke-Work finish -Agent codex -Text portal -Writer codex -Review claude
     Expect ((Get-Saved) -eq 'TRACKER.md|code.txt') "state edit saved separately: $answer"
 
+    $answer = Invoke-Work begin -Agent codex -Text mixed
+    foreach ($action in 'undo','finish') {
+        & "$repo\scripts\TrackerState.ps1" $repo -Expected 'Portal FIXED-UNTESTED' -To 'TESTED OK'
+        Write-Fixture 'TRACKER.md' "Daily PLANNED`r`nPortal TESTED OK"
+        Write-Fixture 'code.txt' 'mixed'
+        $review = [IO.File]::ReadAllText((Save-Diff))
+        Expect ($review -match 'Portal TESTED OK' -and $review -notmatch 'Daily') 'mixed review'
+        if ($action -eq 'undo') {
+            $answer = Invoke-Work undo -Agent codex -Text mixed
+            Expect ((Read-Fixture 'TRACKER.md') -eq "Daily PLANNED`r`nPortal FIXED-UNTESTED") "mixed undo: $answer"
+            Write-Fixture 'TRACKER.md' 'Portal FIXED-UNTESTED'
+        } else {
+            $answer = Invoke-Work finish -Agent codex -Text mixed -Writer codex -Review claude
+            Expect ((Invoke-FixtureGit show HEAD:TRACKER.md) -join '|' -eq 'Portal TESTED OK') "mixed finish: $answer"
+            Expect ((Read-Fixture 'TRACKER.md') -eq "Daily PLANNED`r`nPortal TESTED OK") 'lost daily rewrite'
+        }
+    }
+    Write-Fixture 'TRACKER.md' 'Portal FIXED-UNTESTED'
+    Save-Tracker
+
     $answer = Invoke-Work begin -Agent codex -Text independent
     Write-Fixture 'TRACKER.md' 'Portal TESTED OK'
     Write-Fixture 'code.txt' 'retry'

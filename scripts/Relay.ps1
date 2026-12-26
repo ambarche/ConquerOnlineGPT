@@ -186,8 +186,15 @@ function Invoke-PendingReviews {
 # The change as text, new files included, for an agent that may not run git. Without the generated list of hashes.
 function Save-Diff {
     $file = Join-Path $state 'relay.diff'; $null = & git.exe -C $repo -c core.safecrlf=false add --all --intent-to-add
-    $skip = @(if (!(& "$repo\scripts\TrackerState.ps1" $repo -Owned)) { ':(exclude)TRACKER.md' })
-    [IO.File]::WriteAllText($file, ((& git.exe -C $repo diff HEAD -- . @skip ':(exclude)docs/inventory/cp03-native-cumulative-source-manifest-*.json') -join "`n"), (New-Object Text.UTF8Encoding $false)); $null = & git.exe -C $repo reset --quiet; $file
+    try {
+        $lines = @(& git.exe -C $repo diff HEAD -- . ':(exclude)TRACKER.md' ':(exclude)docs/inventory/cp03-native-cumulative-source-manifest-*.json')
+        if (& "$repo\scripts\TrackerState.ps1" $repo -Owned) {
+            $null = & "$repo\scripts\TrackerState.ps1" $repo -Stage
+            $lines += @(& git.exe -C $repo diff --cached HEAD -- TRACKER.md)
+        }
+        [IO.File]::WriteAllText($file, ($lines -join "`n"), (New-Object Text.UTF8Encoding $false))
+    } finally { $null = & git.exe -C $repo reset --quiet }
+    $file
 }
 $thrift = 'Save tokens: search first, then read only the lines you need. Never read a big source file, docs\inventory or scripts\Test-NativeItems.ps1 (126 KB) as a whole; of the tests its last 60 lines and a search for the helper you need are enough. Ask for several things in one step. No long texts in between, no summary at the end.'
 $rules = @"

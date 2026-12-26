@@ -138,11 +138,9 @@ switch ($Action) {
             ($_ -match '\.(exe|dll|pdb|dat|wdf|dds|c3|rar|7z|zip|pfx|key)$' -or (Get-Item -LiteralPath $file -Force).Length -gt 5MB)
         })
         if ($banned) { $banned; Stop-Work 'Programs, game files and files over 5 MB do not go to GitHub. Move them out of the repo.' }
-        if (Test-UnitTracker) { Invoke-Git add --all '--' . }
-        else {
-            Reset-TrackerIndex
-            Invoke-Git add --all '--' . ':(exclude)TRACKER.md'
-        }
+        Reset-TrackerIndex
+        Invoke-Git add --all '--' . ':(exclude)TRACKER.md'
+        if (Test-UnitTracker) { $null = & "$PSScriptRoot\TrackerState.ps1" $repo -Stage }
         Save-Commit "$Text`n`nTeam: driver=$Agent write=$Writer review=$Review`n"
         if ($RelayTested) {
             # Publish the exact local commit before releasing the driver or waiting for the backup.
@@ -175,11 +173,10 @@ switch ($Action) {
     'undo' {
         $driver = Assert-Driver
         $kept = 'no files changed'
-        $owned = Test-UnitTracker
-        if (!$owned) { Reset-TrackerIndex }
+        Reset-TrackerIndex
+        if (Test-UnitTracker) { $null = & "$PSScriptRoot\TrackerState.ps1" $repo -Revert }
         if (Get-Changes) {
-            $only = @(if (!$owned) { '--', '.', ':(exclude)TRACKER.md' })
-            Invoke-Git stash push --quiet --include-untracked --message "failed $Agent - $($driver.unit)" @only
+            Invoke-Git stash push --quiet --include-untracked --message "failed $Agent - $($driver.unit)" '--' . ':(exclude)TRACKER.md'
             $kept = "git stash $(Invoke-Git rev-parse 'stash@{0}')"
         }
         [IO.File]::Delete("$state\tracker-unit.txt")

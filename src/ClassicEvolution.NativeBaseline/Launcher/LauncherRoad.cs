@@ -116,14 +116,16 @@ internal static partial class Launcher
         {
             string request="ClassicEvolutionPlay"+token.ToString("N");
             using(var gate=Mutex.OpenExisting(request+"Running"))
+            using(var owner=Mutex.OpenExisting(request+"Owner"))
             using(var active=EventWaitHandle.OpenExisting(request))
             {
                 if(!gate.WaitOne(0)) return 5;
                 try
                 {
                     return ApplyPlayAddresses(token,tick,Passage.IsAddressOfThisPc,info=>{
+                        if(!PlayOwnerAlive(owner)) return false;
                         using(var child=Process.Start(info))
-                            return child!=null && WaitPlayChild(child,active,tick);
+                            return child!=null && WaitPlayChild(child,active,tick,owner);
                     });
                 }
                 finally { gate.ReleaseMutex(); }
@@ -131,11 +133,19 @@ internal static partial class Launcher
         }
         catch(Exception) { return 5; }
     }
-    static bool WaitPlayChild(Process child,EventWaitHandle active,int tick)
+    // A helper handle keeps the event alive, but cannot keep the launcher thread's mutex owned.
+    static bool PlayOwnerAlive(Mutex owner)
+    {
+        try { if(!owner.WaitOne(0)) return true; }
+        catch(AbandonedMutexException) { /* launcher died, ownership passed to us */ }
+        owner.ReleaseMutex();
+        return false;
+    }
+    static bool WaitPlayChild(Process child,EventWaitHandle active,int tick,Mutex owner)
     {
         try
         {
-            while(active.WaitOne(0))
+            while(active.WaitOne(0) && PlayOwnerAlive(owner))
             {
                 uint elapsed=unchecked((uint)(Environment.TickCount-tick));
                 if(elapsed>=PlayLimit) break;
@@ -188,9 +198,11 @@ internal static partial class Launcher
         var info=new ProcessStartInfo(typeof(Launcher).Assembly.Location,"--play-loopback "+id+" "+Environment.TickCount) {
             UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=system };
         const int limit=PlayLimit;
+        using(var owner=new Mutex(false,request+"Owner"))
         using(var gate=new Mutex(false,request+"Running"))
         using(var active=new EventWaitHandle(true,EventResetMode.ManualReset,request))
         {
+            Require(owner.WaitOne(0),refused);
             try
             {
                 // Shell execution can block on the consent dialog itself.
@@ -208,6 +220,7 @@ internal static partial class Launcher
             finally
             {
                 active.Reset();
+                owner.ReleaseMutex();
                 try { Require(gate.WaitOne(6000),"Windows is still closing the address command."); }
                 catch(AbandonedMutexException) { /* helper exited while holding the gate */ }
                 gate.ReleaseMutex();
