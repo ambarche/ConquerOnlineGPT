@@ -1890,6 +1890,13 @@ partial class Program
         }
     }
 
+    static bool BotStormSurvival(string answer)
+    {
+        // A level-up can erase /vit even when the last Macaque hit leaves some life.
+        var state=Regex.Match(answer,@"^state .* level=140 life=[1-9]\d*/(\d+) ",RegexOptions.Multiline);
+        return BotAnswer.Life(answer)>0 && state.Success && Int64.Parse(state.Groups[1].Value)>=BotAnswer.LifeOf(45,275);
+    }
+
     static bool BotStormPair(string answer,string target)
     {
         var hits=Regex.Matches(answer,@"^hit (9\d{5}) to "+target+@" action=2 skill=0 damage=[1-9]\d* receivedMs=(\d+)\r?$",RegexOptions.Multiline);
@@ -2028,7 +2035,8 @@ partial class Program
         },()=>
         {
             string alive=ask("pk");
-            if(!note(BotAnswer.Life(alive)>0,label+": testbot1 lives after the storm",alive)) ask("/revive");
+            note(BotStormSurvival(alive),label+": testbot1 lives after the storm",alive);
+            if(BotAnswer.Life(alive)==0) ask("/revive");
             act(0,label+": away from the Macaques","^state .* map=1002 ",new[]{"/map 300 278 1002"});
             ask("/heal");
         });

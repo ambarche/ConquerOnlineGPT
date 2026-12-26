@@ -5428,5 +5428,11 @@ foreach ($damageAS3 in 0,1) {
     $sparkOffAS3.Invoke($null,[object[]]@($askAS3,$noteAS3,'45','off'))
     Check "AS3 one click with delayed KineticSpark damage=$damageAS3" ($probeAS3.clicks -eq 1 -and $probeAS3.accepted -eq ($damageAS3 -eq 0))
 }
+$surviveAS3 = $program1.GetMethod('BotStormSurvival',$all)
+$aliveAS3 = "pk 10000045 points=0 name=white life=25 reborn=0`r`nstate TestBot1 map=1020 class=45 level=140 life=25/6756 mana=0"
+Check 'AS3 requires survival and retained life capacity after the storm' (
+    $surviveAS3.Invoke($null,@($aliveAS3)) -and
+    !$surviveAS3.Invoke($null,@($aliveAS3.Replace('/6756','/300'))) -and
+    !$surviveAS3.Invoke($null,@($aliveAS3.Replace('life=25','life=0'))))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
