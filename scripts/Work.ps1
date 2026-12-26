@@ -12,7 +12,7 @@ The one way to change this project. Codex, Claude and Gemini all use it, in this
 begin   takes the lock, so only one agent changes files at a time.
 finish  builds, commits and uploads. A failed build commits nothing.
 undo    puts the last good version back; the failed change is kept in git stash.
-tracker saves daily rewrites separately. State changes belong to the active unit.
+tracker saves independent edits separately. Use TrackerState.ps1 . -Expected <line> -To <state> for unit edits.
 #>
 param(
     [Parameter(Position = 0)][ValidateSet('status', 'begin', 'finish', 'undo', 'resume', 'find', 'index', 'tracker')][string]$Action = 'status',
@@ -38,7 +38,7 @@ function Invoke-Git {
     $output
 }
 function Test-UnitTracker {
-    (Get-Driver) -and (Get-TrackerChange) -and (& "$PSScriptRoot\TrackerState.ps1" $repo)
+    (Get-Driver) -and (Get-TrackerChange) -and (& "$PSScriptRoot\TrackerState.ps1" $repo -Owned)
 }
 function Get-Changes {
     $unitTracker = Test-UnitTracker
@@ -52,7 +52,7 @@ function Lock-Work([string]$unit) {
     # CreateNew fails if the file exists, so two agents can never both get the lock.
     try { $file = [IO.File]::Open($lock, 'CreateNew', 'Write', 'None') }
     catch [IO.IOException] { Stop-Work 'Another agent took the lock at this moment. Run status.' }
-    $data = @{ agent = $Agent; unit = $unit; since = (Get-Date).ToString('yyyy-MM-dd HH:mm') } | ConvertTo-Json
+    $data = @{ trackerId = [guid]::NewGuid().ToString("N"); agent = $Agent; unit = $unit; since = (Get-Date).ToString('yyyy-MM-dd HH:mm') } | ConvertTo-Json
     $bytes = $utf8.GetBytes($data)
     $file.Write($bytes, 0, $bytes.Length)
     $file.Close()
@@ -175,11 +175,14 @@ switch ($Action) {
     'undo' {
         $driver = Assert-Driver
         $kept = 'no files changed'
+        $owned = Test-UnitTracker
+        if (!$owned) { Reset-TrackerIndex }
         if (Get-Changes) {
-            $only = @(if ((Get-TrackerChange) -and !(Test-UnitTracker)) { Reset-TrackerIndex; '--', '.', ':(exclude)TRACKER.md' })
+            $only = @(if (!$owned) { '--', '.', ':(exclude)TRACKER.md' })
             Invoke-Git stash push --quiet --include-untracked --message "failed $Agent - $($driver.unit)" @only
             $kept = "git stash $(Invoke-Git rev-parse 'stash@{0}')"
         }
+        [IO.File]::Delete("$state\tracker-unit.txt")
         $line = "- $((Get-Date).ToString('yyyy-MM-dd HH:mm')) | $Agent | $($driver.unit) | $Text | $kept`n"
         [IO.File]::AppendAllText((Join-Path $repo 'docs\ATTEMPTS.md'), $line, $utf8)
         Invoke-Git add docs/ATTEMPTS.md

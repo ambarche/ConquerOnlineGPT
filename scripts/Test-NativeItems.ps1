@@ -3927,7 +3927,7 @@ Check 'HW1 compatible right hand restores the same left item' ($activeHW1.GetVal
 Check 'AS3 each storm target checks the original visit before targeting and after damage calculation' (
     $handlerAS2 -match 'foreach \(var role in storm\.Map\.QueryScreen[^\r\n]+\s*\{\s*if \(!storm\.OnOriginalMap\) break;\s*if \(!StormTarget[^\r\n]+\s*var hit = KnifeHit[^\r\n]+\s*if \(!storm\.OnOriginalMap\) break;')
 Check 'SV1 Play revokes consent even when the address wait throws' (
-    $roadSV1 -match 'Passage\.AwaitAddresses[^\r\n]+\s*\}\s*finally \{ active\.Reset\(\); \}')
+    $roadSV1 -match 'Passage\.AwaitAddresses[^\r\n]+\s*\}\s*finally\s*\{\s*active\.Reset\(\);\s*try \{ Require\(gate\.WaitOne\(6000\)')
 $playIdSV1 = [Guid]::NewGuid()
 $playEventSV1 = [Threading.EventWaitHandle]::new($true,[Threading.EventResetMode]::ManualReset,('ClassicEvolutionPlay'+$playIdSV1.ToString('N')))
 try {
@@ -3944,5 +3944,37 @@ try {
         Check "SV1 Play consent $stateSV1" ($resultSV1 -eq 5 -and $calls5.Count -eq [int]($stateSV1 -eq 'between'))
     }
 } finally { $playEventSV1.Dispose() }
+$waitChildSV1 = $launcher3.GetMethod('WaitPlayChild',$all)
+foreach ($expiredSV1 in $true,$false) {
+    $activeChildSV1 = [Threading.EventWaitHandle]::new($expiredSV1,[Threading.EventResetMode]::ManualReset)
+    $sleepInfoSV1 = [Diagnostics.ProcessStartInfo]::new("$PSHOME\powershell.exe",'-NoProfile -NonInteractive -Command "Start-Sleep -Seconds 60"')
+    $sleepInfoSV1.UseShellExecute = $false
+    $sleepInfoSV1.CreateNoWindow = $true
+    $sleepChildSV1 = [Diagnostics.Process]::Start($sleepInfoSV1)
+    try {
+        $startTickSV1 = [Environment]::TickCount
+        if ($expiredSV1) { $startTickSV1 = $startTickSV1 -bxor [int]::MinValue }
+        $okSV1 = $waitChildSV1.Invoke($null,[object[]]@($sleepChildSV1,$activeChildSV1,$startTickSV1))
+        Check "SV1 address child exits before failure, deadline expired $expiredSV1" (!$okSV1 -and $sleepChildSV1.HasExited)
+    } finally {
+        if (!$sleepChildSV1.HasExited) { $sleepChildSV1.Kill() }
+        $sleepChildSV1.Dispose()
+        $activeChildSV1.Dispose()
+    }
+}
+$startAS2.Invoke($archerAS2,[object[]]@(250,60))
+$placementAS3 = $playerType.GetMethod('ClaimFocus',$all).Invoke($archerAS2,$null)
+try { $powerAS3 = $playerType.GetMethod('TakeStormFocus',$all).Invoke($archerAS2,$null) }
+finally { $placementAS3.Dispose() }
+Check 'AS3 placement spends the charge once' ($powerAS3 -eq 250 -and (Wound-AS2) -eq 400)
+$startAS2.Invoke($archerAS2,[object[]]@(300,60))
+foreach ($pulseAS3 in 1,2) {
+    $scopeAS3 = $playerType.GetMethod('StormFocus',$all).Invoke($archerAS2,[object[]]@($powerAS3))
+    try {
+        Check "AS3 pulse $pulseAS3 uses placement power" ($strikeAS2.Invoke($null,[object[]]@($archerAS2.PSObject.BaseObject,$null,$woundRowAS2[[byte]0])) -eq 1000)
+    } finally { $scopeAS3.Dispose() }
+}
+Check 'AS3 pulses leave the next charge intact' ((Wound-AS2) -eq 1200)
+$playerType.GetMethod('EndFocus',$all).Invoke($archerAS2,$null)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

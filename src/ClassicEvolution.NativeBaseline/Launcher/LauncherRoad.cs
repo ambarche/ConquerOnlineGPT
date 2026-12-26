@@ -114,12 +114,47 @@ internal static partial class Launcher
         if(!Guid.TryParseExact(id,"N",out token) || !Int32.TryParse(started,out tick)) return 5;
         try
         {
-            return ApplyPlayAddresses(token,tick,Passage.IsAddressOfThisPc,info=>{
-                using(var child=Process.Start(info))
-                    return child!=null && child.WaitForExit(PlayLimit) && child.ExitCode==0;
-            });
+            string request="ClassicEvolutionPlay"+token.ToString("N");
+            using(var gate=Mutex.OpenExisting(request+"Running"))
+            using(var active=EventWaitHandle.OpenExisting(request))
+            {
+                if(!gate.WaitOne(0)) return 5;
+                try
+                {
+                    return ApplyPlayAddresses(token,tick,Passage.IsAddressOfThisPc,info=>{
+                        using(var child=Process.Start(info))
+                            return child!=null && WaitPlayChild(child,active,tick);
+                    });
+                }
+                finally { gate.ReleaseMutex(); }
+            }
         }
         catch(Exception) { return 5; }
+    }
+    static bool WaitPlayChild(Process child,EventWaitHandle active,int tick)
+    {
+        try
+        {
+            while(active.WaitOne(0))
+            {
+                uint elapsed=unchecked((uint)(Environment.TickCount-tick));
+                if(elapsed>=PlayLimit) break;
+                if(child.WaitForExit(Math.Min(100,PlayLimit-(int)elapsed))) return child.ExitCode==0;
+            }
+            return false;
+        }
+        finally
+        {
+            if(!child.HasExited)
+            {
+                try { child.Kill(); }
+                catch(InvalidOperationException) { /* exited between check and kill */ }
+                finally
+                {
+                    if(!child.WaitForExit(5000)) throw new TimeoutException("Address command did not exit.");
+                }
+            }
+        }
     }
     static int ApplyPlayAddresses(Guid token,int tick,Func<string,bool> present,Func<ProcessStartInfo,bool> run)
     {
@@ -153,6 +188,7 @@ internal static partial class Launcher
         var info=new ProcessStartInfo(typeof(Launcher).Assembly.Location,"--play-loopback "+id+" "+Environment.TickCount) {
             UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=system };
         const int limit=PlayLimit;
+        using(var gate=new Mutex(false,request+"Running"))
         using(var active=new EventWaitHandle(true,EventResetMode.ManualReset,request))
         {
             try
@@ -169,7 +205,13 @@ internal static partial class Launcher
                 });
                 Require(Passage.AwaitAddresses(()=>missing.All(Passage.IsAddressOfThisPc),ended,limit,CancellationToken.None),refused);
             }
-            finally { active.Reset(); }
+            finally
+            {
+                active.Reset();
+                try { Require(gate.WaitOne(6000),"Windows is still closing the address command."); }
+                catch(AbandonedMutexException) { /* helper exited while holding the gate */ }
+                gate.ReleaseMutex();
+            }
         }
         Note("ROAD_ADDRESS PASS");
     }

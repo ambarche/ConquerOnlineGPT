@@ -563,9 +563,12 @@ namespace Albetros.Game
             return false;
         }
 
-        private static Targ KnifeHit(Player caster, Entity target, SpellInformation spell, int hop)
+        private static Targ KnifeHit(Player caster, Entity target, SpellInformation spell, int hop, int? stormFocus = null)
         {
-            var hit = new Targ(target, SparkDamage(Calculations.Damage.MeleeDamage(caster, target, spell), hop));
+            int damage;
+            using (stormFocus.HasValue ? caster.StormFocus(stormFocus.Value) : null)
+                damage = Calculations.Damage.MeleeDamage(caster, target, spell);
+            var hit = new Targ(target, SparkDamage(damage, hop));
             if (Calculations.Damage.PercentSuccess(caster.CriticalChance))
             {
                 hit.Dmg = (int)(hit.Dmg * 1.5);
@@ -648,6 +651,7 @@ namespace Albetros.Game
         private sealed class Storm
         {
             internal Player Owner; internal Map Map; internal GroundItem Trap; internal SpellInformation Spell;
+            internal int Focus;
             internal int Visit;
             internal bool OnOriginalMap
             {
@@ -675,12 +679,12 @@ namespace Albetros.Game
             if (!Calculations.Damage.CanUseSkill(spell, user) || !Calculations.Damage.TakeCost(spell, user))
             { RefuseKnife(user, 11600, "You cannot use this skill now."); return; }
             user.StormReady = DateTime.Now.AddMilliseconds(spell.NativeColdTime);
-            user.ConsumeFocus();
+            int focus = user.TakeStormFocus();
             user.SendToScreen(DaggerStormEffect(user.UID, spell.Level), true);
             uint uid;
             lock (storms) uid = lastStorm = lastStorm >= LastStorm ? FirstStorm : lastStorm + 1;
             var trap = new GroundItem(uid, StormLook, new Point(x, y), map, user.UID, DateTime.Now.AddMilliseconds(StormPause * (StormTimes + 2)));
-            lock (storms) storms.Add(new Storm { Owner = user, Map = map, Visit = visit, Spell = spell, Trap = trap });
+            lock (storms) storms.Add(new Storm { Owner = user, Map = map, Visit = visit, Spell = spell, Trap = trap, Focus = focus });
             // Map.Insert only notes it for who is there; who comes later gets it from UpdateBroadcastSet.
             foreach (var near in map.QueryScreen(trap).OfType<Player>()) near.Send(Packet.GroundItem.Create(trap, 1));
             user.SkillExp(11600, 1);
@@ -724,7 +728,7 @@ namespace Albetros.Game
             {
                 if (!storm.OnOriginalMap) break;
                 if (!StormTarget(role) || Calculations.Movement.Distance(storm.Trap, role) > StormReach || role.ContainsFlag1(Effect1.Fly) || !ValidTarget(owner, role)) continue;
-                var hit = KnifeHit(owner, role, storm.Spell, 0);
+                var hit = KnifeHit(owner, role, storm.Spell, 0, storm.Focus);
                 if (!storm.OnOriginalMap) break;
                 role.SendToScreen(new Packet.InteractPacket { Action = InteractAction.Attack, SenderId = storm.Trap.UID, TargetId = role.UID,
                     PositionX = storm.Trap.X, PositionY = storm.Trap.Y, Effect = (uint)hit.Dmg, ActivationType = hit.ActivationType }, true);

@@ -6251,10 +6251,11 @@ namespace Albetros.Game
         // focusGate while hitting another player. A miss or early return releases the claim.
         private sealed class FocusAttack : IDisposable
         {
-            private readonly Player player;
+            internal readonly Player player;
             private readonly FocusAttack previous;
             // A refresh replaces the timer, but an in-flight hit keeps its old deadline.
             internal int reservedPower;
+            internal int? stormPower;
             internal DateTime reservedUntil;
             internal long revocation;
             internal bool ReservedFor(Player owner)
@@ -6307,11 +6308,32 @@ namespace Albetros.Game
                 if (gate == null) return 0;
                 lock (gate)
                 {
-                    if (currentAttack == null || !FocusPlace) return 0;
+                    if (currentAttack == null) return 0;
+                    if (currentAttack.stormPower.HasValue)
+                        return currentAttack.player == this ? currentAttack.stormPower.Value : 0;
+                    if (!FocusPlace) return 0;
                     if (currentAttack.ReservedFor(this)) return currentAttack.reservedPower;
                     return focusOwner == currentAttack && HasLiveFocus() ? focusPower : 0;
                 }
             }
+        }
+
+        internal int TakeStormFocus()
+        {
+            object gate = System.Threading.Volatile.Read(ref focusGate);
+            if (gate == null) return 0;
+            lock (gate)
+            {
+                int power = FocusPower;
+                ConsumeFocus();
+                return power;
+            }
+        }
+
+        // Replay only the placement bonus, without claiming or cancelling a later charge.
+        internal IDisposable StormFocus(int power)
+        {
+            return new FocusAttack(this) { stormPower = power };
         }
 
         internal void ConsumeFocus()

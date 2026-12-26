@@ -114,16 +114,27 @@ try {
     Write-Fixture 'TRACKER.md' 'Portal PLANNED'
     Save-Tracker
     $answer = Invoke-Work begin -Agent codex -Text portal
-    Write-Fixture 'TRACKER.md' 'Portal FIXED-UNTESTED'
+    & "$repo\scripts\TrackerState.ps1" $repo -Expected 'Portal PLANNED' -To FIXED-UNTESTED
     Write-Fixture 'code.txt' 'portal'
     Expect ((Get-Foreign) -match 'TRACKER.md') 'state edit absent from unit'
     Expect ([IO.File]::ReadAllText((Save-Diff)) -match 'Portal FIXED-UNTESTED') 'state edit absent from review'
     $answer = Invoke-Work undo -Agent codex -Text portal
     Expect ((Read-Fixture 'TRACKER.md') -eq 'Portal PLANNED') 'undo left a false fix'
-    Write-Fixture 'TRACKER.md' 'Portal FIXED-UNTESTED'
+    & "$repo\scripts\TrackerState.ps1" $repo -Expected 'Portal PLANNED' -To FIXED-UNTESTED
     Write-Fixture 'code.txt' 'portal'
     $answer = Invoke-Work finish -Agent codex -Text portal -Writer codex -Review claude
     Expect ((Get-Saved) -eq 'TRACKER.md|code.txt') "state edit saved separately: $answer"
+
+    $answer = Invoke-Work begin -Agent codex -Text independent
+    Write-Fixture 'TRACKER.md' 'Portal TESTED OK'
+    Write-Fixture 'code.txt' 'retry'
+    Expect ([IO.File]::ReadAllText((Save-Diff)) -notmatch 'Portal TESTED OK') 'review claimed an independent state edit'
+    $answer = Invoke-Work undo -Agent codex -Text independent
+    Expect ($answer -match '^UNDONE' -and (Read-Fixture 'TRACKER.md') -eq 'Portal TESTED OK') "undo lost independent state: $answer"
+    Write-Fixture 'code.txt' 'independent'
+    $answer = Invoke-Work finish -Agent codex -Text independent -Writer codex -Review claude
+    Expect ((Get-Saved) -eq 'code.txt' -and (Read-Fixture 'TRACKER.md') -eq 'Portal TESTED OK') "finish claimed independent state: $answer"
+    Save-Tracker
 
     # 3: a foreign change stays as it is; the tracker beside it is saved all the same.
     Write-Fixture 'AGENTS.md' 'foreign'
