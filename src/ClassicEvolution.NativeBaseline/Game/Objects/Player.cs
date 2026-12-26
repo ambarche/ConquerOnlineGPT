@@ -4773,7 +4773,7 @@ namespace Albetros.Game
                     OwnsSession() && CanAcceptSessionInput();
                 if (!owns()) return Database.ItemMoveResult.Rejected;
                 var plan = buildPlan();
-                if (plan == null || (deathRemoval && (plan.Length != 1 || !plan[0].Delete)))
+                if (plan == null || (deathRemoval && (plan.Length > 2 || plan.Count(m => m.Delete) != 1)))
                     return Database.ItemMoveResult.Rejected;
                 Database.ItemMoveResult result;
                 try
@@ -5526,6 +5526,8 @@ namespace Albetros.Game
                     (deathRemoval ? Alive : !Alive) || item.Free || item.Locked || item.Suspicious ||
                     object.ReferenceEquals(item, _disguiseGarment) || !item.ItemtypeData.HasValue) return;
                 var loc = item.Location;
+                Structures.ItemInfo left = null;
+                ushort storage = 0;
                 Point point;
                 if (map.DynamicID == map.ID)
                 {
@@ -5546,7 +5548,16 @@ namespace Albetros.Game
                     }
                     else if (!deathRemoval || !Database.IsItemEquipmentPosition(loc) ||
                         !object.ReferenceEquals(Equipment.GetItemBySlot((ItemLocation)loc), item)) return null;
-                    return new[] { new Database.ItemPositionMove(item) };
+                    // Canyon UserPackage 540 empties the left hand together with the right one. Without any room it stays, inactive, as at login.
+                    if (loc == (ushort)ItemLocation.WeaponR) left = Equipment.GetItemBySlot(ItemLocation.WeaponL);
+                    if (left != null)
+                    {
+                        if (left.Location != (ushort)ItemLocation.WeaponL || Inventory.ContainsKey(left.UniqueID)) return null;
+                        if (Inventory.Count >= 40 && (storage = Warehouses.FirstFreePosition()) == 0) left = null;
+                    }
+                    var fallen = new Database.ItemPositionMove(item);
+                    return left == null ? new[] { fallen } : new[] { fallen,
+                        new Database.ItemPositionMove(left.UniqueID, left.Location, storage, left.CurrentDura) };
                 }, () =>
                 {
                     if (loc == 0)
@@ -5557,7 +5568,16 @@ namespace Albetros.Game
                     {
                         if (!object.ReferenceEquals(Equipment.GetItemBySlot((ItemLocation)loc), item))
                             throw new InvalidOperationException("Ground drop equipment changed");
+                        if (left != null && !object.ReferenceEquals(Equipment.GetItemBySlot(ItemLocation.WeaponL), left))
+                            throw new InvalidOperationException("Ground drop left hand changed");
                         Equipment.SetSlot(null, (ItemLocation)loc);
+                        if (left != null)
+                        {
+                            Equipment.SetSlot(null, ItemLocation.WeaponL);
+                            left.Location = storage;
+                            if (storage == 0) Inventory.Add(left.UniqueID, left);
+                            else Warehouses.LoadItem(left, Structures.Warehouse.PosToWH(storage));
+                        }
                     }
                     item.Location = 0;
                 }, deathRemoval, escrow);
@@ -5567,7 +5587,19 @@ namespace Albetros.Game
                 {
                     var ground = new GroundItem(item, (ushort)point.X, (ushort)point.Y, map, lootOwner, escrow);
                     SendToScreen(Packet.GroundItem.Create(ground, 1), true);
+                    // The client keeps a worn thing in its slot until it is taken off: the original calls Unequip before RemoveItem.
+                    if (loc != 0) Send(new ItemPacket { Id = item.UniqueID, Action = ItemAction.Unequip, Data1Low = loc });
                     Send(new ItemPacket { Id = item.UniqueID, Action = ItemAction.Remove });
+                    if (left != null)
+                    {
+                        Send(new ItemPacket { Id = left.UniqueID, Action = ItemAction.Unequip, Data1Low = (ushort)ItemLocation.WeaponL });
+                        if (storage == 0) Send(ItemInfoPacket.Create(left, 1));
+                        else
+                        {
+                            Send(new ItemPacket { Id = left.UniqueID, Action = ItemAction.Remove });
+                            Equipment.NotifyHandMove(left);
+                        }
+                    }
                     if (loc != 0)
                     {
                         Recalculate();
@@ -5657,7 +5689,8 @@ namespace Albetros.Game
                 for (int i = 1; i <= (int)ItemLocation.Steed; i++)
                 {
                     if (!CanAcceptSessionInput()) return;
-                    var item = Equipment.GetItemBySlot((ItemLocation)i);
+                    // The left hand is asked before the right one: when the right weapon falls, the left one leaves the hand and could not fall any more.
+                    var item = Equipment.GetItemBySlot((ItemLocation)(i == 4 ? 5 : i == 5 ? 4 : i));
                     if (item != null && Calculations.Damage.PercentSuccess(chance))
                         TryNativeGroundDrop(item, lootOwner, true);
                 }

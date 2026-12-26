@@ -573,6 +573,126 @@ partial class Program
         return points;
     }
 
+    // DR1: testbot1 with the black name of BotPk and two knives dies by testbot2 until worn things fall. Its client hears "taken off, slot"
+    // and then "removed" for each of them, a left knife without a right one goes to the bag, the killer has each thing once.
+    // What testbot1 owned before the test goes back to it over the ground. The answer is the PK points at the end.
+    static int BotDeathDrop(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,Func<string,string> saved,int points)
+    {
+        const uint knife=613019;
+        if(state.Items==null || points<30) return points; // BotKnives or BotPk has already said why
+        string start=look(0),blade=state.Blade.ToString(),knives="|"+knife+"|";
+        var peer=BotAnswer.Stats(players[1].Ask("stats",clock,stop));
+        string own=Regex.Match(players[0].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
+        if(!note(BotGood(start) && peer!=null && own.Length!=0 && BotAnswer.Thing(start,410005,4)==blade,"DR1 before the death",start)) return points;
+        var mine=new HashSet<string>(state.Items.Split('\n').Select(row=>row.Split(' ')[0]));
+        Func<string,Dictionary<string,string[]>> rows=answer=>BotAnswer.Things(answer).Split('\n').Where(row=>row.Length!=0)
+            .Select(row=>row.Split(' ')).ToDictionary(row=>row[0]); // number: number, type, place, amount, plus
+        Func<int,string,string,string,bool> goTo=(who,step,x,y)=>
+        {
+            int px=Int32.Parse(x),py=Int32.Parse(y);
+            return act(who,step,"^state .* map=1004 ",new[]{"/map "+px+" "+py+" 1004","/map "+(px+1)+" "+py+" 1004","/map "+px+" "+(py+1)+" 1004","/map "+(px-1)+" "+py+" 1004"});
+        };
+        // Everything of these kinds on the ground around this player, one after the other.
+        Action<int,string,HashSet<string>> take=(who,step,kinds)=>
+        {
+            foreach(Match g in Regex.Matches(look(who),@"^ground (\d+) type=(\d+) (\d+),(\d+)",RegexOptions.Multiline))
+                if(kinds.Contains(g.Groups[2].Value) && goTo(who,step+": to the thing",g.Groups[3].Value,g.Groups[4].Value))
+                    act(who,step+": pick up",null,new[]{"pickup "+g.Groups[1].Value});
+        };
+        bool worn=false;
+        if(act(0,"DR1 place","^state .* map=1004 ",new[]{"/map 51 70 1004","/map 50 68 1004","/map 48 66 1004"}) &&
+            act(0,"DR1 Archer","^state .* class=45 ",new[]{"/job 45"}))
+        {
+            for(int i=1;i<=2;i++) act(0,"DR1 knife "+i,null,new[]{"/itemid "+knife});
+            act(0,"DR1 strength for the knives",null,new[]{"/str 275"});
+            BotWear(act,look,note,state,"DR1 right knife",knife,4);
+            BotWear(act,look,note,state,"DR1 left knife",knife,5);
+            act(0,"DR1 weak body",null,new[]{"/str 0"});
+            act(0,"DR1 little life",null,new[]{"/vit 1"});
+            act(1,"DR1 strong killer",null,new[]{"/str 275"});
+            act(1,"DR1 PK mode",null,new[]{"pkmode 0"});
+            for(int death=1;death<=10 && !worn;death++)
+            {
+                string label="DR1 death "+death,before=look(0);
+                var at=Regex.Match(before,@" map=1004 x=(\d+) y=(\d+) ");
+                if(!at.Success || !goTo(1,label+": testbot2 comes",at.Groups[1].Value,at.Groups[2].Value)) break;
+                players[0].Ask("wait 5500",clock,stop); // 5 seconds of protection after each revival
+                players[0].Ask("gone",clock,stop); // empties the list
+                string hit="",fallen="";
+                for(int i=0;i<60 && BotAnswer.Life(fallen)!=0;i++) // a hit can miss
+                {
+                    hit=players[1].Ask("attack "+own,clock,stop);
+                    fallen=players[0].Ask("pk",clock,stop);
+                }
+                if(!note(BotAnswer.Life(fallen)==0,label+": testbot1 is dead",hit+"\n"+fallen)) break;
+                string frames=players[0].Ask("gone",clock,stop),after=look(0),stored=saved(BotAnswer.Things(after));
+                Dictionary<string,string[]> had=rows(before),has=rows(after);
+                var lost=had.Values.Where(row=>!has.ContainsKey(row[0])).ToArray();
+                worn=lost.Any(row=>row[2]!="0");
+                bool told=true;
+                foreach(var row in had.Values.Where(row=>row[2]!="0"))
+                {
+                    bool gone=!has.ContainsKey(row[0]),off=gone || has[row[0]][2]!=row[2];
+                    int took=Regex.Matches(frames,"^off "+row[0]+" slot="+row[2]+@"\r?$",RegexOptions.Multiline).Count;
+                    int removed=Regex.Matches(frames,"^gone "+row[0]+@"\r?$",RegexOptions.Multiline).Count;
+                    told&=took==(off?1:0) && removed==(gone?1:0) &&
+                        (!gone || Regex.IsMatch(frames,"^off "+row[0]+" slot="+row[2]+@"\r?\n(?:.*\n)*?gone "+row[0]+@"\r?$",RegexOptions.Multiline));
+                }
+                Func<int,string> hand=place=>has.Values.Where(row=>row[2]==place.ToString()).Select(row=>row[1]).FirstOrDefault()??"0";
+                if(worn || !told || stored!=BotAnswer.Things(after))
+                {
+                    note(told,label+": the window loses each fallen thing, taken off and then removed","before\n"+before+"\nmessages\n"+frames+"\nafter\n"+after);
+                    note(stored==BotAnswer.Things(after),label+": the saved things are those of the window","seen\n"+after+"\nsaved\n"+stored);
+                    note(hand(4)!="0" || hand(5)=="0",label+": no left weapon without a right one",after);
+                    act(1,label+": testbot2 sees the hands of the dead one","^sees "+own+" right="+hand(4)+" left="+hand(5)+@"\r?$",new[]{"hands"});
+                }
+                if(lost.Length!=0)
+                {
+                    take(1,label+": killer",new HashSet<string>(lost.Select(row=>row[1])));
+                    string loot=look(1);
+                    var got=rows(loot);
+                    note(lost.All(row=>got.ContainsKey(row[0]) && got[row[0]][2]=="0"),label+": the killer has each fallen thing once",
+                        "fallen "+String.Join(" ",lost.Select(row=>row[0]).ToArray())+"\n"+loot);
+                }
+                if(!act(0,label+": revive","^state .* life=[1-9]",new[]{"/revive"})) break;
+                foreach(var row in lost.Where(row=>mine.Contains(row[0])))
+                {
+                    if(!goTo(1,label+": back to testbot1",at.Groups[1].Value,at.Groups[2].Value)) break;
+                    act(1,label+": give back "+row[1],null,new[]{"item 37 "+row[0]}); // original ItemAction.Drop
+                    take(0,label+": testbot1",new HashSet<string>(new[]{row[1]}));
+                    string back=look(0);
+                    note(rows(back).ContainsKey(row[0]),label+": testbot1 has its own thing again",back);
+                }
+                // The knives of the test do not stay with testbot2.
+                foreach(var row in lost.Where(row=>!mine.Contains(row[0]) && knives.Contains("|"+row[1]+"|")))
+                    act(1,label+": testbot2 puts the knife down",null,new[]{"item 37 "+row[0]});
+            }
+            note(worn,"DR1 a worn thing fell within ten deaths",null);
+        }
+        // Whatever failed above: everything back.
+        string now=look(0);
+        for(int place=5;place>=4;place--)
+        {
+            string held=BotAnswer.Thing(now,knife,place);
+            if(held!=null) act(0,"DR1 back: hand "+place+" empty",null,new[]{"item 6 "+held+" "+place});
+        }
+        act(0,"DR1 back: class","^state .* class="+state.Job+" ",new[]{"/job "+state.Job});
+        string[] names={"/str ","/agi ","/vit ","/spi ","/stat "};
+        for(int i=0;i<names.Length;i++)
+        {
+            act(0,"DR1 back: "+names[i].Trim(),null,new[]{names[i]+state.Stats[i]});
+            act(1,"DR1 back: testbot2 "+names[i].Trim(),null,new[]{names[i]+peer[i]});
+        }
+        if(BotAnswer.Thing(look(0),410005,4)!=blade) act(0,"DR1 back: blade",null,new[]{"item 4 "+blade+" 4"});
+        string end=look(0);
+        if(note(BotAnswer.Thing(end,410005,4)==blade,"DR1 back: the blade is in the right hand",end) &&
+            Regex.IsMatch(start,@"^state .* bag=0 ",RegexOptions.Multiline))
+            act(0,"DR1 back: empty bag","^state .* bag=0 ",new[]{"/clearinventory"});
+        for(int i=0;i<2;i++) act(i,"DR1 return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+        int left=BotAnswer.Points(players[0].Ask("pk",clock,stop));
+        return left<0?points:left;
+    }
+
     // Snapshot before the lessons. Restore after logout and server shutdown, including on a failed step.
     sealed class KnifeState
     {
@@ -1634,6 +1754,7 @@ partial class Program
                         return enter(0,"HW1 Warrior login with spear and shield");
                     });
                     pk=BotPk(players,act,note,clock,stop);
+                    pk=BotDeathDrop(players,act,look,note,clock,stop,knifeState,held=>BotSavedThings(databasePassword,0,held),pk);
                     trader=Regex.Match(players[0].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
                     partner=Regex.Match(players[1].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
                     act(0,"LG1 invite testbot2",null,new[]{"traderequest "+partner});

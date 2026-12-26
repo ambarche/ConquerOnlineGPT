@@ -611,7 +611,7 @@ namespace Albetros.Game
                 DisplayGears();
             }
 
-            private void NotifyHandMove(ItemInfo left)
+            internal void NotifyHandMove(ItemInfo left)
             {
                 string place = left.Location == 0 ? "your bag" : "warehouse NPC " + Warehouse.PosToWH(left.Location);
                 Owner.Send(new Packet.TalkPacket("SYSTEM", Owner.Name, "Your left-hand item does not fit your weapon. It is in " +
@@ -1044,6 +1044,9 @@ namespace Albetros.Game
                 switch (loc)
                 {
                     case ItemLocation.Head:
+                        Owner.SendToScreen(Packet.SpawnPlayerPacket.Create(Owner), false);
+                        break;
+                    case ItemLocation.Armor: // the look of a player (10014) carries it like the weapons
                         Owner.SendToScreen(Packet.SpawnPlayerPacket.Create(Owner), false);
                         break;
                     case ItemLocation.WeaponL:

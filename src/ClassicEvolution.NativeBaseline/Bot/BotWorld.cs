@@ -327,10 +327,21 @@ internal sealed class BotWorld
         else if (p[12] < 2) { int d = p[4] & 7; Move(who, x + StepX[d], y + StepY[d]); }
     }
 
+    // DR1: what was taken off (6, with its slot) and removed (3), in the order of the messages, since the last question.
+    readonly StringBuilder gone = new StringBuilder();
+    internal string Gone()
+    {
+        string all = gone.ToString();
+        gone.Length = 0;
+        return all;
+    }
+
     void ItemAnswer(byte[] p)
     {
         BotItem item;
         uint uid = U32(p, 8), data = U32(p, 12);
+        if (U16(p, 16) == 6) gone.Append("off " + uid + " slot=" + data + "\n");
+        if (U16(p, 16) == 3) gone.Append("gone " + uid + "\n");
         switch (U16(p, 16)) // original ItemAction
         {
             case 3: Items.Remove(uid); break;

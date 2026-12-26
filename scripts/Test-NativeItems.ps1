@@ -3664,6 +3664,37 @@ Check 'HW1 past jobs check space without moving gear before commit' (
     [regex]::Matches($playerAS1,'Equipment\.SeparateNativeHands\(true\)').Count -eq 0)
 Check 'HW1 one transaction takes both one-handers off' ((Plan-HW1 '3:0:4 1:4:0 2:5:0') -and (Plan-HW1 '3:0:4 1:4:0 2:5:0' 38) -and (Plan-HW1 '3:0:4 2:5:0' 0 $false))
 Check 'HW1 a full bag and a half plan are refused' (-not (Plan-HW1 '3:0:4 1:4:0 2:5:0' 39) -and -not (Plan-HW1 '3:0:4 2:5:0') -and -not (Plan-HW1 '3:0:5 2:5:0 1:4:0') -and (Plan-HW1 '3:0:4 1:4:0' 39))
+# DR1: a thing that falls from the body is taken off with its slot and then removed; the left hand goes with the right one.
+$deleteDR1 = $moveHW1.GetConstructors($all) | Where-Object { $_.GetParameters().Count -eq 1 }
+function Plan-DR1([uint16]$from, [int]$leftTo, [int]$bag, [uint16]$leftFrom = 5) {
+    $rows = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'
+    $rows.Add(1, $from); $rows.Add(2, $leftFrom)
+    for ($n = 0; $n -lt $bag; $n++) { $rows.Add([uint32](10 + $n), 0) }
+    $thing = Item 1 613019 0 $false $false $false
+    $place = $itemType.GetMember('Location', $all)[0]
+    if ($place -is [Reflection.PropertyInfo]) { $place.SetValue($thing, $from, $null) } else { $place.SetValue($thing, $from) }
+    $list = [Array]::CreateInstance($moveHW1, $(if ($leftTo -lt 0) { 1 } else { 2 }))
+    $list.SetValue($deleteDR1.Invoke([object[]]@($thing.PSObject.BaseObject)), 0)
+    if ($leftTo -ge 0) { $list.SetValue($makeHW1.Invoke([object[]]@([uint32]2, $leftFrom, [uint16]$leftTo, $null)), 1) }
+    [bool]$planHW1.Invoke($null, [object[]]@($rows.PSObject.BaseObject, $list.PSObject.BaseObject))
+}
+Check 'DR1 one worn thing falls alone' ((Plan-DR1 1 -1 40) -and (Plan-DR1 5 -1 40 4))
+Check 'DR1 the left hand goes to the bag with the fallen right weapon' ((Plan-DR1 4 0 0) -and (Plan-DR1 4 0 39) -and -not (Plan-DR1 4 0 40))
+Check 'DR1 a full bag sends the left hand to storage, never otherwise' ((Plan-DR1 4 5000 40) -and -not (Plan-DR1 4 5000 39) -and -not (Plan-DR1 4 5007 40))
+Check 'DR1 no other thing leaves the body with a fallen one' (-not (Plan-DR1 1 0 0) -and -not (Plan-DR1 4 0 0 6) -and -not (Plan-DR1 4 25 0))
+Check 'DR1 the client hears taken off with the slot, then removed, after the commit' (
+    $playerAS1 -match '(?s)if \(result != Database\.ItemMoveResult\.Committed\) return;.{1,500}?if \(loc != 0\) Send\(new ItemPacket \{ Id = item\.UniqueID, Action = ItemAction\.Unequip, Data1Low = loc \}\);\s*Send\(new ItemPacket \{ Id = item\.UniqueID, Action = ItemAction\.Remove \}\);\s*if \(left != null\)')
+$worldDR1 = [Activator]::CreateInstance($worldSK11, $true)
+foreach ($kindDR1 in 6, 3) {
+    [byte[]]$oldDR1 = New-Object byte[] 92
+    [BitConverter]::GetBytes([uint16]84).CopyTo($oldDR1, 0); [BitConverter]::GetBytes([uint16]1009).CopyTo($oldDR1, 2)
+    [BitConverter]::GetBytes([uint32]77).CopyTo($oldDR1, 4); [BitConverter]::GetBytes([uint32]$kindDR1).CopyTo($oldDR1, 12)
+    if ($kindDR1 -eq 6) { [BitConverter]::GetBytes([uint32]4).CopyTo($oldDR1, 8) }
+    [byte[]]$sentDR1 = $boothReply.Invoke($null, [object[]]@($oldDR1, [uint32]5))
+    [void]$worldSK11.GetMethod('Apply', $all).Invoke($worldDR1, [object[]](, $sentDR1))
+}
+Check 'DR1 bot: it notes the slot and the order once' ($worldSK11.GetMethod('Gone', $all).Invoke($worldDR1, $null) -eq "off 77 slot=4`ngone 77`n" -and
+    $worldSK11.GetMethod('Gone', $all).Invoke($worldDR1, $null) -eq '')
 # AS3: KineticSpark, BladeFlurry and DaggerStorm. Canyon MagicDataProcessing 1090, 1967, 4234-4390, MapTrap.cs, cq_traptype 1058.
 $sparkAS3 = $attackV1.GetMethod('SparkDamage',$all)
 Check 'AS3 each further target takes 20 percent less, never below 20' ((@(0..5 | ForEach-Object { $sparkAS3.Invoke($null,[object[]]@(1000,[int]$_)) }) -join ',') -eq '1000,800,600,400,200,200')

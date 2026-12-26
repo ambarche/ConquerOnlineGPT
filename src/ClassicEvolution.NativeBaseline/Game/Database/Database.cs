@@ -736,6 +736,11 @@ namespace Albetros.Game
             // Login repair can move only one left hand directly to storage when the bag is full.
             bool storeHand = moves.Length == 1 && !moves[0].Delete && (moves[0].From == 5 || moves[0].From == 25) &&
                 moves[0].To >= 5000 && moves[0].To <= 5006 && rows.Values.Count(p => p == 0) == 40;
+            // The right weapon falls at death: what the left hand holds goes to the bag, or to storage when the bag is full.
+            bool fallenHand = moves.Length == 2 && moves.Count(m => m.Delete && m.From == 4) == 1 &&
+                moves.Count(m => !m.Delete && m.From == 5 && (m.To == 0 ||
+                    (m.To >= 5000 && m.To <= 5006 && rows.Values.Count(p => p == 0) == 40))) == 1;
+            storeHand |= fallenHand;
             bool gearSwap = !storeHand && moves.Any(m => !m.Delete && m.From != 0 && m.To != 0);
             int deletes = moves.Count(m => m.Delete);
             if (gearSwap && deletes != 0) return false;
@@ -765,7 +770,7 @@ namespace Albetros.Game
             {
                 bool hands = HandsPlan(moves);
                 if ((moves.Length > 2 && !hands) || deletes > 1) return false;
-                if (moves.Length == 2 && !hands)
+                if (moves.Length == 2 && !hands && !fallenHand)
                 {
                     if (deletes == 1)
                     {
@@ -812,8 +817,8 @@ namespace Albetros.Game
                 moves.Length < 1 || moves.Length > 24 || ownsSession == null || !ownsSession())
                 return ItemMoveResult.Rejected;
             moves = (ItemPositionMove[])moves.Clone();
-            if (ground != null && (!ground.Valid || ground.Source != owner || moves.Length != 1 ||
-                !moves[0].Delete || moves[0].Uid != ground.Uid)) return ItemMoveResult.Rejected;
+            if (ground != null && (!ground.Valid || ground.Source != owner || moves.Length > 2 ||
+                moves.Count(m => m.Delete) != 1 || moves.Single(m => m.Delete).Uid != ground.Uid)) return ItemMoveResult.Rejected;
             System.Data.IDbTransaction transaction = null;
             bool commitAttempted = false;
             try
@@ -907,7 +912,7 @@ namespace Albetros.Game
                     (move.Durability.HasValue ? " AND Dura=@dura" : "");
                 if (Convert.ToInt64(command.ExecuteScalar()) != (move.Delete ? 0L : 1L))
                     throw new InvalidOperationException("Item position readback conflict");
-                if (ground != null)
+                if (ground != null && move.Delete)
                 {
                     command.CommandText = "SELECT COUNT(*) FROM Items WHERE UID=@uid AND Owner=0 AND Position=0 AND ID=@type AND Amount=@amount AND Dura=@dura";
                     if (Convert.ToInt64(command.ExecuteScalar()) != 1) throw new InvalidOperationException("Ground item readback conflict");
