@@ -56,21 +56,25 @@ function Get-Wish { if ($script:unitWish) { return $script:unitWish }; $file = J
 # The writer of the next unit, or nothing when both are used up. $last wrote the last one.
 function Get-Reserve($file = (Join-Path (Split-Path -Parent $PSScriptRoot) '.worker-state\reserve.txt')) {
     if (!(Test-Path -LiteralPath $file)) { return }
-    if ((Get-Content -LiteralPath $file -TotalCount 1 -ErrorAction Stop) -match '^\s*claude\s+(\d{1,3})\s+(\d{1,3})\s*$') {
-        return @{ Five = [Math]::Min(100,[int]$Matches[1]); Week = [Math]::Min(100,[int]$Matches[2]) }
+    if ((Get-Content -LiteralPath $file -TotalCount 1 -ErrorAction Stop) -match '^\s*claude\s+(\d{1,3})\s+(\d{1,3})(?:\s+(\d{1,3}))?\s*$') {
+        $write = if ($Matches.ContainsKey(3)) { [Math]::Min(100,[int]$Matches[3]) } else { 100 }
+        return @{ Five = [Math]::Min(100,[int]$Matches[1]); Week = [Math]::Min(100,[int]$Matches[2]); Write = $write }
     }
-    throw 'Expected claude <session percent> <week percent> in reserve.txt'
+    throw 'Expected claude <session percent> <week percent> [<write percent>] in reserve.txt'
 }
 function Test-ReviewRoom($u, $reserve = (Get-Reserve)) {
     if (!$u.Known) { return $false }
     if ($reserve -and $u.Agent -eq 'claude') { return ($u.Five -lt $reserve.Five -and $u.Week -lt $reserve.Week) }
     return ($u.Five -lt $empty -and $u.Week -lt $empty)
 }
+function Test-ClaudeRound($u, $reserve) {
+    return ((Test-ReviewRoom $u $reserve) -and $u.Five -lt $reserve.Write)
+}
 function Select-Writer($usage, [string]$last, $reserve = (Get-Reserve)) {
     if ($reserve) {
         foreach ($u in $usage) { if ($u.Agent -eq 'codex' -and (Test-ReviewRoom $u $reserve)) { return 'codex' } }
         foreach ($u in $usage) {
-            if ($u.Agent -eq 'claude' -and (Test-ReviewRoom $u $reserve) -and $u.Five + 10 -le $reserve.Five) { return 'claude' }
+            if ($u.Agent -eq 'claude' -and (Test-ClaudeRound $u $reserve) -and $u.Five + 10 -le $reserve.Five) { return 'claude' }
         }
         return
     }
@@ -84,14 +88,22 @@ function Select-Writer($usage, [string]$last, $reserve = (Get-Reserve)) {
     # Both are nearly used: first the one that opened its 5 hours first, because its rest is lost first.
     ($can | Where-Object { $_.Five -lt $empty } | Sort-Object FiveReset | Select-Object -First 1).Agent
 }
-function Get-NextReset($usage) {
-    $reserve = Get-Reserve
+function Get-NextReset($usage, $reserve = (Get-Reserve), [switch]$ForReview) {
     if ($reserve) {
         $times = foreach ($u in $usage) {
+            $week = $empty; $five = $empty
             if ($u.Agent -eq 'claude') {
-                if ($u.Week -ge $reserve.Week) { $u.WeekReset }
-                if ($u.Five + 10 -gt $reserve.Five) { $u.FiveReset }
-            } elseif ($u.Week -ge $empty) { $u.WeekReset } elseif ($u.Five -ge $empty) { $u.FiveReset }
+                $week = $reserve.Week; $five = $reserve.Five
+                if (!$ForReview) {
+                    if (!$reserve.Write -or $five -lt 10 -or !$week) { continue }
+                    if ($u.Five + 10 -gt $five -or $u.Five -ge $reserve.Write) { $five = 0 }
+                }
+            }
+            # Both windows must have room before this agent can start.
+            $at = $null
+            if ($u.Week -ge $week) { $at = $u.WeekReset }
+            if ($u.Five -ge $five -and $u.FiveReset -gt $at) { $at = $u.FiveReset }
+            $at
         }
         return ($times | Where-Object { $_ } | Sort-Object | Select-Object -First 1)
     }
@@ -100,12 +112,12 @@ function Get-NextReset($usage) {
 function Get-LastWriter([string]$repo) {
     $text = (& git.exe -C $repo log -12 --format=%B) -join "`n"; $m = [regex]::Match($text, 'write=(codex|claude)'); if ($m.Success) { $m.Groups[1].Value }
 }
-function Show-Usage($usage, [string]$last) {
+function Show-Usage($usage, [string]$last, $reserve = (Get-Reserve)) {
     foreach ($u in $usage) {
         if ($u.Known) { '{0,-7} 5 hours {1,3:0}%{2,-14}  week {3,3:0}%{4}' -f $u.Agent, $u.Five, $(if ($u.FiveReset) { ' until ' + $u.FiveReset.ToString('HH:mm') }), $u.Week, $(if ($u.WeekReset) { ' until ' + $u.WeekReset.ToString('dd.MM HH:mm') }) }
         else { '{0,-7} {1}' -f $u.Agent, $u.Note }
     }
-    $next = Select-Writer $usage $last
-    if ($next) { "NEXT WRITER: $next$(if ($last) { " (the last unit was written by $last)" })" } else { "NOBODY has room now. The next one opens at $(Get-NextReset $usage)." }
+    $next = Select-Writer $usage $last $reserve
+    if ($next) { "NEXT WRITER: $next$(if ($last) { " (the last unit was written by $last)" })" } else { "NOBODY has room now. The next one opens at $(Get-NextReset $usage $reserve)." }
 }
 if ($MyInvocation.InvocationName -ne '.') { Show-Usage (Get-Usage) (Get-LastWriter (Split-Path -Parent $PSScriptRoot)) }

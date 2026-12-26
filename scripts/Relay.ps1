@@ -312,7 +312,7 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
     $preparation = Get-GeminiPreparation $what $geminiAvailable
     if ($preparation) { $ask += "`n`n$preparation" }
     for ($round = 1; $round -le $Rounds; $round++) {
-        if ($round -gt 1 -and $writer -eq 'claude' -and (Get-Reserve) -and !(Test-ReviewRoom (Get-Room | Where-Object { $_.Agent -eq 'claude' }))) {
+        if ($round -gt 1 -and $writer -eq 'claude' -and ($policy = Get-Reserve) -and !(Test-ClaudeRound (Get-Room | Where-Object { $_.Agent -eq 'claude' }) $policy)) {
             $writer = Get-Writer 'codex'
             if (!$writer) { $end = 'No room for another round'; break }
         }
@@ -351,7 +351,7 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         $deadline = (Get-Date).AddMinutes(20)
         while ($true) {
             $usage = @(Get-Room | Where-Object { $_.Agent -eq $reviewer }); $room = Test-ReviewRoom $usage[0]
-            $at = Get-NextReset $usage; if ($room -or -not $refused -or $repair -ne 'none' -or $NoWait -or -not $at) { break }
+            $at = Get-NextReset $usage -ForReview; if ($room -or -not $refused -or $repair -ne 'none' -or $NoWait -or -not $at) { break }
             if ((Get-Date) -ge $deadline) { break }
             Say "$reviewer has no quota. Waiting until $deadline at most."
             Wait-Until (Get-Date).AddSeconds(30)

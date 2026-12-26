@@ -94,6 +94,26 @@ try {
     [IO.File]::WriteAllText($file,'claude 90 80')
     Assert-Choice 100 20 80 79 claude $true
     Assert-Choice 100 20 80 80 '' $false
+    $soon = (Get-Date).AddHours(1); $later = $soon.AddHours(2)
+    $pair = @((New-Usage codex 100 $later 20 $null ''),(New-Usage claude 40 $soon 20 $null ''))
+    if (!(Test-ClaudeRound $pair[1] (Get-Reserve $file))) { throw 'Legacy round refused' }
+    [IO.File]::WriteAllText($file,'claude 85 85 40')
+    Assert-Choice 100 20 39 20 claude $true
+    Assert-Choice 100 20 40 20 '' $true
+    Assert-Choice 100 20 39 85 '' $false
+    $policy = Get-Reserve $file
+    if ((Test-ClaudeRound $pair[1] $policy) -or (Get-NextReset $pair $policy) -ne $soon) { throw 'Write boundary or reset' }
+    [IO.File]::WriteAllText($file,'claude 85 85 0')
+    Assert-Choice 100 20 0 20 '' $true
+    Assert-Choice 99 20 0 20 codex $true
+    Assert-Choice 100 20 85 20 '' $false
+    $policy = Get-Reserve $file
+    $pair[1].Five = 85
+    if ((Get-NextReset $pair $policy -ForReview) -ne $soon) { throw 'Lost reviewer reset' }
+    if ((Show-Usage $pair claude $policy | Select-Object -Last 1) -ne "NOBODY has room now. The next one opens at $later.") { throw 'Expected Codex reset' }
+    [IO.File]::WriteAllText($file,'claude 85 85 broken')
+    try { Get-Reserve $file; throw 'Accepted broken reserve' } catch { if ($_.Exception.Message -notlike 'Expected claude *') { throw } }
+    [IO.File]::WriteAllText($file,'claude 90 80')
     $repo = $fixture; $state = $dir; $list = "$dir\units.txt"
     # Three changes while Codex has no quota, then the middle one is refused, repaired without quota, and the repair approved.
     Reset-Fixture
