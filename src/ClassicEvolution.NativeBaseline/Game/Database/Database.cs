@@ -1437,6 +1437,14 @@ namespace Albetros.Game
                 if (npc == 102105 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
                 if (npc == 102109 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
                 if (npc == 102113 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
+                if (npc == NpcServices.WarWarden && option == 2)
+                {
+                    // Canyon 31020. Use the city landing if the replacement map blocks that tile.
+                    ushort x = 410, y = 354;
+                    if (!Kernel.DmapHandler.Maps.ContainsKey(1002) || !Handlers.NewTwinCity.Free(1002, x, y))
+                        Handlers.WayBack.Find(0, out x, out y);
+                    return new PaidNpcService(1002,x,y,0,0,true);
+                }
                 if (npc == 42 && option == 3) return pkPoints == 100 ? null : new PaidNpcService(1002,518,356,0,pkPoints < 100 ? 0u : 500000u,pkPoints < 100);
                 if (npc == 43 && option == 2) return new PaidNpcService(6000,29,72,0,1000,true);
                 return null;
@@ -3635,7 +3643,7 @@ namespace Albetros.Game
             MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
             command.Select("npcs");
             MySqlReader reader = new MySqlReader(command);
-            int count = 0; bool tinter = false, worldFlag = false;
+            int count = 0; bool tinter = false, worldFlag = false, warWarden = false;
             while(reader.Read())
             {
                 ushort npcX = reader.ReadUInt16("X"), npcY = reader.ReadUInt16("Y");
@@ -3647,6 +3655,7 @@ namespace Albetros.Game
                 GuildTeleporter.Loaded(npc, reader.ReadUInt16("Map"), reader.ReadUInt16("X"), reader.ReadUInt16("Y"));
                 if (npc.UID == NpcServices.Tinter) tinter = true;
                 if (npc.UID == NpcServices.WorldFlag) worldFlag = true;
+                if (npc.UID == NpcServices.WarWarden) warWarden = true;
                 count++;
             }
             // The original database has the dye shop and its two exits, but not the man inside. His place and look are those of cq_npc.
@@ -3659,6 +3668,11 @@ namespace Albetros.Game
             if (Handlers.NewTwinCity.Active && !worldFlag)
             {
                 var npc = NpcServices.WorldFlagNpc();
+                npc.Map.Insert(npc); count++;
+            }
+            if (Handlers.NewTwinCity.Active && !warWarden && Kernel.CQMAP.ContainsKey(6001))
+            {
+                var npc = new Npc(25, 70, 6001, NpcServices.WarWarden, NpcServices.WarWarden, 2, 1160) { Name = "Warden" };
                 npc.Map.Insert(npc); count++;
             }
             GuildTeleporter.RestoreFigures();

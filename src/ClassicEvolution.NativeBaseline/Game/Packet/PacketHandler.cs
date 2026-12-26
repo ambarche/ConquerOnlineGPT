@@ -1177,6 +1177,18 @@ namespace Albetros.Game
         }
         // Resolve a dead character's city from server-side map metadata, never
         // from the login packet or the saved death tile.
+        internal static bool TryResolveGuildWarDeath(uint sourceMap, out uint mapId, out ushort x, out ushort y)
+        {
+            if (sourceMap != 1038 || !GuildWar.Running)
+                return TryResolveNativeDeathSpawn(sourceMap, out mapId, out x, out y);
+
+            // Only the button and dead login reach here. A Water revives in place.
+            Structures.MapStatus war;
+            mapId = Handlers.WayBack.Out(6001, 0, out x, out y);
+            return mapId == 6001 && Kernel.CQMAP.TryGetValue(sourceMap, out war) &&
+                war.RebornMap == mapId && IsNativeRecoveryTile(mapId, x, y);
+        }
+
         internal static bool TryResolveNativeDeathSpawn(uint sourceMap, out uint mapId, out ushort x, out ushort y)
         {
             Structures.MapStatus source, target;
@@ -1213,7 +1225,7 @@ namespace Albetros.Game
                 mapId = Handlers.WayBack.Out(player.MapID, player.PreviousMap, out x, out y);
                 if (!Handlers.WayBack.Jail(mapId) || !IsNativeRecoveryTile(mapId, x, y)) return false;
             }
-            else if (!TryResolveNativeDeathSpawn(player.MapID, out mapId, out x, out y)) return false;
+            else if (!TryResolveGuildWarDeath(player.MapID, out mapId, out x, out y)) return false;
             player.MapID = mapId; player.X = x; player.Y = y;
             player.Health = 1;
             Console.WriteLine("NATIVE_DEATH_RELOG uid={0} map={1} x={2} y={3} hp={4}",

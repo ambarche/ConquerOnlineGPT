@@ -2541,6 +2541,35 @@ try {
     Check 'JL1 no jail floor means no city fallback' ((Out-JL1 1039 6001) -eq '0 0 0' -and
         (Test-LoginPlaceP1 1039 217 215 6001) -eq 'invalid' -and (Test-LoginPlaceP1 6001 0 0 1002) -eq 'invalid')
 } finally { $wallsJL1[6001] = $wallsJL1[6000] }
+$runningJL3 = $war68.GetField('Running', $all)
+$wasJL3 = $runningJL3.GetValue($null)
+$spawnJL3 = $handlerFX14.GetMethod('TryResolveGuildWarDeath', $all)
+try {
+    foreach ($activeJL3 in $true, $false) {
+        $runningJL3.SetValue($null, $activeJL3)
+        $expectedJL3 = if ($activeJL3) { '6001 30 76' } else { '1002 300 278' }
+        $a = [object[]]@([uint32]1038, [uint32]0, [uint16]0, [uint16]0)
+        Check "JL3 button with war running=$activeJL3" ($spawnJL3.Invoke($null, $a) -and ($a[1..3] -join ' ') -eq $expectedJL3)
+        $deadFX14.MapID = 1038; $deadFX14.PreviousMap = 1002
+        (Find-Field $playerType '_health').SetValue($deadFX14.PSObject.BaseObject, [uint32]0)
+        Check "JL3 dead login with war running=$activeJL3" ($handlerFX14.GetMethod('RecoverNativeDeathOnLogin', $all).Invoke($null, $loginArgsFX14) -and
+            $handlerFX14.GetMethod('ValidateWorldSpawn', $all).Invoke($null, $loginArgsFX14) -and $deadFX14.Health -eq 1 -and
+            "$($deadFX14.MapID) $($deadFX14.X) $($deadFX14.Y)" -eq $expectedJL3)
+    }
+} finally { $runningJL3.SetValue($null, $wasJL3) }
+$pardonJL3 = $services.GetMethod('WarPardon', $all)
+$satJL3 = [datetime]::new(2026,12,26)
+foreach ($minuteJL3 in 719,720,725,726,749,750,755,756,899,900) {
+    $whenJL3 = $satJL3.AddMinutes($minuteJL3)
+    Check "JL3 Saturday minute $minuteJL3 and immediate pardon on stop" (
+        $pardonJL3.Invoke($null, [object[]]@($true, $whenJL3)) -eq ($minuteJL3 -in 719,720,725,750,755,900) -and
+        $pardonJL3.Invoke($null, [object[]]@($false, $whenJL3)) -and
+        $pardonJL3.Invoke($null, [object[]]@($true, $whenJL3.AddDays(1))))
+}
+$exitJL3 = $service.GetMethod('For', $all).Invoke($null, [object[]]@([uint32]140, [uint32]2, [int16]150))
+$landingJL3 = @('Map','X','Y','Cost' | ForEach-Object { $service.GetField($_, $all).GetValue($exitJL3) })
+Check 'JL3 free Warden exit to walkable Twin City even for black names' (
+    $landingJL3[0] -eq 1002 -and $landingJL3[3] -eq 0 -and (Free-On 1002 $landingJL3[1] $landingJL3[2]))
 foreach ($cityJL1 in 1002, 1011, 1020, 1000, 1015) {
     Check "JL1 a free player from $cityJL1 goes back there" ((Next-FX12 1002 $cityJL1 1039) -eq $cityJL1 -and (Out-JL1 1039 $cityJL1) -eq (Find-FX12 $cityJL1) -and
         ((Out-JL1 1039 $cityJL1) -split ' ')[0] -eq "$cityJL1" -and (May-JL1 1039 $cityJL1 1036))

@@ -2996,7 +2996,12 @@ namespace Albetros.Game
                     {
                         uint map = service.Map;
                         if (Map == null || Map.DynamicID != Map.ID) return RefuseNpc("This way is not open from here.");
-                        if (npc != global::Albetros.Game.Handlers.WayBack.Warden && !MayTravel(map)) return RefuseNpc(global::Albetros.Game.Handlers.WayBack.JailRefusal);
+                        if (npc == NpcServices.WarWarden)
+                        {
+                            if (Map.ID != 6001 || MapID != 6001 || !NpcServices.WarPardon(GuildWar.Running, DateTime.Now))
+                                return RefuseNpc(NpcServices.PardonHours);
+                        }
+                        else if (npc != global::Albetros.Game.Handlers.WayBack.Warden && !MayTravel(map)) return RefuseNpc(global::Albetros.Game.Handlers.WayBack.JailRefusal);
                         if (!Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
                             !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
                             return RefuseNpc("This place cannot be reached now.");
@@ -5270,7 +5275,9 @@ namespace Albetros.Game
             }
             if (Map.ID == 1038)
             {
-                if (!ChangeMap(438, 379, 1002)) return false;
+                uint destination; ushort dx, dy;
+                if (!PacketHandler.TryResolveGuildWarDeath(Map.ID, out destination, out dx, out dy) ||
+                    !ChangeMap(dx, dy, destination)) return false;
                 CanEnterGW = DateTime.Now.AddMinutes(5);
                 return true;
             }

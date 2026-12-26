@@ -611,7 +611,16 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+
+        // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
+        internal const uint WarWarden = 140;
+        internal const string PardonHours = "During Guild War on Saturday from 12:00 to 14:59 server time, I release prisoners at minutes 00-05 and 30-35 each hour. At all other times, including after the war, you may leave.";
+        internal static bool WarPardon(bool running, DateTime now)
+        {
+            return !running || now.DayOfWeek != DayOfWeek.Saturday || now.Hour < 12 || now.Hour >= 15 ||
+                now.Minute <= 5 || (now.Minute >= 30 && now.Minute <= 35);
+        }
 
         internal const uint FlameTaoist = 4452, FirstFlameStone = 4453, LastFlameStone = 4462, FirstRune = 729960, LastRune = 729970;
         // What the scripts 4452.npc to 4462.npc take and give; takes 0 is the first rune, for nothing.
@@ -819,6 +828,17 @@ namespace Albetros.Game
             if (Handler.IsUnqualifiedFlameLitNpc(npc)) { TalkFlameLit(user, npc, option); return; } // 4452.npc to 4462.npc of the original
             switch (npc)
             {
+                case WarWarden:
+                    if (user.MapID != 6001) return;
+                    if (option == 0) Page(user, 9, PardonHours, "Can you let me out?", 1, "Just passing by.", 255);
+                    else if (option == 1)
+                    {
+                        if (WarPardon(GuildWar.Running, DateTime.Now))
+                            Page(user, 9, "You may leave for Twin City now.", "Thanks.", 2, "I shall stay here.", 255);
+                        else Page(user, 9, PardonHours, "I see.", 255);
+                    }
+                    else if (option == 2) user.TryNativePaidNpcService(npc, option);
+                    return;
                 case WorldFlag:
                     if (option == 0) Page(user, 7, NoCrossServer + " " + EliteStatus(DateTime.Now, user.Level), "Join Elite PK", 1, "I see.", 255);
                     else if (option == 1) EliteSignup(user);
