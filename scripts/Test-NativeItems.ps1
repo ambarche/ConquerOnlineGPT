@@ -5402,5 +5402,15 @@ $castPU2.Invoke($guard5,[object[]]@($waterPU2[[byte]0]))
 Check 'PU2 Azure absorbs 1200 over two hits and passes the excess through' (
     $hitPU2.Invoke($guard5,@([uint32]700)) -eq 0 -and $guard5.ContainsFlag2('AzureShield') -and
     $hitPU2.Invoke($guard5,@([uint32]550)) -eq 50 -and !$guard5.ContainsFlag2('AzureShield'))
+$snapshotAS3 = $program1.GetNestedType('KnifeState',[Reflection.BindingFlags]'NonPublic')
+$fixtureAS3 = [Activator]::CreateInstance($snapshotAS3,$true)
+$rememberAS3 = $snapshotAS3.GetMethod('RememberLevel',$all)
+Check 'AS3 and TW1 keep the first level and experience for logout restore' (
+    $rememberAS3.Invoke($fixtureAS3,@("experience 5040`r`nstate TestBot1 class=45 level=11 life=300/300")) -eq 11 -and
+    $rememberAS3.Invoke($fixtureAS3,@("experience 6384`nstate TestBot1 class=45 level=14 life=300/300")) -eq 14 -and
+    $snapshotAS3.GetField('WindowLevel',$all).GetValue($fixtureAS3) -eq 11 -and
+    $snapshotAS3.GetField('WindowExperience',$all).GetValue($fixtureAS3) -eq 5040)
+Check 'AS3 caps level before monster combat and restores it before PvP' (
+    $skillsAS3 -match '(?s)"/level 140".*?all\(" on a monster".*?"/level "\+rank.*?all\(" on a player"')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

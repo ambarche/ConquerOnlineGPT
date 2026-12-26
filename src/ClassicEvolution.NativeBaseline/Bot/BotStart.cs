@@ -1230,6 +1230,16 @@ partial class Program
         internal long PeerVitality;
         internal int WindowLevel;
         internal ulong WindowExperience;
+        internal int RememberLevel(string stats)
+        {
+            int rank;
+            ulong xp;
+            if(!Int32.TryParse(Regex.Match(stats,@"^state .* level=(\d+) ",RegexOptions.Multiline).Groups[1].Value,out rank) ||
+               rank<1 || !UInt64.TryParse(Regex.Match(stats,@"^experience (\d+)",RegexOptions.Multiline).Groups[1].Value,out xp)) return 0;
+            // AS3 and TW1 share one offline restore. Keep the first snapshot.
+            if(WindowLevel==0) { WindowLevel=rank; WindowExperience=xp; }
+            return rank;
+        }
         // What AS1, HW1 and DR1 make: knives, bow, blade, katana, spear, shield, arrows, the DragonBalls of the full bag and DeathDress.
         const string Fixtures="613019,500003,410003,601003,560003,900003,1050000,1088000,1088001,113003,120003,133003,150003,160013,201009,202009,120269";
 
@@ -1773,14 +1783,11 @@ partial class Program
         Func<string,string> ask=line=>players[0].Ask(line,clock,stop);
         string start=look(0),stats=ask("stats");
         string uid=Regex.Match(ask("form"),@"^form (\d+) ",RegexOptions.Multiline).Groups[1].Value;
-        int rank;
+        int rank=state.RememberLevel(stats);
         if(!note(uid!="" && BotGood(start) && start.Contains(" bag=0 ") &&
             !Regex.IsMatch(start,@"^item \d+ type=\d+ place=(2|3|10|11) ",RegexOptions.Multiline) &&
-            UInt64.TryParse(Regex.Match(stats,@"^experience (\d+)",RegexOptions.Multiline).Groups[1].Value,out state.WindowExperience),
+            rank>0,
             "TW1 empty bag and free slots",start)) return;
-        if(!Int32.TryParse(Regex.Match(start,@" level=(\d+) ").Groups[1].Value,out rank) || rank<1)
-        { note(false,"TW1 starting level",start); return; }
-        state.WindowLevel=rank;
         Func<int,string> read=who=>{
             string answer=players[who].Ask("window "+uid,clock,stop);
             return Regex.Match(answer,@"^window (\d+(?: \d+){7})\r?$",RegexOptions.Multiline).Groups[1].Value;
@@ -1973,16 +1980,20 @@ partial class Program
         };
 
         // A Macaque hits for up to 173 and ten of them live together. Death would also end PathOfShadow.
-        var body=BotAnswer.Stats(ask("stats"));
-        if(!note(body!=null,label+": testbot1 is known",null)) return;
+        string initial=ask("stats");
+        var body=BotAnswer.Stats(initial);
+        int rank=state.RememberLevel(initial);
+        if(!note(body!=null && rank>0,label+": testbot1 is known",initial)) return;
+        // At low levels the first storm pulse can level the Archer and replace /vit with class stats.
+        if(!act(0,label+": monster level cap","^state .* level=140 ",new[]{"/level 140"})) return;
         act(0,label+": testbot1 has much life",null,new[]{"/vit 275"});
         ask("/heal");
         string strong=ask("stats");
         var ready1=BotAnswer.Stats(strong);
-        if(!note(ready1!=null && ready1[2]==275 && ready1[5]>=BotAnswer.LifeOf(45,275),label+": testbot1 is ready for the Macaques",strong)) return;
+        bool readyForMobs=note(ready1!=null && ready1[2]==275 && ready1[5]>=BotAnswer.LifeOf(45,275),label+": testbot1 is ready for the Macaques",strong);
 
         // The pheasants of the Chain Bolt steps. testbot1 goes beside a living one.
-        all(" on a monster",storm=>
+        if(readyForMobs) all(" on a monster",storm=>
         {
             // A pheasant dies in one hit. FullBackup mobspawns 207-209, Macaque (2199 HP).
             string map=storm?" 1020":" 1002";
@@ -2007,11 +2018,14 @@ partial class Program
             act(0,label+": away from the Macaques","^state .* map=1002 ",new[]{"/map 300 278 1002"});
             ask("/heal");
         });
+        act(0,label+": original level","^state .* level="+rank+" ",new[]{"/level "+rank});
+        ask("/str "+body[0]); ask("/agi "+body[1]); ask("/spi "+body[3]); ask("/stat "+body[4]);
         act(0,label+": testbot1 vitality as before",null,new[]{"/vit "+body[2]});
         ask("/heal");
         string same=ask("stats");
         var back=BotAnswer.Stats(same);
-        note(back!=null && back[2]==body[2],label+": testbot1 has its own vitality",same);
+        note(back!=null && back[2]==body[2] && back.Take(5).SequenceEqual(body.Take(5)),label+": testbot1 has its own vitality",same);
+        if(!readyForMobs) return;
 
         // The arena: cq_map 1005 has only PkField, and Kernel.FreePk gives no PK points. The Job Center has PkDisable, which MortalWound obeys.
         if(!act(0,label+": arena","^state .* map=1005 ",new[]{"/map 51 71 1005","/map 51 50 1005","/map 50 50 1005","/map 52 68 1005","/map 48 60 1005"})) return;
