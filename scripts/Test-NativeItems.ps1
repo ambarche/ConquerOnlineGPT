@@ -5416,5 +5416,17 @@ Check 'PT1 verifies arrival then reads the Conductress from the full state befor
     $botAS3 -match 'map=1015 x=791 y=568 .*"/map 791 568 1015".*&&\s+act\(0,"PT1 beside Conductress","\^npc 10056 ",new\[\]\{"state"\}\) &&\s+act\(0,"PT1 page of Conductress".*"npc 10056"')
 Check 'AS2 verifies plain attack strength after Focus is ready and immediately before MortalWound' (
     $botAS3 -match 'SF1 ready on arrival.*\s*(?://[^\n]*\s*)*act\(0,"AS2 restore strength before focused hit".*Attack: 414-447 .*"/str 275".*\s+double focused=wound\("AS2 MortalWound with SpiritFocus"')
+$sparkOffAS3 = $program1.GetMethod('BotSparkOff',$all)
+foreach ($damageAS3 in 0,1) {
+    $probeAS3 = @{ clicks=0; accepted=$null }
+    $askAS3 = [Func[string,string]]{ param($line)
+        if ($line -eq 'skill 11590') { $probeAS3.clicks++ }
+        if ($line -eq 'wait 1500') { return "hit 45 to 45 action=24 skill=11590 damage=$damageAS3" }
+        return 'state TestBot1 map=1039 x=473 y=522 level=10 money=4000 cp=0 bag=1'
+    }
+    $noteAS3 = [Func[bool,string,string,bool]]{ param($ok,$step,$answer) $probeAS3.accepted=$ok; return $ok }
+    $sparkOffAS3.Invoke($null,[object[]]@($askAS3,$noteAS3,'45','off'))
+    Check "AS3 one click with delayed KineticSpark damage=$damageAS3" ($probeAS3.clicks -eq 1 -and $probeAS3.accepted -eq ($damageAS3 -eq 0))
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -1676,7 +1676,7 @@ partial class Program
                     string thrown=players[0].Ask(cast("attack "+stake)[0],clock,stop);
                     for(int i=0;i<5 && !Regex.IsMatch(thrown,strikes+"11590 damage=[1-9]",RegexOptions.Multiline);i++) thrown+="\n"+players[0].Ask("wait 8000",clock,stop);
                     note(BotGood(thrown) && Regex.IsMatch(thrown,strikes+"11590 damage=[1-9]",RegexOptions.Multiline),"AS3 a throw fragments",thrown);
-                    act(0,"AS3 KineticSpark off","^hit "+own+" to "+own+@" action=24 skill=11590 damage=0\r?$",cast("skill 11590"));
+                    BotSparkOff(line=>players[0].Ask(line,clock,stop),note,own,"AS3 KineticSpark off");
                     shown("AS3 KineticSpark is over",on);
                     string stormCast=players[0].Ask(cast("skill 11600 "+stake)[0],clock,stop);
                     note(BotGood(stormCast) && Regex.IsMatch(stormCast,"^hit "+own+@" to 0 action=24 skill=11600 damage=0\r?$",RegexOptions.Multiline),
@@ -1898,6 +1898,17 @@ partial class Program
         return Math.Abs(gap-2000)<=250; // Allow local scheduling jitter in packet arrival.
     }
 
+    static void BotSparkOff(Func<string,string> ask,Func<bool,string,string,bool> note,string own,string step)
+    {
+        // Auto-throws can queue the toggle behind NextAttack. Read again without toggling back on.
+        string pattern="^hit "+own+" to "+own+@" action=24 skill=11590 damage=0\r?$";
+        ask("wait 1000");
+        string answer=ask("skill 11590");
+        if(BotGood(answer) && !Regex.IsMatch(answer,pattern,RegexOptions.Multiline))
+            answer+="\n"+ask("wait 1500");
+        note(BotGood(answer) && Regex.IsMatch(answer,pattern,RegexOptions.Multiline),step,answer);
+    }
+
     static bool BotStormMissed(string cast,string wait,string stake)
     {
         return !Regex.IsMatch(cast+"\n"+wait,@"^hit 9\d{5} to "+stake+" action=2 ",RegexOptions.Multiline);
@@ -1979,8 +1990,7 @@ partial class Program
                 if(BotGood(answer) && has(answer,"^hit "+own+" to "+target+" action=24 skill=11590 damage=[1-9]")) spark=answer;
             }
             note(spark!=null,label+": KineticSpark"+who,spark??thrown);
-            string over=cast("skill 11590"); // it also ends the throwing
-            note(has(over,"^hit "+own+" to "+own+@" action=24 skill=11590 damage=0\r?$"),label+": KineticSpark off"+who,over);
+            BotSparkOff(ask,note,own,label+": KineticSpark off"+who);
         };
 
         // A Macaque hits for up to 173 and ten of them live together. Death would also end PathOfShadow.
