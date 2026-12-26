@@ -101,6 +101,8 @@ internal sealed class BotWorld
     internal readonly Dictionary<uint, BotItem> Ground = new Dictionary<uint, BotItem>();
     internal readonly Dictionary<uint, int[]> GroundPlace = new Dictionary<uint, int[]>();
     internal readonly List<BotText> Texts = new List<BotText>();
+    private int focusPictures, focusSounds;
+    private uint focusCaster;
     internal readonly List<BotHit> Hits = new List<BotHit>();
 
     internal string BoltPath()
@@ -262,6 +264,19 @@ internal sealed class BotWorld
                 Texts.Add(new BotText { Channel = U16(p, 12), From = words[0], To = words[1], Words = words[3] });
                 break;
             case 2032: Dialog(p); break;
+            case 1015:
+                if (p[12] == 10 || p[12] == 20)
+                {
+                    var cues = Strings(p, 13);
+                    if (p[12] == 10 && cues.Count == 1 && cues[0] == "zf2-e058")
+                    {
+                        focusCaster = U32(p, 8);
+                        focusPictures++;
+                    }
+                    if (p[12] == 20 && cues.Count == 2 && cues[0] == @"sound\Gathering.wav" && cues[1] == "1")
+                        focusSounds++;
+                }
+                break;
             case 1022:
                 Hits.Add(new BotHit { From = U32(p, 12), To = U32(p, 16), Action = U16(p, 24), Damage = U32(p, 28), Struck = true });
                 BotRole fallen;
@@ -429,6 +444,14 @@ internal sealed class BotWorld
     internal string Hands()
     {
         return String.Concat(Roles.Values.Where(r => r.Kind == "player").Select(r => "sees " + r.Uid + " right=" + r.Right + " left=" + r.Left + "\n").ToArray());
+    }
+
+    internal string Charge()
+    {
+        return "charge " + focusCaster + " pictures=" + focusPictures + " sounds=" + focusSounds +
+            " finishes=" + Hits.Count(h => h.Skill == 11670 && h.From == focusCaster && h.To == focusCaster) + "\n" +
+            String.Concat(Roles.Values.Where(r => r.Kind == "player").Select(r => "focus " + r.Uid +
+                ((r.Flags & (1UL << 28)) != 0 ? " on\n" : " off\n")).ToArray());
     }
 
     // The third status value of the own player and of every player on the screen. PathOfShadow is 131072.

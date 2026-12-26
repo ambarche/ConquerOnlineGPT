@@ -760,7 +760,21 @@ namespace Albetros.Game
             if (gain > 0) owner.SkillExp(11600, (uint)Math.Min(gain, uint.MaxValue));
         }
 
-        // The client shows the five seconds itself (IntoneDuration=5000 in MagicEffect.ini 116700); the server only waits.
+        // MagicEffect.ini [116700]. 5987 MsgName 7A75E7 attaches the effect to the role.
+        // 7A7837 requires two strings even for a WAV. With zero coordinates 7A78CE
+        // subtracts one from the play count, so "1" gives the usual zero repeats.
+        internal static byte[] SpiritFocusPicture(uint uid)
+        {
+            return Packet.StringPacket.Create(StringAction.RoleEffect, "zf2-e058", uid);
+        }
+
+        internal static byte[] SpiritFocusSound()
+        {
+            var wave = Packet.StringPacket.Create(StringAction.PlayerWave, @"sound\Gathering.wav");
+            wave.Strings.AddString("1");
+            return wave;
+        }
+
         private static void BeginSpiritFocus(Player user)
         {
             user.AttackPacket = null;
@@ -771,6 +785,8 @@ namespace Albetros.Game
                 return;
             }
             user.BeginFocus(spell.NativeIntone);
+            user.SendToScreen(SpiritFocusPicture(user.UID), true);
+            user.SendToScreen(SpiritFocusSound(), true);
             user.NextAttack = DateTime.Now.AddMilliseconds(750);
             global::Albetros.Game.Handler.PlayJournal.Write(user, "spirit_focus", "charging");
         }

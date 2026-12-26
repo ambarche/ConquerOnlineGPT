@@ -771,6 +771,7 @@ internal sealed class BotPlayer : IDisposable
             }
             case "points": wire.Send(Points(World.Uid, Enumerable.Range(1, 4).Select(i => Number(words, i, 0)).ToArray())); good = Settle(); break;
             case "pk": good = Settle(); break;
+            case "charge":
             case "form": good = Settle(); break;
             case "hands": good = Settle(); break;
             case "gone": good = Settle(); break;
@@ -826,6 +827,7 @@ internal sealed class BotPlayer : IDisposable
             if (words[0] == "viplevel") answer.Append("vip level=" + World.Value(39) + " flags=" + World.VipFlags + "\n"); // UpdateType.VIPLevel and 1129
             if (words[0] == "pk") answer.Append(World.Names());
             if (words[0] == "form") answer.Append(World.Forms());
+            if (words[0] == "charge") answer.Append(World.Charge());
             if (words[0] == "hands") answer.Append(World.Hands());
             if (window != null) answer.Append("window " + window + "\n");
             if (words[0] == "stats") answer.Append("experience " + World.Value(BotWorld.Experience) + "\n");

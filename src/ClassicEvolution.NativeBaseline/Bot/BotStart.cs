@@ -1503,8 +1503,20 @@ partial class Program
                     double plain=wound("AS2 MortalWound");
                     act(0,"AS2 BlisteringWave","^hit "+own+" to "+stake+" action=24 skill=11650 damage=[1-9]",cast("skill 11650 "+stake));
                     act(0,"AS2 SpiritFocus begins",null,cast("skill 11670"));
+                    for(int viewer=0;viewer<2;viewer++)
+                        act(viewer,"SF1 charge before completion for testbot"+(viewer+1),
+                            "^charge "+own+@" pictures=1 sounds=1 finishes=0\r?$",new[]{"charge"});
                     act(0,"AS2 SpiritFocus after five seconds","^hit "+own+" to "+own+@" action=24 skill=11670 damage=1\r?$",new[]{"wait 6000"});
+                    for(int viewer=0;viewer<2;viewer++)
+                        act(viewer,"SF1 one picture, sound and finish for testbot"+(viewer+1),
+                            "^charge "+own+@" pictures=1 sounds=1 finishes=1\r?$",new[]{"charge"});
+                    act(0,"SF1 caster ready",@"^focus on\r?$",new[]{"form"});
+                    act(1,"SF1 leave the charged caster","^state .* map=1002 ",new[]{"/map 300 278 1002"});
+                    act(1,"SF1 return during status 28","^state .* map=1039 ",new[]{"/map "+spot+" 1039"});
+                    act(1,"SF1 ready on arrival","^focus "+own+@" on\r?$",new[]{"charge"});
                     double focused=wound("AS2 MortalWound with SpiritFocus");
+                    act(0,"SF1 caster spent the charge",@"^focus off\r?$",new[]{"form"});
+                    act(1,"SF1 observer sees it spent","^focus "+own+@" off\r?$",new[]{"charge"});
                     // Client5987Itemtypes 613019: 93-115. CalculateAttack halves the left knife.
                     // Check each roll independently against PlayerToSob at rank zero (4x, then 4x * 2.5).
                     const int low=275+93+93/2, high=275+115+115/2;

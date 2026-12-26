@@ -4956,5 +4956,22 @@ $heroTW.Equipment.Fan.CurrentDura = 1
 $heroTW.Equipment.Tower.CurrentDura = 1
 $heroTW.CalculateAttack()
 Check 'TW1 repaired talismans restore base, plus and gems' ($heroTW.FinalDmgPlus -eq 4000 -and $heroTW.FinalMagicDmgReduct -eq 3100)
+# SF1. Pinned MsgName switch at 7A7326, RoleEffect and PlayerWave.
+$pictureSF = Encode StringPacket EncodeNative ($attackV1.GetMethod('SpiritFocusPicture',$all).Invoke($null,[object[]]@([uint32]10000048))) 77
+$waveSF = Encode StringPacket EncodeNative ($attackV1.GetMethod('SpiritFocusSound',$all).Invoke($null,$null)) 77
+$rankSF = [regex]::Match($magicAS,'(?m)^\[116700\]([^\[]+)').Value
+Check 'SF1 one role effect on the caster from the five second rank' (
+    $rankSF.Contains('IntoneDuration=5000') -and $rankSF.Contains('IntoneEffect=zf2-e058') -and
+    (U16 $pictureSF 2) -eq 1015 -and (U32 $pictureSF 8) -eq 10000048 -and
+    $pictureSF[12] -eq 10 -and $pictureSF[13] -eq 1 -and $pictureSF[14] -eq 8 -and
+    [Text.Encoding]::ASCII.GetString($pictureSF,15,8) -ceq 'zf2-e058')
+$wavSF = 'sound\Gathering.wav'
+$endSF = 15 + $wavSF.Length
+Check 'SF1 PlayerWave requires two strings at 7A783F and decrements count at 7A78CE' (
+    $imageAS[0x7A7841-0x400C00] -eq 2 -and $imageAS[0x7A78CE-0x400C00] -eq 0x4E -and
+    $rankSF.Contains('SoundOfTarget=' + $wavSF) -and (U16 $waveSF 2) -eq 1015 -and (U32 $waveSF 8) -eq 0 -and
+    $waveSF[12] -eq 20 -and $waveSF[13] -eq 2 -and $waveSF[14] -eq $wavSF.Length -and
+    [Text.Encoding]::ASCII.GetString($waveSF,15,$wavSF.Length) -ceq $wavSF -and
+    $waveSF[$endSF] -eq 1 -and $waveSF[$endSF+1] -eq 49)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
