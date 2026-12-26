@@ -4180,5 +4180,54 @@ Check 'CF1 bot sets black above decay threshold and red independently of old PK'
 Check 'CF1 bot requires a living player after city recovery before DR1' (
     $botDR1 -match '(?s)"CF1 guard kills without detaining equipment".*?relogin\(0,"CF1 city recovery",null\).*?BotAnswer.Life\(alive\)>0.*?return points;\s*}\s*}\s*if\(act\(0,"DR1 place"' -and
     -not $botDR1.Contains('CF1 revive at the guard'))
+# EV3. Exercise the actual per-viewer decision without sockets or an active realm.
+$trackEV3 = $playerType.GetMethod('TrackViewer',$all)
+$leaveEV3 = $playerType.GetMethod('ClearDepartingScreen',$all)
+$listsEV3 = '_screenEntity','_screenItems','_screenSob','_screenAI','_screenNpc'
+function New-ViewerEV3([uint32]$id) {
+    $p = New-Raw $playerType
+    $p.UID = $id
+    foreach ($name in $listsEV3) {
+        $field = Find-Field $playerType $name
+        $field.SetValue($p,[Activator]::CreateInstance($field.FieldType))
+    }
+    return $p
+}
+function Show-EV3($who,$to,[bool]$refresh=$false) {
+    $trackEV3.Invoke($who,[object[]]@([uint32]$to.UID,$refresh))
+}
+function Meet-EV3($a,$b,$place) {
+    Check "EV3 $place both appear" ((Show-EV3 $a $b) -and (Show-EV3 $b $a))
+    Check "EV3 $place no duplicate on movement" (!(Show-EV3 $b $a) -and !(Show-EV3 $a $b))
+}
+$aEV3 = New-ViewerEV3 10000047
+$bEV3 = New-ViewerEV3 10000043
+$cEV3 = New-ViewerEV3 10000048
+Meet-EV3 $aEV3 $bEV3 '1616'
+foreach ($placeEV3 in '1507 approach stationary player','1507 same start','1002 return') {
+    foreach ($pEV3 in $aEV3,$bEV3,$cEV3) {
+        foreach ($nEV3 in $listsEV3) {
+            $listEV3 = (Find-Field $playerType $nEV3).GetValue($pEV3)
+            [void]$listEV3.Add([uint32]123)
+        }
+        $leaveEV3.Invoke($pEV3,@())
+        foreach ($nEV3 in $listsEV3) {
+            Check "EV3 $placeEV3 forget $nEV3" ((Find-Field $playerType $nEV3).GetValue($pEV3).Count -eq 0)
+        }
+    }
+    Meet-EV3 $aEV3 $bEV3 $placeEV3
+    Meet-EV3 $cEV3 $aEV3 "$placeEV3 late red"
+    Meet-EV3 $cEV3 $bEV3 "$placeEV3 late blue"
+    Check "EV3 $placeEV3 refresh only the requester" ((Show-EV3 $aEV3 $bEV3 $true) -and
+        !(Show-EV3 $bEV3 $aEV3) -and !(Show-EV3 $aEV3 $bEV3) -and !(Show-EV3 $bEV3 $bEV3 $true))
+}
+$mapEV3 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Map.cs')
+Check 'EV3 tracked insertion and reciprocal refresh on all transfers' ($mapEV3 -match 'player\.ShareScreen\(peer, false\)' -and
+    [regex]::Matches($playerFX1,'DetachNativeMonsterTracking\(\);\s+ClearDepartingScreen\(\);').Count -eq 3 -and
+    $playerFX1.Contains('ShareScreen(other, clearSet);') -and $playerFX1.Contains('if (other.TrackViewer(UID, refresh)) other.SendSpawn(this);'))
+$spawnEV3 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Packet/[10014] SpawnPlayer.cs')
+Check 'EV3 spawn includes name guild event garment and current colour and ice flags' ($spawnEV3.Contains('packet.Strings.AddString(entity.Name)') -and
+    $spawnEV3.Contains('packet.GuildId = entity.GuildId') -and $spawnEV3.Contains('packet.GarmentType = entity._disguiseGarment.StaticID') -and
+    $spawnEV3.Contains('packet.Effect1 = entity.StatusEffect1'))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

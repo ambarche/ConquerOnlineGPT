@@ -1278,7 +1278,8 @@ namespace Albetros.Game
             var newAIList = new List<AI>();
             if (clearSet)
             {
-                _screenEntity.Clear();
+                // Only this client discarded its view. Keep track of who can still see us.
+                _screenSob.Clear();
                 _screenNpc.Clear();
                 // An explicit refresh still republishes monsters, but first retires tracked entries.
                 if (UsesNative5987Game)
@@ -1357,14 +1358,13 @@ namespace Albetros.Game
                         if (newRole != null && newRole.UID == id)
                         {
                             match = true;
-                            newEntityList.Remove(newRole);
+                            // Check both directions below, even if only one side remembers the other.
                             break;
                         }
                     }
 
                     if (!match)
                     {
-                        _screenEntity.Remove(id);
                         RemoveFromScreenEntityList(id);
 
                         var obj = Map.Search(id);
@@ -1475,22 +1475,8 @@ namespace Albetros.Game
             if (UsesNative5987Game && System.Threading.Interlocked.Increment(ref nativeScreenTraceCount) <= 32)
                 Console.WriteLine("NATIVE_SCREEN map={0} x={1} y={2} newNpc={3} newMob={4} trackedNpc={5} trackedMob={6}",
                     MapID, X, Y, newNpcList.Count, newMobList.Count, _screenNpc.Count, _screenMonster.Count);
-            if (newEntityList.Count > 0)
-            {
-                foreach (var newRole in newEntityList)
-                {
-                    if (newRole != null)
-                    {
-                        AddToScreenEntityList(newRole.UID, true);
-
-                        Player other = newRole;
-                        if (other != null)
-                        {
-                            other.AddToScreenEntityList(UID, true);
-                        }
-                    }
-                }
-            }
+            foreach (var other in newEntityList)
+                ShareScreen(other, clearSet);
             if (newAIList.Count > 0)            
                 foreach (var newrole in newAIList)
                     AddToScreenAIList(newrole.UID, true);
@@ -1521,20 +1507,43 @@ namespace Albetros.Game
                     AddtoScreenSobList(newRole.UID, true);
             return true;
         }     
-        public void AddToScreenEntityList(uint id, bool sendMsg)
+        // Entries are viewers of this player. Two simultaneous arrivals can discover the same pair.
+        private bool TrackViewer(uint id, bool refresh)
         {
-            if (_screenEntity.Contains(id)) return;
-
-            _screenEntity.Add(id);
-            if (sendMsg)
+            if (id == UID) return false;
+            lock (_screenEntity)
             {
-                var obj = Map.Search(id);
-                if (obj == null) return;
-                var client = obj as Player;
-                if (client == null) return;               
-                SendSpawn(client);
+                if (_screenEntity.Contains(id)) return refresh;
+                _screenEntity.Add(id);
+                return true;
             }
         }
+
+        private volatile bool movingForRevive;
+
+        internal void ShareScreen(Player other, bool refresh)
+        {
+            if (other == null || other.UID == UID || Map == null || !ReferenceEquals(Map, other.Map) ||
+                !FinishedLogin || !other.FinishedLogin || movingForRevive || other.movingForRevive) return;
+            if (TrackViewer(other.UID, false)) SendSpawn(other);
+            if (other.TrackViewer(UID, refresh)) other.SendSpawn(this);
+        }
+
+        public void AddToScreenEntityList(uint id, bool sendMsg)
+        {
+            var viewer = Map == null ? null : Map.Search(id) as Player;
+            if (viewer != null && TrackViewer(id, false) && sendMsg) SendSpawn(viewer);
+        }
+
+        private void ClearDepartingScreen()
+        {
+            lock (_screenEntity) _screenEntity.Clear();
+            _screenNpc.Clear();
+            _screenItems.Clear();
+            _screenSob.Clear();
+            _screenAI.Clear();
+        }
+
         public void AddToScreenAIList(uint id, bool sendMsg)
         {
             if (_screenAI.Contains(id)) return;
@@ -5122,16 +5131,23 @@ namespace Albetros.Game
                     if (Health == 0 && left > 0) SendSystemMsg("Revive in " + left + (left == 1 ? " second." : " seconds."));
                     return false;
                 }
-                if (MaxHealth == 0 || MaxLife <= 0 || !MoveForRevive()) return false;
-                DelayedActions.RemoveAction(DelayedActionType.ToGhost);
-                AttackPacket = null;
-                RemoveFlag1(Effect1.Ghost);
-                RemoveFlag1(Effect1.Dead);
-                ShowNameColour();
-                Transformation = 0;
-                Stamina = MaxStamina;
-                Health = NativeCityReviveHealth(MaxHealth);
-                AttachStatus(StatusType.ReviveProtection, 0, 5);
+                if (MaxHealth == 0 || MaxLife <= 0) return false;
+                // Publish the living appearance once, after the ghost and transformation are gone.
+                movingForRevive = true;
+                try
+                {
+                    if (!MoveForRevive()) return false;
+                    DelayedActions.RemoveAction(DelayedActionType.ToGhost);
+                    AttackPacket = null;
+                    RemoveFlag1(Effect1.Ghost);
+                    RemoveFlag1(Effect1.Dead);
+                    ShowNameColour();
+                    Transformation = 0;
+                    Stamina = MaxStamina;
+                    Health = NativeCityReviveHealth(MaxHealth);
+                    AttachStatus(StatusType.ReviveProtection, 0, 5);
+                }
+                finally { movingForRevive = false; }
                 UpdateBroadcastSet(true);
                 CleanupStep("native_revive_save", SaveCore);
                 return true;
@@ -5165,7 +5181,7 @@ namespace Albetros.Game
                     destination == null || x >= destination.Width || y >= destination.Height ||
                     !destination.Check(x, y)) return false;
                 if (!ChangeMapCore(x, y, map, false, true)) return false; // exactly where the command says
-                UpdateBroadcastSet(true);
+                UpdateBroadcastSet();
                 CleanupStep("native_command_teleport_save", SaveCore);
                 return true;
             }
@@ -5179,7 +5195,7 @@ namespace Albetros.Game
                 if (!UsesNative5987Game || !FinishedLogin || !OwnsSession() || !Alive || Map == null ||
                     System.Threading.Volatile.Read(ref disconnectStarted) != 0) return false;
                 if (!ChangeMapCore(other.X, other.Y, other.MapID, false, true)) return false;
-                UpdateBroadcastSet(true);
+                UpdateBroadcastSet();
                 CleanupStep("native_meet_save", SaveCore);
                 return true;
             }
@@ -6946,7 +6962,7 @@ namespace Albetros.Game
                     });
                     Map.Remove(this, true);
                     DetachNativeMonsterTracking();
-                    if (UsesNative5987Game) _screenNpc.Clear();
+                    ClearDepartingScreen();
                     MapID = map;
                     X = x;
                     Y = y;
@@ -6984,7 +7000,7 @@ namespace Albetros.Game
                 var here = Map;
                 here.Remove(this, true);
                 DetachNativeMonsterTracking();
-                _screenNpc.Clear();
+                ClearDepartingScreen();
                 Action = ConquerAction.None;
                 here.Insert(this);
                 if (Kernel.CQMAP.ContainsKey(here.ID))
@@ -6993,7 +7009,7 @@ namespace Albetros.Game
                     Send(Packet.MapInfoPacket.Create(info.MapID, info.DocID, info.Type));
                 }
                 else Send(Packet.MapInfoPacket.Create(MapID, Kernel.CQMAP.ContainsKey(MapID) ? Kernel.CQMAP[MapID].DocID : MapID, 0));
-                UpdateBroadcastSet(true);
+                UpdateBroadcastSet();
                 return true;
             }
         }
@@ -7086,7 +7102,7 @@ namespace Albetros.Game
                     });
                     if (!Map.Remove(this, true) && positionCommitted) return false;
                     DetachNativeMonsterTracking();
-                    if (UsesNative5987Game) _screenNpc.Clear();
+                    ClearDepartingScreen();
                     MapID = map;
                     X = x;
                     Y = y;

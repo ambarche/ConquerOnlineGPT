@@ -101,13 +101,7 @@ namespace Albetros.Game
                     {
                         if (target != null)
                         {
-                            if (target is Player)
-                            {
-                                var role = target as Player;
-                                sender.SendSpawn(role);
-                                role.SendSpawn(sender);
-                            }
-                            else if (target is Npc)
+                            if (target is Npc)
                             {
                                 var role = target as Npc;
                                 if (role != null && !sender.UsesNative5987Game)
@@ -217,10 +211,13 @@ namespace Albetros.Game
                     var player = obj as Player;
                     var monster = obj as Monster;
                     var npc = obj as Npc;
-                    if (player != null && player.UsesNative5987Game && player.FinishedLogin)
+                    if (player != null)
                     {
                         foreach (var nearby in QueryScreen(player))
                         {
+                            var peer = nearby as Player;
+                            if (peer != null) player.ShareScreen(peer, false);
+                            if (!player.UsesNative5987Game || !player.FinishedLogin) continue;
                             var mob = nearby as Monster;
                             if (mob != null) player.AddToScreenMobList(mob.UID, true);
                             var nearbyNpc = nearby as Npc;
