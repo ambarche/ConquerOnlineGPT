@@ -1697,6 +1697,7 @@ namespace Albetros.Game
             internal readonly ushort SkillLevel;
             internal List<ClassNpcChange> Rewards;
             internal ItemExperience ExperienceReward;
+            internal long MonthlyPrize;
             internal uint? HealthReward;
             internal ushort? ManaReward;
             internal string TimerColumn, TimerValue;
@@ -2036,6 +2037,9 @@ namespace Albetros.Game
 
         private static void WriteClassNpcChange(System.Data.IDbCommand c, uint owner, ClassNpcChange change)
         {
+            if (change.MonthlyPrize != 0 && Run(c,
+                "UPDATE bugs SET bug=REPLACE(bug,':pending',':paid') WHERE id={0} AND user_id={1} AND bug LIKE 'mpk:%:pending'",
+                change.MonthlyPrize, owner) != 1) throw new InvalidOperationException("Monthly prize already claimed");
             if (change.Rebirth != null) { WriteRebirth(c, owner, change.Rebirth); return; }
             if (change.Vip != null) { change.Vip.Saved = WriteVip(c, owner, change.Vip.Prior, change.Vip.Next); return; }
             if (change.Journal != null) { WriteJournal(c, change.Journal.Recipient == 0 ? owner : change.Journal.Recipient, change.Journal); return; }
@@ -2614,7 +2618,7 @@ namespace Albetros.Game
                     c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
                         (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow','itemrefine')") + " AND ENGINE='InnoDB'";
                     if (Convert.ToInt64(c.ExecuteScalar()) != (ground == null ? 2 : 4)) return ItemMoveResult.Rejected;
-                    if (character != null && (character.Rebirth != null || character.Journal != null || character.Vip != null))
+                    if (character != null && (character.Rebirth != null || character.Journal != null || character.Vip != null || character.MonthlyPrize != 0))
                     {
                         c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (" + (character.Rebirth == null ? "'skills','bugs'" : "'skills','bugs','proficiency'") + ") AND ENGINE='InnoDB'";
                         if (Convert.ToInt64(c.ExecuteScalar()) != (character.Rebirth == null ? 2 : 3)) return ItemMoveResult.Rejected;

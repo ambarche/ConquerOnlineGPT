@@ -5375,5 +5375,14 @@ Check 'MP1 two entrants can fight at the bell and only a survivor wins' (
     $phaseMP.Invoke($null,[object[]]@($firstMP,$firstMP.AddMinutes(5),$false,1)) -eq 'insufficient' -and
     $phaseMP.Invoke($null,[object[]]@($firstMP,$firstMP.AddMinutes(6),$true,1)) -eq 'champion' -and
     $phaseMP.Invoke($null,[object[]]@($firstMP,$firstMP.Date.AddDays(1),$true,2)) -eq 'timeout')
+$titleMP = $services.GetMethod('MonthlyTitle',$all)
+Check 'MP1 only the current champion holds the title for thirty days' (
+    $titleMP.Invoke($null,[object[]]@([uint32]7,[uint32]7,[uint32]100,[uint32]2592099)) -and
+    !$titleMP.Invoke($null,[object[]]@([uint32]7,[uint32]7,[uint32]100,[uint32]2592100)) -and
+    !$titleMP.Invoke($null,[object[]]@([uint32]8,[uint32]7,[uint32]100,[uint32]101)))
+$gemMP = $services.GetMethod('MonthlyGem',$all)
+Check 'MP1 Super Dragon or Phoenix only after choosing a gem' (
+    $gemMP.Invoke($null,@([uint32]5)) -eq 700013 -and $gemMP.Invoke($null,@([uint32]6)) -eq 700003 -and
+    $gemMP.Invoke($null,@([uint32]4)) -eq 0)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

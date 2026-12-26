@@ -847,12 +847,71 @@ namespace Albetros.Game
         {
             internal readonly string Group;
             internal HashSet<Player> Fighters;
+            internal bool Prize;
+            internal Player Winner;
+            internal uint WonAt;
             internal int Hits;
             internal string ExitMessage = "Monthly PK was stopped.";
             internal MonthlyRoom(uint founder, string group) : base(founder, 700) { Group = group; }
         }
 
         private static readonly Dictionary<string, MonthlyRoom> monthlyRooms = new Dictionary<string, MonthlyRoom>();
+        // One journal row per opening and group. Claiming changes only the suffix.
+        private static readonly Dictionary<string, Tuple<uint,uint>> champions = new Dictionary<string, Tuple<uint,uint>>();
+        private static bool championsLoaded;
+        private static DateTime retryMonthly;
+
+        internal static bool MonthlyTitle(uint winner, uint player, uint won, uint now)
+        {
+            return winner == player && now >= won && now - won < 30 * 86400;
+        }
+
+        private static void LoadMonthly()
+        {
+            if (championsLoaded || DateTime.UtcNow < retryMonthly) return;
+            retryMonthly = DateTime.UtcNow.AddSeconds(5);
+            try
+            {
+                using (var db = Database.OpenGroundConnection())
+                using (var c = db.CreateCommand())
+                {
+                    db.Open();
+                    c.CommandTimeout = 5;
+                    c.CommandText = "SELECT user_id,time,bug FROM bugs WHERE bug LIKE 'mpk:%' AND time>=@since ORDER BY id";
+                    c.Parameters.AddWithValue("@since", Database.UnixNow() - 30u * 86400);
+                    using (var r = c.ExecuteReader())
+                        while (r.Read())
+                        {
+                            var fields = r.GetString(2).Split(':');
+                            if (fields.Length == 4) champions[fields[1]] = Tuple.Create(Convert.ToUInt32(r[0]), Convert.ToUInt32(r[1]));
+                        }
+                    championsLoaded = true;
+                }
+            }
+            catch (Exception e) { Console.WriteLine("MONTHLY_LOAD_FAIL " + Kernel.Failure(e)); }
+        }
+
+        private static bool RecordMonthly(MonthlyRoom room)
+        {
+            string key = "mpk:" + room.Group + ":" + roomOpening.Ticks + ":";
+            string entry = key + (room.Prize ? "pending" : "held");
+            try
+            {
+                using (var db = Database.OpenGroundConnection())
+                using (var c = db.CreateCommand())
+                {
+                    db.Open();
+                    c.CommandTimeout = 5;
+                    // A lost commit response must not create another prize on the next floor tick.
+                    if (Database.Run(c, "INSERT INTO bugs (user_id,user_name,time,bug) SELECT {0},{1},{2},{3} FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM bugs WHERE bug LIKE {4})",
+                        room.Winner.UID, room.Winner.Name, room.WonAt, entry, key + "%") != 1 &&
+                        Convert.ToInt32(Database.Ask(c, "SELECT COUNT(*) FROM bugs WHERE user_id={0} AND bug LIKE {1}", room.Winner.UID, key + "%")) != 1) return false;
+                    champions[room.Group] = Tuple.Create(room.Winner.UID, room.WonAt);
+                    return true;
+                }
+            }
+            catch (Exception e) { Console.WriteLine("MONTHLY_SAVE_FAIL " + Kernel.Failure(e)); return false; }
+        }
         private static DateTime manualMonthly, skipMonthly, roomOpening;
 
         private static DateTime MonthlySignup(DateTime now)
@@ -868,6 +927,7 @@ namespace Albetros.Game
             lock (monthlyRooms)
             {
                 if ((MonthlySignup(now) != DateTime.MinValue || monthlyRooms.Count != 0) == start) return false;
+                if (monthlyRooms.Values.Any(r => r.Winner != null)) return false;
                 DateTime scheduled = MonthlyPkOpening(now);
                 if (scheduled <= now) skipMonthly = scheduled;
                 else if (start && scheduled < now.AddMinutes(5)) skipMonthly = scheduled;
@@ -915,6 +975,7 @@ namespace Albetros.Game
             List<string> notices;
             lock (monthlyRooms)
             {
+                LoadMonthly();
                 if (monthlyRooms.Count == 0 || now < roomOpening.AddMinutes(5)) return;
                 notices = new List<string>();
                 foreach (var room in monthlyRooms.Values.ToArray())
@@ -922,23 +983,34 @@ namespace Albetros.Game
                     if (room.Hits != 0) continue;
                     bool started = room.Fighters != null;
                     if (!started)
+                    {
                         room.Fighters = new HashSet<Player>(Kernel.Clients.Values.Where(p => MonthlyEligible(p, room)));
-                    else room.Fighters.RemoveWhere(p => !MonthlyEligible(p, room));
-                    string phase = MonthlyPhase(roomOpening, now, started, room.Fighters.Count);
+                        var addresses = room.Fighters.Select(GuildWar.Address).ToArray();
+                        room.Prize = addresses.Any(a => GuildWar.OtherPublicAddress(a, addresses));
+                    }
+                    else if (room.Winner == null) room.Fighters.RemoveWhere(p => !MonthlyEligible(p, room));
+                    string phase = room.Winner != null ? "champion" : MonthlyPhase(roomOpening, now, started, room.Fighters.Count);
                     if (phase == "fight")
                     {
                         if (!started) notices.Add("Monthly PK " + room.Group + " has begun. Last survivor wins!");
                         continue;
                     }
-                    monthlyRooms.Remove(room.Group);
                     if (phase == "champion")
                     {
-                        Player winner = room.Fighters.Single();
+                        if (room.Winner == null)
+                        {
+                            room.Winner = room.Fighters.Single();
+                            room.WonAt = Database.UnixNow();
+                        }
+                        if (!RecordMonthly(room)) continue;
+                        Player winner = room.Winner;
                         notices.Add(winner.Name + " is the Monthly PK champion for group " + room.Group + "!");
-                        room.ExitMessage = "Monthly PK has ended.";
+                        room.ExitMessage = room.Prize ? "You won! Claim your prize from GeneralBravery."
+                            : "You won the title. No prize because the group lacked two different public addresses.";
                     }
                     else room.ExitMessage = phase == "timeout" ? "Midnight. No Monthly PK champion."
                         : "No champion. Monthly PK needs at least two players at the start.";
+                    monthlyRooms.Remove(room.Group);
                 }
             }
             foreach (string notice in notices) Kernel.SendToServer(notice);
@@ -961,7 +1033,10 @@ namespace Albetros.Game
 
         internal static void EndMonthlyHit(MonthlyRoom room)
         {
-            lock (monthlyRooms) room.Hits--;
+            bool finish;
+            lock (monthlyRooms) finish = --room.Hits == 0 && room.Fighters.Count == 1;
+            // Commit the last elimination before the attack returns, even if the floor thread stops next.
+            if (finish) TickMonthly(DateTime.Now);
         }
 
         internal static void MonthlyDeath(MonthlyRoom room, Player loser)
@@ -973,6 +1048,14 @@ namespace Albetros.Game
 
         internal static void CheckMonthlyRoom(Player user, DateTime now)
         {
+            if (championsLoaded && user.FinishedLogin)
+            {
+                uint clock = Database.UnixNow();
+                bool title;
+                lock (monthlyRooms) title = champions.Values.Any(v => MonthlyTitle(v.Item1, user.UID, v.Item2, clock));
+                if (title && !user.ContainsFlag1(Effect1.MonthPk)) user.AddFlag1(Effect1.MonthPk);
+                else if (!title && user.ContainsFlag1(Effect1.MonthPk)) user.RemoveFlag1(Effect1.MonthPk);
+            }
             var room = user.Map as MonthlyRoom;
             if (room == null) return;
             lock (monthlyRooms)
@@ -985,12 +1068,44 @@ namespace Albetros.Game
             user.LeaveMonthlyRoom(room);
         }
 
+        internal static uint MonthlyGem(uint option)
+        {
+            return option == 5 ? 700013u : option == 6 ? 700003u : 0u;
+        }
+
+        private static long PendingMonthly(uint owner)
+        {
+            try
+            {
+                using (var db = Database.OpenGroundConnection())
+                using (var c = db.CreateCommand())
+                {
+                    db.Open();
+                    c.CommandTimeout = 5;
+                    return Convert.ToInt64(Database.Ask(c,
+                        "SELECT id FROM bugs WHERE user_id={0} AND bug LIKE 'mpk:%:pending' ORDER BY id LIMIT 1", owner));
+                }
+            }
+            catch (Exception e) { Console.WriteLine("MONTHLY_PRIZE_FAIL " + Kernel.Failure(e)); return -1; }
+        }
+
         internal static void MonthlyPkPage(Player user, uint option, DateTime now)
         {
             if (option == 0)
             {
                 Page(user, 7, "Compete for your level group's title or practice against a copy of yourself.",
-                    "Monthly PK Tournament", 2, "Practice against myself", 1, "Leave", 255);
+                    "Monthly PK Tournament", 2, "Practice against myself", 1, "Claim monthly prize", 4, "Leave", 255);
+                return;
+            }
+            if (option >= 4)
+            {
+                long line = PendingMonthly(user.UID);
+                if (line <= 0) Page(user, 7, line < 0 ? "I cannot check prizes now. Try again later." :
+                    "No prize is waiting. A prize requires two different public addresses in the group.", "I see.", 255);
+                else if (option == 4) Page(user, 7, "Choose a Super Gem. You also get 2,000,000 silver, Power EXP Ball experience and 5 EXP Balls.",
+                    "Super Dragon Gem", 5, "Super Phoenix Gem", 6, "Later", 255);
+                else Page(user, 7, user.ClaimMonthly(line, MonthlyGem(option)) ? "You received your Monthly PK prize." :
+                    "I cannot give the prize now. Make room for six items and 2,000,000 silver, then check again.", "I see.", 255);
                 return;
             }
             string group = MonthlyPkGroup(user.Level);
@@ -1644,7 +1759,7 @@ namespace Albetros.Game
             {
                 user.LastNPC = npcID;
                 // Practice still requires verified 31.npc option 1.
-                if (user.UsesNative5987Game && npcID == 31 && (linkBack == 0 || linkBack == 2 || linkBack == 3))
+                if (user.UsesNative5987Game && npcID == 31 && (linkBack == 0 || (linkBack >= 2 && linkBack <= 6)))
                 {
                     NpcServices.MonthlyPkPage(user, linkBack, DateTime.Now);
                     return;

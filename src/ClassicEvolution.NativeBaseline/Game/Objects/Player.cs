@@ -3486,6 +3486,34 @@ namespace Albetros.Game
             Kernel.SendToServer(old + " has changed the name into " + next + "!");
         }
 
+        // Questinfo 3175-3194. Use the PowerEXPBall experience calculation from UseItem (722057).
+        internal bool ClaimMonthly(long line, uint gem)
+        {
+            if (line <= 0 || (gem != 700013 && gem != 700003)) return false;
+            Database.CurrencyWrite currency = null;
+            Database.ClassNpcChange change = null;
+            return RunNativeNpcItemMutation(31, () => CommitNativeInventoryWrites(() =>
+            {
+                if (!nativeCurrencyLoaded || (ulong)_money + 2000000 > (ulong)Albetros.Core.Common.MAX_USERMONEY) return null;
+                var writes = new List<Database.InventoryWrite>();
+                if (!AppendNativeNpcReward(writes, gem)) return null;
+                for (int i = 0; i < 5; i++) if (!AppendNativeNpcReward(writes, 723700)) return null;
+                if (Inventory.Count + writes.Count(w => w.Insert) > 40) return null;
+                currency = new Database.CurrencyWrite(_money, _cp, _money + 2000000u, _cp);
+                change = Database.ClassNpcChange.ForItem(Profession, Level, null, null, null, null, null);
+                change.MonthlyPrize = line;
+                if (Level < 140)
+                {
+                    change.ExperienceReward = PlanItemExperience(false, Calculations.Experience.LevelExperience(Level) / 10);
+                    if (change.ExperienceReward == null) return null;
+                }
+                return writes.ToArray();
+            }, () => currency, announce: () =>
+            {
+                if (change.ExperienceReward != null) PublishItemExperience(change.ExperienceReward, false, 0);
+            }, characterPlan: () => change));
+        }
+
         // 27 CPs, one prize and the line of the journal are one transaction. Returns the prize, or 0.
         internal uint TryNativeLottery(uint npc, int roll)
         {

@@ -279,7 +279,7 @@ namespace Albetros.Game
             return OtherPublicAddress(Address(hitter), UserManager.Select(p => p != null && p != hitter && p.Map != null &&
                 p.Map.ID == 1038 && p.GuildId != 0 && p.GuildId != hitter.GuildId).Select(Address));
         }
-        private static System.Net.IPAddress Address(Player who)
+        internal static System.Net.IPAddress Address(Player who)
         {
             try { return who.Client == null ? System.Net.IPAddress.None : who.IPAddress; }
             catch (ObjectDisposedException) { return System.Net.IPAddress.None; }
