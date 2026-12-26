@@ -3661,6 +3661,7 @@ namespace Albetros.Game
                 var npc = NpcServices.WorldFlagNpc();
                 npc.Map.Insert(npc); count++;
             }
+            GuildTeleporter.RestoreFigures();
             Kernel.WriteLine("loaded: " + count + " npcs from database");
         }
         internal static void SnapshotLanding(Player player, out uint map, out ushort x, out ushort y, out uint health)

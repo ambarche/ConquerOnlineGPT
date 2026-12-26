@@ -3045,23 +3045,25 @@ namespace Albetros.Game
             });
         }
 
-        // The item goes and the figure stands where the player stands, in one transaction. The original also lets the conductor
+        // Consume the item and save the destination in one transaction. The conductor must
         // lead to the place of the player (cq_action 150163), the figure itself stood on a tile chosen beside him.
         internal bool TryNativePlaceTeleporter(Structures.ItemInfo item)
         {
             int number = GuildTeleporter.Number(item.StaticID);
-            uint map = 0; ushort x = 0, y = 0; string refusal = null;
+            uint map = 0; ushort x = 0, y = 0; string refusal = null; Point? tile = null;
             bool done = number != 0 && CommitNativeInventoryWrites(() =>
             {
                 if (!Kernel.ExclusiveItemWorldBoundaryHeld || !Alive || Trade != null || (Shop != null && Shop.Vending)) return null;
                 refusal = GuildTeleporter.Refusal(this, number);
                 if (refusal != null) return null;
                 map = MapID; x = X; y = Y;
+                tile = GuildTeleporter.Beside(Kernel.Maps[map], number, new Point(x, y));
+                if (!tile.HasValue) { refusal = GuildTeleporter.WrongPlace; return null; }
                 return new[] { new Database.InventoryWrite(item, item.Amount, item.Amount > 1 ? (ushort?)(item.Amount - 1) : null)
                     { More = c => Database.WriteTeleporterPlace(c, GuildTeleporter.Figure(number), map, x, y) } };
-            }, announce: () => GuildTeleporter.Move(number, map, x, y));
+            }, announce: () => GuildTeleporter.Move(number, map, x, y, tile.Value));
             if (!CanAcceptSessionInput()) { Disconnect(false); return done; }
-            SendSystemMsg(done ? "Guild Teleporter " + number + " stands here now. Its conductor in the Guild Area leads to this place." :
+            SendSystemMsg(done ? "Guild Teleporter " + number + " stands beside you now. Its conductor in the Guild Area leads to this place." :
                 refusal ?? "The teleporter cannot be placed now. It is still in your bag.");
             return done;
         }

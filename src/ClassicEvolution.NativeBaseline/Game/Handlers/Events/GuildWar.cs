@@ -73,7 +73,7 @@ namespace Albetros.Game
             new uint[]{101617,102093,1015,743,627}, new uint[]{101615,102091,1000,492,669},
             new uint[]{101613,102097,1020,567,584}, new uint[]{101611,102063,2054,383,454} };
         private static readonly Npc[] standing = new Npc[4];
-        private static readonly bool[] moved = new bool[4];
+        private static readonly Point?[] destinations = new Point?[4];
 
         internal static bool Sells(uint npc) { return ways.Any(w => w[0] == npc); }
         // Number of the teleporter, 1 to 4, or 0.
@@ -85,14 +85,52 @@ namespace Albetros.Game
         {
             int i = Array.FindIndex(ways, w => w[1] == npc.UID);
             if (i < 0) return;
-            lock (ways) { standing[i] = npc; moved[i] = map != ways[i][2] || x != ways[i][3] || y != ways[i][4]; }
+            lock (ways)
+            {
+                standing[i] = npc;
+                destinations[i] = map != ways[i][2] || x != ways[i][3] || y != ways[i][4] ? new Point(x, y) : (Point?)null;
+            }
         }
-        // A conductor leads to the teleporter that was placed, else where it always did.
+
+        // Npcs stores the conductor destination (cq_action 150163). Choose the separate
+        // figure tile locally (150160), ignoring the figure being relocated.
+        internal static Point? Beside(Map map, int number, Point goal)
+        {
+            var figure = standing[number - 1];
+            if (figure == null) return null;
+            var nearby = map.QueryArea(new Rectangle(new Point(goal.X - 1, goal.Y - 1), 3, 3)).Where(o => !ReferenceEquals(o, figure));
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    var tile = new Point(goal.X + dx, goal.Y + dy);
+                    if ((dx != 0 || dy != 0) && map.ValidLocation(tile) &&
+                        !nearby.Any(o => o.Location.Distance(tile) == 0)) return tile;
+                }
+            return null;
+        }
+
+        // All static NPCs must be present before checking occupancy.
+        internal static void RestoreFigures()
+        {
+            lock (ways)
+                for (int i = 0; i < standing.Length; i++)
+                    if (destinations[i].HasValue)
+                    {
+                        var npc = standing[i];
+                        var tile = Beside((Map)npc.Map, i + 1, destinations[i].Value);
+                        if (tile.HasValue) npc.Location = tile.Value;
+                    }
+        }
+        // Unplaced conductors retain their original service.
         internal static Database.PaidNpcService Lead(uint npc, Database.PaidNpcService service)
         {
             int i = Array.FindIndex(ways, w => w[0] == npc);
             if (i < 0) return service;
-            lock (ways) return moved[i] ? service.LeadTo(standing[i].MapID, (ushort)standing[i].X, (ushort)standing[i].Y) : service;
+            lock (ways)
+            {
+                var goal = destinations[i];
+                return goal.HasValue ? service.LeadTo(standing[i].MapID, (ushort)goal.Value.X, (ushort)goal.Value.Y) : service;
+            }
         }
         // cq_action 150150 asks for bit 2 of the map, placing itself for TeleportDisable. A map that only lives in memory or belongs
         // to an event is no place that stays.
@@ -106,16 +144,16 @@ namespace Albetros.Game
                 !Kernel.DmapHandler.Maps[(int)map].Check(who.X, who.Y)) return WrongPlace;
             lock (ways) return standing[number - 1] == null ? "This teleporter cannot be placed now." : null;
         }
-        internal static void Move(int number, uint map, ushort x, ushort y)
+        internal static void Move(int number, uint map, ushort x, ushort y, Point tile)
         {
             lock (ways)
             {
                 var npc = standing[number - 1];
                 var old = npc.Map as Map;
                 if (old != null) old.Remove(npc, true);
-                npc.Location = new Point(x, y);
+                npc.Location = tile;
                 Kernel.Maps[map].Insert(npc);
-                moved[number - 1] = true;
+                destinations[number - 1] = new Point(x, y);
             }
         }
     }

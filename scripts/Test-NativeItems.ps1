@@ -4656,13 +4656,23 @@ try {
     try {
         [void](Way-D7 'Loaded' @($figureD7.PSObject.BaseObject, [uint32]1000, [uint16]492, [uint16]669))
         $firstD7 = Goal-D7
-        [void](Way-D7 'Move' @([int]2, [uint32]7999, [uint16]438, [uint16]382))
-        Check 'D7 a placed teleporter stands there and its conductor leads to it' ($firstD7 -eq '1000 492 669' -and (Goal-D7) -eq '7999 438 382' -and
+        $wallsD7 = $kernel.GetField('DmapHandler', $all).GetValue($null).Maps
+
+        $goalD7 = [Activator]::CreateInstance($figureD7.Location.GetType(), [object[]]@(492,669))
+        Check 'D7 no placement without a walkable neighbour' ($null -eq (Way-D7 'Beside' @($placeD7.PSObject.BaseObject, [int]2, $goalD7.PSObject.BaseObject)))
+        $wallsD7.Add(7999, $newMaps[1000])
+        $tileD7 = Way-D7 'Beside' @($placeD7.PSObject.BaseObject, [int]2, $goalD7.PSObject.BaseObject)
+        [void](Way-D7 'Move' @([int]2, [uint32]7999, [uint16]492, [uint16]669, $tileD7.PSObject.BaseObject))
+        Check 'D7 the figure stands beside the conductor destination' ($firstD7 -eq '1000 492 669' -and (Goal-D7) -eq '7999 492 669' -and
+            $figureD7.Location.Distance($goalD7) -eq 1 -and $placeD7.ValidLocation($figureD7.Location) -and
             [object]::ReferenceEquals($placeD7.Search([uint32]102091), $figureD7.PSObject.BaseObject))
-        [void](Way-D7 'Loaded' @($figureD7.PSObject.BaseObject, [uint32]7999, [uint16]438, [uint16]382))
-        Check 'D7 the place is the same after a restart' ((Goal-D7) -eq '7999 438 382')
+        $figureD7.Location = $goalD7
+        [void](Way-D7 'Loaded' @($figureD7.PSObject.BaseObject, [uint32]7999, [uint16]492, [uint16]669))
+        [void](Way-D7 'RestoreFigures' @())
+        Check 'D7 restart restores separate tiles' ((Goal-D7) -eq '7999 492 669' -and $figureD7.Location.Distance($goalD7) -eq 1)
     } finally {
         [void](Way-D7 'Loaded' @($figureD7.PSObject.BaseObject, [uint32]1000, [uint16]492, [uint16]669))
+        [void]$wallsD7.Remove(7999)
         [void]$mapsEV.Remove([uint32]7999)
     }
     function Place-D7([string]$reject) {

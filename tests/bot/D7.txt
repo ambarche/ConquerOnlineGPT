@@ -18,7 +18,7 @@
 # D7 part 3. In the 5987 window the name of the holder stands at the pole and changes with the holder.
 # Conductor 101615, "Buy Guild Teleporter", "Buy Teleporter 2.": a deputy or another guild is refused, a fund below 100,000 is refused.
 # The leader of the winner gets item 720022, the fund has 100,000 less. In jail, on 1038 and in an event it cannot be placed and stays in the bag.
-# Use it on 1002: the item is gone, NPC 102091 stands there and nowhere else, conductor 101615 leads there. Restart: the same.
+# Use it on 1002: the item is gone, NPC 102091 stands one tile away, conductor 101615 leads to the tile where the leader used the item. Restart: the same.
 # NPC 102091 leads back to 1038: free for the winner, 500 for others.
 # GT1. A breaks gate 6701 of B: 1109 with look 251 and health above 0, no Kill frame. The way through is free.
 # A hits the open gate with plain hits, FastBlade, ScentSword and Scatter: one XP point for each stroke that lands, at 100 the XP skill can be used.
