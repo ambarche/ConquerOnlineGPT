@@ -1907,13 +1907,17 @@ partial class Program
 
     static void BotSparkOff(Func<string,string> ask,Func<bool,string,string,bool> note,string own,string step)
     {
-        // Auto-throws can queue the toggle behind NextAttack. Read again without toggling back on.
-        string pattern="^hit "+own+" to "+own+@" action=24 skill=11590 damage=0\r?$";
         ask("wait 1000");
-        string answer=ask("skill 11590");
+        BotSparkToggle(ask,note,own,step,ask("skill 11590"),false);
+    }
+
+    static bool BotSparkToggle(Func<string,string> ask,Func<bool,string,string,bool> note,string own,string step,string answer,bool on)
+    {
+        // NextAttack can queue either click. Read again without reversing the toggle.
+        string pattern="^hit "+own+" to "+own+@" action=24 skill=11590 damage="+(on?"1":"0")+@"\r?$";
         if(BotGood(answer) && !Regex.IsMatch(answer,pattern,RegexOptions.Multiline))
             answer+="\n"+ask("wait 1500");
-        note(BotGood(answer) && Regex.IsMatch(answer,pattern,RegexOptions.Multiline),step,answer);
+        return note(BotGood(answer) && Regex.IsMatch(answer,pattern,RegexOptions.Multiline),step,answer);
     }
 
     static bool BotStormMissed(string cast,string wait,string stake)
@@ -1989,7 +1993,7 @@ partial class Program
 
             // At 22 percent 40 throws without a spark come once in 20000 runs. A throw kills a pheasant; testbot2 is healed before each.
             string begun=cast("skill 11590"),thrown="",spark=null;
-            note(has(begun,"^hit "+own+" to "+own+@" action=24 skill=11590 damage=1\r?$"),label+": KineticSpark on"+who,begun);
+            if(!BotSparkToggle(ask,note,own,label+": activate KineticSpark"+who,begun,true)) return;
             for(int i=0;i<40 && spark==null;i++)
             {
                 string target=aim(false);
