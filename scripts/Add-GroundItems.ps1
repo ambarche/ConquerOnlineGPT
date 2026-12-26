@@ -33,7 +33,7 @@ try {
     # A table that is there already was not made by this run, so nothing is said about it.
     $there = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='grounditemescrow';"
     if ((Ask $there) -ne '0') { 'The table GroundItemEscrow is there already. Nothing was changed.'; exit 0 }
-    $tables = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation');"
+    $tables = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation','detaineditem');"
     if ((Ask $tables) -ne '42') { throw 'This is not the test realm that was expected (42 tables).' }
     [void][IO.Directory]::CreateDirectory($backups); $copy = Join-Path $backups ("{0}-{1:yyyyMMdd-HHmmss}-before-ground.sql" -f $schema, [DateTime]::UtcNow)
     'Backup...'; Start-Tool 'mysqldump.exe' "--lock-tables --routines --events --triggers --no-tablespaces --set-gtid-purged=OFF --databases $schema" '' $copy

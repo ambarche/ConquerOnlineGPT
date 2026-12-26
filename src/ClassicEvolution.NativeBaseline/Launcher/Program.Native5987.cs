@@ -53,9 +53,9 @@ partial class Program {
   }
  }
  static void Tls(MySqlConnection c){using(var q=new MySqlCommand("SHOW SESSION STATUS LIKE 'Ssl_cipher'",c))using(var r=q.ExecuteReader()){if(!r.Read()||String.IsNullOrEmpty(r.GetString(1)))throw new InvalidOperationException("TLS not negotiated");}}
- // The 42 tables of the original, GroundItemEscrow once the owner has run Add-GroundItems.cmd, and the three of the clans after Add-ClanTables.cmd.
+ // The 42 tables of the original, GroundItemEscrow once the owner has run Add-GroundItems.cmd, the three of the clans after Add-ClanTables.cmd, and DetainedItem after Add-DetainedItems.cmd.
  static bool KnownTables(MySqlConnection c){
-  return Count(c,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND LOWER(table_name) NOT IN ('grounditemescrow','clan','clanmember','clanrelation')")==42;
+  return Count(c,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND LOWER(table_name) NOT IN ('grounditemescrow','clan','clanmember','clanrelation','detaineditem')")==42;
  }
  static void VerifyDatabase(string password){
   using(var c=new MySqlConnection(Conn(User,password))){c.Open();Tls(c);

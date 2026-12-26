@@ -135,6 +135,8 @@ namespace Albetros.Game.Packet
                 // Forging, receiver 0x75AEAD: at 12 the result, 1 or 0; for Enchant the item at 8 and the HP that came out at 12.
                 action != (uint)ItemAction.Improve && action != (uint)ItemAction.Uplev &&
                 action != (uint)ItemAction.Enchant && action != (uint)ItemAction.SocketEquipment &&
+                // The Confiscator: his number at 8, at 12 the uid of the one who did it, for the hunter the CPs at 28.
+                action != RedeemDetained && action != ClaimDetained &&
                 action != GemCompose && action != BlessItem) return null;
             bool display = action == (uint)ItemAction.DisplayGears;
             if (display && (BitConverter.ToUInt32(legacy, 4) == 0 || BitConverter.ToUInt32(legacy, 8) > 1)) return null;
@@ -144,6 +146,7 @@ namespace Albetros.Game.Packet
             Buffer.BlockCopy(BitConverter.GetBytes(tick), 0, frame, 4, 4);
             Buffer.BlockCopy(legacy, 4, frame, 8, 8);
             Buffer.BlockCopy(BitConverter.GetBytes((ushort)action), 0, frame, 16, 2);
+            if (action == RedeemDetained) Buffer.BlockCopy(legacy, 20, frame, 28, 4);
             if (display)
             {
                 // Pinned 5987 receiver action 46; legacy accessory order is reversed.
@@ -171,6 +174,7 @@ namespace Albetros.Game.Packet
         // The Forging window adds the chosen materials (0x759F8B, 0x75A1AE): their number at 24, the items from 88 on.
         internal const uint ForgeBuy = 55;
         internal const uint GemCompose = 39, BlessItem = 40; // not in the original ItemAction list
+        internal const uint RedeemDetained = 32, ClaimDetained = 33; // MsgItem.cs 176 of Canyon
         internal static bool TryDecodeNativeRequest(byte[] frame, out ItemPacket request)
         {
             request = new ItemPacket();

@@ -131,5 +131,9 @@ Same as the original: 1110, 1026, 1130, 10005 (32-byte frame).
 - 2220 PK record (builder 3BD00F, reader 3BD0AF), request 52 bytes: tick at 4, action u16 at 8 (0), page u32 at 16. Answer action 1: total at 12, count at 16 (Canyon has these two the other way round), entries of 32 bytes from 20: name 16, then u32 at 16, 20, 24 (Canyon: kills, date, battle power) and map u32 at 28. The number format of the date is not proven: Canyon yyyyMMHHmm, 5517 ddMMHHmm.
 - 1067 (builder 3BA807, reader 3BA8C0), 392 bytes: u32 at 4 (0 in the request at login), text 128 bytes at 8, text 256 bytes at 136. Its window is not known yet.
 
+## 1034 detained item and its answers in 1009 (CF1, 2026-12-26; file offsets of Conquer.exe)
+- 1034 (type check 3993716, receiver 3993752), reads up to 112: id u32 at 4, item uid 8, type 12, durability u16 at 16 and 18, mode u8 at 20 (0 list of the loser, 1 and 2 list of the hunter, 2 without item), socket progress u32 at 24, gems 28 and 29, plus 37, bless 38, bound 39, enchant 40, colour u16 at 52, loser uid 56 and name 60, hunter uid 76 and name 80 ("Hunter: %s", 1222217), CPs to claim u32 at 100, price 104, days that are over 108 (7 minus it is shown, 7 "expire tomorrow", more "Expired"). Read but not proven: 21, 32, 36, 44, 48, 50. Fox has the names this way, Canyon turned round.
+- 1009 to the client: 33 with id at 8 and the own uid at 12 closes a claimed entry (3515133); 32 with the own uid closes a redeemed one (3515364), with another uid it turns the entry of the hunter into the CPs of u32 at 28.
+
 ## 1040 details of the status window (F30, 2026-12-23)
 - Request (0x79A8B0) and answer have 140 bytes: tick u32 at 4, player u32 at 8, then 32 values u32 from 12 to 136 (receiver 0x79A930) in the order of the legacy packet, so only the tick is new. The client compares the uid at 8 with its own.

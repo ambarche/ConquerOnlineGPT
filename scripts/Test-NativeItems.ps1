@@ -1653,7 +1653,7 @@ Check 'F73 Trojan ranks preserve existing records' ([object]::ReferenceEquals($c
 Check 'F73 BreathFocus and SuperCyclone' ($r73[[uint16]11960][[byte]9].Power -eq 20 -and $r73[[uint16]11970][[byte]0].Status -eq 150 -and $r73[[uint16]11970][[byte]0].NeedXP -eq 1)
 Check 'F73 FatalCross and MortalStrike' ($cross73.Distance -eq 17 -and $cross73.UseStamina -eq 25 -and $cross73.NeedExperience -eq 300000 -and $r73[[uint16]11990][[byte]9].Percent -eq 42 -and $r73[[uint16]11990][[byte]9].Power -eq 30230)
 $ground13 = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Add-GroundItems.ps1') -Raw
-Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
+Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation','detaineditem');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
 $teamW5 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('InitialTeamQualifierStats',$all)
 $queryW5 = [byte[]]::new(52)
 $queryW5[0]=44; $queryW5[2]=197; $queryW5[3]=8; $queryW5[8]=3; $queryW5[20]=99
@@ -1872,7 +1872,7 @@ foreach ($idW1 in 0,1,52,53,65535) {
     } else { Check "W1 invalid location $idW1" ($null -eq $frameW1) }
 }
 $ground13 = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Add-GroundItems.ps1') -Raw
-Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
+Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation','detaineditem');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
 # E1: acceptance starts the duel. The next interaction is with the arena exit.
 $npcDirE1 = Join-Path (Split-Path $game.Location) 'NPCs'
 $duelE1 = [IO.File]::ReadAllBytes((Join-Path $npcDirE1 '31.npc'))
@@ -1892,7 +1892,7 @@ foreach ($levelW2 in 0..6) {
     Check "W2 native only $levelW2" ($wireW1.Invoke($null,[object[]]@($frameW2,$true)) -and -not $wireW1.Invoke($null,[object[]]@($frameW2,$false)))
 }
 $ground13 = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Add-GroundItems.ps1') -Raw
-Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
+Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation','detaineditem');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
 # E1: acceptance starts the duel. The next interaction is with the arena exit.
 $npcDirE1 = Join-Path (Split-Path $game.Location) 'NPCs'
 $duelE1 = [IO.File]::ReadAllBytes((Join-Path $npcDirE1 '31.npc'))
@@ -2081,7 +2081,7 @@ $carpet72 = [uint32]$rival11.ShopID
 foreach ($seller72 in @($rival11,$rival11,$shop11)) { $close72.Invoke($null, [object[]]@($seller72,$refresh72)) }
 Check 'F72 closing a booth refreshes once after carpet removal' ($carpet72 -ne 0 -and $script:views72 -eq 1)
 $ground13 = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Add-GroundItems.ps1') -Raw
-Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
+Check 'L13 ground setup excludes escrow and clan tables from base count' ($ground13.Contains("AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation','detaineditem');") -and $ground13.Contains("(Ask `$tables) -ne '42'"))
 $flagW4 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('NativeFlagStatus',$all)
 $queryW4 = [byte[]]::new(64)
 $queryW4[0]=56; $queryW4[2]=176; $queryW4[3]=8; $queryW4[4]=11; $queryW4[8]=99; $queryW4[12]=77
@@ -3700,6 +3700,68 @@ $dressDR1 = if ($botDR1 -match 'DeathDress=\{(.*)\};') { @([regex]::Matches($Mat
 $fixturesDR1 = if ($botDR1 -match 'const string Fixtures="([\d,]+)"') { $Matches[1].Split(',') } else { @() }
 Check 'DR1 bot: hat, necklace, armor, ring and boots fit their slots and are cleaned up' ((@($dressDR1 | ForEach-Object { $_.Groups[1].Value }) -join ',') -eq '1,2,3,6,8' -and
     @($dressDR1 | Where-Object { -not (Fits ([uint32]$_.Groups[2].Value) $_.Groups[1].Value 'Archer') -or $fixturesDR1 -notcontains $_.Groups[2].Value }).Count -eq 0)
+# CF1: the Confiscator. Canyon CharacterBattle.cs 1945, ItemManager.cs 134 to 503; message 1034 and the answers of 1009 as the 5987 client reads them.
+$cf1 = $game.GetType('Albetros.Game.Confiscator', $true); $keptTypeCF1 = $game.GetType('Albetros.Game.Database+Detention', $true)
+function New-KeptCF1([uint32]$item = 2, [uint32]$at = 1000) {
+    $d = [Activator]::CreateInstance($keptTypeCF1, $true)
+    foreach ($pair in @('Id', [uint32]9), @('Item', $item), @('Loser', [uint32]101), @('Hunter', [uint32]102), @('Price', [uint32]300), @('At', $at), @('LoserName', 'Alice'), @('HunterName', 'Bob')) { $keptTypeCF1.GetField($pair[0], $all).SetValue($d, $pair[1]) }
+    $d
+}
+$thingsCF1 = $cf1.GetMethod('Things', $all)
+Check 'CF1 red loses one thing half of the time, black one, two or three' ((@(@(29,$true), @(30,$true), @(99,$false), @(100,$false), @(299,$false), @(300,$false), @(999,$false), @(1000,$false) | ForEach-Object { $thingsCF1.Invoke($null, [object[]]@([int]$_[0], [bool]$_[1])) }) -join ',') -eq '0,1,0,1,1,2,2,3')
+$priceCF1 = $cf1.GetMethods($all) | Where-Object { $_.Name -eq 'Price' -and $_.GetParameters().Count -eq 6 }
+function Price-CF1([uint32]$type, [int]$plus, [int]$one, [int]$two, [int]$soul = 0, [int]$refined = 0) { $priceCF1.Invoke($null, [object[]]@($type, $plus, $one, $two, $soul, $refined)) }
+Check 'CF1 prices of GetDetainPrice' ((Price-CF1 410005 0 0 0) -eq 50 -and (Price-CF1 410009 9 13 13) -eq 6800 -and (Price-CF1 410005 3 255 0) -eq 125 -and
+    (Price-CF1 113005 12 13 0) -eq 8550 -and (Price-CF1 113005 0 13 13) -eq 800 -and (Price-CF1 113005 0 0 0 7 5) -eq 7050)
+$daysCF1 = $cf1.GetMethod('DaysOver', $all)
+Check 'CF1 the window counts seven days and then says expired' ((@(0, 1, 86400, 86401, 604799, 604800, 9000000 | ForEach-Object { $daysCF1.Invoke($null, [object[]]@([uint32]1000, [uint32](1000 + $_))) }) -join ',') -eq '0,1,1,2,7,8,8')
+$refuseCF1 = $cf1.GetMethod('Refusal', $all)
+function Allowed-CF1([uint32]$user, [bool]$redeem, [uint32]$item, [int]$bag, [uint32]$cps, [uint32]$now, [bool]$found = $true, [bool]$bound = $false) {
+    $null -eq $refuseCF1.Invoke($null, [object[]]@((New-KeptCF1 $item).PSObject.BaseObject, $user, $redeem, $found, $bound, $bag, $cps, $now))
+}
+Check 'CF1 the loser redeems for the price within seven days with a free place' ((Allowed-CF1 101 $true 2 39 300 605799) -and -not (Allowed-CF1 101 $true 2 39 299 2000) -and
+    -not (Allowed-CF1 101 $true 2 40 300 2000) -and -not (Allowed-CF1 101 $true 2 0 300 605800) -and -not (Allowed-CF1 101 $true 0 0 300 2000) -and -not (Allowed-CF1 102 $true 2 0 300 2000))
+Check 'CF1 the hunter claims the thing after seven days or the CPs at once' ((Allowed-CF1 102 $false 2 39 0 605800) -and (Allowed-CF1 102 $false 0 39 0 2000) -and
+    -not (Allowed-CF1 102 $false 2 0 0 605799) -and -not (Allowed-CF1 102 $false 0 40 0 2000) -and -not (Allowed-CF1 101 $false 2 0 0 605800) -and
+    -not (Allowed-CF1 102 $false 2 0 0 605800 $false) -and -not (Allowed-CF1 102 $false 2 0 0 605800 $true $true))
+$frameCF1 = $cf1.GetMethod('Frame', $all); $thingCF1 = Item 2 410009 9 $true $false $false
+[byte[]]$lostCF1 = $frameCF1.Invoke($null, [object[]]@((New-KeptCF1).PSObject.BaseObject, $thingCF1.PSObject.BaseObject, $false, [uint32]2000))
+[byte[]]$paidCF1 = $frameCF1.Invoke($null, [object[]]@((New-KeptCF1 0).PSObject.BaseObject, $null, $true, [uint32]2000))
+function Word-CF1([byte[]]$f, [int]$at) { [BitConverter]::ToUInt32($f, $at) }
+Check 'CF1 message 1034 has the fields where the client reads them' ($lostCF1.Length -eq 120 -and [BitConverter]::ToUInt16($lostCF1, 0) -eq 112 -and [BitConverter]::ToUInt16($lostCF1, 2) -eq 1034 -and
+    (Word-CF1 $lostCF1 4) -eq 9 -and (Word-CF1 $lostCF1 8) -eq 2 -and (Word-CF1 $lostCF1 12) -eq 410009 -and $lostCF1[20] -eq 0 -and $lostCF1[37] -eq 9 -and $lostCF1[39] -eq 1 -and
+    (Word-CF1 $lostCF1 56) -eq 101 -and [Text.Encoding]::ASCII.GetString($lostCF1, 60, 6) -eq "Alice`0" -and (Word-CF1 $lostCF1 76) -eq 102 -and [Text.Encoding]::ASCII.GetString($lostCF1, 80, 4) -eq "Bob`0" -and
+    (Word-CF1 $lostCF1 100) -eq 0 -and (Word-CF1 $lostCF1 104) -eq 300 -and (Word-CF1 $lostCF1 108) -eq 1)
+Check 'CF1 paid CPs are an entry without a thing' ($paidCF1[20] -eq 2 -and (Word-CF1 $paidCF1 12) -eq 0 -and (Word-CF1 $paidCF1 100) -eq 300)
+[byte[]]$oldCF1 = New-Object byte[] 92
+[BitConverter]::GetBytes([uint16]84).CopyTo($oldCF1, 0); [BitConverter]::GetBytes([uint16]1009).CopyTo($oldCF1, 2); [BitConverter]::GetBytes([uint32]9).CopyTo($oldCF1, 4)
+[BitConverter]::GetBytes([uint32]101).CopyTo($oldCF1, 8); [BitConverter]::GetBytes([uint32]32).CopyTo($oldCF1, 12); [BitConverter]::GetBytes([uint32]300).CopyTo($oldCF1, 20)
+[byte[]]$sentCF1 = $boothReply.Invoke($null, [object[]]@($oldCF1, [uint32]5))
+Check 'CF1 the hunter hears of the CPs at 28' ((Word-CF1 $sentCF1 8) -eq 9 -and (Word-CF1 $sentCF1 12) -eq 101 -and [BitConverter]::ToUInt16($sentCF1, 16) -eq 32 -and (Word-CF1 $sentCF1 28) -eq 300)
+$worldCF1 = [Activator]::CreateInstance($worldSK11, $true)
+foreach ($messageCF1 in 0, 1) { [byte[]]$oneCF1 = if ($messageCF1) { $sentCF1 } else { $lostCF1 }; [void]$worldSK11.GetMethod('Apply', $all).Invoke($worldCF1, [object[]](, $oneCF1)) }
+Check 'CF1 bot: it reads the entry and sees it turn into CPs' ($worldSK11.GetMethod('Detained', $all).Invoke($worldCF1, $null) -eq "detained 9 mode=2 item=2 type=410009 loser=101 hunter=102 pay=300 price=300 days=1`n")
+# The database side against FakeDb: its owner has thing 2 in the left hand and thing 3 in the other set.
+$placeCF1 = $itemType.GetMember('Location', $all)[0]
+if ($placeCF1 -is [Reflection.PropertyInfo]) { $placeCF1.SetValue($thingCF1, [uint16]5, $null) } else { $placeCF1.SetValue($thingCF1, [uint16]5) }
+$movesCF1 = [Array]::CreateInstance($moveHW1, 1); $movesCF1.SetValue($deleteDR1.Invoke([object[]]@($thingCF1.PSObject.BaseObject)), 0)
+$dbCF1 = New-Object FakeDb; $dbCF1.RejectRead = 'Position<>250'; $keptCF1 = New-KeptCF1
+[void]$dbType.GetMethod('WriteItemPositions', $all).Invoke($null, [object[]]@($dbCF1.CreateCommand(), [uint32]101, $movesCF1.PSObject.BaseObject, ([Func[bool]] { $true }), $null, $keptCF1.PSObject.BaseObject))
+Check 'CF1 the thing keeps its row and its owner and goes to position 250 with one entry' (@($dbCF1.Log | Where-Object { $_ -match '^UPDATE Items SET Position=250 WHERE Owner=@owner AND UID=@uid AND Position=@from' }).Count -eq 1 -and
+    @($dbCF1.Log | Where-Object { $_ -match '^INSERT INTO DetainedItem' }).Count -eq 1 -and @($dbCF1.Log | Where-Object { $_ -match '^DELETE|Owner=0' }).Count -eq 0)
+function Settle-CF1([bool]$redeem, [uint32]$item, [uint32]$user, [int]$bag) {
+    $db = New-Object FakeDb
+    try { [void]$dbType.GetMethod('SettleDetention', $all).Invoke($null, [object[]]@($db.CreateCommand(), (New-KeptCF1 $item).PSObject.BaseObject, $redeem, $user, $bag)) } catch { return 'refused' }
+    @($db.Log | Where-Object { $_ -match '^(UPDATE|DELETE)' } | ForEach-Object { $_ -replace '^(UPDATE \w+ SET \w+|DELETE FROM \w+).*', '$1' }) -join '+'
+}
+Check 'CF1 redeem, claim of the thing and claim of the CPs change every row once' ((Settle-CF1 $true 2 101 1) -eq 'UPDATE DetainedItem SET ItemUID+UPDATE Items SET Owner' -and
+    (Settle-CF1 $false 2 102 1) -eq 'DELETE FROM DetainedItem+UPDATE Items SET Owner' -and (Settle-CF1 $false 0 102 40) -eq 'DELETE FROM DetainedItem')
+Check 'CF1 another player, a changed bag and a second redeem are refused' ((Settle-CF1 $true 2 102 1) -eq 'refused' -and (Settle-CF1 $false 2 101 1) -eq 'refused' -and (Settle-CF1 $true 2 101 7) -eq 'refused' -and (Settle-CF1 $true 0 101 1) -eq 'refused')
+$rowsCF1 = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'; $rowsCF1.Add(2, 250); $rowsCF1.Add(3, 0); $rowsCF1.Add(4, 250)
+Check 'CF1 a player with detained things can log in' ($dbType.GetMethod('ValidLoadedItemPositions', $all).Invoke($null, [object[]](, $rowsCF1.PSObject.BaseObject)))
+Check 'CF1 the launcher and every table script know the new table' (@('../src/ClassicEvolution.NativeBaseline/Launcher/Program.Native5987.cs', 'Add-GroundItems.ps1', 'Add-ClanTables.ps1', 'Add-DetainedItems.ps1' | Where-Object {
+    (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot $_)) -notmatch "NOT IN \('grounditemescrow','clan','clanmember','clanrelation','detaineditem'\)" }).Count -eq 0)
+Check 'CF1 only a player detains, and never on PK, guild, clan or prison maps' ($playerAS1 -match '(?s)MapTypeFlags\.PrisonMap\) \|\| !\(killer is Player\)\) return;.{1,300}?if \(Confiscator\.Ready\)\s*\{\s*if \(mp\.ContainsFlag\(MapTypeFlags\.PkField\) \|\| mp\.ContainsFlag\(MapTypeFlags\.Family\)\) return;.{1,400}?TryDetain\(\(Player\)killer\)\) return;\s*return;')
 # AS3: KineticSpark, BladeFlurry and DaggerStorm. Canyon MagicDataProcessing 1090, 1967, 4234-4390, MapTrap.cs, cq_traptype 1058.
 $sparkAS3 = $attackV1.GetMethod('SparkDamage',$all)
 Check 'AS3 each further target takes 20 percent less, never below 20' ((@(0..5 | ForEach-Object { $sparkAS3.Invoke($null,[object[]]@(1000,[int]$_)) }) -join ',') -eq '1000,800,600,400,200,200')

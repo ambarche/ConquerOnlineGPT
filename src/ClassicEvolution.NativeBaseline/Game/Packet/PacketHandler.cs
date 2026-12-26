@@ -614,6 +614,8 @@ namespace Albetros.Game
                 case ItemAction.Drop: DropNativeItem(request.Id); return;
                 case ItemAction.SocketEquipment: OpenNativeSocket(request.Id, ItemPacket.NativeMaterials(frame)); return;
                 case ItemAction.Enchant: EnchantNativeItem(request.Id, request.Data1); return;
+                case (ItemAction)ItemPacket.RedeemDetained: user.UseConfiscator(request.Id, true); return;
+                case (ItemAction)ItemPacket.ClaimDetained: user.UseConfiscator(request.Id, false); return;
                 case (ItemAction)ItemPacket.GemCompose: ComposeNativeGems(request.Id); return;
                 case (ItemAction)ItemPacket.BlessItem: BlessNativeItem(request.Id, ItemPacket.NativeMaterials(frame)); return;
                 case (ItemAction)ItemPacket.ForgeBuy:
@@ -4452,6 +4454,7 @@ namespace Albetros.Game
                                                 hud.AddUpdate(UpdateType.Spirit, (ulong)user.Spirit);
                                                 hud.AddUpdate(UpdateType.Stats, (ulong)user.StatPoint);
                                                 user.Send(hud);
+                                                Player.CleanupStep("confiscator_lists", () => Confiscator.Login(user));
                                             }
                                                 user.LoadNobility();
                                                 user.SendNobilityIconToScreen();

@@ -429,6 +429,177 @@ namespace Albetros.Game
         }
     }
 
+    // CF1: the Confiscator, 4450 in the Market and 4542 in the jail, keeps worn things of red and black names for seven days. Rules and prices of
+    // Canyon 6090 (CharacterBattle.cs 1945, ItemManager.cs 134 to 503), windows and message 1034 of the 5987 client (receiver 0x7CFC98).
+    internal static class Confiscator
+    {
+        internal const uint Market = 4450, Jail = 4542, Term = 7 * 24 * 60 * 60, RedeemWindow = 336, ClaimWindow = 337;
+        internal static readonly uint[] Npcs = { Market, Jail };
+        internal const string NoTable = "The Confiscator still needs his table in the database. Please start Add-DetainedItems.cmd once.";
+        internal static volatile bool Ready;
+        internal static void Load()
+        {
+            Ready = Database.DetentionTables();
+            Console.WriteLine("CONFISCATOR_READY=" + Ready);
+        }
+
+        // Hat, necklace, armor, both hands, ring, boots, fan, tower and crop; no arrows, nothing suspicious.
+        internal static readonly ItemLocation[] Slots = { ItemLocation.Head, ItemLocation.Necklace, ItemLocation.Armor, ItemLocation.WeaponR, ItemLocation.WeaponL,
+            ItemLocation.Ring, ItemLocation.Boots, ItemLocation.Fan, ItemLocation.Tower, ItemLocation.Crop };
+        internal static bool MayTake(Structures.ItemInfo item)
+        {
+            return item != null && !item.Suspicious && item.ItemtypeData.HasValue && !Calculations.Items.IsArrow(item.StaticID);
+        }
+        internal static int Things(int points, bool redLoses)
+        {
+            return points >= 1000 ? 3 : points >= 300 ? 2 : points >= 100 || points >= 30 && redLoses ? 1 : 0;
+        }
+
+        private static readonly int[] PlusPrice = { 0, 1, 2, 5, 10, 30, 90, 270, 600, 1200 }, ArtifactPrice = { 0, 30, 90, 180, 300, 450, 600, 800 }, RefineryPrice = { 0, 30, 90, 200, 400, 600 };
+        // One socket in armor and jewels costs more than two. That looks like a slip, but Fox 5517 (DetainedObject.cs) has the same, so it stays.
+        internal static int Price(uint type, int plus, int gem1, int gem2, int artifact, int refinery)
+        {
+            uint sort = type / 100000; bool weapon = sort == 4 || sort == 5 || sort == 6;
+            int price = 10 + (type % 10 == 9 ? 50 : 0) + (plus > 12 ? 0 : PlusPrice[Math.Min(plus, 9)]);
+            price += gem2 != 0 ? (weapon ? 100 : 150) : gem1 != 0 ? (weapon ? 10 : 500) : 0;
+            if (artifact > 0 && artifact < ArtifactPrice.Length) price += ArtifactPrice[artifact];
+            if (refinery > 0 && refinery < RefineryPrice.Length) price += RefineryPrice[refinery];
+            return price * 5; // the last line of GetDetainPrice
+        }
+        private static int Lasting(Structures.ItemRefinery effect)
+        {
+            while (effect != null && !effect.Permanent) effect = effect.Under;
+            return effect == null ? 0 : (int)effect.Level;
+        }
+        internal static int Price(Structures.ItemInfo item)
+        {
+            return Price(item.StaticID, item.Plus, item.Gem1, item.Gem2, Lasting(item.ArtifactTop), Lasting(item.RefineryTop));
+        }
+
+        internal static bool Expired(uint at, uint now) { return now >= (ulong)at + Term; }
+        // The client counts the days that are over: 7 is "It`ll expire tomorrow", more is "Expired".
+        internal static uint DaysOver(uint at, uint now) { return now <= at ? 0 : Math.Min(8, (now - at - 1) / 86400 + 1 + (Expired(at, now) && (now - at) % 86400 == 0 ? 1u : 0u)); }
+
+        // Why not, or null. Both ways need one free place in the bag.
+        internal static string Refusal(Database.Detention kept, uint user, bool redeem, bool found, bool bound, int bag, uint cps, uint now)
+        {
+            if (kept == null || user != (redeem ? kept.Loser : kept.Hunter))
+                return redeem ? "You do not have any equipment detained." : "Sorry, you do not have anything to claim now.";
+            if (redeem && kept.Item == 0) return "You have already redeemed this equipment.";
+            if (redeem && Expired(kept.At, now)) return "The seven days are over. You cannot redeem this equipment any more.";
+            if (!redeem && kept.Item != 0 && !Expired(kept.At, now)) return "It has neither expired nor been redeemed yet.";
+            if (kept.Item != 0 && !found) return "The Confiscator cannot find this equipment. Please tell the GM.";
+            if (!redeem && kept.Item != 0 && bound) return "This equipment was bound and has been confiscated.";
+            if (bag >= 40) return "Your bag is full.";
+            if (redeem && cps < kept.Price) return "You do not have enough CPs. You need " + kept.Price + " CPs.";
+            return null;
+        }
+
+        // Message 1034 as the 5987 client reads it (file offset 3993752): mode at 20 (0 the one who lost it, 1 the hunter, 2 only CPs), plus 37, bless 38,
+        // bound 39, enchant 40, colour 52, loser 56 and 60, hunter 76 and 80, CPs to claim 100, price 104, days that are over 108. 32, 36, 44, 48 and 50
+        // are read too, their meaning is not proven, so they stay zero. Canyon has the two names the other way round.
+        internal static byte[] Frame(Database.Detention kept, Structures.ItemInfo item, bool hunter, uint now)
+        {
+            var frame = new byte[120];
+            Action<int, uint> put = (at, value) => Buffer.BlockCopy(BitConverter.GetBytes(value), 0, frame, at, 4);
+            Action<int, ushort> half = (at, value) => Buffer.BlockCopy(BitConverter.GetBytes(value), 0, frame, at, 2);
+            Action<int, string> name = (at, value) => { var text = Encoding.Default.GetBytes(value ?? ""); Buffer.BlockCopy(text, 0, frame, at, Math.Min(15, text.Length)); };
+            half(0, 112); half(2, 1034); put(4, kept.Id);
+            frame[20] = (byte)(!hunter ? 0 : item == null ? 2 : 1);
+            if (item != null)
+            {
+                put(8, item.UniqueID); put(12, item.StaticID); half(16, item.CurrentDura); half(18, item.MaximumDura); put(24, item.SocketProgress);
+                frame[28] = item.Gem1; frame[29] = item.Gem2; frame[37] = item.Plus; frame[38] = item.Bless; frame[39] = (byte)(item.Free ? 1 : 0); frame[40] = item.Enchant;
+                frame[52] = item.Color;
+            }
+            put(56, kept.Loser); name(60, kept.LoserName); put(76, kept.Hunter); name(80, kept.HunterName);
+            put(100, item == null ? kept.Price : 0); put(104, kept.Price); put(108, item == null ? 7 : DaysOver(kept.At, now));
+            return frame;
+        }
+
+        internal static void StopTimers(Structures.ItemInfo item)
+        {
+            if (item == null) return;
+            if (item.RefineryTop != null) item.RefineryTop.StopTimer();
+            if (item.ArtifactTop != null) item.ArtifactTop.StopTimer();
+        }
+        private static void ShowOne(Player to, Database.Detention kept, Structures.ItemInfo item, bool hunter)
+        {
+            to.Send(Frame(kept, item, hunter, Database.UnixNow()));
+            if (item != null && (item.RefineryData != null || item.ArtifactData != null)) to.Send(RefineryInfoPacket.Create(item));
+        }
+        // The list of one of the two windows, at login and again before the window opens. Answers how many entries it has.
+        internal static int Show(Player user, bool hunter)
+        {
+            int shown = 0; uint now = Database.UnixNow();
+            foreach (var kept in Database.Detentions(hunter ? "HunterUID={0}" : "LoserUID={0} AND ItemUID IS NOT NULL", user.UID))
+            {
+                bool over = kept.Item != 0 && Expired(kept.At, now);
+                if (over && !hunter) continue;
+                var item = kept.Item == 0 ? null : Database.DetainedThing(kept);
+                StopTimers(item); // a copy, only to show it
+                if (kept.Item != 0 && item == null) { Console.WriteLine("CONFISCATOR_ITEM_MISSING id={0} item={1}", kept.Id, kept.Item); continue; }
+                if (over && item.Free) { Console.WriteLine("CONFISCATOR_BOUND id={0} item={1} done={2}", kept.Id, kept.Item, Database.ConfiscateBound(kept)); continue; }
+                ShowOne(user, kept, item, hunter);
+                shown++;
+            }
+            return shown;
+        }
+        private static void Say(Player to, string text) { to.Send(new TalkPacket("SYSTEM", to.Name, text, string.Empty, uint.MaxValue, ChatType.System)); }
+        private static void SayAll(string text) { foreach (var player in Kernel.Clients.Values) if (player.FinishedLogin) Say(player, text); }
+        internal static void Login(Player user)
+        {
+            if (!Ready) return;
+            if (Show(user, true) > 0) Say(user, "Thank you for helping detain equipment. Please find the Confiscator (208, 225) in the market to get rewards.");
+            if (Show(user, false) > 0) Say(user, "Some of your items have been detained. Please redeem them within 7 days. Otherwise, you cannot get them back.");
+        }
+        // Right after the kill: both see the entry and the sentence of Canyon (StrDropEquip, StrKillerEquip).
+        internal static void Tell(Player loser, Player hunter, Database.Detention kept, Structures.ItemInfo item)
+        {
+            StopTimers(item);
+            ShowOne(loser, kept, item, false); ShowOne(hunter, kept, item, true);
+            Say(loser, item.ItemtypeData.Value.Name + " items have been detained by " + hunter.Name + "`s help. Please find the Confiscator (208, 225) in the market to redeem within 7 days, or they will be awarded to that player.");
+            Say(hunter, "You helped detain " + loser.Name + "`s items. If they are redeemed within 7 days, you will get what was paid as rewards. If not, you will get these items.");
+        }
+        internal static void Settled(Player user, Database.Detention kept, bool redeem, Structures.ItemInfo item)
+        {
+            // The client finds the entry by id at 8; its own uid at 12 closes it (file offsets 3515133 and 3515364).
+            user.Send(new ItemPacket { Id = kept.Id, Data1 = user.UID, Action = (ItemAction)(redeem ? ItemPacket.RedeemDetained : ItemPacket.ClaimDetained) });
+            Player hunter;
+            if (redeem)
+            {
+                if (Kernel.Clients.TryGetValue(kept.Hunter, out hunter) && hunter.FinishedLogin)
+                {
+                    // Another uid at 12: the entry of the hunter turns into the CPs at 28.
+                    hunter.Send(new ItemPacket { Id = kept.Id, Data1 = kept.Loser, Data2 = kept.Price, Action = (ItemAction)ItemPacket.RedeemDetained });
+                    Say(hunter, "Thank you for arresting " + kept.LoserName + ". Please find the Confiscator (208, 225) in the market to get rewards.");
+                }
+                SayAll(user.Name + " has redeemed the detained items. " + kept.Price + " CPs has been awarded to " + kept.HunterName + ".");
+            }
+            else if (item == null) SayAll(user.Name + " has arrested " + kept.LoserName + ", detained the items and obtained " + kept.Price + " CPs as rewards.");
+            else SayAll(user.Name + " has arrested " + kept.LoserName + ", and obtained the detained items " + item.ItemtypeData.Value.Name + " as rewards after 7 days term.");
+            Handler.PlayJournal.Write(user, "confiscator", (redeem ? "redeem" : "claim") + " id=" + kept.Id + " item=" + kept.Item + " cps=" + kept.Price);
+        }
+
+        internal static void Talk(Player user, uint option)
+        {
+            const byte face = 102;
+            if (option == 0) NpcServices.Page(user, face, "The red/black name can redeem their detained equipment within 7 days. The CPs they pay for their guilt will be rewarded to the one who killed them. " +
+                "If they do not pay, the equipment detained will be given to the one who killed them as rewards.", "I want to redeem my equipment.", 1, "I want to claim my rewards.", 2, "What?", 255);
+            if (option != 1 && option != 2) return;
+            bool hunter = option == 2; int shown;
+            if (!Ready) { NpcServices.Page(user, face, NoTable, "I see.", 255); return; }
+            try { shown = Show(user, hunter); }
+            catch (Exception error)
+            {
+                Console.WriteLine("CONFISCATOR_LIST_FAIL " + Kernel.Failure(error));
+                NpcServices.Page(user, face, "I cannot open my book now. Please come back later.", "I see.", 255); return;
+            }
+            if (shown == 0) NpcServices.Page(user, face, hunter ? "Sorry, you do not have anything to claim now." : "You do not have any equipment detained.", "I see.", 255);
+            else user.Send(new DataPacket { Action = DataAction.OpenDialog, Id = user.UID, Data1 = hunter ? ClaimWindow : RedeemWindow, Data2Low = user.X, Data2High = user.Y });
+        }
+    }
+
     // NPCs whose script in the original database has only its first page. The pages after it, the prices and the conditions are those
     // of the official tables, cq_action in Canyon 6090; the number of the first action stands at each NPC.
     internal static class NpcServices
@@ -440,7 +611,7 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         internal const uint FlameTaoist = 4452, FirstFlameStone = 4453, LastFlameStone = 4462, FirstRune = 729960, LastRune = 729970;
         // What the scripts 4452.npc to 4462.npc take and give; takes 0 is the first rune, for nothing.
@@ -664,6 +835,7 @@ namespace Albetros.Game
                 case Alex: TalkAlex(user, option); return; // 5031000
                 case Eternity: TalkEternity(user, option); return; // 302500 and 303200
                 case Registrar: TalkRegistrar(user, option); return; // window 489, message 2080
+                case Confiscator.Market: case Confiscator.Jail: Confiscator.Talk(user, option); return; // 5005200 to 5005242
             }
         }
 

@@ -500,7 +500,7 @@ namespace Albetros.Game
                 AnnouncementMessage = ServerDatabase.Context.Messages.GetMessageSet(SystemMsgType.Announcement);               
                 Cp03Stage("WORLD_DB_LOAD"); LoadDatabase();
                 if (String.Equals(Environment.GetEnvironmentVariable("ALBETROS_GAME_NATIVE5987"), "1", StringComparison.Ordinal))
-                    { Cp03Stage("GROUND_RECOVERY"); Database.RecoverGroundEscrow(); Cp03Stage("GUILD_GIFTS"); GuildManager.FinishGifts(); Cp03Stage("CLAN_LOAD"); Clans.Load(); }
+                    { Cp03Stage("GROUND_RECOVERY"); Database.RecoverGroundEscrow(); Cp03Stage("GUILD_GIFTS"); GuildManager.FinishGifts(); Cp03Stage("CLAN_LOAD"); Clans.Load(); Cp03Stage("CONFISCATOR"); Confiscator.Load(); }
 
                 #region IrcBot init
 

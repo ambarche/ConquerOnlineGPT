@@ -4762,7 +4762,7 @@ namespace Albetros.Game
         // A future exclusive dispatch must build and publish the plan while
         // holding this boundary. The existing read-locked receive path cannot use it.
         internal Database.ItemMoveResult CommitNativeItemPositionPlan(
-            Func<Database.ItemPositionMove[]> buildPlan, Action publish, bool deathRemoval = false, Database.GroundEscrow ground = null)
+            Func<Database.ItemPositionMove[]> buildPlan, Action publish, bool deathRemoval = false, Database.GroundEscrow ground = null, Database.Detention detained = null)
         {
             if (!Kernel.ExclusiveItemWorldBoundaryHeld || buildPlan == null || publish == null)
                 return Database.ItemMoveResult.Rejected;
@@ -4781,7 +4781,7 @@ namespace Albetros.Game
                     var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
                     cs.ConnectionTimeout = 5;
                     using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
-                        result = Database.ExecuteItemPositionTransaction(connection, UID, plan, owns, ground);
+                        result = Database.ExecuteItemPositionTransaction(connection, UID, plan, owns, ground, detained);
                 }
                 catch (Exception error)
                 {
@@ -5513,8 +5513,71 @@ namespace Albetros.Game
           
             if (!InEventFight) DropItems(killer);
         }
+        // CF1: one worn thing, chosen by chance, goes to the Confiscator instead of the ground (Canyon ItemManager.DetainItemAsync).
+        private bool TryDetain(Player hunter)
+        {
+            if (hunter == null || hunter.UID == UID) return false;
+            var worn = Confiscator.Slots.Select(s => Equipment.GetItemBySlot(s)).Where(Confiscator.MayTake).ToArray();
+            if (worn.Length == 0) return false;
+            var item = worn[Kernel.RandomNext(worn.Length)];
+            var kept = new Database.Detention { Item = item.UniqueID, Loser = UID, LoserName = Name, Hunter = hunter.UID, HunterName = hunter.Name,
+                Price = (uint)Confiscator.Price(item), At = Database.UnixNow() };
+            if (!TryNativeGroundDrop(item, 0, true, kept)) return false;
+            Confiscator.Tell(this, hunter, kept, item);
+            return true;
+        }
+        // The answer to the buttons of the two windows, 1009 action 32 (redeem) and 33 (claim). The thing, the row of the Confiscator and the CPs
+        // change in one transaction.
+        internal void UseConfiscator(uint id, bool redeem)
+        {
+            string why = "The Confiscator cannot do that now. Please try again in a moment.";
+            Database.Detention kept = null; Structures.ItemInfo item = null; bool done = false;
+            Action execute = () =>
+            {
+                if (!UsesNative5987Game || !FinishedLogin || !CanAcceptSessionInput() || Map == null || !Confiscator.Ready || id == 0) return;
+                bool near = Confiscator.Npcs.Any(n =>
+                {
+                    var role = Map.Search(n) as Npc;
+                    return role != null && Calculations.Movement.Distance(X, Y, (ushort)role.Location.X, (ushort)role.Location.Y) <= 18;
+                });
+                string state = NpcStateRefusal(Alive, Trade != null, Shop != null && Shop.Vending, near);
+                if (state != null) { why = state; return; }
+                lock (persistenceGate)
+                {
+                    try
+                    {
+                        kept = Database.Detentions("ID={0}", id).FirstOrDefault();
+                        if (kept != null && kept.Item != 0) item = Database.DetainedThing(kept);
+                    }
+                    catch (Exception error) { Console.WriteLine("CONFISCATOR_READ_FAIL " + Kernel.Failure(error)); return; }
+                    string refusal = Confiscator.Refusal(kept, UID, redeem, item != null, item != null && item.Free, Inventory.Count, _cp, Database.UnixNow());
+                    if (refusal == null && !redeem && item != null && !Structures.ClosedClasses.Open(this) && Structures.ClosedClasses.Item(item.StaticID))
+                        refusal = "This equipment belongs to a class that this server does not have.";
+                    if (refusal != null) { why = refusal; return; }
+                    if (item != null && Inventory.ContainsKey(item.UniqueID)) return;
+                    int bag = Inventory.Count;
+                    long cost = redeem ? kept.Price : kept.Item == 0 ? -(long)kept.Price : 0;
+                    if (!TryNativePayment(0, c => Database.SettleDetention(c, kept, redeem, UID, bag), cost)) return;
+                    if (item != null) { item.Location = 0; Inventory.Add(item.UniqueID, item); }
+                    done = true;
+                }
+            };
+            if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
+            else if (!Kernel.TryRunExclusiveItemMutation(execute)) { SendSystemMsg(why); return; }
+            if (!done) Confiscator.StopTimers(item);
+            if (!CanAcceptSessionInput()) { Disconnect(false); return; }
+            if (!done) { SendSystemMsg(why); return; }
+            if (item != null)
+            {
+                Send(ItemInfoPacket.Create(item, 1));
+                if (item.RefineryData != null || item.ArtifactData != null) Send(RefineryInfoPacket.Create(item));
+            }
+            Confiscator.Settled(this, kept, redeem, item);
+        }
+
         // Retain the existing durable item row in escrow before any ground publication.
-        internal bool TryNativeGroundDrop(Structures.ItemInfo item, uint lootOwner, bool deathRemoval)
+        // With detained the same steps bring a worn thing to the Confiscator; then it never lies on the ground.
+        internal bool TryNativeGroundDrop(Structures.ItemInfo item, uint lootOwner, bool deathRemoval, Database.Detention detained = null)
         {
             if (item == null) return false;
             bool done = false;
@@ -5522,21 +5585,22 @@ namespace Albetros.Game
             Action execute = () =>
             {
                 var map = Map as Albetros.Game.Map;
-                if (!Database.GroundRecoveryReady || map == null ||
-                    (deathRemoval ? Alive : !Alive) || item.Free || item.Locked || item.Suspicious ||
+                if (detained == null && (!Database.GroundRecoveryReady || item.Free || item.Locked) || map == null ||
+                    (deathRemoval ? Alive : !Alive) || item.Suspicious ||
                     object.ReferenceEquals(item, _disguiseGarment) || !item.ItemtypeData.HasValue) return;
                 var loc = item.Location;
                 Structures.ItemInfo left = null;
                 ushort storage = 0;
-                Point point;
+                var point = default(Point);
+                if (detained != null && loc == 0) return;
                 if (map.DynamicID == map.ID)
                 {
                     if (!Kernel.Maps.ContainsKey(map.ID) || !object.ReferenceEquals(map, Kernel.Maps[map.ID])) return;
                 }
                 else if (Kernel.CQMAP.ContainsKey(map.DynamicID)) return;
-                if (!Calculations.Movement.FindFreeItemLoc(this, out point) || !Calculations.Movement.ItemCheck(map, point)) return;
+                if (detained == null && (!Calculations.Movement.FindFreeItemLoc(this, out point) || !Calculations.Movement.ItemCheck(map, point))) return;
                 long now = DateTime.UtcNow.Ticks;
-                var escrow = new Database.GroundEscrow(item.UniqueID, UID, map.DynamicID, (ushort)point.X, (ushort)point.Y,
+                var escrow = detained != null ? null : new Database.GroundEscrow(item.UniqueID, UID, map.DynamicID, (ushort)point.X, (ushort)point.Y,
                     lootOwner, now, now + TimeSpan.FromSeconds(50).Ticks);
                 result = CommitNativeItemPositionPlan(() =>
                 {
@@ -5579,14 +5643,13 @@ namespace Albetros.Game
                             else Warehouses.LoadItem(left, Structures.Warehouse.PosToWH(storage));
                         }
                     }
-                    item.Location = 0;
-                }, deathRemoval, escrow);
+                    item.Location = detained != null ? Database.DetainedPosition : (ushort)0;
+                }, deathRemoval, escrow, detained);
                 if (result != Database.ItemMoveResult.Committed) return;
                 // A failed map publication leaves the item and receipt in escrow for recovery.
                 try
                 {
-                    var ground = new GroundItem(item, (ushort)point.X, (ushort)point.Y, map, lootOwner, escrow);
-                    SendToScreen(Packet.GroundItem.Create(ground, 1), true);
+                    if (detained == null) SendToScreen(Packet.GroundItem.Create(new GroundItem(item, (ushort)point.X, (ushort)point.Y, map, lootOwner, escrow), 1), true);
                     // The client keeps a worn thing in its slot until it is taken off: the original calls Unequip before RemoveItem.
                     if (loc != 0) Send(new ItemPacket { Id = item.UniqueID, Action = ItemAction.Unequip, Data1Low = loc });
                     Send(new ItemPacket { Id = item.UniqueID, Action = ItemAction.Remove });
@@ -5684,6 +5747,14 @@ namespace Albetros.Game
                     }
                 if (Map.ID == 2060 || mp.ContainsFlag(MapTypeFlags.GuildMap) || mp.ContainsFlag(MapTypeFlags.PkGame) ||
                     mp.ContainsFlag(MapTypeFlags.PrisonMap) || !(killer is Player)) return;
+                // CF1 (owner, 26 Dec): the Confiscator takes worn things. The chances below are only for a realm that does not have his table yet.
+                if (Confiscator.Ready)
+                {
+                    if (mp.ContainsFlag(MapTypeFlags.PkField) || mp.ContainsFlag(MapTypeFlags.Family)) return;
+                    for (int left = Confiscator.Things(PkPoints, Calculations.Damage.PercentSuccess(50)); left > 0; left--)
+                        if (!CanAcceptSessionInput() || !TryDetain((Player)killer)) return;
+                    return;
+                }
                 int chance = ContainsFlag1(Effect1.BlackName) ? 35 : ContainsFlag1(Effect1.RedName) ? 20 : 0;
                 if (chance == 0) return;
                 for (int i = 1; i <= (int)ItemLocation.Steed; i++)

@@ -349,7 +349,91 @@ namespace Albetros.Game
             }
         }
 
-        private const string GroundReceiptPredicate = "ItemUID=@uid AND SourceUID=@source AND MapID=@map AND X=@x AND Y=@y" +
+        // CF1: a worn thing of a red or black name that the Confiscator keeps (Canyon DbDetainedItem, position 250). Its row in Items stays with the
+        // loser until the end; the table DetainedItem says who caught him, when, and the price. Item 0: redeemed, the CPs wait for the hunter.
+        internal const ushort DetainedPosition = 250;
+        internal sealed class Detention
+        {
+            internal uint Id, Item, Loser, Hunter, Price, At;
+            internal string LoserName, HunterName;
+        }
+        private static void InsertDetention(System.Data.IDbCommand c, Detention d)
+        {
+            c.Parameters.Clear();
+            if (Run(c, "INSERT INTO DetainedItem (ItemUID,LoserUID,LoserName,HunterUID,HunterName,Price,DetainedAt) VALUES ({0},{1},{2},{3},{4},{5},{6})",
+                d.Item, d.Loser, d.LoserName, d.Hunter, d.HunterName, d.Price, d.At) != 1) throw new InvalidOperationException("Detention insert conflict");
+            d.Id = Convert.ToUInt32(Ask(c, "SELECT LAST_INSERT_ID()"));
+        }
+        internal static bool DetentionTables()
+        {
+            return AskAlone("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('items','characters','itemrefine','detaineditem') AND ENGINE='InnoDB'") == 4;
+        }
+        internal static List<Detention> Detentions(string where, params object[] values)
+        {
+            var rows = new List<Detention>();
+            using (var db = OpenGroundConnection())
+            using (var c = db.CreateCommand())
+            {
+                db.Open(); c.CommandTimeout = 5;
+                c.CommandText = Bound(c, "SELECT ID,ItemUID,LoserUID,LoserName,HunterUID,HunterName,Price,DetainedAt FROM DetainedItem WHERE " + where + " ORDER BY ID LIMIT 60", values);
+                using (var r = c.ExecuteReader())
+                    while (r.Read()) rows.Add(new Detention {
+                        Id = Convert.ToUInt32(r[0]), Item = r.IsDBNull(1) ? 0 : Convert.ToUInt32(r[1]), Loser = Convert.ToUInt32(r[2]), LoserName = Convert.ToString(r[3]),
+                        Hunter = Convert.ToUInt32(r[4]), HunterName = Convert.ToString(r[5]), Price = Convert.ToUInt32(r[6]), At = Convert.ToUInt32(r[7]) });
+            }
+            return rows;
+        }
+        // The thing itself, only while it is really kept.
+        internal static Structures.ItemInfo DetainedThing(Detention d)
+        {
+            Structures.ItemInfo item = null; Structures.Itemtype type;
+            using (var db = OpenGroundConnection())
+            using (var c = db.CreateCommand())
+            {
+                db.Open(); c.CommandTimeout = 5;
+                c.CommandText = Bound(c, "SELECT UID,ID,Position,Plus,Minus,Enchant,Progress,SocketProgress,Soc1,Soc2,Free,Suspicious,Locked,Color,Dura,MaxDura,Amount FROM Items WHERE UID={0} AND Owner={1} AND Position={2}",
+                    new object[] { d.Item, d.Loser, DetainedPosition });
+                using (var r = c.ExecuteReader()) if (r.Read()) item = ItemOfRow(r);
+            }
+            if (item == null || !Kernel.Itemtypes.TryGetValue(item.StaticID, out type)) return null;
+            item.ItemtypeData = type;
+            item.ChangeAddition(item.Plus);
+            LoadItemEffects(item);
+            return item;
+        }
+        // Inside the transaction that also moves the CPs. Every row must still be what the player saw, so a second click or window finds nothing.
+        internal static void SettleDetention(System.Data.IDbCommand c, Detention d, bool redeem, uint user, int bag)
+        {
+            bool thing = d.Item != 0;
+            if (redeem && !thing || user != (redeem ? d.Loser : d.Hunter)) throw new InvalidOperationException("Detention of another player");
+            if (thing && (bag >= 40 || Convert.ToInt64(Ask(c, "SELECT COUNT(*) FROM Items WHERE Owner={0} AND Position=0", user)) != bag))
+                throw new InvalidOperationException("Detention bag conflict");
+            string same = " WHERE ID={0} AND LoserUID={1} AND HunterUID={2} AND Price={3} AND DetainedAt={4} AND ItemUID" + (thing ? "={5}" : " IS NULL");
+            if (Run(c, (redeem ? "UPDATE DetainedItem SET ItemUID=NULL" : "DELETE FROM DetainedItem") + same, d.Id, d.Loser, d.Hunter, d.Price, d.At, d.Item) != 1)
+                throw new InvalidOperationException("Detention conflict");
+            if (thing && Run(c, "UPDATE Items SET Owner={0},Position=0 WHERE UID={1} AND Owner={2} AND Position={3} AND Suspicious=0",
+                user, d.Item, d.Loser, DetainedPosition) != 1) throw new InvalidOperationException("Detained item conflict");
+        }
+        // Bound things go to nobody else: after the seven days they are confiscated (CharacterItem.cs of Canyon, StrRes.ini 210165 of the client).
+        internal static bool ConfiscateBound(Detention d)
+        {
+            using (var db = OpenGroundConnection())
+            {
+                db.Open();
+                using (var tx = db.BeginTransaction(System.Data.IsolationLevel.Serializable))
+                using (var c = db.CreateCommand())
+                {
+                    c.Transaction = tx; c.CommandTimeout = 5;
+                    if (Run(c, "DELETE FROM DetainedItem WHERE ID={0} AND ItemUID={1} AND LoserUID={2} AND DetainedAt={3}", d.Id, d.Item, d.Loser, d.At) != 1) return false;
+                    Run(c, "DELETE FROM itemrefine WHERE item_id={0}", d.Item);
+                    if (Run(c, "DELETE FROM Items WHERE UID={0} AND Owner={1} AND Position={2} AND Free=1", d.Item, d.Loser, DetainedPosition) != 1) return false;
+                    tx.Commit();
+                    return true;
+                }
+            }
+        }
+
+        private const string GroundReceiptPredicate ="ItemUID=@uid AND SourceUID=@source AND MapID=@map AND X=@x AND Y=@y" +
             " AND LootOwner=@loot AND CreatedTicks=@created AND ExpiresTicks=@expires";
         private static void BindGroundReceipt(System.Data.IDbCommand c, GroundEscrow e)
         {
@@ -811,7 +895,7 @@ namespace Albetros.Game
         // must hold the exclusive item/world mutation boundary and session ownership
         // through DB commit AND publication, and quarantine on Indeterminate.
         internal static ItemMoveResult ExecuteItemPositionTransaction(System.Data.IDbConnection connection,
-            uint owner, ItemPositionMove[] moves, Func<bool> ownsSession, GroundEscrow ground = null)
+            uint owner, ItemPositionMove[] moves, Func<bool> ownsSession, GroundEscrow ground = null, Detention detained = null)
         {
             if (connection == null || owner == 0 || moves == null ||
                 moves.Length < 1 || moves.Length > 24 || ownsSession == null || !ownsSession())
@@ -819,6 +903,8 @@ namespace Albetros.Game
             moves = (ItemPositionMove[])moves.Clone();
             if (ground != null && (!ground.Valid || ground.Source != owner || moves.Length > 2 ||
                 moves.Count(m => m.Delete) != 1 || moves.Single(m => m.Delete).Uid != ground.Uid)) return ItemMoveResult.Rejected;
+            if (detained != null && (ground != null || detained.Loser != owner || detained.Hunter == 0 || detained.Hunter == owner || moves.Length > 2 ||
+                moves.Count(m => m.Delete) != 1 || moves.Single(m => m.Delete).Uid != detained.Item)) return ItemMoveResult.Rejected;
             System.Data.IDbTransaction transaction = null;
             bool commitAttempted = false;
             try
@@ -828,8 +914,8 @@ namespace Albetros.Game
                 {
                     engine.CommandTimeout = 5;
                     engine.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
-                        (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow','itemrefine')") + " AND ENGINE='InnoDB'";
-                    if (Convert.ToInt64(engine.ExecuteScalar()) != (ground == null ? 2L : 4L)) return ItemMoveResult.Rejected;
+                        (detained != null ? "('items','characters','detaineditem')" : ground == null ? "('items','characters')" : "('items','characters','grounditemescrow','itemrefine')") + " AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(engine.ExecuteScalar()) != (detained != null ? 3L : ground == null ? 2L : 4L)) return ItemMoveResult.Rejected;
                 }
                 transaction = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
                 using (var command = connection.CreateCommand())
@@ -841,7 +927,7 @@ namespace Albetros.Game
                     var existing = command.ExecuteScalar();
                     if (existing == null || existing == DBNull.Value || Convert.ToUInt32(existing) != owner)
                         throw new InvalidOperationException("Missing item owner");
-                    WriteItemPositions(command, owner, moves, ownsSession, ground);
+                    WriteItemPositions(command, owner, moves, ownsSession, ground, detained);
                 }
                 if (!ownsSession()) throw new InvalidOperationException("Item session changed");
                 commitAttempted = true;
@@ -870,9 +956,10 @@ namespace Albetros.Game
 
 
         private static void WriteItemPositions(System.Data.IDbCommand command, uint owner, ItemPositionMove[] moves,
-            Func<bool> ownsSession, GroundEscrow ground)
+            Func<bool> ownsSession, GroundEscrow ground, Detention detained = null)
         {
-            command.CommandText = "SELECT UID,Position FROM Items WHERE Owner=@owner ORDER BY UID FOR UPDATE";
+            // What the Confiscator keeps takes no place and cannot be moved.
+            command.CommandText = "SELECT UID,Position FROM Items WHERE Owner=@owner AND Position<>" + DetainedPosition + " ORDER BY UID FOR UPDATE";
             var rows = new Dictionary<uint, ushort>();
             using (var reader = command.ExecuteReader())
             {
@@ -897,9 +984,9 @@ namespace Albetros.Game
                 {
                     BindItemParameter(command, "@type", move.Type);
                     BindItemParameter(command, "@amount", move.Amount);
-                    command.CommandText = (ground == null ? "DELETE FROM Items" : "UPDATE Items SET Owner=0,Position=0") +
+                    command.CommandText = (detained != null ? "UPDATE Items SET Position=" + DetainedPosition : ground == null ? "DELETE FROM Items" : "UPDATE Items SET Owner=0,Position=0") +
                         " WHERE Owner=@owner AND UID=@uid AND Position=@from" +
-                        " AND ID=@type AND Amount=@amount AND Dura=@dura AND Free=0 AND Locked=0 AND Suspicious=0" +
+                        " AND ID=@type AND Amount=@amount AND Dura=@dura" + (detained != null ? "" : " AND Free=0 AND Locked=0") + " AND Suspicious=0" +
                         (ground == null ? "" : " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0");
                 }
                 else command.CommandText = move.Durability.HasValue
@@ -907,7 +994,7 @@ namespace Albetros.Game
                     : "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from";
                 if (command.ExecuteNonQuery() != 1)
                     throw new InvalidOperationException("Item position write conflict");
-                command.CommandText = move.Delete ? "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid" :
+                command.CommandText = move.Delete ? "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid" + (detained != null ? " AND Position<>" + DetainedPosition : "") :
                     "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid AND Position=@to" +
                     (move.Durability.HasValue ? " AND Dura=@dura" : "");
                 if (Convert.ToInt64(command.ExecuteScalar()) != (move.Delete ? 0L : 1L))
@@ -918,6 +1005,7 @@ namespace Albetros.Game
                     if (Convert.ToInt64(command.ExecuteScalar()) != 1) throw new InvalidOperationException("Ground item readback conflict");
                     InsertGroundReceipt(command, ground);
                 }
+                if (detained != null && move.Delete) InsertDetention(command, detained);
             }
         }
 
@@ -3691,6 +3779,7 @@ namespace Albetros.Game
             var counts = new Dictionary<ushort, int>();
             foreach (var row in positions)
             {
+                if (row.Key != 0 && row.Value == DetainedPosition) continue; // kept by the Confiscator
                 if (row.Key == 0 || !IsItemStoragePosition(row.Value)) return false;
                 int count;
                 counts.TryGetValue(row.Value, out count);
@@ -3732,6 +3821,7 @@ namespace Albetros.Game
                         continue;
                     }
                     item.Location = reader.ReadUInt16("Position");
+                    if (item.Location == DetainedPosition) continue; // the Confiscator shows it, not the bag
                     if (entity.UsesNative5987Game)
                     {
                         if (nativePositions.Count >= 488 || nativePositions.ContainsKey(item.UniqueID)) return false;

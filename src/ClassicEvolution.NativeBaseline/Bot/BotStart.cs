@@ -207,7 +207,7 @@ partial class Program
         using(var c=new MySqlConnection(Conn(User,databasePassword)))
         {
             c.Open(); Tls(c);
-            using(var q=new MySqlCommand("SELECT i.UID,i.ID,i.Position,i.Amount,i.Plus FROM Items i JOIN accounts a ON a.UID=i.Owner WHERE a.username=@name",c))
+            using(var q=new MySqlCommand("SELECT i.UID,i.ID,i.Position,i.Amount,i.Plus FROM Items i JOIN accounts a ON a.UID=i.Owner WHERE a.username=@name AND i.Position<>250",c)) // 250: the Confiscator has it
             {
                 q.CommandTimeout=10;
                 q.Parameters.AddWithValue("@name",BotAccounts[who]);
@@ -580,8 +580,11 @@ partial class Program
     // DR1: testbot1 with the black name of BotPk, hat, necklace, armor, ring, boots and two knives dies by testbot2 until worn things fall. Its client hears "taken off, slot"
     // and then "removed" for each of them, a left knife without a right one goes to the bag, the killer has each thing once.
     // What testbot1 owned before the test goes back to it over the ground. The answer is the PK points at the end.
-    static int BotDeathDrop(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,Func<string,string> saved,int points)
+    // CF1: once the table DetainedItem is there, the Confiscator takes one worn thing at such a death. The first is redeemed, the second claimed.
+    static int BotDeathDrop(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,Func<string,string> saved,int points,string password,Func<int,string,bool> relogin)
     {
+        bool confiscator=BotKeeper(password,null)!=0;
+        int rounds=0;
         const uint knife=613019;
         if(state.Items==null || points<30) return points; // BotKnives or BotPk has already said why
         string start=look(0),blade=state.Blade.ToString(),made="|"+knife+"|"+String.Join("|",DeathDress.Select(x=>x[1].ToString()).ToArray())+"|";
@@ -620,7 +623,7 @@ partial class Program
             act(0,"DR1 little life",null,new[]{"/vit 1"});
             act(1,"DR1 strong killer",null,new[]{"/str 275"});
             act(1,"DR1 PK mode",null,new[]{"pkmode 0"});
-            for(int death=1;death<=10 && !worn;death++)
+            for(int death=1;death<=10 && (confiscator?rounds<2:!worn);death++)
             {
                 string label="DR1 death "+death,before=look(0);
                 var at=Regex.Match(before,@" map=1004 x=(\d+) y=(\d+) ");
@@ -637,8 +640,8 @@ partial class Program
                 string frames=players[0].Ask("gone",clock,stop),after=look(0),stored=saved(BotAnswer.Things(after));
                 Dictionary<string,string[]> had=rows(before),has=rows(after);
                 var lost=had.Values.Where(row=>!has.ContainsKey(row[0])).ToArray();
-                worn=lost.Any(row=>row[2]!="0");
-                bool told=true;
+                bool fell=lost.Any(row=>row[2]!="0"),told=true;
+                worn|=fell;
                 foreach(var row in had.Values.Where(row=>row[2]!="0"))
                 {
                     bool gone=!has.ContainsKey(row[0]),off=gone || has[row[0]][2]!=row[2];
@@ -648,12 +651,20 @@ partial class Program
                         (!gone || Regex.IsMatch(frames,"^off "+row[0]+" slot="+row[2]+@"\r?\n(?:.*\n)*?gone "+row[0]+@"\r?$",RegexOptions.Multiline));
                 }
                 Func<int,string> hand=place=>has.Values.Where(row=>row[2]==place.ToString()).Select(row=>row[1]).FirstOrDefault()??"0";
-                if(worn || !told || stored!=BotAnswer.Things(after))
+                if(fell || !told || stored!=BotAnswer.Things(after))
                 {
                     note(told,label+": the window loses each fallen thing, taken off and then removed","before\n"+before+"\nmessages\n"+frames+"\nafter\n"+after);
                     note(stored==BotAnswer.Things(after),label+": the saved things are those of the window","seen\n"+after+"\nsaved\n"+stored);
                     note(hand(4)!="0" || hand(5)=="0",label+": no left weapon without a right one",after);
                     act(1,label+": testbot2 sees the hands of the dead one","^sees "+own+" right="+hand(4)+" left="+hand(5)+@"\r?$",new[]{"hands"});
+                }
+                var held=confiscator?lost.Where(row=>row[2]!="0").ToArray():new string[0][];
+                if(held.Length!=0)
+                {
+                    lost=lost.Where(row=>row[2]=="0").ToArray();
+                    string ground=look(1);
+                    note(held.Length==1 && !Regex.IsMatch(ground,"^ground "+held[0][0]+" ",RegexOptions.Multiline) && !rows(ground).ContainsKey(held[0][0]),
+                        "CF1 "+label+": one worn thing is kept, it lies nowhere and the killer does not have it",ground);
                 }
                 if(lost.Length!=0)
                 {
@@ -675,8 +686,18 @@ partial class Program
                 // What the test made does not stay with testbot2.
                 foreach(var row in lost.Where(row=>!mine.Contains(row[0]) && made.Contains("|"+row[1]+"|")))
                     act(1,label+": testbot2 puts down "+row[1],null,new[]{"item 37 "+row[0]});
+                if(held.Length!=0)
+                {
+                    // A thing of its own always comes back to testbot1.
+                    BotConfiscator(players,act,look,note,clock,stop,held[0],rounds==0 || mine.Contains(held[0][0]),saved,password,relogin);
+                    rounds++;
+                    if(!act(0,label+": back from the market","^state .* map=1004 ",new[]{"/map 51 70 1004","/map 50 68 1004","/map 48 66 1004"}) ||
+                        !act(1,label+": testbot2 back from the market","^state .* map=1004 ",new[]{"/map 50 68 1004","/map 51 70 1004"})) break;
+                    if(rows(look(1)).ContainsKey(held[0][0])) act(1,label+": testbot2 puts down the claimed thing",null,new[]{"item 37 "+held[0][0]});
+                    act(1,label+": PK mode",null,new[]{"pkmode 0"}); // a new login forgets it
+                }
             }
-            note(worn,"DR1 a worn thing fell within ten deaths",null);
+            note(confiscator?rounds==2:worn,confiscator?"CF1 two worn things were kept within ten deaths":"DR1 a worn thing fell within ten deaths",null);
         }
         // Whatever failed above: everything back.
         string now=look(0);
@@ -712,6 +733,85 @@ partial class Program
         for(int i=0;i<2;i++) act(i,"DR1 return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
         int left=BotAnswer.Points(players[0].Ask("pk",clock,stop));
         return left<0?points:left;
+    }
+
+    // Without a number: is the table of the Confiscator there? With one: this entry of testbot1 becomes eight days older. Only the test turns the clock.
+    static int BotKeeper(string password,string entry)
+    {
+        using(var c=new MySqlConnection(Conn(User,password)))
+        {
+            c.Open(); Tls(c);
+            if(entry==null) return Count(c,"SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='detaineditem'");
+            using(var q=new MySqlCommand("UPDATE DetainedItem d JOIN accounts a ON a.UID=d.LoserUID SET d.DetainedAt=d.DetainedAt-691200 WHERE d.ID=@id AND a.username=@name AND BINARY a.email=BINARY @mark",c))
+            {
+                q.CommandTimeout=10;
+                q.Parameters.AddWithValue("@id",UInt32.Parse(entry));
+                q.Parameters.AddWithValue("@name",BotAccounts[0]);
+                q.Parameters.AddWithValue("@mark",BotMark);
+                return q.ExecuteNonQuery();
+            }
+        }
+    }
+
+    // CF1: testbot1 has lost this thing (number, type, place) to testbot2. Either testbot1 redeems it and testbot2 takes the CPs,
+    // or both log in again, the seven days pass and testbot2 takes the thing.
+    static void BotConfiscator(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,string[] thing,bool redeem,Func<string,string> saved,string password,Func<int,string,bool> relogin)
+    {
+        string label=redeem?"CF1 redeem":"CF1 claim";
+        Func<int,string> list=who=>players[who].Ask("detained",clock,stop);
+        Func<int,long> cps=who=>{ string all=BotPossessions(look(who)); return all==null?-1:Int64.Parse(all.Split(' ')[4]); };
+        Func<int,bool> has=who=>BotAnswer.Things(look(who)).Split('\n').Any(row=>row.StartsWith(thing[0]+" "+thing[1]+" 0 ",StringComparison.Ordinal));
+        long price=UInt32.Parse(thing[1])%10==9?300:50; // GetDetainPrice of a thing without plus and sockets
+        Func<int,int,string,string> entry=(who,mode,days)=>Regex.Match(list(who),@"^detained (\d+) mode="+mode+(mode==2?" item=0 type=0":" item="+thing[0]+" type="+thing[1])+
+            @" loser=\d+ hunter=\d+ pay="+(mode==2?price:0)+" price="+price+" days="+days+@"\r?$",RegexOptions.Multiline).Groups[1].Value;
+        string id=entry(0,0,"[01]"),same=entry(1,1,"[01]");
+        if(!note(id.Length!=0 && id==same,label+": both see the entry and its price",list(0)+"\n"+list(1))) return;
+        string[] near={"/map 213 216 1036","/map 211 212 1036","/map 215 214 1036"};
+        for(int i=0;i<2;i++) if(!act(i,label+": to the Confiscator "+i,"^state .* map=1036 ",near)) return;
+        for(int i=0;i<2;i++) act(i,label+": page of the Confiscator "+i,"^option "+(i+1)+" ",new[]{"npc 4450"});
+        long first=cps(0),second=cps(1);
+        if(!note(first>=0 && second>=0,label+": CPs before",first+" "+second)) return;
+        if(redeem)
+        {
+            act(0,label+": one CP too few",null,new[]{"/set cp "+(price-1)});
+            string answer=players[0].Ask("item 32 "+id,clock,stop);
+            note(!has(0) && cps(0)==price-1 && entry(0,0,"[01]")==id,label+": refused with too few CPs",answer);
+            act(0,label+": enough CPs",null,new[]{"/set cp "+(price+7)});
+            answer=players[0].Ask("item 32 "+id,clock,stop);
+            string now=look(0),things=BotAnswer.Things(now);
+            note(has(0) && cps(0)==7 && list(0).IndexOf("detained "+id+" ",StringComparison.Ordinal)<0,label+": the thing is in the bag for its price",answer+"\n"+now);
+            note(saved(things)==things,label+": the database has the same things",now);
+            players[0].Ask("item 32 "+id,clock,stop);
+            note(cps(0)==7,label+": a second click costs nothing",null);
+            note(entry(1,2,"[0-7]")==id || Regex.IsMatch(list(1),"^detained "+id+" mode=2 .* pay="+price+" ",RegexOptions.Multiline),label+": the CPs wait for the killer",list(1));
+            for(int i=1;i<=2;i++)
+            {
+                answer=players[1].Ask("item 33 "+id,clock,stop);
+                note(cps(1)==second+price && !has(1) && list(1).IndexOf("detained "+id+" ",StringComparison.Ordinal)<0,label+": the killer has the CPs once, click "+i,answer);
+            }
+        }
+        else
+        {
+            string answer=players[1].Ask("item 33 "+id,clock,stop);
+            note(!has(1) && entry(1,1,"[01]")==id,label+": refused before the seven days are over",answer);
+            for(int i=0;i<2;i++)
+            {
+                if(!relogin(i,label+": new login "+i)) return;
+                note(entry(i,i,"1")==id,label+": the entry is there after the login "+i,list(i));
+                if(!act(i,label+": at the Confiscator again "+i,"^state .* map=1036 ",near)) return;
+            }
+            if(!note(BotKeeper(password,id)==1,label+": eight days later",null)) return;
+            act(0,label+": enough CPs",null,new[]{"/set cp "+(price+7)});
+            answer=players[0].Ask("item 32 "+id,clock,stop);
+            note(!has(0) && cps(0)==price+7,label+": too late to redeem",answer);
+            for(int i=1;i<=2;i++)
+            {
+                answer=players[1].Ask("item 33 "+id,clock,stop);
+                note(has(1) && !has(0) && cps(1)==second && list(1).IndexOf("detained "+id+" ",StringComparison.Ordinal)<0,label+": the killer has the thing once, click "+i,answer+"\n"+look(1));
+            }
+        }
+        act(0,label+": CPs back",null,new[]{"/set cp "+first});
+        act(1,label+": CPs back for testbot2",null,new[]{"/set cp "+second});
     }
 
     // Snapshot before the lessons. Restore after logout and server shutdown, including on a failed step.
@@ -823,8 +923,17 @@ partial class Program
             }
 
             string keep=Keep(q);
-            q.CommandText="DELETE FROM Items WHERE Owner=@owner AND ID IN ("+Fixtures+") AND Position IN (0,1,2,3,4,5,6,8) AND UID NOT IN ("+keep+")";
+            q.CommandText="DELETE FROM Items WHERE Owner=@owner AND ID IN ("+Fixtures+") AND Position IN (0,1,2,3,4,5,6,8,250) AND UID NOT IN ("+keep+")";
             q.ExecuteNonQuery();
+            // CF1 stopped half way: its own things come back from the Confiscator, and his entries of testbot1 go.
+            q.CommandText="UPDATE Items SET Position=0 WHERE Owner=@owner AND Position=250 AND UID IN ("+keep+")";
+            q.ExecuteNonQuery();
+            q.CommandText="SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='detaineditem'";
+            if(Convert.ToInt32(q.ExecuteScalar())!=0)
+            {
+                q.CommandText="DELETE FROM DetainedItem WHERE LoserUID=@owner";
+                q.ExecuteNonQuery();
+            }
             // Both hands were checked before the fixture (blade and empty). The login of HW1 can have left the blade in the left one.
             q.CommandText="UPDATE Items SET Position=0 WHERE Owner=@owner AND (ID IN ("+Fixtures+") AND Position IN (4,5) OR UID=@blade AND Position=5) AND UID IN ("+keep+")";
             q.ExecuteNonQuery();
@@ -1781,7 +1890,12 @@ partial class Program
                         return enter(0,"HW1 Warrior login with spear and shield");
                     });
                     pk=BotPk(players,act,note,clock,stop);
-                    pk=BotDeathDrop(players,act,look,note,clock,stop,knifeState,held=>BotSavedThings(databasePassword,0,held),pk);
+                    pk=BotDeathDrop(players,act,look,note,clock,stop,knifeState,held=>BotSavedThings(databasePassword,0,held),pk,databasePassword,(who,step)=>
+                    {
+                        if(!leave(who,step+": logout")) return false;
+                        Thread.Sleep(5000); // the server first saves the player who left
+                        return enter(who,step);
+                    });
                     trader=Regex.Match(players[0].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
                     partner=Regex.Match(players[1].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
                     act(0,"LG1 invite testbot2",null,new[]{"traderequest "+partner});

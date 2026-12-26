@@ -240,6 +240,7 @@ internal sealed class BotWorld
                     Gem1 = p[24], Gem2 = p[25], Plus = p[33], Bless = p[34], Enchant = p[36], Amount = U16(p, 68) };
                 break;
             case 1009: ItemAnswer(p); break;
+            case 1034: Kept[U32(p, 4)] = new uint[] { p[20], U32(p, 8), U32(p, 12), U32(p, 56), U32(p, 76), U32(p, 100), U32(p, 104), U32(p, 108) }; break;
             case 1027:
                 BotItem embedded;
                 if (p.Length < 24 || !Items.TryGetValue(U32(p, 12), out embedded))
@@ -336,9 +337,18 @@ internal sealed class BotWorld
         return all;
     }
 
+    // CF1: the list of the Confiscator, by his number: mode, thing, type, loser, hunter, CPs to claim, price, days that are over.
+    readonly SortedDictionary<uint, uint[]> Kept = new SortedDictionary<uint, uint[]>();
+    internal string Detained()
+    {
+        return String.Concat(Kept.Select(k => "detained " + k.Key + " mode=" + k.Value[0] + " item=" + k.Value[1] + " type=" + k.Value[2] + " loser=" + k.Value[3] +
+            " hunter=" + k.Value[4] + " pay=" + k.Value[5] + " price=" + k.Value[6] + " days=" + k.Value[7] + "\n").ToArray());
+    }
+
     void ItemAnswer(byte[] p)
     {
         BotItem item;
+        uint[] kept;
         uint uid = U32(p, 8), data = U32(p, 12);
         if (U16(p, 16) == 6) gone.Append("off " + uid + " slot=" + data + "\n");
         if (U16(p, 16) == 3) gone.Append("gone " + uid + "\n");
@@ -356,6 +366,11 @@ internal sealed class BotWorld
                 UpgradeResult = data;
                 break;
             case 27: ++Pings; break;
+            case 32: // the client: its own uid closes the entry, another one turns it into the CPs at 28
+            case 33:
+                if (data == Uid) Kept.Remove(uid);
+                else if (U16(p, 16) == 32 && Kept.TryGetValue(uid, out kept)) { kept[0] = 2; kept[5] = U32(p, 28); }
+                break;
             case 17: if (Items.TryGetValue(uid, out item)) item.Durability = (int)data; break;
         }
     }
