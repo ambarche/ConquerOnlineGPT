@@ -402,6 +402,34 @@ namespace Albetros.Game
         }
 
         internal string LoginLocationNotice;
+        internal DateTime TrainingLoginUtc;
+
+        // Redux Process_OfflineTG base cap, 5987 STR_VIP_Acrobatics_2..7.
+        private static readonly int[] TrainingHours = { 15, 16, 17, 18, 19, 21, 24 };
+
+        internal static byte[] OfflineTrainingTime(byte[] request, byte tier, TimeSpan online, TimeSpan blessing)
+        {
+            // Canyon MsgTraining.RequestTime. Never echo a client-supplied balance.
+            if (request == null || request.Length != 24 || BitConverter.ToUInt16(request, 0) != 16 ||
+                BitConverter.ToUInt16(request, 2) != 2044 || BitConverter.ToUInt32(request, 4) != 0 ||
+                tier >= TrainingHours.Length) return null;
+
+            // Canyon CurrentTrainingMinutes: ten minutes per minute online, bounded by blessing.
+            double minutes = Math.Min(TrainingHours[tier] * 60, Math.Min(online.TotalMinutes * 10, blessing.TotalMinutes));
+            byte[] reply = new byte[24];
+            Buffer.BlockCopy(request, 0, reply, 0, 8);
+            BitConverter.GetBytes((ulong)Math.Max(0, minutes)).CopyTo(reply, 8);
+            return reply;
+        }
+
+        internal void HandleOfflineTraining(byte[] request)
+        {
+            if (TrainingLoginUtc == DateTime.MinValue) return;
+            DateTime now = DateTime.UtcNow;
+            byte[] reply = OfflineTrainingTime(request, VipLevel, now - TrainingLoginUtc, BlessingEnds - now.ToLocalTime());
+            if (reply != null) Send(reply);
+        }
+
         public override bool FinishedLogin
         { get; set; }
         public ushort Dodge

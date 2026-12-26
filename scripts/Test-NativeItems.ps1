@@ -5141,5 +5141,29 @@ foreach ($tierB5 in 0..6) {
     Check "B5 refinery and purification days VIP $tierB5" (
         $termB5.Invoke($null,@([byte]$tierB5)) -eq @(7,8,9,11,14,14,14)[$tierB5])
 }
+$trainingB5 = $game.GetType('Albetros.Game.Player',$true).GetMethod('OfflineTrainingTime',$all)
+$queryB5 = [byte[]]::new(24)
+[BitConverter]::GetBytes([uint16]16).CopyTo($queryB5,0)
+[BitConverter]::GetBytes([uint16]2044).CopyTo($queryB5,2)
+[BitConverter]::GetBytes([uint64]::MaxValue).CopyTo($queryB5,8)
+function Read-B5Training([byte]$tier,[int]$seconds,[int]$blessed) {
+    return ,$trainingB5.Invoke($null,[object[]]@($queryB5,$tier,[TimeSpan]::FromSeconds($seconds),[TimeSpan]::FromSeconds($blessed)))
+}
+foreach ($tierB5 in 0..6) {
+    $replyB5 = Read-B5Training $tierB5 10000 100000
+    Check "B5 training cap VIP $tierB5" ($replyB5.Length -eq 24 -and
+        [BitConverter]::ToUInt16($replyB5,0) -eq 16 -and [BitConverter]::ToUInt16($replyB5,2) -eq 2044 -and
+        [BitConverter]::ToUInt32($replyB5,4) -eq 0 -and
+        [BitConverter]::ToUInt64($replyB5,8) -eq @(900,960,1020,1080,1140,1260,1440)[$tierB5])
+}
+Check 'B5 training accrual and blessing expiry' (
+    [BitConverter]::ToUInt64((Read-B5Training 6 65 6000),8) -eq 10 -and
+    [BitConverter]::ToUInt64((Read-B5Training 6 600 119),8) -eq 1 -and
+    [BitConverter]::ToUInt64((Read-B5Training 6 600 -1),8) -eq 0)
+$queryB5[4] = 1
+Check 'B5 entry is not a time query' ($null -eq (Read-B5Training 6 600 6000))
+$queryB5[4] = 0
+$queryB5[0] = 15
+Check 'B5 reject malformed training query' ($null -eq (Read-B5Training 6 600 6000))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

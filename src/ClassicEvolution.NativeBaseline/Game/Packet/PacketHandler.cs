@@ -3598,8 +3598,11 @@ namespace Albetros.Game
                                 break;
                             }
                         #endregion
+                        case 2044:
+                            if (user.UsesNative5987Game && NativeRegistered() && user.FinishedLogin)
+                                user.HandleOfflineTraining(packet);
+                            break;
                         #region 2048 Lock
-
                         case 2048:
                             {
                                 uint id = BitConverter.ToUInt32(packet, 4);
@@ -4528,6 +4531,7 @@ namespace Albetros.Game
                                                               Data1Low = (ushort)PkMode.Capture,
                                                               Id = user.UID
                                                           });
+                                            if (!user.FinishedLogin) user.TrainingLoginUtc = DateTime.UtcNow;
                                             user.FinishedLogin = true;
                                             if (user.UsesNative5987Game && !user.Equipment.SeparateNativeHands())
                                             {
