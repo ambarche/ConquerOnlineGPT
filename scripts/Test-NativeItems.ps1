@@ -2673,13 +2673,18 @@ Check 'PT2 return from Twin City lands on free ground four tiles away' ((Ask-PT1
     $backPT2[4] -eq 1010 -and $backPT2[5] -eq 710 -and (Free-On 1015 1010 710))
 Check 'PT1 nobody chooses a portal far away or one that is not listed' ((Ask-PT1 1002 300 278 528 328) -eq 'refused' -and
     (Ask-PT1 1002 300 278 301 279) -eq 'refused' -and (Ask-PT1 1002 520 328 528 328) -eq 'refused' -and (Ask-PT1 1002 523 328 528 328) -eq '528,328')
-$activePT1.SetValue($null, $wasPT1)
 $sourcePT1 = Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game'
 $handlerPT1 = Get-Content -Raw -LiteralPath "$sourcePT1/Packet/PacketHandler.cs"
-Check 'PT1 every refused portal request ends the loading screen' ($handlerPT1 -match 'if \(nativePortal\) user\.ReloadNativePlace\(\);' -and
+$arrivalPT1 = [object[]]@([uint32]1002, [uint16]400, [uint16]400)
+$city.GetMethod('Arrive', $all).Invoke($null, $arrivalPT1)
+Check 'PT1 unknown portals use the Albetros return point mapped to the native square' (
+    $handlerPT1 -match 'PORTAL_UNKNOWN[^\r\n]+\s+accepted = nativePortal && user\.Jailed\s+\? RetreatFromPortal\(\)\s+: user\.ChangeMap\(400, 400, 1002\);' -and
+    $arrivalPT1[1] -eq 300 -and $arrivalPT1[2] -eq 278 -and (Free 300 278))
+$activePT1.SetValue($null, $wasPT1)
+Check 'PT1 malformed or restricted requests still end the loading screen' ($handlerPT1 -match 'if \(nativePortal\) user\.ReloadNativePlace\(\);' -and
     $handlerPT1 -match 'portalTrail\.Clear\(\);\s+return user\.ReloadNativePlace\(\);' -and $handlerPT1 -notmatch 'portal_no_trail' -and
     $handlerPT1 -match 'PORTAL_REQUEST_REJECTED shape[^\r\n]+\s+user\.ReloadNativePlace\(\);')
-Check 'PT1 the answer is the pair 86 and 85 with his own map and place' ((Get-Content -Raw -LiteralPath "$sourcePT1/Objects/Player.cs") -match
+Check 'PT1 the reload answer is the pair 86 and 85 with his own map and place' ((Get-Content -Raw -LiteralPath "$sourcePT1/Objects/Player.cs") -match
     '(?s)bool ReloadNativePlace\(\).{0,700}DataAction\.Teleport, DataAction\.ChangeMap \}.{0,200}Data1 = MapID,.{0,200}Data3Low = X,\s+Data3High = Y')
 foreach ($caseSetPT1 in @(108, 0), @(86, 0), @(85, 1)) {
     $worldPT1 = [Activator]::CreateInstance($worldSK11, $true); $worldSK11.GetField('Uid', $all).SetValue($worldPT1, [uint32]1000001)

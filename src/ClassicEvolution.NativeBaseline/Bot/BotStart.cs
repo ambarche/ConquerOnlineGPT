@@ -288,8 +288,8 @@ partial class Program
         foreach(string[] way in new[]{new[]{"10 379 1011","5 376","805 y=523"},new[]{"381 13 1020","376 8","523 y=806"},new[]{"972 665 1000","977 668","72 y=350"}})
             if(act(0,"PT1 before the portal of map "+way[0].Substring(way[0].Length-4),"^state .* map="+way[0].Substring(way[0].Length-4)+" ",new[]{"/map "+way[0]}))
                 act(0,"PT1 portal of map "+way[0].Substring(way[0].Length-4),"^state .* map=1002 x="+way[2]+" ",new[]{"portal "+way[1]});
-        act(0,"PT1 the square",square,new[]{"/map 300 278 1002"});
-        act(0,"PT1 a portal from far away is refused and the screen ends",square,new[]{"portal 528 328"});
+        act(0,"PT1 start outside Twin City","^state .* map=1011 x=10 y=379 ",new[]{"/map 10 379 1011"});
+        act(0,"PT1 a distant portal returns the player to Twin City",square,new[]{"portal 528 328"});
         act(0,"PT1 he can walk on","^state .* map=1002 x=300 y=279 ",new[]{"walk 0"});
         act(0,"PT1 the square again",square,new[]{"/map 300 278 1002"});
     }
@@ -1898,7 +1898,7 @@ partial class Program
                     if(walked)
                     {
                         unknownPortal=null;
-                        act(0,"P1 unlisted portal retraces three steps",square,new[]{"portal"});
+                        act(0,"P1 unlisted portal returns to the square",square,new[]{"portal"});
                         bool logged=SpinWait.SpinUntil(()=>unknownPortal!=null,2000);
                         note(logged && unknownPortal=="PORTAL_UNKNOWN map=1002 x=300 y=281","P1 unlisted portal location",unknownPortal);
                     }

@@ -1331,7 +1331,6 @@ namespace Albetros.Game
 
         private bool RetreatFromPortal()
         {
-            Console.WriteLine("PORTAL_UNKNOWN map={0} x={1} y={2}", user.MapID, user.X, user.Y);
             if (user.Map == trailMap && user.X == trailX && user.Y == trailY)
             {
                 while (portalTrail.Count > 0)
@@ -4549,7 +4548,13 @@ namespace Albetros.Game
                                                     destinationMap > 0 && IsNativeRecoveryTile(destinationMap, destinationX, destinationY))
                                                     accepted = user.ChangeMap(destinationX, destinationY, destinationMap) ||
                                                         nativePortal && user.Jailed && RetreatFromPortal();
-                                                else if (nativePortal) accepted = RetreatFromPortal();
+                                                else
+                                                {
+                                                    Console.WriteLine("PORTAL_UNKNOWN map={0} x={1} y={2}", user.MapID, user.X, user.Y);
+                                                    accepted = nativePortal && user.Jailed
+                                                        ? RetreatFromPortal()
+                                                        : user.ChangeMap(400, 400, 1002);
+                                                }
                                                 if (accepted) portalTrail.Clear();
                                             }
                                             if (!accepted)
