@@ -1222,7 +1222,7 @@ namespace Albetros.Game
             uint kind, amount;
             if (!Kernel.Clients.TryGetValue(recipient, out target) || !user.GiveBouquet(target, item, out kind, out amount))
             {
-                user.SendSystemMsg("Cannot send flowers. Choose an online female character and a valid bouquet. Sender must be male and level 50 or higher.");
+                user.SendSystemMsg(item == 0 ? "Cannot send free roses. Level 50+ men can send once a day to an online woman." : "Cannot send flowers. Choose an online female character and a valid bouquet. Sender must be male and level 50 or higher.");
                 return;
             }
             string name = new[] { "red roses", "white roses", "orchids", "tulips" }[kind];

@@ -5105,5 +5105,28 @@ Check 'VP1 the staged VIP Forums button opens only a blank page' (
     [BitConverter]::ToInt32($imageAS,(0x5B6FDA-0x400C00)) -eq 0x93871C -and
     [Text.Encoding]::ASCII.GetString($imageAS,(0x93871C-0x401400),5) -ceq 'Forum' -and
     $infoVP1 -match '(?m)^\[HttpLink\]\r?\nForum=about:blank\r?$')
+# B4. 5987 Cn_Res.ini and the original three Praying Stones.
+$boxesB4 = $game.GetType('Albetros.Game.Lottery',$true).GetMethod('DailyBoxes',$all)
+$rosesB4 = $game.GetType('Albetros.Game.Player',$true).GetMethod('DailyRoses',$all)
+$stoneB4 = $game.GetType('Albetros.Game.Handler',$true).GetMethod('StoneMinutes',$all)
+foreach ($tierB4 in 0..6) {
+    Check "B4 lottery and roses VIP $tierB4" (
+        $boxesB4.Invoke($null,@([byte]$tierB4)) -eq @(10,20,30,40,50,60,70)[$tierB4] -and
+        $rosesB4.Invoke($null,@([byte]$tierB4)) -eq @(1,2,3,5,10,15,30)[$tierB4])
+    foreach ($daysB4 in 3,7,30) {
+        Check "B4 stone $daysB4 days VIP $tierB4" (
+            $stoneB4.Invoke($null,@($daysB4,[byte]$tierB4)) -eq $daysB4 * @(1440,1584,1656,1728,1872,1872,1872)[$tierB4])
+    }
+}
+$sendB4 = $game.GetType('Albetros.Game.Database',$true).GetMethod('CommitDailyRoses',$all)
+foreach ($usedB4 in 0,1) {
+    $dbB4 = New-Object FakeDb
+    $dbB4.Used = $usedB4
+    $okB4 = $sendB4.Invoke($null,[object[]]@($dbB4.PSObject.BaseObject,[uint32]1001,'Sender',[uint32]1002,'Recipient',[uint32]30))
+    $rowsB4 = @($dbB4.Log -like 'INSERT INTO bugs*').Count
+    Check "B4 daily claim and credit together, used $usedB4" (
+        ($usedB4 -eq 0 -and $okB4 -and $dbB4.Done -and $rowsB4 -eq 2) -or
+        ($usedB4 -eq 1 -and !$okB4 -and $dbB4.RolledBack -and !$dbB4.Done -and $rowsB4 -eq 0))
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

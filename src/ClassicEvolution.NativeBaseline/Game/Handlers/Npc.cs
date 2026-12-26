@@ -207,7 +207,8 @@ namespace Albetros.Game
             return 0;
         }
         internal static bool Rare(uint prize) { return Prizes.Any(p => p[0] == prize && p[1] <= 60) && prize % 10 != 2; }
-        internal static int Limit(Player user) { return user.Permission == PlayerPermission.GM ? int.MaxValue : Daily; }
+        internal static int DailyBoxes(byte vip) { return Daily + 10 * vip; }
+        internal static int Limit(Player user) { return user.Permission == PlayerPermission.GM ? int.MaxValue : DailyBoxes(user.VipLevel); }
         // Midnight on this server.
         internal static uint Today() { return (uint)(DateTime.Today.ToUniversalTime() - new DateTime(1970, 1, 1)).TotalSeconds; }
     }
@@ -980,9 +981,9 @@ namespace Albetros.Game
         {
             const byte face = 123;
             if (option == 0) Page(user, face, "Welcome to the Lottery Center! There are many LuckyBoxes here, each containing incredible treasures! A box costs " + Lottery.Price +
-                " CPs, and you can open " + Lottery.Daily + " boxes a day.", "Let`s try my luck!", 1, "May I know the rules first?", 2, "Nice to see you.", 255);
+                " CPs, and you can open " + Lottery.DailyBoxes(user.VipLevel) + " boxes a day.", "Let`s try my luck!", 1, "May I know the rules first?", 2, "Nice to see you.", 255);
             else if (option == 2) Page(user, face, "Enter the Lottery Center for free and choose a LuckyBox. You pay " + Lottery.Price + " CPs only when you open it, and one item goes straight into your inventory, " +
-                "so keep one place free. Each player can open " + Lottery.Daily + " boxes a day. The man beside the boxes brings you back to the Market.", "Let`s try my luck!", 1, "Okay, I see.", 255);
+                "so keep one place free. You can open " + Lottery.DailyBoxes(user.VipLevel) + " boxes a day. The man beside the boxes brings you back to the Market.", "Let`s try my luck!", 1, "Okay, I see.", 255);
             else if (option == 1 && !user.TryNativePaidNpcService(LadyLuck, 1) && user.CanAcceptSessionInput()) Page(user, face, user.NpcRefusal, "I see.", 255);
         }
 
@@ -996,13 +997,13 @@ namespace Albetros.Game
             else if (option == 1)
             {
                 int used = Database.JournalCount(user.UID, Lottery.Kind, Lottery.Today()), limit = Lottery.Limit(user);
-                string no = used < 0 ? "The box does not open now. Please come back later." : used >= limit ? "You have opened " + Lottery.Daily + " boxes today. Please come back tomorrow." :
+                string no = used < 0 ? "The box does not open now. Please come back later." : used >= limit ? "You have opened " + used + " boxes today. Please come back tomorrow." :
                     user.CP < Lottery.Price ? "You do not have " + Lottery.Price + " CPs." : user.Inventory.Count > 39 ? "Your inventory is full. Please leave one place free." : null;
                 uint prize = no == null ? user.TryNativeLottery(npc, Kernel.RandomNext(0, Lottery.Total)) : 0;
                 if (!user.CanAcceptSessionInput()) return;
                 if (prize == 0) { Page(user, face, no ?? "The box does not open now. Nothing was taken.", "I see.", 255); return; }
                 string name = Kernel.Itemtypes[prize].Name; if (prize < 730000 && prize >= 700000) name = (prize % 10 == 3 ? "Super " : prize % 10 == 2 ? "Refined " : "Normal ") + name;
-                Page(user, face, "Congratulations! You have got " + name + ". " + (limit > Lottery.Daily ? "" : "You can open " + (Lottery.Daily - used - 1) + " more today."), "Once more.", 1, "Thanks.", 255);
+                Page(user, face, "Congratulations! You have got " + name + ". " + (limit == int.MaxValue ? "" : "You can open " + (limit - used - 1) + " more today."), "Once more.", 1, "Thanks.", 255);
                 if (Lottery.Rare(prize)) Kernel.SendToServer(user.Name + " was so lucky to win " + name + " in the lottery!");
             }
         }

@@ -95,6 +95,13 @@ namespace Albetros.Game
             }
         }
 
+        // 5987 STR_VIP_Blesstime_2..5. The fourth bonus is the maximum.
+        internal static int StoneMinutes(int days, byte vip)
+        {
+            int percent = vip == 0 ? 0 : vip == 1 ? 10 : vip == 2 ? 15 : vip == 3 ? 20 : 30;
+            return days * 1440 * (100 + percent) / 100;
+        }
+
         // Returns false when the item is not used up.
         private static bool ApplyItemEffect(Structures.ItemInfo item, Player user, Player.ItemRewards rewards)
         {
@@ -171,7 +178,7 @@ namespace Albetros.Game
                 #region HeavensBlessing
                 case 1200000:
                     {
-                        var until = DateTime.Now.AddDays(3);
+                        var until = DateTime.Now.AddMinutes(StoneMinutes(3, user.VipLevel));
                         rewards.Timer("HeavenBlessExpires", until, () => {
                             user.BlessingEnds = until;
                             user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, Database.SecondsFromNow(user.BlessingEnds)));
@@ -180,7 +187,7 @@ namespace Albetros.Game
                     }
                 case 1200001:
                     {
-                        var until = DateTime.Now.AddDays(7);
+                        var until = DateTime.Now.AddMinutes(StoneMinutes(7, user.VipLevel));
                         rewards.Timer("HeavenBlessExpires", until, () => {
                             user.BlessingEnds = until;
                             user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, Database.SecondsFromNow(user.BlessingEnds)));
@@ -189,7 +196,7 @@ namespace Albetros.Game
                     }
                 case 1200002:
                     {
-                        var until = DateTime.Now.AddDays(30);
+                        var until = DateTime.Now.AddMinutes(StoneMinutes(30, user.VipLevel));
                         rewards.Timer("HeavenBlessExpires", until, () => {
                             user.BlessingEnds = until;
                             user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, Database.SecondsFromNow(user.BlessingEnds)));

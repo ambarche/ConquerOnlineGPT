@@ -3841,8 +3841,27 @@ namespace Albetros.Game
             });
         }
 
+        // 5987 STR_VIP_FLOWER_2..7, Canyon MsgFlower for the ordinary daily rose.
+        internal static uint DailyRoses(byte vip)
+        {
+            return new uint[] { 1, 2, 3, 5, 10, 15, 30 }[vip];
+        }
+
         internal bool GiveBouquet(Player target, uint uid, out uint type, out uint count)
         {
+            if (uid == 0)
+            {
+                lock (persistenceGate)
+                {
+                    type = 0;
+                    count = DailyRoses(VipLevel);
+                    return UsesNative5987Game && FinishedLogin && OwnsSession() && CanAcceptSessionInput() &&
+                        !Kernel.ShutdownRequested && Kernel.ExclusiveItemWorldBoundaryHeld && Alive && Trade == null &&
+                        (Shop == null || !Shop.Vending) && Level >= 50 && Body / 1000 == 1 && target != this &&
+                        target.Body / 1000 == 2 && target.FinishedLogin && target.OwnsSession() &&
+                        Database.SendDailyRoses(UID, Name, target.UID, target.Name, count);
+                }
+            }
             uint flower = 0, amount = 0;
             Database.ClassNpcChange change = null;
             bool done = CommitNativeInventoryWrites(() =>

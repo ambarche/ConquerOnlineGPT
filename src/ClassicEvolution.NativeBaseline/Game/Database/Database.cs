@@ -3268,6 +3268,40 @@ namespace Albetros.Game
             catch (Exception error) { Console.WriteLine("NATIVE_LINE_READ_FAIL " + Albetros.Game.Kernel.Failure(error)); return null; }
         }
         // When the character came in, in seconds since 1970; accounts.Timestamp is already the present login by then and belongs to the account. 0 for never.
+        internal static bool SendDailyRoses(uint sender, string fromName, uint recipient, string toName, uint amount)
+        {
+            try
+            {
+                using (var db = OpenGroundConnection())
+                    return CommitDailyRoses(db, sender, fromName, recipient, toName, amount);
+            }
+            catch (Exception error) { Console.WriteLine("DAILY_ROSES_FAIL " + Kernel.Failure(error)); return false; }
+        }
+
+        internal static bool CommitDailyRoses(System.Data.IDbConnection db, uint sender, string fromName, uint recipient, string toName, uint amount)
+        {
+            db.Open();
+            using (var c = db.CreateCommand())
+            {
+                c.CommandTimeout = 5;
+                c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='bugs' AND ENGINE='InnoDB'";
+                if (Convert.ToInt64(c.ExecuteScalar()) != 1) return false;
+                using (var tx = db.BeginTransaction(System.Data.IsolationLevel.Serializable))
+                {
+                    c.Transaction = tx;
+                    try
+                    {
+                        // A different recipient or VIP level must not give the sender another turn.
+                        WriteJournal(c, sender, new JournalEntry(fromName, "dailyroses:", recipient.ToString(), 1, Lottery.Today()));
+                        WriteJournal(c, recipient, new JournalEntry(toName, "flower:0:", amount.ToString(), int.MaxValue, 0));
+                        tx.Commit();
+                        return true;
+                    }
+                    catch (InvalidOperationException) { tx.Rollback(); return false; }
+                }
+            }
+        }
+
         internal static long FlowerCount(uint owner, string kind)
         {
             return AskAlone("SELECT COALESCE(SUM(CAST(SUBSTRING(bug,{0}) AS UNSIGNED)),0) FROM bugs WHERE user_id={1} AND bug LIKE {2}", kind.Length + 1, owner, kind + "%");
