@@ -5461,5 +5461,12 @@ Check 'AS3 requires a living restored Archer before PvP even when a rejected com
     !$restoreAS3.Invoke($null,@($healthyAS3,$deadAS3,$healthyAS3,11)) -and
     !$restoreAS3.Invoke($null,@($healthyAS3,$healthyAS3,$deadAS3,11)) -and
     !$restoreAS3.Invoke($null,@($healthyAS3,$healthyAS3,$healthyAS3.Replace('32 4 ','32 5 '),11)))
+$arrivalAS3 = $program1.GetMethod('BotArenaArrival',$all)
+$arenaAS3 = "text 2005 SYSTEM: Teleport successful." + [Environment]::NewLine + $healthyAS3.Replace('1002 x=300 y=278','1005 x=51 y=71')
+Check 'AS3 arena requires an accepted teleport and a living bot on the requested tile' (
+    $arrivalAS3.Invoke($null,@($arenaAS3,51,71)) -and
+    !$arrivalAS3.Invoke($null,@($arenaAS3,52,71)) -and
+    !$arrivalAS3.Invoke($null,@($arenaAS3.Replace('life=252','life=0'),51,71)) -and
+    !$arrivalAS3.Invoke($null,@($arenaAS3.Replace('successful.','rejected: invalid destination or character state.'),51,71)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

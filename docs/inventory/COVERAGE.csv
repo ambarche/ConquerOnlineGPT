@@ -14699,3 +14699,4 @@ Bot,AS3+HW1,Build-Original Player.cs 1651 + bot-fail-20261226-213311 lines 2569-
 Bot,PT1,Build-Original Commands.cs 1026 + BotPlayer.cs 906-909 + bot-fail-20261226-213311 lines 77-80,5,Verify Bird Island arrival then request state for NPC 10056 before dialogue. Relay pending,UNVERIFIED
 Bot,AS3,Build-Original Player.cs 507 + Entity.Effect3 flags 145/147 + bot-fail-20261226-213311,5,Require living PathOfShadow and Spark on before one off click and verify Spark cleared after self hit. Relay pending,UNVERIFIED
 Bot,AS1,Build-Original Equipment.cs 181-182 + bot-fail-20261226-224420 lines 85-86 and 2039-2042,5,Unequip saved left knife and verify UID in bag before UP1 clears it. Relay pending,UNVERIFIED
+Bot,AS3,Build-Original Commands.cs 1026 + native Commands.cs 2093-2099 and Player.TryNativeCommandTeleport + bot-fail-20261226-213311 L2692,5,Verify accepted arena moves and living adjacent bots before duel. Relay pending,UNVERIFIED

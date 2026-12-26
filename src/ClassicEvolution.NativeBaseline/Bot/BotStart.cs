@@ -1890,6 +1890,13 @@ partial class Program
         }
     }
 
+    static bool BotArenaArrival(string answer,int x,int y)
+    {
+        if(!BotGood(answer) || !answer.Contains("Teleport successful.") || answer.Contains("Teleport rejected:")) return false;
+        var state=Regex.Match(answer,@"^state .*",RegexOptions.Multiline|RegexOptions.RightToLeft);
+        return state.Value.Contains(" map=1005 x="+x+" y="+y+" ") && Regex.IsMatch(state.Value,@" life=[1-9]\d*/");
+    }
+
     static bool BotArcherRestored(string initial,string change,string same,int rank)
     {
         var body=BotAnswer.Stats(initial);
@@ -2096,12 +2103,29 @@ partial class Program
         if(!readyForMobs || exitFailed) return;
 
         // The arena: cq_map 1005 has only PkField, and Kernel.FreePk gives no PK points. The Job Center has PkDisable, which MortalWound obeys.
-        if(!act(0,label+": arena","^state .* map=1005 ",new[]{"/map 51 71 1005","/map 51 50 1005","/map 50 50 1005","/map 52 68 1005","/map 48 60 1005"})) return;
-        var place=Regex.Match(look(0),@" map=1005 x=(\d+) y=(\d+) ");
-        int px=Int32.Parse(place.Groups[1].Value),py=Int32.Parse(place.Groups[2].Value);
+        Func<int,string,int[][],int[]> arena=(who,step,tiles)=>
+        {
+            string log="";
+            foreach(var tile in tiles)
+            {
+                string command="/map "+tile[0]+" "+tile[1]+" 1005";
+                string reply=players[who].Ask(command,clock,stop);
+                log+="> "+command+"\n"+reply+"\n";
+                if(BotArenaArrival(reply,tile[0],tile[1]))
+                {
+                    note(true,label+step,log);
+                    return tile;
+                }
+                if(!BotGood(reply) || reply.Contains(" life=0/")) break;
+            }
+            note(false,label+step,log);
+            return null;
+        };
+        var place=arena(0,": arena",new[]{new[]{51,71},new[]{51,50},new[]{50,50},new[]{52,68},new[]{48,60}});
+        if(place==null) return;
         // Beside, not on the same tile: BlisteringWave needs a direction.
-        if(!act(1,label+": testbot2 beside testbot1","^state .* map=1005 (?!x="+px+" y="+py+" )",
-            BotSides.Select(side=>"/map "+(px+side[0])+" "+(py+side[1])+" 1005").ToArray())) return;
+        if(arena(1,": testbot2 beside testbot1",
+            BotSides.Select(side=>new[]{place[0]+side[0],place[1]+side[1]}).ToArray())==null) return;
         string peer=Regex.Match(players[1].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
         var stats=BotAnswer.Stats(players[1].Ask("stats",clock,stop));
         if(!note(peer.Length!=0 && stats!=null,label+": testbot2 is known",null)) return;
