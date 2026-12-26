@@ -1692,8 +1692,29 @@ partial class Program
                     shown("AS3 BladeFlurry is seen","393216");
                     act(0,"AS3 BladeFlurry hits",strikes+"11610 damage=[1-9]",cast("skill 11610"));
                     BotKnifeTargets(players,act,look,note,clock,stop,state,own,"AS3 Archer");
+                    bool returned=true,revivedArcher=false;
+                    for(int i=0;i<2;i++)
+                    {
+                        string health=players[i].Ask("pk",clock,stop);
+                        int life=BotAnswer.Life(health);
+                        // Keep an unexpected death as a failure even when recovery succeeds.
+                        note(BotGood(health) && life>0,"AS3 alive before stake return "+i,health);
+                        if(!BotGood(health) || life<0) { returned=false; continue; }
+                        if(life==0)
+                        {
+                            players[i].Ask("wait 20000",clock,stop);
+                            if(!act(i,"AS3 revive before stake return "+i,"^state .* life=[1-9]",new[]{"cityrevive"}))
+                            { returned=false; continue; }
+                            if(i==0) revivedArcher=true;
+                        }
+                        string move=players[i].Ask("/map "+spot+" 1039",clock,stop);
+                        returned &= note(BotMapArrival(move,"1039 x="+spot.Replace(" "," y=")),"AS3 back at the stake "+i,move);
+                    }
+                    if(!returned) goto RestoreKnives;
+                    if(revivedArcher && !act(0,"AS3 PathOfShadow after stake return",begins,cast("skill 11620"))) goto RestoreKnives;
+                    string stakeForm=players[0].Ask("form",clock,stop);
+                    if(!note(BotSparkForm(stakeForm,own,false),"AS3 knife form at the stake",stakeForm)) goto RestoreKnives;
                     act(0,"AS3 strength again",null,new[]{"/str 275"});
-                    for(int i=0;i<2;i++) act(i,"AS3 back at the stake "+i,"^state .* map=1039 x="+spot.Replace(" "," y=")+" ",new[]{"/map "+spot+" 1039"});
                     act(0,"AS2 charge before changing weapons",null,cast("skill 11670"));
                     act(0,"AS2 ready before form exit","^hit "+own+" to "+own+@" action=24 skill=11670 damage=1\r?$",new[]{"wait 6000"});
                 }
@@ -1722,6 +1743,7 @@ partial class Program
                 }
             }
         }
+        RestoreKnives:
         // Whatever failed above: everything back.
         string left=BotAnswer.Thing(look(0),knife,5);
         if(left!=null) act(0,"AS1 back: left hand empty",null,new[]{"item 6 "+left+" 5"});
@@ -1892,9 +1914,14 @@ partial class Program
 
     static bool BotArenaArrival(string answer,int x,int y)
     {
+        return BotMapArrival(answer,"1005 x="+x+" y="+y);
+    }
+
+    static bool BotMapArrival(string answer,string destination)
+    {
         if(!BotGood(answer) || !answer.Contains("Teleport successful.") || answer.Contains("Teleport rejected:")) return false;
         var state=Regex.Match(answer,@"^state .*",RegexOptions.Multiline|RegexOptions.RightToLeft);
-        return state.Value.Contains(" map=1005 x="+x+" y="+y+" ") && Regex.IsMatch(state.Value,@" life=[1-9]\d*/");
+        return state.Value.Contains(" map="+destination+" ") && Regex.IsMatch(state.Value,@" life=[1-9]\d*/");
     }
 
     static bool BotArcherRestored(string initial,string change,string same,int rank)

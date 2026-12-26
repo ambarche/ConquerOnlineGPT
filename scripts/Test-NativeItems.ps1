@@ -5468,5 +5468,14 @@ Check 'AS3 arena requires an accepted teleport and a living bot on the requested
     !$arrivalAS3.Invoke($null,@($arenaAS3,52,71)) -and
     !$arrivalAS3.Invoke($null,@($arenaAS3.Replace('life=252','life=0'),51,71)) -and
     !$arrivalAS3.Invoke($null,@($arenaAS3.Replace('successful.','rejected: invalid destination or character state.'),51,71)))
+$stakeMoveAS3 = $program1.GetMethod('BotMapArrival',$all)
+$tileAS3 = '1039 x=473 y=522'
+$backAS3 = $arenaAS3.Replace('1005 x=51 y=71',$tileAS3)
+Check 'AS3 stake return requires a living arrival and rejects stale success' (
+    $stakeMoveAS3.Invoke($null,@($backAS3,$tileAS3)) -and
+    !$stakeMoveAS3.Invoke($null,@($backAS3.Replace('life=252','life=0'),$tileAS3)) -and
+    !$stakeMoveAS3.Invoke($null,@(($backAS3+[Environment]::NewLine+$deadAS3),$tileAS3)))
+Check 'AS3 records death and revives before moving back to the stake' (
+    $botAS3 -match '(?s)AS3 alive before stake return.*?if\(life==0\).*?wait 20000.*?cityrevive.*?BotMapArrival\(move,.*?if\(!returned\) goto RestoreKnives;.*?BotSparkForm\(stakeForm,own,false\).*?AS2 charge before changing weapons')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
