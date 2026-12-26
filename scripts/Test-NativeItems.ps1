@@ -5253,5 +5253,10 @@ foreach ($linkB5 in 59..95) {
         Check "B5 no duplicate dye $lookB5" ($null -eq $vipCutB5.Invoke($null,$argsB5))
     }
 }
+$mallIC1 = [IO.File]::ReadAllText("$iniP12\emoneyshopv2.ini")
+$iconsIC1 = 'D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client\ani\ItemMinIcon.Ani'
+Check 'IC1 first mall recommendation has a 5987 icon and is sold' (
+    $mallIC1 -match '(?m)^\[recommend\]\r?\nAmount=9\r?\nItem0=700073 item\|hot\r?\nItem1=725067 ' -and
+    (Sells 2888 700073) -and (Select-String -LiteralPath $iconsIC1 -Pattern '^\[Item700073\]$' -Quiet))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

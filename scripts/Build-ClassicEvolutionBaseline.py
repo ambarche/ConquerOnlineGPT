@@ -372,9 +372,18 @@ for name,original in shop_sources.items():
     key='ini\\'+name.lower()
     filtered=visible_shops(name,original)
     data=filtered if closed else original
+    # IC1: 03:45:34 client log, Item2152153 has no ItemMinIcon and the
+    # server cannot sell it. Promote the same mall's hot gem in slot zero.
+    # Leave stock, prices and the other eight recommendations intact.
+    if name=='emoneyshopv2.ini':
+        hot=re.search(rb'(?m)^(700073 item\|hot)[ \t]*\r?$',data)
+        if not hot:raise RuntimeError('Missing mall hot gem')
+        data,n=re.subn(rb'(?m)^Item0=2152153 item\|new Market~Both X-Men~New~Item(?=\r?$)',
+                       b'Item0='+hot[1],data)
+        if n!=1:raise RuntimeError('Unexpected mall recommendation')
     digest=hashlib.sha256(data).hexdigest().upper()
     target=staged_client/'ini'/name
-    if sha(target) not in (pinned[key],hashlib.sha256(filtered).hexdigest().upper(),updated.get(key)):
+    if sha(target) not in (pinned[key],hashlib.sha256(filtered).hexdigest().upper(),digest,updated.get(key)):
         raise RuntimeError('Client file differs from the manifest: '+name)
     if sha(target)==updated.get(key) and closed and visible_shops(name,target.read_bytes())!=target.read_bytes():
         raise RuntimeError('Signed update needs filtered shop rows: '+name)
