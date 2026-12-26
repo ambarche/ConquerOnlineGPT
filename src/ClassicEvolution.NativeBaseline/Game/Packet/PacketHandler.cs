@@ -547,7 +547,7 @@ namespace Albetros.Game
                 if (Calculations.Items.IsTwoHand(itm.StaticID))
                     return;
             }
-            if (equipTo != ItemLocation.Inventory && equipTo <= ItemLocation.ALTSteed && Calculations.Items.ItemPosition(itm.StaticID) > ItemLocation.Inventory && Calculations.Items.CanEquip(user, itm))
+            if (equipTo != ItemLocation.Inventory && equipTo <= ItemLocation.ALTSteed && Calculations.Items.ItemPosition(itm.StaticID) > ItemLocation.Inventory && Calculations.Items.CanEquip(user, itm) && Calculations.Items.TalismanReady(user, itm))
                 user.Equipment.EquipItem(user.Inventory[item.Id], equipTo);                                              
             else
                 Handler.UseItem(item, user);

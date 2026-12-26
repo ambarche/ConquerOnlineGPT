@@ -376,7 +376,7 @@ namespace Albetros.Game
                             if (item.Location != 0 ||
                                 !Owner.Inventory.TryGetValue(item.UniqueID, out owned) ||
                                 !object.ReferenceEquals(item, owned) ||
-                                !NativeEquipSlotAllowed(item, loc)) return null;
+                                !NativeEquipSlotAllowed(item, loc) || !Calculations.Items.TalismanReady(Owner, item)) return null;
                             if (previous != null && (previous.Location != (ushort)loc ||
                                 previous.UniqueID == 0 || previous.UniqueID == item.UniqueID ||
                                 Owner.Inventory.ContainsKey(previous.UniqueID) ||
@@ -963,6 +963,35 @@ namespace Albetros.Game
             }
             #endregion
             #region Swap Gears
+            // What a swap moves, or null. A broken Fan or Tower moves too, as in the original SwapGear.
+            private Database.ItemPositionMove[] PlanNativeSwap(System.Collections.Generic.Dictionary<ushort, ItemInfo> slots)
+            {
+                if (Owner._disguiseGarment != null) return null;
+                var moves = new System.Collections.Generic.List<Database.ItemPositionMove>();
+                for (ushort main = 1; main <= 12; main++)
+                {
+                    ushort alt = (ushort)(main + 20);
+                    var a = GetItemBySlot((ItemLocation)main);
+                    var b = GetItemBySlot((ItemLocation)alt);
+                    if (b == null) continue; // original swap selects populated alternate slots
+                    if (b.Location != alt || !b.ItemtypeData.HasValue || !NativeEquipSlotAllowed(b, (ItemLocation)main) ||
+                        Owner.Inventory.ContainsKey(b.UniqueID)) return null;
+                    if (a != null && (a.Location != main || !a.ItemtypeData.HasValue ||
+                        !NativeEquipSlotAllowed(a, (ItemLocation)alt) || Owner.Inventory.ContainsKey(a.UniqueID))) return null;
+                    slots.Add(main, a); slots.Add(alt, b);
+                    moves.Add(new Database.ItemPositionMove(b.UniqueID, alt, main, b.CurrentDura));
+                    if (a != null) moves.Add(new Database.ItemPositionMove(a.UniqueID, main, alt, a.CurrentDura));
+                }
+                if (moves.Count == 0) return null;
+                // Validate the resulting pair even when only one hand changes.
+                var right = slots.ContainsKey(24) ? slots[24] : WeaponR;
+                var left = slots.ContainsKey(25) ? slots[25] : WeaponL;
+                if (!NativeHandsFit(slots.ContainsKey(24) ? slots[4] : ALTWeaponR,
+                    slots.ContainsKey(25) ? slots[5] : ALTWeaponL)) return null;
+                if (!NativeHandsFit(right, left)) return null;
+                return moves.ToArray();
+            }
+
             // Existing alternate pairs are moved together, not through intermediate inventory.
             internal bool TrySwapNativeGear()
             {
@@ -970,33 +999,7 @@ namespace Albetros.Game
                 Action execute = () =>
                 {
                     var slots = new System.Collections.Generic.Dictionary<ushort, ItemInfo>();
-                    result = Owner.CommitNativeItemPositionPlan(() =>
-                    {
-                        if (Owner._disguiseGarment != null) return null;
-                        var moves = new System.Collections.Generic.List<Database.ItemPositionMove>();
-                        for (ushort main = 1; main <= 12; main++)
-                        {
-                            ushort alt = (ushort)(main + 20);
-                            var a = GetItemBySlot((ItemLocation)main);
-                            var b = GetItemBySlot((ItemLocation)alt);
-                            if (b == null) continue; // original swap selects populated alternate slots
-                            if (b.Location != alt || !b.ItemtypeData.HasValue || !NativeEquipSlotAllowed(b, (ItemLocation)main) ||
-                                Owner.Inventory.ContainsKey(b.UniqueID)) return null;
-                            if (a != null && (a.Location != main || !a.ItemtypeData.HasValue ||
-                                !NativeEquipSlotAllowed(a, (ItemLocation)alt) || Owner.Inventory.ContainsKey(a.UniqueID))) return null;
-                            slots.Add(main, a); slots.Add(alt, b);
-                            moves.Add(new Database.ItemPositionMove(b.UniqueID, alt, main, b.CurrentDura));
-                            if (a != null) moves.Add(new Database.ItemPositionMove(a.UniqueID, main, alt, a.CurrentDura));
-                        }
-                        if (moves.Count == 0) return null;
-                        // Validate the resulting pair even when only one hand changes.
-                        var right = slots.ContainsKey(24) ? slots[24] : WeaponR;
-                        var left = slots.ContainsKey(25) ? slots[25] : WeaponL;
-                        if (!NativeHandsFit(slots.ContainsKey(24) ? slots[4] : ALTWeaponR,
-                            slots.ContainsKey(25) ? slots[5] : ALTWeaponL)) return null;
-                        if (!NativeHandsFit(right, left)) return null;
-                        return moves.ToArray();
-                    }, () =>
+                    result = Owner.CommitNativeItemPositionPlan(() => PlanNativeSwap(slots), () =>
                     {
                         foreach (var s in slots)
                             if (!object.ReferenceEquals(GetItemBySlot((ItemLocation)s.Key), s.Value))

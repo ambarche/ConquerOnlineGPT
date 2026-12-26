@@ -4932,6 +4932,7 @@ Check 'TW1 bot fight proves the Tower only without the necklace' (
     -not $aloneTW.Invoke($null,[object[]]@($wornTW,'3447 400 390 53 4000 3000 0 0')))
 # TW1: FullBackup itemtype and refinerytype, original PacketHandler 2076.
 $canWearTW = $game.GetType('Albetros.Game.Calculations.Items',$true).GetMethod('CanEquip',$all)
+$readyTW = $game.GetType('Albetros.Game.Calculations.Items',$true).GetMethod('TalismanReady',$all)
 foreach ($slotTW in 'Fan','Tower') {
     $idTW = if ($slotTW -eq 'Fan') { 201009 } else { 202009 }
     $otherTW = if ($slotTW -eq 'Fan') { 'Tower' } else { 'Fan' }
@@ -4948,23 +4949,90 @@ foreach ($slotTW in 'Fan','Tower') {
     $dataTW.SetValue($gearTW,$rowTW)
     $argsWearTW = [object[]]@($heroTW,$gearTW)
     Set-Field $heroTW '_level' ([byte]99)
-    Check "TW1 $slotTW below required level" (-not $canWearTW.Invoke($null,$argsWearTW))
+    Check "TW1 $slotTW below required level" (-not $readyTW.Invoke($null,$argsWearTW))
     Set-Field $heroTW '_level' ([byte]100)
-    Check "TW1 $slotTW at required level" ($canWearTW.Invoke($null,$argsWearTW))
+    Check "TW1 $slotTW at required level" ($canWearTW.Invoke($null,$argsWearTW) -and $readyTW.Invoke($null,$argsWearTW))
     $gearTW.CurrentDura = 0
-    Check "TW1 broken $slotTW cannot be equipped" (-not $canWearTW.Invoke($null,$argsWearTW))
+    Check "TW1 broken $slotTW cannot be equipped from the bag" (-not $readyTW.Invoke($null,$argsWearTW))
+    Check "TW1 broken $slotTW passes the shared rule of swap and upgrade" ($canWearTW.Invoke($null,$argsWearTW))
 }
-$heroTW.Equipment.Fan = Gear-TW 201009 103 @{AttackMax=1200} @{AttackMax=1800}
-$heroTW.Equipment.Tower = Gear-TW 202009 123 @{MagicDefense=700} @{MagicDefense=1400}
-$heroTW.Equipment.Fan.CurrentDura = 0
-$heroTW.Equipment.Tower.CurrentDura = 0
-$heroTW.CalculateAttack()
+$gameTW = Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game'
+Check 'TW1 both ways from the bag ask for level and durability' (
+    (Get-Content -Raw -LiteralPath "$gameTW/Structures/Equipment.cs") -match '!NativeEquipSlotAllowed\(item, loc\) \|\| !Calculations\.Items\.TalismanReady\(Owner, item\)\) return null;' -and
+    (Get-Content -Raw -LiteralPath "$gameTW/Packet/PacketHandler.cs") -match 'CanEquip\(user, itm\) && Calculations\.Items\.TalismanReady\(user, itm\)\)\s+user\.Equipment\.EquipItem\(')
+$heroTW.Equipment.Necklace = $null
+$heroTW.Equipment.Fan = Gear-TW 201009 103 @{AttackMax=1200} @{AttackMax=1800;Life=50;Dodge=3}
+$heroTW.Equipment.Tower = Gear-TW 202009 123 @{MagicDefense=700} @{MagicDefense=1400;Life=50;Dodge=3}
+$heroTW.Equipment.Fan.Location = 10
+$heroTW.Equipment.Tower.Location = 11
+foreach ($gearTW in $heroTW.Equipment.Fan,$heroTW.Equipment.Tower) {
+    $rowTW = $dataTW.GetValue($gearTW)
+    $rowTW.Life = [int16]100; $rowTW.Mana = [int16]30; $rowTW.Dodge = [int16]4
+    $dataTW.SetValue($gearTW,$rowTW)
+    $gearTW.Bless = 7
+    $gearTW.Enchant = 40
+    $gearTW.CurrentDura = 0
+}
+function Worn-TW {
+    $heroTW.CalculateAttack()
+    @([Math]::Round($heroTW.BlessedPercentage*100)) + @('bonusHp','bonusMana','_dodge' | ForEach-Object { (Find-Field $playerType $_).GetValue($heroTW) }) -join '/'
+}
+Check 'TW1 broken talismans keep Bless, Enchant, life and mana and lose dodge' ((Worn-TW) -eq '14/380/60/0')
 Check 'TW1 broken talismans lose all four final bonuses' ($heroTW.FinalDmgPlus -eq 0 -and $heroTW.FinalMagicDmgPlus -eq 0 -and
     $heroTW.FinalDmgReduct -eq 0 -and $heroTW.FinalMagicDmgReduct -eq 0)
-$heroTW.Equipment.Fan.CurrentDura = 1
-$heroTW.Equipment.Tower.CurrentDura = 1
-$heroTW.CalculateAttack()
-Check 'TW1 repaired talismans restore base, plus and gems' ($heroTW.FinalDmgPlus -eq 4000 -and $heroTW.FinalMagicDmgReduct -eq 3100)
+# The real repair of a worn item: its change, its database transaction and what the publication takes from it.
+$writeTW = $playerType.GetMethod('AttributeWrite',$all)
+foreach ($gearTW in $heroTW.Equipment.Fan,$heroTW.Equipment.Tower) {
+    $rawTW = $gearTW.PSObject.BaseObject
+    $changeTW = $changeType.GetConstructors($all)[0].Invoke([object[]]@($rawTW,$rawTW.Plus,$rawTW.Composition,$rawTW.SocketProgress,$null,$null,$null,$rawTW.MaximumDura,$null,$null,$null,$null)).PSObject.BaseObject
+    $rowsTW = [Array]::CreateInstance($writeType,1)
+    $rowsTW.SetValue($writeTW.Invoke($null,[object[]]@($rawTW,$changeTW)).PSObject.BaseObject,0)
+    $dbTW = New-Object FakeDb
+    $bagTW = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'
+    $a = New-Object object[] 9; $a[0] = $dbTW.PSObject.BaseObject; $a[1] = [uint32]10000043; $a[2] = $bagTW.PSObject.BaseObject
+    $a[3] = $rowsTW; $a[4] = [Func[bool]] { $true }
+    $savedTW = $dbType.GetMethod('ExecuteInventoryTransaction',$all).Invoke($null,$a)
+    Check "TW1 worn broken $($rawTW.StaticID) is repaired in the database" ("$savedTW/$($dbTW.Done)" -eq 'Committed/True' -and
+        @($dbTW.Log | Where-Object { $_ -match '^UPDATE Items SET .*Dura=@newDura.* AND Position=@position' }).Count -eq 1)
+    if ("$savedTW" -eq 'Committed') { $gearTW.CurrentDura = (Find-Field $changeType 'Dura').GetValue($changeTW) }
+}
+Check 'TW1 repaired talismans restore base, plus, gems and dodge' ((Worn-TW) -eq '14/380/60/14' -and
+    $heroTW.FinalDmgPlus -eq 4000 -and $heroTW.FinalMagicDmgReduct -eq 3100)
+Check 'TW1 a saved repair sets the durability and recalculates what is worn' (
+    $playerAS1 -match 'w\.Item\.CurrentDura = w\.Attributes\.Dura;' -and $playerAS1 -match 'if \(equipped\)\s*\{\s*Recalculate\(\);')
+# The gear swap: a broken or too high Fan or Tower on either side moves with the armor.
+$heroTW.Map = New-Raw $floorMap
+(Find-Field $playerType 'Inventory').SetValue($heroTW,[Activator]::CreateInstance($bagType,[object[]]@(40)))
+$swapTW = $heroTW.Equipment.GetType().GetMethod('PlanNativeSwap',$all)
+$moveTW = $game.GetType('Albetros.Game.Database+ItemPositionMove',$true)
+function Swap-TW {
+    $slots = [Activator]::CreateInstance($swapTW.GetParameters()[0].ParameterType)
+    $moves = $swapTW.Invoke($heroTW.Equipment,[object[]]@($slots.PSObject.BaseObject))
+    if ($null -eq $moves) { return 'refused' }
+    @(foreach ($move in $moves) { '{0}:{1}>{2}' -f @('Uid','From','To' | ForEach-Object { $moveTW.GetField($_,$all).GetValue($move) }) }) -join ' '
+}
+foreach ($partTW in @('Armor',130009,3,11),@('ALTArmor',130009,23,12),@('Fan',201009,10,13),@('ALTFan',201009,30,14),@('Tower',202009,11,15),@('ALTTower',202009,31,16)) {
+    $gearTW = Gear-TW $partTW[1] 0 @{} @{}
+    $gearTW.Location = $partTW[2]
+    $gearTW.UniqueID = $partTW[3]
+    if ($partTW[1] -ne 130009) {
+        $rowTW = $dataTW.GetValue($gearTW)
+        $reqTW = $rowTW.Requirements
+        $reqTW.Level = [byte]100
+        $rowTW.Requirements = $reqTW
+        $dataTW.SetValue($gearTW,$rowTW)
+    }
+    $heroTW.Equipment.($partTW[0]) = $gearTW
+}
+$allTW = '12:23>3 11:3>23 14:30>10 13:10>30 16:31>11 15:11>31'
+Check 'TW1 sound gear swaps' ((Swap-TW) -eq $allTW)
+foreach ($slotTW in 'Fan','ALTFan','Tower','ALTTower') {
+    $heroTW.Equipment.$slotTW.CurrentDura = 0
+    Check "TW1 a broken $slotTW does not stop the gear swap" ((Swap-TW) -eq $allTW)
+    $heroTW.Equipment.$slotTW.CurrentDura = 10
+}
+Set-Field $heroTW '_level' ([byte]99)
+Check 'TW1 a Fan and Tower above the level do not stop the gear swap' ((Swap-TW) -eq $allTW)
 # SF1. Pinned MsgName switch at 7A7326, RoleEffect and PlayerWave.
 $pictureSF = Encode StringPacket EncodeNative ($attackV1.GetMethod('SpiritFocusPicture',$all).Invoke($null,[object[]]@([uint32]10000048))) 77
 $waveSF = Encode StringPacket EncodeNative ($attackV1.GetMethod('SpiritFocusSound',$all).Invoke($null,$null)) 77

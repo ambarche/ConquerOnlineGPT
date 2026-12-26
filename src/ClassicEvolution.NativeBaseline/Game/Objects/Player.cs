@@ -4009,21 +4009,21 @@ namespace Albetros.Game
                 bool fan = i == ItemLocation.Fan;
                 if (fan || i == ItemLocation.Tower)
                 {
-                    // Canyon Item.IsBroken: neither socket nor base/plus points survive breakage.
-                    if (item.CurrentDura == 0) continue;
+                    // Canyon Item.IsBroken: final points, gems and dodge are lost. Bless, Enchant, life and mana stay.
+                    bool broken = item.CurrentDura == 0;
                     var stats = item.ItemtypeData.Value;
                     int gems = TalismanGem(item.Gem1, fan) + TalismanGem(item.Gem2, fan);
-                    if (fan)
+                    if (fan && !broken)
                     {
                         FinalDmgPlus += stats.AttackMax + (plus == null ? 0 : (int)plus.AttackMax) + gems;
                         FinalMagicDmgPlus += stats.MagicAttack + (plus == null ? 0 : (int)plus.MagicAttack) + gems;
                     }
-                    else
+                    else if (!broken)
                     {
                         FinalDmgReduct += stats.Defense + (plus == null ? 0 : (int)plus.Defense) + gems;
                         FinalMagicDmgReduct += stats.MagicDefense + (plus == null ? 0 : (int)plus.MagicDefense) + gems;
                     }
-                    Dodge = (ushort)(_dodge + stats.Dodge);
+                    if (!broken) Dodge = (ushort)(_dodge + stats.Dodge);
                     BlessedPercentage += item.Bless * .01;
                     bonusHp += (ushort)stats.Life;
                     bonusHp += item.Enchant;
@@ -4031,7 +4031,7 @@ namespace Albetros.Game
                     if (plus != null)
                     {
                         bonusHp += (ushort)plus.Life;
-                        Dodge = (ushort)(_dodge + plus.Dodge);
+                        if (!broken) Dodge = (ushort)(_dodge + plus.Dodge);
                     }
                 }
                 else

@@ -174,15 +174,17 @@ namespace Albetros.Game.Calculations
                 return true;
             return user.Profession >= reqProff && user.Profession - reqProff <= 5;
         }
+        // Albetros has no talisman level check. Follow Canyon UserPackage.TryItem using the loaded
+        // requirement of each Fan and Tower. Only for equipping from the bag: the original SwapGear has no such check.
+        internal static bool TalismanReady(Player user, Structures.ItemInfo item)
+        {
+            var position = ItemPosition(item.StaticID);
+            return (position != ItemLocation.Fan && position != ItemLocation.Tower) ||
+                (item.CurrentDura != 0 && item.ItemtypeData.Value.Requirements.Level <= user.Level);
+        }
         public static bool CanEquip(Player user, Structures.ItemInfo item)
         {
             bool pass = false;
-            // Albetros has no talisman level check. Follow Canyon UserPackage.TryItem
-            // using the loaded requirement for each quality of Fan and Tower.
-            var position = ItemPosition(item.StaticID);
-            if ((position == ItemLocation.Fan || position == ItemLocation.Tower) &&
-                (item.CurrentDura == 0 || item.ItemtypeData.Value.Requirements.Level > user.Level))
-                return false;
             if (Structures.ClosedClasses.Item(item.StaticID) && !Structures.ClosedClasses.Open(user)) return false;
             if (item.StaticID == 137010 && user.Permission < PlayerPermission.PM)
                 return false;
