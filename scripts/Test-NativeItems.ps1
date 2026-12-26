@@ -4358,5 +4358,13 @@ Check 'AS3 two timed hits from one trap on the same target' (
     !$pairAS3.Invoke($null,[object[]]@(($firstAS3+$secondAS3.Replace('900001','900002')),'123')) -and
     !$pairAS3.Invoke($null,[object[]]@(($firstAS3+$secondAS3.Replace('123','124')),'123')))
 Check 'AS3 verify saved vitality on the marked peer' ($botAS3 -match 'SELECT COUNT\(\*\) FROM Characters c JOIN accounts a ON a.UID=c.UID WHERE c.UID=@peer AND a.username=@peerName AND BINARY a.email=BINARY @peerMark AND c.Vitality=@vitality";\s*if\(Convert.ToInt32\(q.ExecuteScalar\(\)\)!=1\) throw')
+$atAS3 = 0
+$missingAS3 = @(foreach ($partAS3 in '"/vit 275"','ask("/heal")','ready1[2]==275','all(" on a monster"','{ ask("/heal"); return mob; }','testbot1 lives after the storm','"/map 300 278 1002"','"/vit "+body[2]','back[2]==body[2]','all(" on a player"') {
+    $nextAS3 = $skillsAS3.IndexOf($partAS3,$atAS3,[StringComparison]::Ordinal)
+    if ($nextAS3 -lt 0) { $partAS3 } else { $atAS3 = $nextAS3 }
+})
+Check 'AS3 testbot1 is strong and healed beside the Macaques, leaves them and gets its vitality back' ($missingAS3.Count -eq 0 -and
+    $skillsAS3 -match 'ask\("wait 5000"\);[^\r\n]*\s*if\(leave!=null\) leave\(\);' -and
+    $skillsAS3 -match 'if\(skill==11600 && leave!=null\) leave\(\);\s*continue;')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -1366,7 +1366,8 @@ partial class Program
         Func<string,string,bool> has=(text,pattern)=>Regex.IsMatch(text,pattern,RegexOptions.Multiline);
         act(0,label+": weak hits",null,new[]{"/str 0"}); // testbot2 must live through each of them
 
-        Action<string,Func<bool,string>> all=(who,aim)=>
+        // leave: away from the place of the storm, also before the 21 seconds of the next try. Null: stay.
+        Action<string,Func<bool,string>,Action> all=(who,aim,leave)=>
         {
             // A monster can walk away or fall before the hit, so each skill has three tries. ready comes after the aim and must show needed.
             Action<string,int,Action,Func<string>,string,string> strike=(step,skill,before,ready,needed,hit)=>
@@ -1376,12 +1377,21 @@ partial class Program
                 {
                     if(before!=null) before();
                     string target=aim(skill==11600);
-                    if(target==null) { seen+="no target\n"; continue; }
+                    if(target==null)
+                    {
+                        seen+="no target\n";
+                        if(skill==11600 && leave!=null) leave();
+                        continue;
+                    }
                     string charged=ready==null?"":ready()+"\n";
                     // Targets and defenses can change. Test the multiplier with fixed rolls in Test-NativeItems.
                     if(skill==11660 && ready!=null) charged+=ask("form")+"\n";
                     string answer=charged+cast("skill "+skill+" "+target);
-                    if(skill==11600) answer+="\n"+ask("wait 5000"); // two hits, the first after two seconds
+                    if(skill==11600)
+                    {
+                        answer+="\n"+ask("wait 5000"); // two hits, the first after two seconds
+                        if(leave!=null) leave();
+                    }
                     seen+=answer+"\n";
                     if(!BotGood(answer) || (needed!=null && !has(charged,needed))) continue;
                     if(skill==11600 ? !BotStormPair(answer,target) : !has(answer,hit.Replace("TARGET",target))) continue;
@@ -1428,6 +1438,15 @@ partial class Program
             note(has(over,"^hit "+own+" to "+own+@" action=24 skill=11590 damage=0\r?$"),label+": KineticSpark off"+who,over);
         };
 
+        // A Macaque hits for up to 173 and ten of them live together. Death would also end PathOfShadow.
+        var body=BotAnswer.Stats(ask("stats"));
+        if(!note(body!=null,label+": testbot1 is known",null)) return;
+        act(0,label+": testbot1 has much life",null,new[]{"/vit 275"});
+        ask("/heal");
+        string strong=ask("stats");
+        var ready1=BotAnswer.Stats(strong);
+        if(!note(ready1!=null && ready1[2]==275 && ready1[5]>=BotAnswer.LifeOf(45,275),label+": testbot1 is ready for the Macaques",strong)) return;
+
         // The pheasants of the Chain Bolt steps. testbot1 goes beside a living one.
         all(" on a monster",storm=>
         {
@@ -1443,11 +1462,22 @@ partial class Program
                 foreach(var side in BotSides)
                 {
                     string there=ask("/map "+(x+side[0])+" "+(y+side[1])+map);
-                    if(BotGood(there) && there.Contains(" x="+(x+side[0])+" y="+(y+side[1])+" ")) return mob;
+                    if(BotGood(there) && there.Contains(" x="+(x+side[0])+" y="+(y+side[1])+" ")) { ask("/heal"); return mob; }
                 }
             }
             return null;
+        },()=>
+        {
+            string alive=ask("pk");
+            if(!note(BotAnswer.Life(alive)>0,label+": testbot1 lives after the storm",alive)) ask("/revive");
+            act(0,label+": away from the Macaques","^state .* map=1002 ",new[]{"/map 300 278 1002"});
+            ask("/heal");
         });
+        act(0,label+": testbot1 vitality as before",null,new[]{"/vit "+body[2]});
+        ask("/heal");
+        string same=ask("stats");
+        var back=BotAnswer.Stats(same);
+        note(back!=null && back[2]==body[2],label+": testbot1 has its own vitality",same);
 
         // The arena: cq_map 1005 has only PkField, and Kernel.FreePk gives no PK points. The Job Center has PkDisable, which MortalWound obeys.
         if(!act(0,label+": arena","^state .* map=1005 ",new[]{"/map 51 71 1005","/map 51 50 1005","/map 50 50 1005","/map 52 68 1005","/map 48 60 1005"})) return;
@@ -1467,7 +1497,7 @@ partial class Program
             if(BotAnswer.Life(players[1].Ask("pk",clock,stop))==0) { players[1].Ask("/revive",clock,stop); players[1].Ask("wait 5500",clock,stop); } // 5 seconds of protection
             players[1].Ask("/heal",clock,stop);
             return peer;
-        });
+        },null);
         if(BotAnswer.Life(players[1].Ask("pk",clock,stop))==0) act(1,label+": testbot2 lives again","^state .* life=[1-9]",new[]{"/revive"});
         act(1,label+": testbot2 vitality as before",null,new[]{"/vit "+state.PeerVitality});
     }
