@@ -3282,7 +3282,17 @@ function Status-AS1([uint64[]]$thirds, [uint64]$firstFlags = 3) {
     $frames = $updateAS1.GetMethod('EncodeNativeUpdates',$all).Invoke($null,(,$legacy))
     [byte[]]$frames[0]
 }
+function Check-RoundTripAS1([byte[]]$packet) {
+    $read = $updateAS1.GetMethod('op_Implicit',[type[]]@([byte].MakePointerType()))
+    $pin = [Runtime.InteropServices.GCHandle]::Alloc($packet,[Runtime.InteropServices.GCHandleType]::Pinned)
+    try {
+        $decoded = $read.Invoke($null,[object[]]@($pin.AddrOfPinnedObject()))
+        [byte[]]$again = $bytesAS1.Invoke($null,[object[]]@($decoded))
+        Check "AS1 10017 round trip ($($packet.Length) bytes)" ([Convert]::ToBase64String($again) -ceq [Convert]::ToBase64String($packet))
+    } finally { $pin.Free() }
+}
 $onAS1 = Status-AS1 @(0,131072)
+Check-RoundTripAS1 $rawStatusAS1
 $encodeAS1 = $updateAS1.GetMethod('EncodeNativeUpdates',$all)
 [BitConverter]::GetBytes([uint32]0).CopyTo($rawStatusAS1,12)
 Check 'AS1 zero padding for an ordinary update beside a status is valid' ($encodeAS1.Invoke($null,(,$rawStatusAS1)).Length -eq 1)
@@ -3294,6 +3304,7 @@ Check 'AS1 the third value of an update stands at 20 of its 28 bytes' ($onAS1.Le
     [BitConverter]::ToUInt64($onAS1,36) -eq 0 -and [BitConverter]::ToUInt32($onAS1,44) -eq 25 -and [BitConverter]::ToUInt64($onAS1,48) -eq 3 -and
     [BitConverter]::ToUInt64($onAS1,56) -eq 5 -and [BitConverter]::ToUInt64($onAS1,64) -eq 131072)
 $offAS1 = Status-AS1 @(0)
+Check-RoundTripAS1 $rawStatusAS1
 Check 'AS1 an update without it stays as it was and clears it' ($legacyAS1 -eq 40 -and $offAS1.Length -eq 52 -and [BitConverter]::ToUInt64($offAS1,36) -eq 0)
 $flagAS1 = $game.GetType('Albetros.Game.Effect3',$true)
 Check 'AS1 client numbers 145 to 147' ([uint64][Enum]::Parse($flagAS1,'PathOfShadow') -eq 131072 -and [uint64][Enum]::Parse($flagAS1,'BladeFlurry') -eq 262144 -and [uint64][Enum]::Parse($flagAS1,'KineticSpark') -eq 524288)

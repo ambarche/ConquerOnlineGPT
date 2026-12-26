@@ -197,13 +197,16 @@ namespace Albetros.Game.Packet
             var packet = new UpdatePacket();
             packet.UserId = *((uint*) (ptr + 4));
             packet.AttributeCount = *((uint*) (ptr + 8));
+            // The header length excludes the eight-byte footer.
+            bool third = *((ushort*)ptr) == 12 + packet.AttributeCount * (UpdateData.SIZE + 8);
             packet._values = new List<UpdateData>((int) packet.AttributeCount);
             for (byte i = 0; i < packet.AttributeCount; i++)
             {
                 var type = *((UpdateType*) (ptr + 12 + i * UpdateData.SIZE));
                 var data1 = *((ulong*) (ptr + 16 + i * UpdateData.SIZE));
                 var data2 = *((ulong*) (ptr + 24 + i * UpdateData.SIZE));
-                packet._values.Add(new UpdateData { Type = type, Data1 = data1, Data2 = data2 });
+                ulong data3 = third ? *((ulong*) (ptr + 12 + packet.AttributeCount * UpdateData.SIZE + i * 8)) : 0UL;
+                packet._values.Add(new UpdateData { Type = type, Data1 = data1, Data2 = data2, Data3 = data3 });
             }
             return packet;
         }
