@@ -669,6 +669,7 @@ internal sealed class BotPlayer : IDisposable
         else switch (words[0])
         {
             case "state": break;
+            case "viplevel": break;
             case "upgrades": good = RepeatUpgrades(); break;
             case "embedbag": good = RepeatEmbed(0); break;
             case "embedworn": good = RepeatEmbed(4); break;
@@ -787,6 +788,7 @@ internal sealed class BotPlayer : IDisposable
                     (bolts.Length == 0 ? 0u : bolts[0].To) + " hits=" + bolts.Length + "\n");
                 answer.Append("boltpath " + World.BoltPath() + "\n");
             }
+            if (words[0] == "viplevel") answer.Append("vip level=" + World.Value(39) + " flags=" + World.VipFlags + "\n"); // UpdateType.VIPLevel and 1129
             if (words[0] == "pk") answer.Append(World.Names());
             if (words[0] == "form") answer.Append(World.Forms());
             if (words[0] == "hands") answer.Append(World.Hands());

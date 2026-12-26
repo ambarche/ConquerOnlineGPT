@@ -495,8 +495,8 @@ $classify = $rules.GetMethod('ClassifyNativeGmCommand', $all); $rank = $classify
 function Ask-Gm([string]$line, [string]$as = 'GM', [bool]$talk = $true) { "$($classify.Invoke($null, [object[]]@([Enum]::Parse($rank, $as), [string[]]$line.Split(' '), $talk)))" }
 $good = '/help', '/map 300 278 1002', '/locate', '/set money 1000000', '/set CP 1000', '/level 1', '/LEVEL 140', '/job 15', '/job 145', '/str 275', '/stat 0', '/skill 1000 4', '/prof 410 20', '/prof all 20', '/prof ALL 5', '/heal', '/revive', '/xp', '/finditem dragon', '/itemid 410009', '/itemid 410009 12 7 255 13 13', '/clearinventory'
 $wrong = '/map 300 278', '/set gold 5', '/set money -1', '/level 0', '/level 141', '/level', '/job 16', '/job 35', '/job 102', '/job 146', '/str 276', '/skill 1000', '/prof 410 21', '/prof all', '/prof all 21', '/prof every 20', '/heal 5', '/finditem ab', '/itemid', '/itemid 410009 13', '/itemid 410009 1 2', '/itemid 410009 1 9', '/itemid x'
-$good += '/duel','/vip 0','/VIP 4','/vip 6'
-$wrong += '/vip','/vip -1','/vip 7','/vip 3 4'
+$good += '/duel','/vip 0','/VIP 4','/vip 6','/vip 3 Alex'
+$wrong += '/vip','/vip -1','/vip 7','/vip 7 Alex','/vip Alex 3'
 Check 'commands of a GM' (-not @($good | Where-Object { (Ask-Gm $_) -ne 'Allowed' }) -and -not @($wrong | Where-Object { (Ask-Gm $_) -ne 'Usage' }))
 Check 'commands of everybody else' (-not @($good | Where-Object { (Ask-Gm $_ 'PM') -ne 'Denied' }) -and (Ask-Gm '/permission' 'Player') -eq 'Permission' -and (Ask-Gm '/runpoker') -eq 'Unavailable' -and (Ask-Gm '/heal' 'GM' $false) -eq 'Unavailable')
 
@@ -4363,6 +4363,59 @@ $missingAS3 = @(foreach ($partAS3 in '"/vit 275"','ask("/heal")','ready1[2]==275
     $nextAS3 = $skillsAS3.IndexOf($partAS3,$atAS3,[StringComparison]::Ordinal)
     if ($nextAS3 -lt 0) { $partAS3 } else { $atAS3 = $nextAS3 }
 })
+# VP3: the packs 723745 to 723750, the end of a level, and pack and line in one transaction.
+$lineVP3 = $game.GetType('Albetros.Game.Database+VipLine',$true)
+$changeVP3 = $game.GetType('Albetros.Game.Database+VipChange',$true)
+$nowVP3 = [uint32]1800000000; $monthVP3 = [uint32]2592000
+function New-VipVP3([int]$level,[uint32]$end,[long]$row = 1) {
+    $lineVP3.GetConstructors($all)[0].Invoke([object[]]@([byte]$level,$end,$row))
+}
+function Use-VipVP3($line,[int]$star) {
+    $argsVP3 = [object[]]@([byte]$star,$nowVP3,$null)
+    $next = $lineVP3.GetMethod('After',$all).Invoke($line.PSObject.BaseObject,$argsVP3)
+    if ($null -eq $next) { "refused $($argsVP3[2].Length -gt 0)" }
+    else { "$((Find-Field $lineVP3 'Kept').GetValue($next)) +$((Find-Field $lineVP3 'End').GetValue($next) - $nowVP3)" }
+}
+function Ask-VipVP3($line,[string]$what,[uint32]$at) { $lineVP3.GetMethod($what,$all).Invoke($line.PSObject.BaseObject,[object[]]@($at)) }
+$starsVP3 = @(foreach ($typeVP3 in 723744..723751) { $lineVP3.GetMethod('Star',$all).Invoke($null,[object[]]@([uint32]$typeVP3)) }) -join ','
+Check 'VP3 the six packs and no other item' ($starsVP3 -eq '0,1,2,3,4,5,6,0')
+Check 'VP3 first pack, higher pack, same level and an ended level' (
+    (Use-VipVP3 (New-VipVP3 0 0) 1) -eq '1 +2592000' -and
+    (Use-VipVP3 (New-VipVP3 1 ($nowVP3 + 500)) 3) -eq '3 +2592000' -and
+    (Use-VipVP3 (New-VipVP3 3 ($nowVP3 + $monthVP3)) 3) -eq '3 +5184000' -and
+    (Use-VipVP3 (New-VipVP3 6 $nowVP3) 1) -eq '1 +2592000')
+Check 'VP3 a lower pack and a level without an end are refused with a reason' (
+    (Use-VipVP3 (New-VipVP3 3 ($nowVP3 + 500)) 2) -eq 'refused True' -and
+    (Use-VipVP3 (New-VipVP3 3 0) 3) -eq 'refused True')
+$runVP3 = New-VipVP3 3 ($nowVP3 + 100000)
+$stagesVP3 = @(foreach ($laterVP3 in 0,13600,96400,99999,100000) {
+    "$(Ask-VipVP3 $runVP3 'Stage' ($nowVP3 + $laterVP3))/$(Ask-VipVP3 $runVP3 'Level' ($nowVP3 + $laterVP3))"
+}) -join ' '
+Check 'VP3 the level ends by the clock, with one day and one hour before' ($stagesVP3 -eq '0/3 1/3 2/3 2/3 3/0' -and
+    (Ask-VipVP3 (New-VipVP3 6 0) 'Level' ([uint32]::MaxValue)) -eq 6)
+$parseVP3 = $lineVP3.GetMethod('Parse',$all)
+$wrongVP3 = @(foreach ($textVP3 in 'vip: 7 0','vip: 3','vip: 3 1 1','vip 3 0') {
+    if ($null -ne $parseVP3.Invoke($null,[object[]]@($textVP3,[long]5))) { $textVP3 }
+})
+Check 'VP3 the kept line is read back and a wrong one is refused' ($wrongVP3.Count -eq 0 -and
+    (Find-Field $lineVP3 'End').GetValue($parseVP3.Invoke($null,[object[]]@('vip: 3 1800000000',[long]5))) -eq $nowVP3)
+function Open-PackVP3([long]$row) {
+    $db = New-Object FakeDb; $db.ItemRow = 5000001; $db.Used = 1 # the newest VIP line in the database is 1
+    $pack = Item 5000001 723747 0 $false $false $false
+    $write = $writeType.GetConstructors($all)[0].Invoke([object[]]@($pack.PSObject.BaseObject,[uint16]0,$null,$false,$null,[uint16]0,$false))
+    $writes = [Array]::CreateInstance($writeType,1); $writes.SetValue($write,0)
+    $rows = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'; $rows.Add([uint32]5000001,[uint16]0)
+    $prior = (New-VipVP3 0 0 $row).PSObject.BaseObject; $next = (New-VipVP3 3 ($nowVP3 + $monthVP3) 0).PSObject.BaseObject
+    $change = $changeVP3.GetConstructors($all)[0].Invoke([object[]]@($prior,$next)).PSObject.BaseObject
+    $plan = $game.GetType('Albetros.Game.Database+ClassNpcChange',$true).GetMethod('ForVip',$all).Invoke($null,[object[]]@([byte]15,[byte]120,$change))
+    $a = New-Object object[] 9; $a[0] = $db.PSObject.BaseObject; $a[1] = [uint32]10000043; $a[2] = $rows.PSObject.BaseObject
+    $a[3] = $writes; $a[4] = [Func[bool]] { $true }; $a[8] = $plan.PSObject.BaseObject
+    $r = $dbType.GetMethod('ExecuteInventoryTransaction',$all).Invoke($null,$a)
+    $steps = @($db.Log | Where-Object { $_ -match '^(DELETE FROM Items|INSERT INTO bugs)' } | ForEach-Object { ($_ -split ' ')[0] }) -join '+'
+    "$r/$($db.Done)/$($db.RolledBack)/$steps/$($null -ne (Find-Field $changeVP3 'Saved').GetValue($change))"
+}
+Check 'VP3 pack and level are kept together' ((Open-PackVP3 1) -eq 'Committed/True/False/DELETE+INSERT/True')
+Check 'VP3 a line that is not the newest gives nothing and takes nothing' ((Open-PackVP3 0) -eq 'Rejected/False/True/DELETE/False')
 Check 'AS3 testbot1 is strong and healed beside the Macaques, leaves them and gets its vitality back' ($missingAS3.Count -eq 0 -and
     $skillsAS3 -match 'ask\("wait 5000"\);[^\r\n]*\s*if\(leave!=null\) leave\(\);' -and
     $skillsAS3 -match 'if\(skill==11600 && leave!=null\) leave\(\);\s*continue;')

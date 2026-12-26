@@ -421,6 +421,75 @@ partial class Program
         act(0,"JL1 empty bag","^state .* bag=0 ",new[]{"/clearinventory"});
     }
 
+    // The newest VIP line of testbot1: level and end. With seconds, only while testbot1 is out, the end is put so far from now.
+    static string BotVip(string password,int seconds)
+    {
+        using(var c=new MySqlConnection(Conn(User,password)))
+        {
+            c.Open(); Tls(c);
+            const string mine=" FROM bugs WHERE LENGTH(user_name)=0 AND bug LIKE 'vip: %' AND user_id=(SELECT UID FROM accounts WHERE username=@name AND BINARY email=BINARY @mark)";
+            using(var q=new MySqlCommand("SELECT id,bug"+mine+" ORDER BY id DESC LIMIT 1",c))
+            {
+                q.CommandTimeout=10;
+                q.Parameters.AddWithValue("@name",BotAccounts[0]);
+                q.Parameters.AddWithValue("@mark",BotMark);
+                long id; string line;
+                using(var r=q.ExecuteReader())
+                {
+                    if(!r.Read()) return "";
+                    id=Convert.ToInt64(r[0]); line=Convert.ToString(r[1]).Substring(5);
+                }
+                if(seconds==0) return line;
+                long end=(long)(DateTime.UtcNow-new DateTime(1970,1,1)).TotalSeconds+seconds;
+                line=line.Split(' ')[0]+" "+end;
+                q.CommandText="UPDATE bugs SET bug=@line WHERE id=@id";
+                q.Parameters.AddWithValue("@line","vip: "+line);
+                q.Parameters.AddWithValue("@id",id);
+                if(q.ExecuteNonQuery()!=1) throw new InvalidOperationException("VIP clock of testbot1");
+                return line;
+            }
+        }
+    }
+
+    // VP3: packs 1, 3, 2 (refused) and 3 again, then a new login and the end. A character has the UID of its account, so there is no second one to ask.
+    static void BotVipPacks(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Func<int,string> kept,Func<string,int,bool> relogin,Stopwatch clock,CancellationToken stop)
+    {
+        Func<int,string> level=n=>"^vip level="+n+" flags="+(n==0?0:n==1?0x680:0xC6E1)+@"\r?$"; // Player.VipMasks
+        act(0,"VP3 empty bag","^state .* bag=0 ",new[]{"/clearinventory"});
+        act(0,"VP3 the GM takes the level away",null,new[]{"/vip 0"});
+        if(!act(0,"VP3 level 0",level(0),new[]{"viplevel"})) return;
+        int[] packs={1,3,2,3},levels={1,3,3,3},days={30,30,30,60};
+        for(int i=0;i<packs.Length;i++)
+        {
+            string label="VP3 pack "+packs[i]+" at step "+(i+1);
+            uint type=(uint)(723744+packs[i]);
+            act(0,label+": given",null,new[]{"/itemid "+type});
+            string pack=BotAnswer.Thing(look(0),type,0);
+            if(!note(pack!=null,label+": in the bag",null)) return;
+            act(0,label+": used",null,new[]{"item 4 "+pack});
+            act(0,label+": level "+levels[i],level(levels[i]),new[]{"viplevel"});
+            string bag=look(0);
+            note((BotAnswer.Thing(bag,type,0)==pack)==(packs[i]==2),label+(packs[i]==2?": stays in the bag":": is used up"),bag);
+            string line=kept(0); var part=line.Split(' '); long end;
+            double left=part.Length==2 && Int64.TryParse(part[1],out end)?(end-(DateTime.UtcNow-new DateTime(1970,1,1)).TotalSeconds)/86400:-1;
+            note(part[0]==levels[i].ToString() && Math.Abs(left-days[i])<0.1,label+": "+days[i]+" days are kept",line);
+        }
+        act(0,"VP3 empty bag at the end","^state .* bag=0 ",new[]{"/clearinventory"});
+        if(!relogin("VP3 new login",0)) return;
+        act(0,"VP3 level 3 after a new login",level(3),new[]{"viplevel"});
+        if(!relogin("VP3 login before the end",50)) return;
+        act(0,"VP3 level 3 before the end",level(3),new[]{"viplevel"});
+        string said="";
+        for(int i=0;i<3;i++) said+=players[0].Ask("wait 20000",clock,stop)+"\n";
+        note(Regex.Matches(said,"VIP level 3 has ended").Count==1,"VP3 the player reads the end once",said);
+        act(0,"VP3 level 0 after the end",level(0),new[]{"viplevel"});
+        if(!relogin("VP3 login after the end",0)) return;
+        act(0,"VP3 level 0 after the end and a new login",level(0),new[]{"viplevel"});
+        act(0,"VP3 a level by name",null,new[]{"/vip 1 "+BotAccounts[0]});
+        act(0,"VP3 level 1 by name",level(1),new[]{"viplevel"});
+        act(0,"VP3 no VIP for the other checks",null,new[]{"/vip 0"});
+    }
+
     // FX2: points in vitality and spirit raise life and mana, potions fill up to the new maximum, a forged sum changes nothing.
     static void BotAttributes(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop)
     {
@@ -1972,6 +2041,13 @@ partial class Program
                     leave(0,"JL1 logout");
                     Thread.Sleep(5000); // the server first saves the player who left
                     return enter(0,"JL1 login");
+                },clock,stop);
+                if(players[0]!=null) BotVipPacks(players,act,look,note,seconds=>BotVip(databasePassword,seconds),(step,seconds)=>
+                {
+                    if(!leave(0,step+": logout")) return false;
+                    Thread.Sleep(5000); // the server first saves the player who left
+                    if(seconds!=0) note(BotVip(databasePassword,seconds).StartsWith("3 "),step+": the end is near",null);
+                    return enter(0,step);
                 },clock,stop);
                 if(checkRecovery(1))
                 {

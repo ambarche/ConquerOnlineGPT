@@ -1678,6 +1678,7 @@ namespace Albetros.Game
                     { HistoryName = name, PastJobs = new[] { first, previous } };
             }
             internal JournalEntry Journal { get; private set; }
+            internal VipChange Vip { get; private set; }
             internal readonly Structures.ProficiencySpellStructure? PriorProgress, NextProgress;
             internal readonly bool IsProficiency;
             internal readonly Structures.ProficiencySpellStructure? OldSkill;
@@ -1719,6 +1720,7 @@ namespace Albetros.Game
             }
             // Nothing changes on the character, but the item and the money are only given together with this line.
             internal static ClassNpcChange ForJournal(byte job, byte level, JournalEntry entry) { return entry == null ? null : new ClassNpcChange(job, job, level, new ushort[0], 0, null) { Journal = entry }; }
+            internal static ClassNpcChange ForVip(byte job, byte level, VipChange vip) { return vip == null ? null : new ClassNpcChange(job, job, level, new ushort[0], 0, null) { Vip = vip }; }
             internal static ClassNpcChange ForRebirth(RebirthChange r) { return new ClassNpcChange(r.OldJob, r.NewJob, r.OldLevel, new ushort[0], 0, null) { Rebirth = r }; }
             // The two men are 1003 and 1004, the two women 2001 and 2002; each has the other size of the same sex.
             internal static ushort OtherSize(ushort body)
@@ -1967,6 +1969,7 @@ namespace Albetros.Game
         private static void WriteClassNpcChange(System.Data.IDbCommand c, uint owner, ClassNpcChange change)
         {
             if (change.Rebirth != null) { WriteRebirth(c, owner, change.Rebirth); return; }
+            if (change.Vip != null) { change.Vip.Saved = WriteVip(c, owner, change.Vip.Prior, change.Vip.Next); return; }
             if (change.Journal != null) { WriteJournal(c, change.Journal.Recipient == 0 ? owner : change.Journal.Recipient, change.Journal); return; }
             c.Parameters.Clear();
             BindItemParameter(c,"@owner",owner);
@@ -2542,7 +2545,7 @@ namespace Albetros.Game
                     c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
                         (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow','itemrefine')") + " AND ENGINE='InnoDB'";
                     if (Convert.ToInt64(c.ExecuteScalar()) != (ground == null ? 2 : 4)) return ItemMoveResult.Rejected;
-                    if (character != null && (character.Rebirth != null || character.Journal != null))
+                    if (character != null && (character.Rebirth != null || character.Journal != null || character.Vip != null))
                     {
                         c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (" + (character.Rebirth == null ? "'skills','bugs'" : "'skills','bugs','proficiency'") + ") AND ENGINE='InnoDB'";
                         if (Convert.ToInt64(c.ExecuteScalar()) != (character.Rebirth == null ? 2 : 3)) return ItemMoveResult.Rejected;
@@ -3263,6 +3266,103 @@ namespace Albetros.Game
                 throw new InvalidOperationException("Journal line conflict");
         }
         internal static int UpdateLine(System.Data.IDbCommand c, uint owner, string text, long id) { return Run(c, "UPDATE bugs SET bug={0},time={1} WHERE id={2} AND user_id={3}", text, UnixNow(), id, owner); }
+        // The VIP level of an account and its end (D-122, D-123), the newest line counts. A character has the UID of its account.
+        // A report of a player always carries a name, so only the server can write a line without one.
+        internal sealed class VipLine
+        {
+            internal const string Kind = "vip: ";
+            internal const uint Days30 = 30 * 86400;
+            internal readonly byte Kept; internal readonly uint End; internal readonly long Row; // End 0: without an end
+            internal VipLine(byte kept, uint end, long row) { Kept = kept; End = end; Row = row; }
+            internal string Text { get { return Kind + Kept + " " + End; } }
+            internal string EndText { get { return new DateTime(1970, 1, 1).AddSeconds(End).ToString("d MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC"; } }
+            internal static VipLine Parse(string text, long row)
+            {
+                byte kept; uint end;
+                var part = text != null && text.StartsWith(Kind, StringComparison.Ordinal) ? text.Substring(Kind.Length).Split(' ') : new string[0];
+                return part.Length == 2 && byte.TryParse(part[0], out kept) && kept <= 6 && uint.TryParse(part[1], out end) ? new VipLine(kept, end, row) : null;
+            }
+            // 723745 to 723750 are 1-StarVIPPack to 6-StarVIPPack.
+            internal static byte Star(uint type) { return type >= 723745 && type <= 723750 ? (byte)(type - 723744) : (byte)0; }
+            internal byte Level(uint now) { return End != 0 && now >= End ? (byte)0 : Kept; }
+            // 1 in the last day, 2 in the last hour, 3 when it has ended.
+            internal int Stage(uint now)
+            {
+                if (Kept == 0 || End == 0) return 0;
+                return now >= End ? 3 : End - now <= 3600 ? 2 : End - now <= 86400 ? 1 : 0;
+            }
+            // Null: the pack is refused and stays in the bag.
+            internal VipLine After(byte star, uint now, out string refusal)
+            {
+                byte level = Level(now); refusal = null;
+                if (star < level) refusal = "Your VIP level " + level + " is higher than this pack. Use it after your level has ended.";
+                else if (star == level && End == 0) refusal = "You already have VIP level " + level + " without an end.";
+                ulong end = (ulong)(star == level ? End : now) + Days30;
+                if (refusal == null && end > uint.MaxValue) refusal = "Your VIP level cannot last any longer.";
+                return refusal != null || star == 0 || star > 6 ? null : new VipLine(star, (uint)end, 0);
+            }
+        }
+        internal sealed class VipChange
+        {
+            internal readonly VipLine Prior, Next; internal VipLine Saved;
+            internal VipChange(VipLine prior, VipLine next) { Prior = prior; Next = next; }
+        }
+        private const string VipFilter = "user_id={0} AND LENGTH(user_name)=0 AND bug LIKE '" + VipLine.Kind + "%'";
+        // Null when the database does not answer; level 0 when nothing is kept.
+        internal static VipLine ReadVip(uint owner)
+        {
+            try
+            {
+                using (var connection = OpenGroundConnection())
+                using (var c = connection.CreateCommand())
+                {
+                    connection.Open(); c.CommandTimeout = 5;
+                    c.CommandText = Bound(c, "SELECT id,bug FROM bugs WHERE " + VipFilter + " ORDER BY id DESC LIMIT 1", new object[] { owner });
+                    using (var r = c.ExecuteReader())
+                    {
+                        if (!r.Read()) return new VipLine(0, 0, 0);
+                        var line = VipLine.Parse(Convert.ToString(r.GetValue(1)), Convert.ToInt64(r.GetValue(0)));
+                        if (line == null) throw new InvalidOperationException("Malformed VIP line");
+                        return line;
+                    }
+                }
+            }
+            catch (Exception error) { Console.WriteLine("VIP_READ_FAIL account=" + owner + " " + Albetros.Game.Kernel.Failure(error)); return null; }
+        }
+        // The caller holds the lock on the row of the character. With prior the newest line must still be that one.
+        private static VipLine WriteVip(System.Data.IDbCommand c, uint owner, VipLine prior, VipLine next)
+        {
+            c.Parameters.Clear();
+            if (prior != null && Convert.ToInt64(Ask(c, "SELECT COALESCE(MAX(id),0) FROM bugs WHERE " + VipFilter, owner)) != prior.Row)
+                throw new InvalidOperationException("VIP line changed");
+            if (Run(c, "INSERT INTO bugs (user_id,user_name,time,bug) VALUES ({0},{1},{2},{3})", owner, "", UnixNow(), next.Text) != 1)
+                throw new InvalidOperationException("VIP line conflict");
+            return new VipLine(next.Kept, next.End, Convert.ToInt64(Ask(c, "SELECT LAST_INSERT_ID()")));
+        }
+        // /vip: a level without an end. Null: not kept.
+        internal static VipLine SetVip(uint owner, byte level)
+        {
+            try
+            {
+                using (var connection = OpenGroundConnection())
+                using (var c = connection.CreateCommand())
+                {
+                    connection.Open(); c.CommandTimeout = 5;
+                    if (Convert.ToInt64(Ask(c, "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('characters','bugs') AND ENGINE='InnoDB'")) != 2) return null;
+                    using (var tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable))
+                    {
+                        c.Transaction = tx;
+                        if (Convert.ToInt64(Ask(c, "SELECT UID FROM Characters WHERE UID={0} FOR UPDATE", owner) ?? 0) != owner) return null;
+                        var line = WriteVip(c, owner, null, new VipLine(level, 0, 0));
+                        tx.Commit();
+                        return line;
+                    }
+                }
+            }
+            catch (Exception error) { Console.WriteLine("VIP_WRITE_FAIL account=" + owner + " " + Albetros.Game.Kernel.WriteFailure(error)); return null; }
+        }
+        // 0: nobody has this name; -1: the database does not answer.
+        internal static long CharacterNumber(string name) { return AskAlone("SELECT UID FROM Characters WHERE Name={0} LIMIT 1", name); }
         internal static long GuildNameUsed(string name) { return AskAlone("SELECT COUNT(*) FROM guild WHERE name={0}", name); }
         private static long AskAlone(string sql, params object[] values)
         {

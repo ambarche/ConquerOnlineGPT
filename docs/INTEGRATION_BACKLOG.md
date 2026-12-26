@@ -34,6 +34,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 | 18 | Custom features | N/A (parked) | Only after original parity and approval of the owner. |
 ## Open units
 - VP2 UNVERIFIED. 35 mapped cuts and VIP4 portraits. OPEN ordinary portraits (0x683041). Canyon 70-74 lack 5987 mappings.
+- VP3 UNVERIFIED. Packs 723745-723750, end by the server clock, notices, /vip [name] also offline. Bots check use, refusal, relogin and end. Next VP1 buttons and refusals.
 - W2 [OPEN] B1 repair, B2 solo and B3 team travel UNVERIFIED. Verify flags, /vip, warehouses and team acceptance. Next perks and help.
 - W3/C1 [OPEN] Yesterday, daily honor, watching, reset, logout recovery. Verify atomic purchases, signup, 2206, 2207 and relogin.
 - W4 [OPEN] Capture the Flag: list, flags, scoring, prize. W5 [OPEN] Team Qualifier: signup, fights, storage, lists.

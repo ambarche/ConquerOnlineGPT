@@ -268,7 +268,95 @@ namespace Albetros.Game
         }
 
         // 5987 7BBB1F writes only the choice. 7BBB71 reads the server's UID and choice.
-        internal byte VipLevel = 4;
+        // Kept for the account in the database. The clock of the server ends it at every question, not only at the next tick.
+        internal byte VipLevel { get { var line = vip; return line == null ? (byte)0 : line.Level(Database.UnixNow()); } }
+        private volatile Database.VipLine vip;
+        private int vipStage;
+        internal uint VipSeen; // the login before this one
+
+        private void KeepVip(Database.VipLine line) { vip = line; vipStage = line.Stage(Database.UnixNow()); }
+
+        internal bool LoadVip()
+        {
+            lock (persistenceGate)
+            {
+                var line = Database.ReadVip(UID);
+                if (line == null) return false;
+                KeepVip(line);
+                return true;
+            }
+        }
+
+        internal bool SetVip(byte level)
+        {
+            lock (persistenceGate)
+            {
+                var line = Database.SetVip(UID, level);
+                if (line == null) return false;
+                KeepVip(line);
+            }
+            ShowVip();
+            return true;
+        }
+
+        private void ShowVip()
+        {
+            byte level = VipLevel;
+            Send(Packet.UpdatePacket.Create(UID, UpdateType.VIPLevel, (long)level));
+            if (UsesNative5987Game) Send(VipFrame(level));
+        }
+
+        // At the login: the last day, the last hour, or an end that came while the player was away.
+        internal void TellVipAtLogin()
+        {
+            var line = vip;
+            if (line == null) { SendSystemMsg("Your VIP level could not be read. Please log in again."); return; }
+            if (vipStage != 3 || line.End > VipSeen) TellVip(line, vipStage);
+            VipSeen = Database.UnixNow();
+        }
+
+        private void TellVip(Database.VipLine line, int stage)
+        {
+            if (stage == 1) SendSystemMsg("Your VIP level " + line.Kept + " ends in less than one day, on " + line.EndText + ".");
+            else if (stage == 2) SendSystemMsg("Your VIP level " + line.Kept + " ends in less than one hour, on " + line.EndText + ".");
+            else if (stage == 3) SendSystemMsg("Your VIP level " + line.Kept + " has ended. You have VIP level 0 now.");
+        }
+
+        private void CheckVip()
+        {
+            var line = vip;
+            if (line == null) return;
+            int stage = line.Stage(Database.UnixNow());
+            if (stage <= vipStage) return;
+            vipStage = stage;
+            if (stage == 3)
+            {
+                Console.WriteLine("VIP_END account=" + UID + " player=" + Name + " level=" + line.Kept);
+                ShowVip();
+            }
+            TellVip(line, stage);
+        }
+
+        // The pack goes and the level is kept in one transaction, which also refuses a line that is not the newest any more.
+        internal bool TryNativeVipPack(Structures.ItemInfo pack)
+        {
+            byte star = Database.VipLine.Star(pack.StaticID);
+            string refusal = null; Database.VipChange change = null;
+            bool done = LoadVip() && CommitNativeInventoryWrites(() =>
+            {
+                if (star == 0 || !Kernel.ExclusiveItemWorldBoundaryHeld || !Alive || Trade != null || (Shop != null && Shop.Vending)) return null;
+                var next = vip.After(star, Database.UnixNow(), out refusal);
+                if (next == null) return null;
+                change = new Database.VipChange(vip, next);
+                return new[] { new Database.InventoryWrite(pack, pack.Amount, pack.Amount > 1 ? (ushort?)(pack.Amount - 1) : null) };
+            }, announce: () => KeepVip(change.Saved), characterPlan: () => Database.ClassNpcChange.ForVip(Profession, Level, change));
+            if (!CanAcceptSessionInput()) { Disconnect(false); return done; }
+            if (!done) { SendSystemMsg(refusal ?? "The VIP pack cannot be used now. It is still in your bag."); return false; }
+            Console.WriteLine("VIP_PACK account=" + UID + " player=" + Name + " level=" + star + " end=" + vip.EndText);
+            ShowVip();
+            SendSystemMsg("This pack gives your whole account VIP level " + star + " until " + vip.EndText + ", without Lottery tickets or Power EXP Balls.");
+            return true;
+        }
 
         // Canyon Character.VipFlags by level. 5987 file offsets 3CEBED (1129), 3CEC0F (DWORD at +4).
         private static readonly uint[] VipMasks = { 0, 0x680, 0xC6A0, 0xC6E1, 0xEEE3, 0xEEEB, 0xFFFF };
@@ -612,7 +700,7 @@ namespace Albetros.Game
         private void PublishClassChange(Database.ClassNpcChange classChange)
         {
             if (classChange.Rebirth != null) { PublishRebirth(classChange.Rebirth); return; }
-            if (classChange.Journal != null) return;
+            if (classChange.Journal != null || classChange.Vip != null) return;
             if (classChange.PastJobs != null)
             {
                 FirstProfession = classChange.PastJobs[0];
@@ -6796,6 +6884,7 @@ namespace Albetros.Game
                 if (!Client.Connected)
                     return;
                 ExpireShape(DateTime.Now);
+                CheckVip();
                 if (Alive && !ContainsFlag1(Effect1.Fly))
                 {
                     byte toUp = 2;

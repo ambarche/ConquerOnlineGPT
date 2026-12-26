@@ -97,7 +97,7 @@ internal sealed class BotWorld
     internal readonly Dictionary<uint, BotItem> Items = new Dictionary<uint, BotItem>(); // place 0 is the bag
     internal readonly Dictionary<int, int> Skills = new Dictionary<int, int>(), Weapons = new Dictionary<int, int>();
     internal readonly Dictionary<uint, BotRole> Roles = new Dictionary<uint, BotRole>();
-    internal uint GuardKills;
+    internal uint GuardKills, VipFlags;
     internal readonly Dictionary<uint, BotItem> Ground = new Dictionary<uint, BotItem>();
     internal readonly Dictionary<uint, int[]> GroundPlace = new Dictionary<uint, int[]>();
     internal readonly List<BotText> Texts = new List<BotText>();
@@ -243,6 +243,7 @@ internal sealed class BotWorld
                     Gem1 = p[24], Gem2 = p[25], Plus = p[33], Bless = p[34], Enchant = p[36], Amount = U16(p, 68) };
                 break;
             case 1009: ItemAnswer(p); break;
+            case 1129: VipFlags = U32(p, 4); break;
             case 1034: Kept[U32(p, 4)] = new uint[] { p[20], U32(p, 8), U32(p, 12), U32(p, 56), U32(p, 76), U32(p, 100), U32(p, 104), U32(p, 108) }; break;
             case 1027:
                 BotItem embedded;

@@ -2740,6 +2740,7 @@ namespace Albetros.Game
                                 // The original sent 0x4e591dba (2011-08-27) to everybody. The place is not known, so the client is not told that it is another one.
                                 long loginLine;
                                 uint lastLogin = Database.LoginTime(Database.ReadLine(authenticatedUid, Database.LoginLine, out loginLine));
+                                user.VipSeen = lastLogin;
                                 if (user.UsesNative5987Game) user.LoadCountry();
                                 user.Send(Unknown2078Packet.Create(lastLogin, true));
 
@@ -4346,6 +4347,7 @@ namespace Albetros.Game
                                             if (!user.UsesNative5987Game) Database.PullSkills(user);
                                             else if (!NativeLoginSkills(true)) { user.Disconnect(false); return; }
                                             Database.LoadTitles(user);
+                                            user.LoadVip();
                                             UpdatePacket update = UpdatePacket.Create(user.UID);
 
                                             if (user.LuckyTimeEnds > DateTime.Now)
@@ -4365,6 +4367,7 @@ namespace Albetros.Game
                                             update.AddUpdate(UpdateType.PkPt, user.PkPoints);
                                             user.Send(update);
                                             if (user.UsesNative5987Game) user.Send(Player.VipFrame(user.VipLevel));
+                                            user.TellVipAtLogin();
                                             user.Send(receive);
 
                                             break;

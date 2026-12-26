@@ -118,7 +118,7 @@ namespace Albetros.Game
         // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
         internal static readonly string[][] NativeGmCommands = {
             new[]{"/pastjobs", "firstJob previousJob [online character name]"},
-            new[]{"/vip", "0-6"},
+            new[]{"/vip", "0-6 [character name]"},
             new[]{"/monsters", "[10-200]"}, new[]{"/duel", ""}, new[]{"/help", "[command]"}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
             new[]{"/set", "0-999999999 or /set Money 0-999999999 or /set CP 0-2147483647 or /set Virtue 0-999999"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 135, 145"},
             new[]{"/str", "0-275"}, new[]{"/agi", "0-275"}, new[]{"/vit", "0-275"}, new[]{"/spi", "0-275"}, new[]{"/stat", "0-275"},
@@ -130,7 +130,7 @@ namespace Albetros.Game
 
         internal static readonly string[] NativeHelp = {
             "Balance: /duel.   Places:  /map X Y MapID  and  /locate.   Life:  /heal  and  /revive.   ",
-            "Character:  /vip 0-6,  /level 1-140,  /job number,  /pastjobs first previous [name],  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
+            "Character:  /vip 0-6 [name],  /level 1-140,  /job number,  /pastjobs first previous [name],  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
             "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /items ItemID count,  /set Money amount,  /set CP amount,  ",
             "/monsters [10-200], /set Virtue points,  /clearinventory (deletes everything in the bag).   /permission shows your rank.   ",
             "/item name super plus bless HP gem1 gem2.   Players:  /goto name,  /call name,  /broadcast text,  /addtitle 11-22.   Events: /event, /help event,  /tdm,  /freeze,  /infect,  /ctf.   ",
@@ -144,7 +144,7 @@ namespace Albetros.Game
             {"map", "/map X Y MapID takes you to a place.  Example: /map 300 278 1002 is Twin City.  /locate shows where you are now."},
             {"locate", "/locate shows the place where you stand, written as /map would need it."},
             {"set", "/set Money 5000000 sets your silver.  /set CP 100000 sets your CPs.  /set Virtue 5000 sets your virtue points."},
-            {"vip", "/vip 0-6 changes your VIP level until logout."},
+            {"vip", "/vip 0-6 [name] sets the VIP level of you or of another player, also one who is offline. It stays until you change it.  Example: /vip 3 Alex"},
             {"level", "/level 1-140 changes your level.  Example: /level 120"},
             {"job", "/job number changes your class.  15 Trojan, 25 Warrior, 45 Archer, 55 Ninja, 135 Water Taoist, 145 Fire Taoist.  Example: /job 15"},
             {"pastjobs", "/pastjobs firstJob previousJob [name] restores the two past classes of a twice-reborn online character. Omit the name for yourself. Example: /pastjobs 45 45 Alex"},
@@ -220,7 +220,7 @@ namespace Albetros.Game
                          String.Equals(data[1], "CP", StringComparison.OrdinalIgnoreCase) && Database.ValidNativeCurrency(0, value) ||
                          String.Equals(data[1], "Virtue", StringComparison.OrdinalIgnoreCase) && value <= 999999);
                     break;
-                case "/vip": good = data.Length == 2 && NativeNumber(data[1], 0, 6, out value); break;
+                case "/vip": good = data.Length >= 2 && NativeNumber(data[1], 0, 6, out value); break;
                 case "/level": good = data.Length == 2 && NativeNumber(data[1], 1, 140, out value); break;
                 case "/job": good = data.Length == 2 && NativeNumber(data[1], 10, 145, out value) && NativeJobExists(value); break;
                 case "/pastjobs":
@@ -763,6 +763,18 @@ namespace Albetros.Game
             return committed;
         }
 
+        // Without a name for the GM. Both ways write the same line that a VIP pack writes.
+        private static bool SetNativeVip(Player user, byte level, string name)
+        {
+            Player other = name.Length == 0 ? user : Kernel.Clients.Values.FirstOrDefault(p => String.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+            long account = other != null ? other.UID : Database.CharacterNumber(name);
+            if (account == 0) { user.SendSystemMsg("There is no player with the name " + name + "."); return false; }
+            if (account < 0 || !(other != null ? other.SetVip(level) : Database.SetVip((uint)account, level) != null)) return false;
+            Console.WriteLine("VIP_SET by=" + user.UID + " account=" + account + " level=" + level + " end=none");
+            if (other != null && other != user) other.SendSystemMsg("Your account has VIP level " + level + " now.");
+            return true;
+        }
+
         private static bool ApplyNativeGmCommand(Player user, string command, string[] data)
         {
             Structures.ProficiencySpellStructure known;
@@ -790,10 +802,7 @@ namespace Albetros.Game
                     if (String.Equals(data[1], "Virtue", StringComparison.OrdinalIgnoreCase)) { user.VirtuePoints = uint.Parse(data[2]); return true; }
                     return Command_Set(user, data); // the Money and CP properties commit before publication
                 case "/vip":
-                    user.VipLevel = byte.Parse(data[1]);
-                    user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.VIPLevel, (long)user.VipLevel));
-                    if (user.UsesNative5987Game) user.Send(Player.VipFrame(user.VipLevel));
-                    return true;
+                    return SetNativeVip(user, byte.Parse(data[1]), String.Join(" ", data.Skip(2)));
                 case "/level": return SetNativeLevel(user, byte.Parse(data[1]));
                 case "/pastjobs":
                     string targetName = String.Join(" ", data.Skip(3));
