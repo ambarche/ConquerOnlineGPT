@@ -1339,8 +1339,32 @@ partial class Program
         };
         Action<uint> make=type=>act(0,"HW1 make "+type,null,new[]{"/itemid "+type});
 
+        // HW2: send both choices explicitly. Matching types alone cannot prove a right-hand replacement.
+        const uint knife=613019;
+        make(blade); make(blade); make(knife); make(knife); make(spear);
+        foreach(int job in new[]{25,15,55,45})
+        {
+            string label="HW2 job "+job;
+            uint type=job==45?knife:blade;
+            act(0,label,"^state .* class="+job+" ",new[]{"/job "+job});
+            use(label+" first",type,4,null); same(label+" empty left",type,0);
+            string next=BotAnswer.NewBagItem(state.Items,look(0),type);
+            act(0,label+" replace",null,next==null?new string[0]:new[]{"item 4 "+next+" 4"});
+            same(label+" right",type,0);
+            string replaced=look(0);
+            note(next!=null && BotAnswer.Thing(replaced,type,4)==next,label+" replacement UID",replaced);
+            use(label+" second",type,5,job==25?"Only Trojans, Monks and Ninjas can wield this weapon in the left hand.":null);
+            same(label+" left",type,job==25?0u:type);
+            if(job==25)
+            {
+                use(label+" knife",knife,4,null); same(label+" single knife",knife,0);
+                use(label+" second knife",knife,5,"Only Archers can hold a throwing knife in the left hand.");
+                same(label+" refused knife",knife,0);
+            }
+            use(label+" reset",spear,4,null); same(label+" reset",spear,0);
+        }
         act(0,"HW1 Ninja","^state .* class=55 ",new[]{"/job 55"});
-        make(katana); make(blade); make(spear);
+        make(katana);
         for(int round=1;round<=2;round++)
         {
             use("katana "+round,katana,4,null); same("katana "+round,katana,0);
@@ -1350,7 +1374,6 @@ partial class Program
         use("blade beside the spear",blade,5,"Take off the two-handed weapon first."); same("refused blade",spear,0);
 
         act(0,"HW1 Trojan","^state .* class=15 ",new[]{"/job 15"});
-        make(blade);
         for(int round=1;round<=2;round++)
         {
             use("first blade "+round,blade,4,null); use("second blade "+round,blade,5,null); same("two blades "+round,blade,blade);

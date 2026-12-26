@@ -528,7 +528,12 @@ namespace Albetros.Game
             if (!user.Inventory.ContainsKey(item.Id))
                 return;
             var itm = user.Inventory[item.Id];
-            if (equipTo == ItemLocation.WeaponL)
+            if (user.UsesNative5987Game && (equipTo == ItemLocation.WeaponL || equipTo == ItemLocation.ALTWeaponL))
+            {
+                user.Equipment.MoveRefusal = Structures.Equipment.OffhandClassRefusal(itm.StaticID, user.ProfessionSort, user.ProfessionLevel);
+                if (user.Equipment.MoveRefusal != null || Calculations.Items.IsTwoHand(itm.StaticID)) return;
+            }
+            else if (equipTo == ItemLocation.WeaponL)
             {
                 //We want to eq to second hand.
                 if (Calculations.Items.IsOneHand(itm.StaticID))//is one hand wep in OFFHAND! Only if ninja/tro/monk AND promoted past 40

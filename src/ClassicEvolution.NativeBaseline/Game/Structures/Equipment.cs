@@ -716,6 +716,16 @@ namespace Albetros.Game
                 return NativeSlotFits(item.StaticID, baseSlot, Owner.ProfessionSort, Owner.ProfessionLevel);
             }
 
+            internal static string OffhandClassRefusal(uint id, ProfessionSort profession, int promotion)
+            {
+                if (Calculations.Items.TypeOfItem(id) == 613)
+                    return profession == ProfessionSort.Archer ? null : "Only Archers can hold a throwing knife in the left hand.";
+                if (!Calculations.Items.IsOneHand(id)) return null;
+                if (profession != ProfessionSort.Trojan && profession != ProfessionSort.Monk && profession != ProfessionSort.Ninja)
+                    return "Only Trojans, Monks and Ninjas can wield this weapon in the left hand.";
+                return promotion < 2 ? "You need your second promotion to wield this weapon in the left hand." : null;
+            }
+
             internal static bool NativeSlotFits(uint id, ItemLocation baseSlot, ProfessionSort profession, int promotion)
             {
                 // Existing IsArrow range uses seven-digit IDs, unlike TypeOfItem's classifier.
@@ -724,11 +734,9 @@ namespace Albetros.Game
                 if (expected == ItemLocation.Inventory) return false;
                 if (baseSlot == ItemLocation.WeaponL)
                 {
-                    if (Calculations.Items.TypeOfItem(id) == 613) return profession == ProfessionSort.Archer;
+                    if (Calculations.Items.TypeOfItem(id) == 613 || Calculations.Items.IsOneHand(id))
+                        return OffhandClassRefusal(id, profession, promotion) == null;
                     if (Calculations.Items.IsTwoHand(id)) return false;
-                    if (Calculations.Items.IsOneHand(id))
-                        return (profession == ProfessionSort.Trojan || profession == ProfessionSort.Monk ||
-                            profession == ProfessionSort.Ninja) && promotion >= 2;
                     // Katanas and prayer beads: the original has no rule of its own for the second one, only CanEquip,
                     // which already asks for Ninja or Monk.
                     if (Calculations.Items.TypeOfItem(id) == 601 || Calculations.Items.TypeOfItem(id) == 610) return true;

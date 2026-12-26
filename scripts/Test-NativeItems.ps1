@@ -4762,5 +4762,15 @@ try {
     $deleteD7.SetValue($null, $originalD7)
     $guildsD7.Clear()
 }
+$offhandHW2 = $equipType.GetMethod('OffhandClassRefusal', $all)
+foreach ($jobHW2 in 'Warrior','Trojan','Ninja','Archer') {
+    $idHW2 = if ($jobHW2 -eq 'Archer') { 613023 } else { 410005 }
+    Check "HW2 $jobHW2 can replace the right weapon" (Fits $idHW2 'WeaponR' $jobHW2)
+    Check "HW2 $jobHW2 second weapon" ((Fits $idHW2 'WeaponL' $jobHW2) -eq ($jobHW2 -ne 'Warrior'))
+}
+Check 'HW2 Archer knives fit together' ((Hands-HW1 613043 613023) -and (Fits 613043 'WeaponR' 'Archer'))
+Check 'HW2 Warrior can replace the right weapon but gets an explanation for the left knife' (
+    (Fits 613043 'WeaponR' 'Warrior') -and !(Fits 613023 'WeaponL' 'Warrior') -and
+    $offhandHW2.Invoke($null,[object[]]@([uint32]613023,[Enum]::Parse($sortType,'Warrior'),5)) -eq 'Only Archers can hold a throwing knife in the left hand.')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
