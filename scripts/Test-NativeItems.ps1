@@ -5265,5 +5265,34 @@ foreach ($gapIC1 in $gapsIC1) { "IC1 missing [$($gapIC1.Id)] $($gapIC1.Missing)"
 Check 'IC1 5987 status art has no item placeholder or gaps beyond the original anti-addiction icons' (
     $artIC1.Count -ge 83 -and !($artIC1 | Where-Object Defaults) -and
     !($gapsIC1 | Where-Object { $_.Art -ne $knownIC1[$_.Id] -or ($_.Missing -join ',') -ne "Data/Pic/Antiaddict/$($_.Art).dds" }))
+# 10017 type 25 loops over 192 flags at 7C77A3. GameData reads column four
+# into RoleData+14C (1001DAA0), queried by vtable+5C (100123E4).
+$roleIC1 = [IO.File]::ReadAllBytes("$stageAS\GameData.dll")
+$tipsIC1 = foreach ($rowIC1 in [IO.File]::ReadLines("$stageAS\ini\statuseffect.ini")) {
+    if ($rowIC1 -match '^\s*(\d+)\s+\S+\s+\S+\s+(-?\d+)' -and [int]$Matches[2] -ge 10000) {
+        "$($Matches[1])=$([int]$Matches[2]-10000)"
+    }
+}
+Check 'IC1 generic status flag lookup selects only Dragon Flow 148' (
+    (0x7C77AB+[BitConverter]::ToInt32($imageAS,(0x7C77A7-0x400C00))) -eq 0x75D7F0 -and
+    [BitConverter]::ToInt32($roleIC1,(0x2E32C+0x5C-0x1600)) -eq 0x100123E4 -and
+    [BitConverter]::ToString($imageAS,(0x75D7FE-0x400C00),19) -eq 'FF-52-5C-3D-10-27-00-00-7D-04-83-C8-FF-C3-05-F0-D8-FF-FF' -and
+    ($tipsIC1 -join ',') -eq '148=148' -and ($artIC1 | Where-Object Id -eq 148).Art -eq 'Blooddr')
+# Separate MsgUserAttrib branches compare the client language to GBK Chinese
+# and jump to 7C9326 on mismatch. Original Merchant=38 uses the next table.
+$gatedIC1 = foreach ($typeIC1 in 32..35) {
+    $vaIC1 = [BitConverter]::ToInt32($imageAS,(0x7C94AC-0x400C00+4*$typeIC1))
+    $rawIC1 = $vaIC1-0x400C00
+    if ([BitConverter]::ToInt32($imageAS,($rawIC1+7)) -eq 0x8FB2C8 -and
+        [BitConverter]::ToString($imageAS,($rawIC1+18),4) -eq '85-C0-0F-85' -and
+        $vaIC1+26+[BitConverter]::ToInt32($imageAS,($rawIC1+22)) -eq 0x7C9326) { $typeIC1 }
+}
+Check 'IC1 income updates are language gated separately from merchant 38 value 255' (
+    ($gatedIC1 -join ',') -eq '32,33,34,35' -and
+    [BitConverter]::ToString($imageAS,(0x8FB2C8-0x401400),5) -eq 'D6-D0-CE-C4-00' -and
+    [BitConverter]::ToString($imageAS,(0x7C85E7-0x400C00),3) -eq '83-E9-26' -and
+    [BitConverter]::ToInt32($imageAS,(0x7C9540-0x400C00)) -eq 0x7C87F1 -and
+    [BitConverter]::ToString($imageAS,(0x7C87FD-0x400C00),12) -eq '81-F9-FF-00-00-00-75-04-3B-C3-74-13' -and
+    [BitConverter]::ToString($imageAS,(0x7C881C-0x400C00),2) -eq '6A-3F')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
