@@ -1908,7 +1908,22 @@ partial class Program
     static void BotSparkOff(Func<string,string> ask,Func<bool,string,string,bool> note,string own,string step)
     {
         ask("wait 1000");
-        BotSparkToggle(ask,note,own,step,ask("skill 11590"),false);
+        // Death clears the form. Clicking an already cleared toggle could turn it back on.
+        string before=ask("form");
+        if(!BotSparkForm(before,own,true)) { note(false,step,before); return; }
+        if(!BotSparkToggle(ask,note,own,step,ask("skill 11590"),false)) return;
+        string after=ask("form");
+        note(BotSparkForm(after,own,false),step+" confirmed in knife form",after);
+    }
+
+    static bool BotSparkForm(string answer,string own,bool active)
+    {
+        const ulong shadow=1UL<<17,spark=1UL<<19; // Effect3, client flags 145 and 147
+        var form=Regex.Match(answer,"^form "+own+@" third=(\d+)\r?$",RegexOptions.Multiline);
+        ulong flags;
+        return BotGood(answer) && Regex.IsMatch(answer,@"^state .* life=[1-9]\d*/",RegexOptions.Multiline) &&
+            form.Success && UInt64.TryParse(form.Groups[1].Value,out flags) &&
+            (flags&shadow)!=0 && ((flags&spark)!=0)==active;
     }
 
     static bool BotSparkToggle(Func<string,string> ask,Func<bool,string,string,bool> note,string own,string step,string answer,bool on)

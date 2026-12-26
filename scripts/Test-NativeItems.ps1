@@ -5420,6 +5420,10 @@ $sparkOffAS3 = $program1.GetMethod('BotSparkOff',$all)
 foreach ($damageAS3 in 0,1) {
     $probeAS3 = @{ clicks=0; accepted=$null }
     $askAS3 = [Func[string,string]]{ param($line)
+        if ($line -eq 'form') {
+            $third = if ($probeAS3.clicks) { 131072 } else { 655360 }
+            return "form 45 third=$third`r`nstate TestBot1 map=1039 x=473 y=522 level=10 life=300/300 money=4000 cp=0 bag=1"
+        }
         if ($line -eq 'skill 11590') { $probeAS3.clicks++ }
         if ($line -eq 'wait 1500') { return "hit 45 to 45 action=24 skill=11590 damage=$damageAS3" }
         return 'state TestBot1 map=1039 x=473 y=522 level=10 money=4000 cp=0 bag=1'
@@ -5442,5 +5446,12 @@ Check 'AS3 records death before timed city revive and verifies a living return t
 Check 'AS3 only city revival recasts and verifies PathOfShadow before further knife attacks' (
     $skillsAS3 -match '(?s)bool revived=false;.*?"cityrevive"[^\n]+return;\s*revived=true;\s*\}.*?away from the Macaques.*?if\(revived\)\s*\{.*?"skill 11620".*?third=131072.*?exitFailed=true;' -and
     $skillsAS3 -match '(?s)strike\(label\+": DaggerStorm".*?if\(exitFailed\) return;.*?cast\("skill 11590"\)')
+$sparkFormAS3 = $program1.GetMethod('BotSparkForm',$all)
+$liveSparkAS3 = "form 45 third=655360`r`nstate TestBot1 map=1020 x=797 y=598 level=14 life=300/300 money=4000 cp=0 bag=0"
+Check 'AS3 Spark off requires a living knife user and a real flag transition' (
+    $sparkFormAS3.Invoke($null,@($liveSparkAS3,'45',$true)) -and
+    !$sparkFormAS3.Invoke($null,@($liveSparkAS3.Replace('life=300','life=0'),'45',$true)) -and
+    !$sparkFormAS3.Invoke($null,@($liveSparkAS3,'45',$false)) -and
+    !$sparkFormAS3.Invoke($null,@($liveSparkAS3.Replace('655360','0'),'45',$false)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
