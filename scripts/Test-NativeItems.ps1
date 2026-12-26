@@ -5207,5 +5207,29 @@ $roomB5.X = 200
 $roomB5.Y = 201
 $snapshotEX1.Invoke($null,$landingB5)
 Check 'B5 after leaving training saves follow the player again' (($landingB5[1..3] -join ' ') -eq '1010 200 201')
+Check 'B5 1152 option 5 offers free entry via 8 or exit via 255 after the level check' (
+    $npcFX12 -match 'npcID==1152 && \(linkBack==5 \|\| linkBack==8\)\)\s*\{\s*if\(!CanEnterLabyrinth\(user.Level\)\)\s*\{[^}]*return;\s*\}\s*if\(linkBack==5\)\s*\{\s*NpcServices.Page\(user,63,"Labyrinth entry is free\. You keep all your Virtue Points\.",\s*"Enter the Labyrinth",8,"Maybe later",255\);\s*return;')
+$buildB5 = Join-Path $PSScriptRoot "..\$relayOutput"
+$iniB5 = if ($relayOutput -eq 'build-next') { "$buildB5\Client\ini" } else { 'D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client\ini' }
+$pinsB5 = @{
+    'Cn_Res.ini' = '824FD300CD1D2280F552D376E3DBD82996514FADA91DB44FD219BABB41B8431A'
+    'StrRes.ini' = '952B5C7CB5BF23E8F297442C89BF53CEFCD602347EDC5F52524D528FDE699A13'
+}
+foreach ($nameB5 in $pinsB5.Keys) {
+    $fileB5 = Join-Path $iniB5 $nameB5
+    $hashB5 = (Get-FileHash -LiteralPath $fileB5 -Algorithm SHA256).Hash
+    Check "B5 $nameB5 clean bulletin output pinned for players" (
+        $hashB5 -eq $pinsB5[$nameB5] -and !(Select-String -LiteralPath $fileB5 -SimpleMatch 'newgenerationco.com') -and
+        @(Select-String -LiteralPath "$buildB5\ClassicEvolution.Launcher\original-client-manifest.txt" -SimpleMatch "$hashB5|ini\$nameB5").Count -eq 1)
+}
+$citiesB5 = 'Twin City','Market','Desert City','Ape City','Bird Island','Phoenix Castle','Stone City'
+foreach ($tierB5 in 1..6) {
+    $warehousesB5 = 'Remote warehouses in ' + ($citiesB5[0..$tierB5] -join ', ') + '.'
+    foreach ($keyB5 in @((11327+$tierB5),(11333+$tierB5))) {
+        $lineB5 = @(Select-String -LiteralPath "$iniB5\StrRes.ini" -Pattern "^$keyB5=Level $tierB5 VIP:.*Free Labyrinth entry from level 70\.$")
+        Check "B5 warehouse cities and Labyrinth on page $keyB5" ($lineB5.Count -eq 1 -and $lineB5[0].Line.Contains($warehousesB5))
+    }
+}
+Check 'B5 seven free Labyrinth tips' (@(Select-String -LiteralPath "$iniB5\Cn_Res.ini" -Pattern '^STR_VIP_MINE_[1-7]=Enter the Labyrinth for free at level 70 or above\.$').Count -eq 7)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

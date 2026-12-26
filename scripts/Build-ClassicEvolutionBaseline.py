@@ -335,7 +335,7 @@ for name,want in patch_gui.items():
     if sha(staged_client/'ini'/name) not in (want,pinned['ini\\'+name.lower()],updated.get('ini\\'+name.lower())):raise RuntimeError('Client file differs from the manifest: '+name)
 gui_lines={'ini\\'+name.lower():want for name,want in patch_gui.items()}
 # The makers of the client gave up their address newgenerationco.com. It now shows the page of a stranger, with scripts, inside the
-# window of the game (Bulletin Board, "Script Error"). In the client copy these five files open an empty page instead; the owner's
+# window of the game (Bulletin Board, "Script Error"). In the client copy these files open an empty page instead; the owner's
 # own files stay beside the copy, in owner-ini. When he has a page of his own, its address goes here.
 dead_page,own_page=b'http://newgenerationco.com/',b'about:blank'
 page_files={}
@@ -380,15 +380,27 @@ for name,original in shop_sources.items():
         raise RuntimeError('Signed update needs filtered shop rows: '+name)
     gui_lines[key]=digest
     page_files[name]=(data,digest)
-for name in ('OperateWeb.ini','Common.ini','Compatible.ini','Cn_Res.ini','flashLogin.ini'):
+import bulletin
+vip_files={'StrRes.ini':bulletin.vip_help,'Cn_Res.ini':bulletin.labyrinth}
+for name in ('OperateWeb.ini','Common.ini','Compatible.ini','flashLogin.ini',*vip_files):
     want=pinned['ini\\'+name.lower()]
     source=next((f for f in (staged_client.parent/'owner-ini'/name,staged_client/'ini'/name) if f.is_file() and sha(f)==want),None)
     if source is None:raise RuntimeError("The owner's file is missing: "+name)
     data=source.read_bytes()
     if dead_page not in data:raise RuntimeError('No address in '+name)
-    data=data.replace(dead_page,own_page);page_files[name]=(data,hashlib.sha256(data).hexdigest().upper())
-    if sha(staged_client/'ini'/name) not in (want,page_files[name][1],updated.get('ini\\'+name.lower())):raise RuntimeError('Client file differs from the manifest: '+name)
-    gui_lines['ini\\'+name.lower()]=page_files[name][1]
+    clean=data.replace(dead_page,own_page)
+    data=vip_files[name](data) if name in vip_files else clean
+    digest=hashlib.sha256(data).hexdigest().upper()
+    key='ini\\'+name.lower()
+    current=sha(staged_client/'ini'/name)
+    # A signed override takes precedence at installation. Never silently ship obsolete help.
+    if name in vip_files and current==updated.get(key) and current!=digest:
+        raise RuntimeError('Signed update needs the current VIP help: '+name)
+    previous=hashlib.sha256(clean).hexdigest().upper() if name=='Cn_Res.ini' else want
+    if current not in (want,digest,previous,updated.get(key)):
+        raise RuntimeError('Client file differs from the manifest: '+name)
+    page_files[name]=(data,digest)
+    gui_lines[key]=digest
 # Every player gets this list. The V10 list also names the owner's old logs, his characters with their realm (Log\realm\number) and his
 # ini\GameSetup.ini with the accounts. The launcher never checks these (WrittenByGame in Updates.cs), so their lines are left out.
 # The other settings of that rule name nobody and stay: the package for a player needs them.
@@ -559,7 +571,7 @@ else:
         target=staged_client/'ini'/name
         if sha(target) in (want,updated.get('ini\\'+name.lower())):continue
         own=staged_client.parent/'owner-ini'/name;own.parent.mkdir(exist_ok=True)
-        if not own.is_file() or (name not in shop_sources and sha(own)!=sha(target)):
+        if not own.is_file() or (name not in shop_sources and name not in vip_files and sha(own)!=sha(target)):
             part=own.with_name(name+'.part');shutil.copy2(target,part);os.replace(part,own)
         new=staged_client.parent/(name+'.new');new.write_bytes(data);os.replace(new,target)
         if sha(target)!=want:raise RuntimeError('Copy failed: '+name)

@@ -41,14 +41,25 @@ def info(b):
         if n != 1: raise SystemExit('Not the untouched info.ini: ' + key.decode())
     return b
 
+def clean_links(b):
+    b = b.replace(b'http://newgenerationco.com/', b'about:blank')
+    if b'newgenerationco.com' in b.lower():
+        raise SystemExit('Unexpected old address in VIP resources')
+    return b
+
 def vip_help(b):
+    b = clean_links(b)
+    # PacketHandler.warehouseCities, named by StrRes 11258-11264.
+    cities = (b'Twin City', b'Market', b'Desert City', b'Ape City',
+              b'Bird Island', b'Phoenix Castle', b'Stone City')
     # StrRes has two six-page sets, including the old dollar purchase pitches.
     for tier, (friends, days, roses, bonus) in enumerate(
             ((55, 8, 2, 10), (60, 9, 3, 15), (70, 11, 5, 20),
              (80, 14, 10, 30), (90, 14, 15, 30), (100, 14, 30, 30)), 1):
         page = (b'Level %d VIP: %d friends, %d daily roses and %d lottery boxes per day. '
                 b'Refinery and purification last %d days. Praying Stones give %d percent more Blessing. '
-                b'Remote warehouse.' % (tier, friends, roses, 10 + tier * 10, days, bonus))
+                b'Remote warehouses in %s.' % (tier, friends, roses, 10 + tier * 10,
+                                                days, bonus, b', '.join(cities[:tier + 1])))
         if tier >= 2:
             page += b' Remote repair and City Teleport.'
         if tier >= 3:
@@ -65,6 +76,7 @@ def vip_help(b):
     return b
 
 def labyrinth(b):
+    b = clean_links(b)
     for key in range(1, 8):
         prefix = b'STR_VIP_MINE_%d=' % key
         b, n = re.subn(rb'(?m)^' + prefix + rb'[^\r\n]*Labyrinth[^\r\n]*',

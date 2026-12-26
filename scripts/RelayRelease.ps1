@@ -181,7 +181,7 @@ function Install-Release($root,$client,$busy) {
             if ($actual -eq $pins.$rel) { continue }
             if ($actual -ne $p.Value -and $actual -ne $ours.$name) { throw "Client changed since checks: $name" }
             $seen[$name] = $actual
-            if (![IO.File]::Exists("$client\$own") -or ($name -notin 'Shop.dat','emoneyshopv2.ini' -and $actual -ne $ours.$name)) {
+            if (![IO.File]::Exists("$client\$own") -or ($name -notin 'Shop.dat','emoneyshopv2.ini','Cn_Res.ini','StrRes.ini' -and $actual -ne $ours.$name)) {
                 $writes[$own] = "$client\$rel"
             }
             $writes[$rel] = "$source\$rel"
