@@ -4312,6 +4312,7 @@ try {
         Meet-EV3 $goerEV3 $stayEV3 "$sideEV3 return"
     }
 } finally { $socketEV3.Dispose() }
+Check 'EV3 skip viewers already cleared by Map.Remove' ($playerFX1 -match '&& viewer\._screenEntity\.Contains\(UID\)\)\s+viewer\.RemoveFromScreenEntityList\(UID\);')
 $mapEV3 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Map.cs')
 Check 'EV3 tracked insertion and reciprocal refresh on all transfers' ($mapEV3 -match 'player\.ShareScreen\(peer, false\)' -and
     [regex]::Matches($playerFX1,'DetachNativeMonsterTracking\(\);\s+ClearDepartingScreen\(\);').Count -eq 3 -and

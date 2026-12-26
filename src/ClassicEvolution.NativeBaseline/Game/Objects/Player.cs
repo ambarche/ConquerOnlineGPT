@@ -1648,7 +1648,8 @@ namespace Albetros.Game
             foreach (var id in _screenEntity.Values)
             {
                 var viewer = Map == null ? null : Map.Search(id) as Player;
-                if (viewer != null && viewer.UID != UID) viewer.RemoveFromScreenEntityList(UID);
+                if (viewer != null && viewer.UID != UID && viewer._screenEntity.Contains(UID))
+                    viewer.RemoveFromScreenEntityList(UID);
             }
             lock (_screenEntity) _screenEntity.Clear();
             _screenNpc.Clear();
