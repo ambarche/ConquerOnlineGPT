@@ -4432,6 +4432,8 @@ function Open-PackVP3([long]$row) {
     $steps = @($db.Log | Where-Object { $_ -match '^(DELETE FROM Items|INSERT INTO bugs)' } | ForEach-Object { ($_ -split ' ')[0] }) -join '+'
     "$r/$($db.Done)/$($db.RolledBack)/$steps/$($null -ne (Find-Field $changeVP3 'Saved').GetValue($change))"
 }
+Check 'VP3 expiry reads and advances the same VIP record under the renewal lock' (
+    $playerP2 -match 'void CheckVip\(\)\s*\{\s*lock \(persistenceGate\)\s*\{\s*var line = vip;[^{}]*vipStage = stage;\s*if \(stage == 3\)\s*\{[^{}]*ShowVip\(\);\s*\}\s*TellVip\(line, stage\);')
 Check 'VP3 pack and level are kept together' ((Open-PackVP3 1) -eq 'Committed/True/False/DELETE+INSERT/True')
 Check 'VP3 a line that is not the newest gives nothing and takes nothing' ((Open-PackVP3 0) -eq 'Rejected/False/True/DELETE/False')
 Check 'AS3 testbot1 is strong and healed beside the Macaques, leaves them and gets its vitality back' ($missingAS3.Count -eq 0 -and

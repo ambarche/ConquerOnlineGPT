@@ -326,17 +326,20 @@ namespace Albetros.Game
 
         private void CheckVip()
         {
-            var line = vip;
-            if (line == null) return;
-            int stage = line.Stage(Database.UnixNow());
-            if (stage <= vipStage) return;
-            vipStage = stage;
-            if (stage == 3)
+            lock (persistenceGate)
             {
-                Console.WriteLine("VIP_END account=" + UID + " player=" + Name + " level=" + line.Kept);
-                ShowVip();
+                var line = vip;
+                if (line == null) return;
+                int stage = line.Stage(Database.UnixNow());
+                if (stage <= vipStage) return;
+                vipStage = stage;
+                if (stage == 3)
+                {
+                    Console.WriteLine("VIP_END account=" + UID + " player=" + Name + " level=" + line.Kept);
+                    ShowVip();
+                }
+                TellVip(line, stage);
             }
-            TellVip(line, stage);
         }
 
         // The pack goes and the level is kept in one transaction, which also refuses a line that is not the newest any more.
