@@ -60,5 +60,5 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - FX14 UNVERIFIED. Revive both fighters in practice, keep Guild War and flag rules, check death recovery across cq_map.
 - T2 OPEN. TW1 UNVERIFIED. Fresh plus HP, Fan/Tower, accuracy and Tortoise in 1040. Bot melee, heal, relog and observer checks, Tower hit without the necklace. Added level, breakage, bot Remote Repair with ten Meteors, gear swap and refinery rejection checks. EM1 UNVERIFIED. Check swaps, reselection and socket order.
 ## CP03 priority
-- IC1 OPEN. All StatusTips icons and effects have sections. Mall slot 0 now uses hot gem 700073. Link to the bar unverified.
+- IC1 OPEN. Both clients lack anti-addiction Income0/100.dds. ReviveProtection uses empty Entity.SetStatus. Neither the missing art nor mall slot 0 is tied to the square yet.
 Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do not transfer unverified 5517 packet layouts to Native5987.

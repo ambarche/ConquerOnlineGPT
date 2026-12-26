@@ -14688,3 +14688,4 @@ Game,B5 training room,Albetros cq_map 601 + Canyon MsgAction 238 and Character.L
 Game,B5 VIP barber,5987 STR_VIP_HAIR_1/2 + armet/3dobj/3dtexture 47-51 x 3-9 + Albetros UseItem 94-101 and Player 2538-39,8,Test-NativeItems VIP4 combined cuts with owned dye and replay rejection + Check pages,UNVERIFIED
 Relay,US2,Owner 26 Dec 16:17 + Relay.ps1 writer rules,1,BOT prefix for scenes and one or two short native checks per change,UNVERIFIED
 Client,IC1,5987 debug/2026_12_26.log 03:45:34 + emoneyshopv2.ini + ItemMinIcon.Ani,1,Recommend stocked 700073 instead of missing Item2152153 in slot zero,UNVERIFIED
+Client,IC1,NewGeneration + stage StatusTips.ini via effect.ani and 3DEffect.ini + original Entity.cs:399,83,Measure-StatusArt found missing Income0 at 33/34 and Income100 at 35. Bar trigger OPEN,UNVERIFIED

@@ -5258,5 +5258,12 @@ $iconsIC1 = 'D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client\an
 Check 'IC1 first mall recommendation has a 5987 icon and is sold' (
     $mallIC1 -match '(?m)^\[recommend\]\r?\nAmount=9\r?\nItem0=700073 item\|hot\r?\nItem1=725067 ' -and
     (Sells 2888 700073) -and (Select-String -LiteralPath $iconsIC1 -Pattern '^\[Item700073\]$' -Quiet))
+$artIC1 = @(& "$PSScriptRoot\Measure-StatusArt.ps1" $stageAS)
+$knownIC1 = @{ '33'='Income0'; '34'='Income0'; '35'='Income100' }
+$gapsIC1 = @($artIC1 | Where-Object Missing)
+foreach ($gapIC1 in $gapsIC1) { "IC1 missing [$($gapIC1.Id)] $($gapIC1.Missing)" }
+Check 'IC1 5987 status art has no item placeholder or gaps beyond the original anti-addiction icons' (
+    $artIC1.Count -ge 83 -and !($artIC1 | Where-Object Defaults) -and
+    !($gapsIC1 | Where-Object { $_.Art -ne $knownIC1[$_.Id] -or ($_.Missing -join ',') -ne "Data/Pic/Antiaddict/$($_.Art).dds" }))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
