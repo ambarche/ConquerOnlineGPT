@@ -1929,6 +1929,7 @@ partial class Program
         Func<string,string,bool> has=(text,pattern)=>Regex.IsMatch(text,pattern,RegexOptions.Multiline);
         act(0,label+": weak hits",null,new[]{"/str 0"}); // testbot2 must live through each of them
 
+        bool exitFailed=false;
         // leave: away from the place of the storm, also before the 21 seconds of the next try. Null: stay.
         Action<string,Func<bool,string>,Action> all=(who,aim,leave)=>
         {
@@ -1936,7 +1937,7 @@ partial class Program
             Action<string,int,Action,Func<string>,string,string> strike=(step,skill,before,ready,needed,hit)=>
             {
                 string seen="";
-                for(int i=0;i<3;i++)
+                for(int i=0;i<3 && !exitFailed;i++)
                 {
                     if(before!=null) before();
                     string target=aim(skill==11600);
@@ -1984,6 +1985,7 @@ partial class Program
                 ask("/xp"); cast("skill 11610");
             },null,null,mine+"11610 damage=[1-9]");
             strike(label+": DaggerStorm",11600,()=>ask("wait 21000"),null,null,null);
+            if(exitFailed) return;
 
             // At 22 percent 40 throws without a spark come once in 20000 runs. A throw kills a pheasant; testbot2 is healed before each.
             string begun=cast("skill 11590"),thrown="",spark=null;
@@ -2036,8 +2038,15 @@ partial class Program
         {
             string alive=ask("pk");
             note(BotStormSurvival(alive),label+": testbot1 lives after the storm",alive);
-            if(BotAnswer.Life(alive)==0) ask("/revive");
-            act(0,label+": away from the Macaques","^state .* map=1002 ",new[]{"/map 300 278 1002"});
+            // /revive stays among the attackers. City revive moves before restoring life.
+            exitFailed=true;
+            if(BotAnswer.Life(alive)==0)
+            {
+                ask("wait 20000"); // Player.ReviveSecondsLeft
+                if(!act(0,label+": city revive after storm","^state .* life=[1-9]",new[]{"cityrevive"})) return;
+            }
+            if(!act(0,label+": away from the Macaques","^state .* map=1002 x=300 y=278 .* life=[1-9]",new[]{"/map 300 278 1002"})) return;
+            exitFailed=false;
             ask("/heal");
         });
         act(0,label+": original level","^state .* level="+rank+" ",new[]{"/level "+rank});
@@ -2047,7 +2056,7 @@ partial class Program
         string same=ask("stats");
         var back=BotAnswer.Stats(same);
         note(back!=null && back[2]==body[2] && back.Take(5).SequenceEqual(body.Take(5)),label+": testbot1 has its own vitality",same);
-        if(!readyForMobs) return;
+        if(!readyForMobs || exitFailed) return;
 
         // The arena: cq_map 1005 has only PkField, and Kernel.FreePk gives no PK points. The Job Center has PkDisable, which MortalWound obeys.
         if(!act(0,label+": arena","^state .* map=1005 ",new[]{"/map 51 71 1005","/map 51 50 1005","/map 50 50 1005","/map 52 68 1005","/map 48 60 1005"})) return;
