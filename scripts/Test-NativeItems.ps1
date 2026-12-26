@@ -4602,6 +4602,13 @@ try {
     function Earns-D7([string]$own, [string[]]$others) { $addressD7.Invoke($null, [object[]]@([Net.IPAddress]::Parse($own), [Net.IPAddress[]]@($others | ForEach-Object { [Net.IPAddress]::Parse($_) }))) }
     Check 'D7 silver for hits needs another public address' ((Earns-D7 '8.8.8.8' @('8.8.8.8','9.9.9.9')) -and !(Earns-D7 '8.8.8.8' @('8.8.8.8')) -and
         !(Earns-D7 '8.8.8.8' @('::ffff:8.8.8.8','192.168.1.5','127.0.0.1')) -and !(Earns-D7 '10.0.0.2' @('9.9.9.9')))
+    foreach ($reservedD7 in @('198.18.0.0','198.19.255.255','::ffff:198.18.1.1','192.0.0.8','192.88.99.1',
+            '192.0.2.1','198.51.100.1','203.0.113.1','2001:db8::1','2001:2::1','3fff:fff::1','2002::1')) {
+        Check "D7 no pole silver with $reservedD7 on either side" (!(Earns-D7 $reservedD7 @('8.8.8.8')) -and
+            !(Earns-D7 '8.8.8.8' @($reservedD7)))
+    }
+    Check 'D7 public addresses outside reserved prefixes still qualify' ((Earns-D7 '198.17.255.255' @('198.20.0.0')) -and
+        (Earns-D7 '2001:4860:4860::8888' @('2001:db8::1','2606:4700:4700::1111')) -and (Earns-D7 '192.0.0.9' @('2001:3::1')))
     $boardD7 = [Activator]::CreateInstance($game.GetType('Albetros.Game.EventScores', $true), $true)
     $viewersD7 = (Find-Field $boardD7.GetType() 'viewers').GetValue($boardD7)
     [void]$viewersD7.Add($leaderA); [void]$viewersD7.Add($leaderB)

@@ -258,11 +258,31 @@ namespace Albetros.Game
             if (b.Length == 16)
             {
                 bool mapped = b.Take(10).All(x => x == 0) && b[10] == 0xff && b[11] == 0xff;
-                if (!mapped) return (b[0] & 0xe0) == 0x20 ? address.ToString() : null; // 2000::/3
+                if (!mapped)
+                {
+                    // IANA IPv6 Special-Purpose Address Registry within 2000::/3.
+                    int prefix = (b[0] << 8) | b[1];
+                    int subnet = (b[2] << 8) | b[3];
+                    if ((prefix & 0xe000) != 0x2000 || prefix == 0x2002 ||
+                        prefix == 0x2001 && subnet == 0xdb8 || prefix == 0x3fff && subnet < 0x1000)
+                        return null;
+                    if (prefix == 0x2001 && subnet < 0x200) // 2001::/23 except globally reachable assignments
+                    {
+                        bool anycast = subnet == 1 && b[15] >= 1 && b[15] <= 3 && b.Skip(4).Take(11).All(x => x == 0);
+                        bool as112 = subnet == 4 && b[4] == 1 && b[5] == 0x12;
+                        if (!anycast && subnet != 3 && !as112 && !(subnet >= 0x20 && subnet <= 0x3f)) return null;
+                    }
+                    return address.ToString();
+                }
                 b = b.Skip(12).ToArray();
             }
             bool closed = b[0] == 0 || b[0] == 10 || b[0] == 127 || b[0] >= 224 || b[0] == 169 && b[1] == 254 ||
-                b[0] == 172 && b[1] >= 16 && b[1] <= 31 || b[0] == 192 && b[1] == 168 || b[0] == 100 && b[1] >= 64 && b[1] <= 127;
+                b[0] == 172 && b[1] >= 16 && b[1] <= 31 || b[0] == 192 && b[1] == 168 || b[0] == 100 && b[1] >= 64 && b[1] <= 127 ||
+                // IANA IPv4 special assignments, deprecated relay, benchmarking and documentation.
+                b[0] == 192 && b[1] == 0 && (b[2] == 2 || b[2] == 0 && b[3] != 9 && b[3] != 10) ||
+                b[0] == 192 && b[1] == 88 && b[2] == 99 ||
+                b[0] == 198 && (b[1] == 18 || b[1] == 19 || b[1] == 51 && b[2] == 100) ||
+                b[0] == 203 && b[1] == 0 && b[2] == 113;
             return closed ? null : string.Join(".", b.Select(x => x.ToString()).ToArray());
         }
         internal const string NoGuildNotice = "You are in no guild, so your hits on the pole give no points and no silver.";
