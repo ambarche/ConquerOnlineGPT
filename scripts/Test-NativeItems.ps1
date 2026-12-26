@@ -5314,5 +5314,28 @@ Check 'IC1 mode 9 requests the flashing overlay and records its frame availabili
     [Text.Encoding]::ASCII.GetString($imageAS,($overlayIC1-0x401400),12) -eq 'Icon_Glisten' -and
     $controlIC1 -match '(?m)^\[Icon_Glisten\]\r?\nFrameAmount=(\d+)')
 "IC1 Icon_Glisten frames=$($Matches[1])"
+# [0-3] gives only a rectangle in both layouts. Compare with NewGeneration before blaming the GUI swap.
+$rectIC1 = foreach ($fileIC1 in 'D:\CQ GPT\conqer clients\-NewGeneration-\ini\GUI.ini',"$stageAS\ini\GUI.ini","$stageAS\ini\GUI800X600.ini") {
+    if ([IO.File]::ReadAllText($fileIC1) -match '(?m)^\[0-3\]\r?\nx=(\d+)\r?\ny=(\d+)\r?\nw=20\r?\nh=20\s*\[') { "$($Matches[1]),$($Matches[2])" }
+}
+Check 'IC1 GUI 0-3 has no animation and retains the original rectangle' (($rectIC1 -join '/') -eq '610,650/610,650/464,490')
+# 75E526 forwards argument two to 75D55C (+0C). Decode the preceding key push
+# (register, imm8 or imm32). The Soul Shackle call pushes EBX, cleared at 7C6AC6.
+$codeIC1 = [Text.Encoding]::GetEncoding(28591).GetString($imageAS)
+$modesIC1 = foreach ($hitIC1 in [regex]::Matches($codeIC1,'[\xE8\xE9](?=...[\x00\xFF])','Singleline')) {
+    $pIC1 = $hitIC1.Index
+    if ($pIC1+0x400C05+[BitConverter]::ToInt32($imageAS,($pIC1+1)) -ne 0x75E526) { continue }
+    $argIC1 = $pIC1-7
+    if ($imageAS[$argIC1-2] -eq 0x6A) { $argIC1 -= 2 }
+    elseif ($imageAS[$argIC1-5] -eq 0x68) { $argIC1 -= 5 }
+    else { $argIC1-- }
+    if ($imageAS[$argIC1-2] -eq 0x6A) { $imageAS[$argIC1-1] }
+    elseif ($argIC1+0x400C00 -eq 0x7C86D6 -and $imageAS[$argIC1-1] -eq 0x53) { 'EBX' }
+    else { 'unknown' }
+}
+Check 'IC1 direct status mode calls omit 9 and new icons start in mode 3' (
+    ($modesIC1 -join ',') -eq '8,10,10,3,11,11,11,3,10,6,5,5,EBX,11,0,0,0' -and
+    (Call-AS3 0x75E57F) -eq 0x75D55C -and (Call-AS3 0x761492) -eq 0x75D55C -and
+    [BitConverter]::ToString($imageAS,(0x76148E-0x400C00),4) -eq '6A-FF-6A-03')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
