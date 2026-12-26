@@ -6963,6 +6963,8 @@ namespace Albetros.Game
             if(Kernel.DmapHandler.Maps.ContainsKey((int)map))
                 if (Kernel.DmapHandler.Maps[(int)map].Check(x, y))
                 {
+                    // Before Map.Remove: the new look (10014) goes to the old screen and would bring the leaver back there.
+                    if (UsesNative5987Game && InEventFight) SetDisguiseGarment(0);
                     Send(new DataPacket
                     {
                         Id = UID,
@@ -6990,7 +6992,6 @@ namespace Albetros.Game
                     Map.Remove(this, true);
                     DetachNativeMonsterTracking();
                     ClearDepartingScreen();
-                    if (UsesNative5987Game && InEventFight) SetDisguiseGarment(0);
                     MapID = map;
                     X = x;
                     Y = y;
@@ -7104,6 +7105,8 @@ namespace Albetros.Game
                         }
                     }
 
+                    // Before Map.Remove: the new look (10014) goes to the old screen and would bring the leaver back there.
+                    if (UsesNative5987Game && InEventFight && MapID != map) SetDisguiseGarment(0);
                     Send(new DataPacket
                     {
                         Id = UID,
@@ -7131,7 +7134,6 @@ namespace Albetros.Game
                     if (!Map.Remove(this, true) && positionCommitted) return false;
                     DetachNativeMonsterTracking();
                     ClearDepartingScreen();
-                    if (UsesNative5987Game && InEventFight && MapID != map) SetDisguiseGarment(0);
                     MapID = map;
                     X = x;
                     Y = y;

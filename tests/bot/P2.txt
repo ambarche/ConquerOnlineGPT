@@ -2,4 +2,5 @@
 # Run Freeze War, TDM, Infection and CTF. Capture each temporary slot 9 UID from 1008. Try Unequip, drop, trade and sell using it. Verify unchanged equipment, inventory and money.
 # On Infection team change require exactly one 1009 Unequip(slot 9) then Remove for the previous UID before the replacement 1008.
 # On stop, normal finish, NPC exit, scroll and /map require the same pair for the final UID. Only the dressed player gets personal 1008 then Equip(slot 9). Check both windows and a nearby observer.
+# On NPC exit, scroll and /map mid-round keep an observer near the leaver on the old map. Require the leaver's 10014 without the team garment, then DataAction.RemoveEntity for that UID. Fail on any 10014 for that UID after its removal.
 # Disconnect mid-round and repeat after restart. Check personal UID, empty slot, no temporary inventory or database rows and no second cleanup on stop.

@@ -40,7 +40,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - W6, W7 [OPEN] Elite, Team and Skill Team PK: signup, matches, rankings, rewards, bulletin. W8 [OPEN] Champion: replies, signup, matches, rewards.
 - W10 [OPEN] 2220 PK record and 1067.
 - F72 [OPEN] 1134 echoes data. E1-E3 [UNVERIFIED] 31 duel, exit via 10. Test wedding and relog. Divorce loops to 0. NPC 2005 opens Bird Island menu only.
-- P2 UNVERIFIED. Event garment frame checks passed. Run tests/bot/P2.txt. UP1 UNVERIFIED. Bot checks single stones with amount 0 or 1. Mode 6 past 120 includes armor at 125. Client 19/20 refresh pending play-test. P9 [OPEN] Wall and height parity.
+- P2 UNVERIFIED. Event garment frame checks passed. Garment off before Map.Remove, so no ghost stays, pending Relay. Run tests/bot/P2.txt. UP1 UNVERIFIED. Bot checks single stones with amount 0 or 1. Mode 6 past 120 includes armor at 125. Client 19/20 refresh pending play-test. P9 [OPEN] Wall and height parity.
 ## To verify in the game
 - P1/P4 silent Market and shield flight refusals before costs, also XP. P2 level and quality (2036 modes 6, 7). P3 orders through mall 2888 with full CP and space checks.
 - P9 island steps and jumps on 1100 and 1010. F72 one refresh when a booth closes. W1 Location Setting 2430 with two players after OK, screen reentry, relogin.

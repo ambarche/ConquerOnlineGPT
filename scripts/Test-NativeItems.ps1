@@ -4332,6 +4332,21 @@ Check 'P2 empty slot and repeated cleanup' ((Frames-P2 $redP2 $null $null) -eq '
 Check 'P2 team switch and restore personal garment even with matching type' (
     (Frames-P2 $blueP2 $redP2 $ownP2) -eq 'Unequip 702 9,Remove 702 0,Item 701 9' -and
     (Frames-P2 $redP2 $null $ownP2) -eq 'Unequip 701 9,Remove 701 0,Item 703 9,Equip 703 9')
+$playerP2 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Objects/Player.cs')
+function Test-LeaveOrderP2([string]$from,[string]$to) {
+    $start = $playerP2.IndexOf($from)
+    if ($start -lt 0) { return $false }
+    $end = $playerP2.IndexOf($to,$start)
+    if ($end -lt 0) { return $false }
+    $body = $playerP2.Substring($start,$end - $start)
+    $checked = $body.IndexOf('.Check(x, y)')
+    $off = $body.IndexOf('SetDisguiseGarment(0)')
+    $gone = $body.IndexOf('Map.Remove(this, true)')
+    $checked -ge 0 -and $off -gt $checked -and $gone -gt $off -and $body.LastIndexOf('SetDisguiseGarment(') -eq $off
+}
+Check 'P2 garment comes off after the place check and before the leaver is removed from the old screen' (
+    (Test-LeaveOrderP2 'public bool GotoDynamicMap' 'internal bool ReloadNativePlace') -and
+    (Test-LeaveOrderP2 'private bool ChangeMapCore' 'public void Login()'))
 $pairAS3 = $program1.GetMethod('BotStormPair',$all)
 $firstAS3 = "hit 900001 to 123 action=2 skill=0 damage=10 receivedMs=2000`r`n"
 $secondAS3 = $firstAS3.Replace('2000','4000')
