@@ -178,7 +178,15 @@ namespace Albetros.Game.Managers
             return true;
         }
 
+        private static readonly object DestroyLock = new object();
+        private static Action<Structures.Guild> SaveDeletion = guild => guild.SaveInfo();
+
         public static bool DestroyGuild(uint guildId, uint targetId)
+        {
+            lock (DestroyLock) return DestroyTree(guildId, targetId);
+        }
+
+        private static bool DestroyTree(uint guildId, uint targetId)
         {
             if (guildId == 0)
                 return false;
@@ -196,11 +204,25 @@ namespace Albetros.Game.Managers
                 var guild = GetGuild(id);
                 if (guild == null)
                     return false;
-                guild.DeleteFlag = true;
-                guild.SaveInfo();
-                UserManager.BroadcastMsg(string.Format("Guild {0} has been terminated.", guild.Name));
-                UserManager.BroadcastMsg(GuildPacket.Create(GuildAction.DestroySyndicate, id, 0));
-                foreach (var user in UserManager.Select(p => p != null && p.GuildAttribute.GuildId == id))
+                lock (GuildWar.Ownership)
+                {
+                    // A saved deletion can still have members left from an interrupted attempt.
+                    if (!guild.DeleteFlag)
+                    {
+                        if (!GuildWar.GuildGone(guild)) return false;
+                        guild.DeleteFlag = true;
+                        try { SaveDeletion(guild); }
+                        catch (Exception ex)
+                        {
+                            guild.DeleteFlag = false;
+                            Console.WriteLine("Guild deletion failed for {0}: {1}", id, ex.GetType().Name);
+                            return false;
+                        }
+                    }
+                }
+                // Keep the leader able to retry until all other members have left.
+                foreach (var user in UserManager.Select(p => p != null && p.GuildAttribute.GuildId == id)
+                    .OrderBy(p => p.GuildAttribute.Rank == GuildRank.GuildLeader))
                 {
                     if (targetId == 0)
                     {
@@ -214,7 +236,8 @@ namespace Albetros.Game.Managers
                 }
                 Structures.Guild removedGuild;
                 _guilds.TryRemove(id, out removedGuild);
-                GuildWar.GuildGone(guild);
+                UserManager.BroadcastMsg(string.Format("Guild {0} has been terminated.", guild.Name));
+                UserManager.BroadcastMsg(GuildPacket.Create(GuildAction.DestroySyndicate, id, 0));
             }
             return true;
         }

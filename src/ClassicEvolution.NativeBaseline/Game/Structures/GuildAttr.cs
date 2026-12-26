@@ -194,9 +194,18 @@ namespace Albetros.Game
                 // Never dereference a departed member or assign a missing guild.
                 if (_data == null || guildId == 0 || GuildManager.GetGuild(guildId) == null)
                     return false;
+                var previousId = _data.GuildId;
+                var previousRank = _data.Rank;
                 _data.GuildId = guildId;
                 _data.Rank = rank;
-                SaveInfo();
+                try { SaveInfo(); }
+                catch
+                {
+                    // Keep an interrupted disband transfer visible to the next attempt.
+                    _data.GuildId = previousId;
+                    _data.Rank = previousRank;
+                    throw;
+                }
                 GuildWar.Title(_client);
 
                 if (synchro) SynchroInfo();
@@ -426,8 +435,7 @@ namespace Albetros.Game
                 var guild = GuildManager.GetGuild(guildId);
                 if (guild != null) masterGuildId = guild.FealtyGuild;
 
-                GuildManager.DestroyGuild(guildId, masterGuildId);
-                return true;
+                return GuildManager.DestroyGuild(guildId, masterGuildId);
             }
 
             public bool JoinGuild(uint id, GuildRank rank = GuildRank.Member, int donation = 0)

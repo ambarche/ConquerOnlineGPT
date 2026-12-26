@@ -90,20 +90,43 @@ namespace Albetros.Game
         }
         public static void SetGwWinner(Structures.Guild winner)
         {
-            WriteGuildWar("UPDATE Events SET GuildWarWinner={0}", winner == null ? 0u : winner.Id);
+            WriteGuildWar(winner == null ? 0u : winner.Id, null);
         }
         internal static void SetGwHolder(string name)
         {
-            WriteGuildWar("UPDATE Sobs SET Name={0} WHERE UID=6700", name);
+            if (String.IsNullOrEmpty(name)) throw new ArgumentException("Empty pole name");
+            WriteGuildWar(null, name);
         }
-        private static void WriteGuildWar(string sql, object value)
+        internal static void ClearGwOwnership()
+        {
+            WriteGuildWar(0u, GuildWar.NoHolder);
+        }
+        private static void WriteGuildWar(uint? winner, string holder)
         {
             using (var connection = OpenGroundConnection())
             using (var command = connection.CreateCommand())
             {
                 connection.Open();
                 command.CommandTimeout = 5;
-                Run(command, sql, value);
+                using (var tx = connection.BeginTransaction())
+                {
+                    command.Transaction = tx;
+                    // An unchanged value can report zero changed rows. Verify the stored values before publishing.
+                    if (winner.HasValue)
+                    {
+                        Run(command, "UPDATE Events SET GuildWarWinner={0}", winner.Value);
+                        var saved = Ask(command, "SELECT GuildWarWinner FROM Events");
+                        if (saved == null || Convert.ToUInt32(saved) != winner.Value)
+                            throw new InvalidOperationException("Guild War winner was not saved");
+                    }
+                    if (holder != null)
+                    {
+                        Run(command, "UPDATE Sobs SET Name={0} WHERE UID=6700", holder);
+                        if (Convert.ToString(Ask(command, "SELECT Name FROM Sobs WHERE UID=6700")) != holder)
+                            throw new InvalidOperationException("Guild War holder was not saved");
+                    }
+                    tx.Commit();
+                }
             }
         }
         public static void DeleteNpc(uint ID)

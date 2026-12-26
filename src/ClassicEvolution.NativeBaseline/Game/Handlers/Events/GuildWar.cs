@@ -128,6 +128,9 @@ namespace Albetros.Game
         public static volatile Structures.Guild CurrentHolder;
         internal static Action<Structures.Guild> KeepWinner = Database.SetGwWinner;
         internal static Action<string> KeepHolder = Database.SetGwHolder;
+        internal static Action KeepVacant = Database.ClearGwOwnership;
+        // Dissolution can own a player lock. Never take RoundLock from this lock.
+        internal static readonly object Ownership = new object();
         public static GenericActionList<DelayedActionType> DelayedActions = new GenericActionList<DelayedActionType>();
         public static volatile bool Running = true;
         internal static readonly object RoundLock = new object();
@@ -144,13 +147,13 @@ namespace Albetros.Game
                 if (Running == start) return false;
                 if (!start)
                 {
+                    if (!Settle()) return false;
                     foreach (var player in Kernel.Clients.Values)
                     {
                         var attack = player.AttackPacket;
                         if (attack.HasValue && IsObjective(player.MapID, attack.Value.TargetId))
                             player.AttackPacket = null;
                     }
-                    Settle();
                     StartRound(); // whole pole and shut gates; the holder stays
                 }
                 Running = start;
@@ -278,8 +281,10 @@ namespace Albetros.Game
         public static Dictionary<Structures.Guild, ulong> GuildScores = new Dictionary<Structures.Guild, ulong>();
         internal static void RecordDamage(Structures.Guild guild, uint damage, bool destroyed)
         {
+            lock (Ownership)
             lock (GuildScores)
             {
+                if (guild.DeleteFlag) return;
                 ulong prior;
                 GuildScores.TryGetValue(guild, out prior);
                 GuildScores[guild] = prior + (destroyed ? damage : damage / 3);
@@ -298,34 +303,45 @@ namespace Albetros.Game
                 if (role.MapID == 1038)
                     role.AttackPacket = null;
             // The guild with the most points holds the pole from now on. Nobody has won yet.
-            var top = Standings().FirstOrDefault();
-            if (top.Key != null && top.Value > 0)
+            lock (Ownership)
             {
-                CurrentHolder = top.Key;
-                ShowHolder(true);
-                Keep("holder", () => KeepHolder(top.Key.Name));
-                Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, top.Key.Name + " now holds the pole of the Guild War."));
+                var top = Standings().FirstOrDefault();
+                if (top.Key != null && top.Value > 0 && !top.Key.DeleteFlag &&
+                    GuildManager.GetGuild(top.Key.Id) == top.Key && Keep("holder", () => KeepHolder(top.Key.Name)))
+                {
+                    CurrentHolder = top.Key;
+                    ShowHolder(true);
+                    Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, top.Key.Name + " now holds the pole of the Guild War."));
+                }
             }
             QueueNextRound();
         }
         // The war is over: who holds the pole at this moment is the winner.
-        private static void Settle()
+        private static bool Settle()
         {
-            var winner = CurrentHolder;
-            if (winner == null)
+            lock (Ownership)
             {
-                Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "The Guild War has ended. Nobody holds the pole, so there is no new winner."));
-                return;
+                var winner = CurrentHolder;
+                if (winner == null)
+                {
+                    Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "The Guild War has ended. Nobody holds the pole, so there is no new winner."));
+                    return true;
+                }
+                if (winner.DeleteFlag || !Keep("winner", () => KeepWinner(winner))) return false;
+                SetWinner(winner);
+                Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "The Guild War has ended. " + winner.Name + " holds the pole and is the winner!"));
+                return true;
             }
-            CurrentWinner = winner;
-            Keep("winner", () => KeepWinner(winner));
-            foreach (var player in UserManager.Select(u => u != null).ToArray()) Title(player);
-            Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "The Guild War has ended. " + winner.Name + " holds the pole and is the winner!"));
         }
-        private static void Keep(string what, Action write)
+        private static void SetWinner(Structures.Guild winner)
         {
-            try { write(); }
-            catch (Exception error) { Console.WriteLine("GUILD_WAR_SAVE_FAIL " + what + " " + Kernel.Failure(error)); }
+            CurrentWinner = winner;
+            foreach (var player in UserManager.Select(u => u != null).ToArray()) Title(player);
+        }
+        private static bool Keep(string what, Action write)
+        {
+            try { write(); return true; }
+            catch (Exception error) { Console.WriteLine("GUILD_WAR_SAVE_FAIL " + what + " " + Kernel.WriteFailure(error)); return false; }
         }
         private static void ShowHolder(bool send)
         {
@@ -339,11 +355,13 @@ namespace Albetros.Game
         // Leader and deputies of the winner carry the title, nobody else does.
         internal static void Title(Player who)
         {
-            var winner = CurrentWinner;
-            if (winner == null) return;
-            var rank = who.GuildId == winner.Id ? who.GuildRank : GuildRank.None;
-            Mark(who, Effect1.TopGuild, rank == GuildRank.GuildLeader);
-            Mark(who, Effect1.TopDep, rank == GuildRank.DeputyLeader);
+            lock (Ownership)
+            {
+                var winner = CurrentWinner;
+                var rank = winner != null && who.GuildId == winner.Id ? who.GuildRank : GuildRank.None;
+                Mark(who, Effect1.TopGuild, rank == GuildRank.GuildLeader);
+                Mark(who, Effect1.TopDep, rank == GuildRank.DeputyLeader);
+            }
         }
         private static void Mark(Player who, Effect1 title, bool wanted)
         {
@@ -365,14 +383,26 @@ namespace Albetros.Game
             return own == null || own.MasterGuildId == holder.MasterGuildId || own.IsAllied(holder.Id);
         }
         // A dissolved guild holds nothing. No RoundLock: the caller may own a gate of its player.
-        internal static void GuildGone(Structures.Guild guild)
+        internal static bool GuildGone(Structures.Guild guild)
         {
-            lock (GuildScores) GuildScores.Remove(guild);
-            if (CurrentWinner == guild) { CurrentWinner = null; Keep("winner", () => KeepWinner(null)); }
-            if (CurrentHolder != guild) return;
-            CurrentHolder = null;
-            ShowHolder(true);
-            Keep("holder", () => KeepHolder(NoHolder));
+            lock (Ownership)
+            {
+                bool won = CurrentWinner == guild, held = CurrentHolder == guild;
+                if (won && held)
+                {
+                    if (!Keep("ownership", KeepVacant)) return false;
+                }
+                else if (won && !Keep("winner", () => KeepWinner(null))) return false;
+                else if (held && !Keep("holder", () => KeepHolder(NoHolder))) return false;
+                lock (GuildScores) GuildScores.Remove(guild);
+                if (won) SetWinner(null);
+                if (held)
+                {
+                    CurrentHolder = null;
+                    ShowHolder(true);
+                }
+                return true;
+            }
         }
         public static void StartRound()
         {
@@ -382,9 +412,12 @@ namespace Albetros.Game
             var toUpdate = Kernel.Maps[1038].Search<SOB>(6700);//pole
             if (toUpdate != null)
             {
-                ShowHolder(false);
-                toUpdate.Health = 20000000;
-                toUpdate.SendToScreen(Packet.SpawnSob.Create(toUpdate), true);
+                lock (Ownership)
+                {
+                    ShowHolder(false);
+                    toUpdate.Health = 20000000;
+                    toUpdate.SendToScreen(Packet.SpawnSob.Create(toUpdate), true);
+                }
             }
 
             toUpdate = Kernel.Maps[1038].Search<SOB>(6701);//LeftGate

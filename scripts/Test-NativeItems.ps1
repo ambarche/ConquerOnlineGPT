@@ -1749,6 +1749,8 @@ if ($scores68.Count) { throw 'F68 requires empty fixture scores' }
 try {
     foreach ($i68 in 1..7) {
         $guild68 = New-Raw $game.GetType('Albetros.Game.Structures+Guild', $true)
+        $data68 = $guild68.GetType().GetField('_data', $all)
+        $data68.SetValue($guild68, (New-Raw $data68.FieldType))
         $record68.Invoke($null, [object[]]@($guild68,[uint32](3*$i68+2),$false))
     }
     $rows68 = $table68.Invoke($null,$null)
@@ -4496,12 +4498,14 @@ $barD7 = $war68.GetMethod('Barred', $all, $null, [type[]]@([uint32]), $null)
 $endD7 = $war68.GetMethod('RoundEnd', $all)
 $savedD7 = New-Object 'System.Collections.Generic.List[string]'
 $writesD7 = @{}
-foreach ($nameD7 in 'KeepWinner','KeepHolder') { $writesD7[$nameD7] = $war68.GetField($nameD7, $all).GetValue($null) }
+foreach ($nameD7 in 'KeepWinner','KeepHolder','KeepVacant') { $writesD7[$nameD7] = $war68.GetField($nameD7, $all).GetValue($null) }
 $mapD7 = [Activator]::CreateInstance($floorMap, [object[]]@([uint32]1038, [uint32]1038))
 $mapsEV.Add([uint32]1038, $mapD7)
 try {
-    $war68.GetField('KeepWinner', $all).SetValue($null, ({ param($g) $savedD7.Add("winner=$($g.Id)") }.GetNewClosure() -as $war68.GetField('KeepWinner', $all).FieldType))
-    $war68.GetField('KeepHolder', $all).SetValue($null, ({ param($n) $savedD7.Add("holder=$n") }.GetNewClosure() -as $war68.GetField('KeepHolder', $all).FieldType))
+    $faultD7 = @{ fail = $true }
+    $war68.GetField('KeepWinner', $all).SetValue($null, ({ param($g) if ($faultD7.fail) { throw 'D7 winner' }; $savedD7.Add("winner=$($g.Id)") }.GetNewClosure() -as $war68.GetField('KeepWinner', $all).FieldType))
+    $war68.GetField('KeepHolder', $all).SetValue($null, ({ param($n) if ($faultD7.fail) { throw 'D7 holder' }; $savedD7.Add("holder=$n") }.GetNewClosure() -as $war68.GetField('KeepHolder', $all).FieldType))
+    $war68.GetField('KeepVacant', $all).SetValue($null, ({ if ($faultD7.fail) { throw 'D7 clear' }; $savedD7.Add('vacant') }.GetNewClosure() -as [Action]))
     $aD7 = New-GuildD7 7001 'FirstD7'; $bD7 = New-GuildD7 7002 'SecondD7' 7003; $cD7 = New-GuildD7 7003 'AllyD7' 7002
     $leaderA = New-MemberD7 71 7001 'GuildLeader'; $leaderB = New-MemberD7 72 7002 'GuildLeader'
     $deputyB = New-MemberD7 73 7002 'DeputyLeader'; $memberB = New-MemberD7 74 7002 'Member'
@@ -4519,12 +4523,19 @@ try {
         !$barD7.Invoke($null, @([uint32]7002)) -and !$barD7.Invoke($null, @([uint32]7003)) -and !$barD7.Invoke($null, @([uint32]0)))
     $record68.Invoke($null, [object[]]@($bD7, [uint32]90, $false))
     [void]$endD7.Invoke($null, $null)
+    Check 'D7 failed capture keeps the old holder' ($poleD7.GetValue($null) -eq $aD7 -and $sobsD7[0].Name -cne 'SecondD7' -and !$savedD7.Count)
+    $faultD7.fail = $false
+    [void]$endD7.Invoke($null, $null)
     Check 'D7 the fall of the pole changes the holder and not the winner' ($poleD7.GetValue($null) -eq $bD7 -and $winnerD7.GetValue($null) -eq $aD7 -and
         $sobsD7[0].Name -ceq 'SecondD7' -and (Titles-D7) -eq '10 00 00 00' -and ($savedD7 -join ',') -ceq 'holder=SecondD7')
     Check 'D7 new holder and its ally are barred, the old holder is free' ($barD7.Invoke($null, @([uint32]7002)) -and
         $barD7.Invoke($null, @([uint32]7003)) -and !$barD7.Invoke($null, @([uint32]7001)))
     $attackV1.GetMethod('DealDamage', $all).Invoke($null, [object[]]@($hitEV, $leaderB, $sobsD7[1], [uint32]50))
     Check 'D7 a hit of the holder on its gate does nothing' ($sobsD7[1].Health -eq 100)
+    $faultD7.fail = $true
+    Check 'D7 failed stop leaves the war running and titles unchanged' (!$changeWarEV.Invoke($null, @($false)) -and
+        $war68.GetField('Running').GetValue($null) -and $winnerD7.GetValue($null) -eq $aD7 -and (Titles-D7) -eq '10 00 00 00')
+    $faultD7.fail = $false
     Check 'D7 the end of the war makes the holder the winner' ($changeWarEV.Invoke($null, @($false)) -and $winnerD7.GetValue($null) -eq $bD7 -and
         $poleD7.GetValue($null) -eq $bD7 -and (Titles-D7) -eq '00 10 01 00' -and ($savedD7 -join ',') -ceq 'holder=SecondD7,winner=7002' -and
         $sobsD7[0].Name -ceq 'SecondD7' -and $sobsD7[0].Health -eq 20000000)
@@ -4532,12 +4543,21 @@ try {
     $record68.Invoke($null, [object[]]@($aD7, [uint32]900, $false))
     Check 'D7 points without a fallen pole change nobody' ($changeWarEV.Invoke($null, @($false)) -and $winnerD7.GetValue($null) -eq $bD7 -and $poleD7.GetValue($null) -eq $bD7)
     $savedD7.Clear()
-    [void]$war68.GetMethod('GuildGone', $all).Invoke($null, [object[]]@($bD7))
+    $faultD7.fail = $true
+    Check 'D7 failed dissolution keeps both roles' (!$war68.GetMethod('GuildGone', $all).Invoke($null, [object[]]@($bD7)) -and
+        $winnerD7.GetValue($null) -eq $bD7 -and $poleD7.GetValue($null) -eq $bD7 -and (Titles-D7) -eq '00 10 01 00')
+    $faultD7.fail = $false
+    Check 'D7 dissolution can retry' ($war68.GetMethod('GuildGone', $all).Invoke($null, [object[]]@($bD7)))
     Check 'D7 a dissolved guild holds nothing' ($null -eq $winnerD7.GetValue($null) -and $null -eq $poleD7.GetValue($null) -and
-        $sobsD7[0].Name -ceq 'NONE' -and ($savedD7 -join ',') -ceq 'winner=,holder=NONE')
+        $sobsD7[0].Name -ceq 'NONE' -and (Titles-D7) -eq '00 00 00 00' -and ($savedD7 -join ',') -ceq 'vacant')
     [void]$changeWarEV.Invoke($null, @($true))
+    $bD7.DeleteFlag = $true
+    $record68.Invoke($null, [object[]]@($bD7, [uint32]90, $false))
+    [void]$endD7.Invoke($null, $null)
+    Check 'D7 stale damage cannot score or reclaim the pole during dissolution' (!$scores68.Count -and $null -eq $poleD7.GetValue($null))
     [void]$changeWarEV.Invoke($null, @($false))
-    Check 'D7 a war that nobody holds has no winner' ($null -eq $winnerD7.GetValue($null) -and $savedD7.Count -eq 2)
+    $bD7.DeleteFlag = $false
+    Check 'D7 a war that nobody holds has no winner' ($null -eq $winnerD7.GetValue($null) -and $savedD7.Count -eq 1)
     $moveD7 = $war68.GetMethod('ToggleLeftGate', $all); $rightD7 = $war68.GetMethod('ToggleRightGate', $all)
     $sobsD7[1].Health = 1234; $sobsD7[2].Health = 4321
     [void]$moveD7.Invoke($null, $null); [void]$rightD7.Invoke($null, $null)
@@ -4652,9 +4672,34 @@ try {
 } finally {
     [void]$changeWarEV.Invoke($null, @($true))
     $winnerD7.SetValue($null, $null); $poleD7.SetValue($null, $null)
-    foreach ($nameD7 in 'KeepWinner','KeepHolder') { $war68.GetField($nameD7, $all).SetValue($null, $writesD7[$nameD7]) }
+    foreach ($nameD7 in 'KeepWinner','KeepHolder','KeepVacant') { $war68.GetField($nameD7, $all).SetValue($null, $writesD7[$nameD7]) }
     $scores68.Clear(); $guildsD7.Clear(); $usersD7.Clear()
     [void]$mapsEV.Remove([uint32]1038)
+}
+$managerD7 = $game.GetType('Albetros.Game.Managers.GuildManager', $true)
+$destroyD7 = $managerD7.GetMethod('DestroyGuild', $all)
+$deleteD7 = $managerD7.GetField('SaveDeletion', $all)
+$originalD7 = $deleteD7.GetValue($null)
+try {
+    $retryD7 = New-GuildD7 7004 'RetryD7'
+    $attemptD7 = @{ count = 0 }
+    $deleteD7.SetValue($null, ({ param($guild)
+        $attemptD7.count++
+        if ($attemptD7.count -ne 2 -or !$guild.DeleteFlag) { throw 'D7 deletion save' }
+    }.GetNewClosure() -as $deleteD7.FieldType))
+    $idsD7 = [object[]]@([uint32]7004, [uint32]0)
+    Check 'D7 DestroyGuild rolls back a failed deletion save' (!$destroyD7.Invoke($null, $idsD7) -and
+        !$retryD7.DeleteFlag -and $guildsD7.ContainsKey([uint32]7004) -and $attemptD7.count -eq 1)
+    Check 'D7 DestroyGuild retries the save and finishes' ($destroyD7.Invoke($null, $idsD7) -and
+        $retryD7.DeleteFlag -and !$guildsD7.ContainsKey([uint32]7004) -and $attemptD7.count -eq 2)
+    $partialD7 = New-GuildD7 7005 'PartialD7'
+    $partialD7.DeleteFlag = $true
+    Check 'D7 DestroyGuild resumes after a saved deletion without saving twice' (
+        $destroyD7.Invoke($null, [object[]]@([uint32]7005, [uint32]0)) -and
+        !$guildsD7.ContainsKey([uint32]7005) -and $attemptD7.count -eq 2)
+} finally {
+    $deleteD7.SetValue($null, $originalD7)
+    $guildsD7.Clear()
 }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
