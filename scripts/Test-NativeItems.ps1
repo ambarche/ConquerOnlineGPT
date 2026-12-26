@@ -4136,9 +4136,25 @@ try {
     $stubSV1 = "$dirSV1\stub.exe"
     $makeSV1 = New-Object CodeDom.Compiler.CompilerParameters; $makeSV1.GenerateExecutable = $true; $makeSV1.OutputAssembly = $stubSV1; $makeSV1.CompilerOptions = '/target:winexe'
     [void](New-Object Microsoft.CSharp.CSharpCodeProvider).CompileAssemblyFromSource($makeSV1, [string[]]@('using System;using System.IO;static class PlayStubSV1{static int Main(string[] a){System.Threading.Thread.Sleep(700);File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"..\\ran.txt"),String.Join(" ",a)+"|"+Environment.GetEnvironmentVariable("COR_PROFILER"));return a.Length==3?0:1;}}'))
-    foreach ($caseSV1 in 'same','changed') {
+    $resourceSV1 = $launcher3.Assembly.GetManifestResourceStream('PlayAddress')
+    $shaSV1 = [Security.Cryptography.SHA256]::Create()
+    try {
+        $embeddedSV1 = [BitConverter]::ToString($shaSV1.ComputeHash($resourceSV1)).Replace('-','')
+        Check 'SV1 standalone helper matches its build pin' (
+            $embeddedSV1 -ceq $launcher3.Assembly.GetType('PlayPin',$true).GetField('Sha256',$all).GetRawConstantValue() -and
+            $roadSV1.Contains('Environment.TickCount,PlayPin.Sha256)') -and !$roadSV1.Contains('Hash(source)'))
+    } finally { $resourceSV1.Dispose(); $shaSV1.Dispose() }
+    $originalSV1 = [IO.File]::ReadAllBytes($stubSV1)
+    $pinSV1 = (Get-FileHash -LiteralPath $stubSV1 -Algorithm SHA256).Hash
+    foreach ($caseSV1 in 'same','changed','before','collision') {
         [IO.File]::Delete("$dirSV1\ran.txt")
-        $infoSV1 = $launcher3.GetMethod('PlayCommand',$all).Invoke($null,[object[]]@($stubSV1,"$dirSV1\copy",$playIdSV1,[int]-7))
+        [IO.File]::WriteAllBytes($stubSV1,$originalSV1)
+        if ($caseSV1 -eq 'before') { [IO.File]::AppendAllText($stubSV1,'x') }
+        if ($caseSV1 -eq 'collision') {
+            [void][IO.Directory]::CreateDirectory("$dirSV1\copy")
+            [IO.File]::WriteAllText("$dirSV1\copy\PlayAddress.exe",'preserve')
+        }
+        $infoSV1 = $launcher3.GetMethod('PlayCommand',$all).Invoke($null,[object[]]@($stubSV1,"$dirSV1\copy",$playIdSV1,[int]-7,$pinSV1))
         Check "SV1 only a Windows program is elevated $caseSV1" ($infoSV1.Verb -eq 'runas' -and $infoSV1.FileName -eq "$([Environment]::SystemDirectory)\cmd.exe" -and $infoSV1.Arguments.Length -lt 2000)
         if ($caseSV1 -eq 'changed') { [IO.File]::AppendAllText($stubSV1,'x') }
         $runInfoSV1 = [Diagnostics.ProcessStartInfo]::new($infoSV1.FileName,$infoSV1.Arguments)
@@ -4151,7 +4167,10 @@ try {
             $ranSV1 = if ([IO.File]::Exists("$dirSV1\ran.txt")) { [IO.File]::ReadAllText("$dirSV1\ran.txt") } else { '' }
             $wantSV1 = if ($caseSV1 -eq 'same') { '--play-loopback '+$playIdSV1.ToString('N')+' -7|' } else { '' }
             $codeSV1 = if ($caseSV1 -eq 'same') { 0 } else { 5 }
-            Check "SV1 elevated copy is checked and removed $caseSV1" ($endedSV1 -and $cmdSV1.ExitCode -eq $codeSV1 -and $ranSV1 -ceq $wantSV1 -and ![IO.Directory]::Exists("$dirSV1\copy"))
+            $cleanSV1 = if ($caseSV1 -eq 'collision') {
+                [IO.File]::ReadAllText("$dirSV1\copy\PlayAddress.exe") -ceq 'preserve'
+            } else { ![IO.Directory]::Exists("$dirSV1\copy") }
+            Check "SV1 checks the copy and cleans only its own folder $caseSV1" ($endedSV1 -and $cmdSV1.ExitCode -eq $codeSV1 -and $ranSV1 -ceq $wantSV1 -and $cleanSV1)
         } finally {
             if (!$cmdSV1.HasExited) { $cmdSV1.Kill() }
             $cmdSV1.Dispose()

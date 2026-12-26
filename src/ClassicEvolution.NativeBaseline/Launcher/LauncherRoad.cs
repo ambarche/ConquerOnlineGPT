@@ -18,6 +18,13 @@ using System.Threading.Tasks;
 // server is then on this PC or reached directly.
 internal static partial class Launcher
 {
+#if PLAY_HELPER
+    static int Main(string[] args)
+    {
+        return args.Length==3 && args[0]=="--play-loopback" ? PlayLoopback(args[1],args[2]) : 5;
+    }
+    static IPAddress NewGenerationPrivateAddress() { return IPAddress.Parse(OriginalClientPin.PrivateAddress); }
+#else
     const string ServerAddressFile="server-address.txt";
 
     sealed class Road
@@ -107,6 +114,7 @@ internal static partial class Launcher
         lock(RoadPassages) { foreach(var passage in RoadPassages) passage.Dispose(); RoadPassages.Clear(); RoadTarget=null; }
     }
 
+#endif
     // For the internal loopback interface only, so no other PC sees these addresses, and not stored: a restart of Windows removes them.
     const int PlayLimit=30000;
     // Consent can be given by a different administrator in this session.
@@ -188,21 +196,21 @@ internal static partial class Launcher
             }
         }
     }
-    // Only Windows programs run as administrator from a place the player can change. They copy this program into a new folder that
-    // only administrators can write, compare the copy with the hash of this file and start the copy. So a changed program,
-    // or a .config or DLL beside it, is never started with these rights.
-    static ProcessStartInfo PlayCommand(string source,string folder,Guid token,int tick)
+#if !PLAY_HELPER
+    // The build pins the standalone loopback helper before compiling the launcher.
+    static ProcessStartInfo PlayCommand(string source,string folder,Guid token,int tick,string expected)
     {
-        Require(source.IndexOf('%')<0 && folder.IndexOf('%')<0,"The folder of the launcher has a % in its name. Rename the folder, then press Play again.");
-        string system=Environment.SystemDirectory, hash=Hash(source).ToLowerInvariant();
-        string copy=Path.Combine(folder,"ClassicEvolution.Launcher.exe");
+        Require(IsHash(expected),"Invalid address helper pin.");
+        Require(source.IndexOf('%')<0 && folder.IndexOf('%')<0,"The temporary or program folder has a % in its name. Choose a folder without it.");
+        string system=Environment.SystemDirectory, hash=expected.ToLowerInvariant();
+        string copy=Path.Combine(folder,"PlayAddress.exe");
         string spaced=String.Join(" ",Enumerable.Range(0,hash.Length/2).Select(i=>hash.Substring(i*2,2))); // Windows before 10 prints it so
         // Variables of the player must not load other code into the copy.
         string clean=String.Concat(new[]{"COR_ENABLE_PROFILING","COR_PROFILER","COR_PROFILER_PATH","APPDOMAIN_MANAGER_ASM","APPDOMAIN_MANAGER_TYPE",
             "COMPLUS_InstallRoot","COMPLUS_Version"}.Select(x=>"set \""+x+"=\"&"));
-        string remove="rd /s /q \""+folder+"\"";
+        string remove="del /q \""+copy+"\"&rd \""+folder+"\"";
         return new ProcessStartInfo(Path.Combine(system,"cmd.exe"),
-            "/d /e:on /v:off /s /c \""+clean+"(mkdir \""+folder+"\"&&copy /b /y \""+source+"\" \""+copy+"\">nul"+
+            "/d /e:on /v:off /s /c \""+clean+"mkdir \""+folder+"\"||exit 5&(copy /b /y \""+source+"\" \""+copy+"\">nul"+
             "&&\""+Path.Combine(system,"certutil.exe")+"\" -hashfile \""+copy+"\" SHA256|\""+Path.Combine(system,"findstr.exe")+
             "\" /i /x /l /c:\""+hash+"\" /c:\""+spaced+"\">nul"+
             "&&start \"\" /wait /b \""+copy+"\" --play-loopback "+token.ToString("N")+" "+
@@ -210,6 +218,7 @@ internal static partial class Launcher
             "&&("+remove+"&exit 0))&"+remove+"&exit 5\"") {
             UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=system };
     }
+#endif
     static int ApplyPlayAddresses(Guid token,int tick,Func<string,bool> present,Func<ProcessStartInfo,bool> run)
     {
         EventWaitHandle active;
@@ -230,6 +239,7 @@ internal static partial class Launcher
             return 0;
         }
     }
+#if !PLAY_HELPER
     static void GiveAddresses(string[] addresses)
     {
         const string refused="Windows did not give the addresses of the game to this PC. Press Play again and answer Yes.";
@@ -238,9 +248,23 @@ internal static partial class Launcher
         Progress("Windows asks for administrator rights now. Answer Yes, so that the game finds the server.\nThis is needed once after each start of the PC.",0);
         Guid id=Guid.NewGuid();
         string request="ClassicEvolutionPlay"+id.ToString("N");
+        string source=Path.Combine(Path.GetTempPath(),request+".exe");
+        var file=new FileStream(source,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+        try
+        {
+            using(file)
+            using(var helper=typeof(Launcher).Assembly.GetManifestResourceStream("PlayAddress"))
+                helper.CopyTo(file);
+            GiveAddressesWithHelper(missing,id,request,source,refused);
+        }
+        finally { File.Delete(source); }
+        Note("ROAD_ADDRESS PASS");
+    }
+
+    static void GiveAddressesWithHelper(string[] missing,Guid id,string request,string source,string refused)
+    {
         const int limit=PlayLimit;
-        string source=typeof(Launcher).Assembly.Location;
-        using(new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read)) // nobody changes it between the hash and the copy
+        using(new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read))
         using(var owner=PlayMutex(request+"Owner"))
         using(var gate=PlayMutex(request+"Running"))
         using(var active=PlayEvent(request))
@@ -248,7 +272,7 @@ internal static partial class Launcher
             Require(owner.WaitOne(0),refused);
             try
             {
-                var info=PlayCommand(source,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),request),id,Environment.TickCount);
+                var info=PlayCommand(source,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),request),id,Environment.TickCount,PlayPin.Sha256);
                 // Shell execution can block on the consent dialog itself.
                 var ended=Task.Run(()=>
                 {
@@ -270,7 +294,6 @@ internal static partial class Launcher
                 gate.ReleaseMutex();
             }
         }
-        Note("ROAD_ADDRESS PASS");
     }
 
     // The games talk through this program, so the window stays until the last one is closed.
@@ -280,5 +303,6 @@ internal static partial class Launcher
         try { return RunningClients(Root).Count!=0; }
         catch(Exception) { return false; /* no readable record of a game */ }
     }
+#endif
 }
 #endif

@@ -498,8 +498,15 @@ for source in (manifest_out,locator_out):shutil.copyfile(source,bot_window_out/s
 shutil.copyfile(launcher_out/(launcher_exe.name+'.config'),bot_window_out/(bot_window_exe.name+'.config'))
 bot_window_pins=out/'BotWindowPins.Generated.cs'
 bot_window_pins.write_text('internal static class RuntimePins {\n internal const string ApprovedClientManifest="'+file_hashes['ApprovedClientManifest']+'";\n}\n',encoding='ascii')
+# Pin the standalone address entry point before either player executable exists.
+play_helper=out/'PlayAddress.exe'
+play_warn=compile_program('PlayAddress',play_helper,{'BlockedInstallationPins.cs'},no_database+[(r',INTEGRATED_ALBETROS$','')],
+    ['/define:PLAY_HELPER']+['"'+str(x)+'"' for x in (bot_window_pins,passage,launcher_road)])
+play_pin=out/'PlayPin.Generated.cs'
+play_pin.write_text('internal static class PlayPin { internal const string Sha256="'+sha(play_helper)+'"; }\n',encoding='ascii')
+play_extra=['"'+str(play_pin)+'"','/resource:"'+str(play_helper)+'",PlayAddress']
 warn_bot_window=compile_program('BotWindow',bot_window_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$',''),(r'^/main:Launcher$','/main:BotWindow')],
-    ['"'+str(x)+'"' for x in (bot_window_pins,update_list,update_client,passage,launcher_road,tree/'Bot'/'BotWindow.cs')])
+    ['"'+str(x)+'"' for x in (bot_window_pins,update_list,update_client,passage,launcher_road,tree/'Bot'/'BotWindow.cs')]+play_extra)
 subprocess.run([str(bot_window_exe),'--check'],cwd=bot_window_out,timeout=60,check=True) # starts no game
 # The server program starts exactly these test players and no other file (Bot/BotStart.cs).
 bot_start=tree/'Bot'/'BotStart.cs';bot_pin=out/'BotTestPin.Generated.cs'
@@ -521,7 +528,7 @@ player_pins=out/'LauncherPins.Generated.cs'
 player_pins.write_text('internal static class RuntimePins {\n internal const string ApprovedClientManifest="'+
     file_hashes['ApprovedClientManifest']+'";\n}\ninternal static class UpdatePin {\n internal const string PublicKey="'+update_key+'";\n}\n',encoding='utf-8')
 player_extra=['"'+str(x)+'"' for x in (player_pins,update_list,update_client,passage,launcher_road)]
-warn_launcher=compile_program('Launcher',launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$','')],player_extra)
+warn_launcher=play_warn+compile_program('Launcher',launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$','')],player_extra+play_extra)
 if output_root.name=='build-next':
     # Mirror the installed result, including signed overrides, without touching the owner copy.
     preview=output_root/'Client'/'ini'
