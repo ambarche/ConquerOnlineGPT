@@ -822,6 +822,41 @@ namespace Albetros.Game
             page.SendFinal();
         }
 
+        // 5987 Questinfo.ini Monthly PK War and DailyActivity.ini [5], server local time.
+        internal static DateTime MonthlyPkOpening(DateTime now)
+        {
+            DateTime opening = now.Date.AddDays(1 - now.Day).AddHours(20).AddMinutes(30);
+            return now < opening.AddMinutes(5) ? opening : opening.AddMonths(1);
+        }
+
+        internal static string MonthlyPkGroup(int level)
+        {
+            return level < 100 ? "1-99" : level < 120 ? "100-119" : level < 130 ? "120-129" : "130+";
+        }
+
+        internal static string MonthlyPkNotice(DateTime now)
+        {
+            int minutes = (int)Math.Ceiling((MonthlyPkOpening(now) - now).TotalMinutes);
+            if (minutes != 30 && minutes != 5 && minutes != 0) return null;
+            return "Monthly PK Tournament signup " + (minutes == 0 ? "scheduled for now." : "scheduled in " + minutes + " minutes.") +
+                " Visit GeneralBravery in Twin City (324,192) for details.";
+        }
+
+        internal static void MonthlyPkPage(Player user, uint option, DateTime now)
+        {
+            if (option == 0)
+            {
+                Page(user, 7, "Compete for your level group's title or practice against a copy of yourself.",
+                    "Monthly PK Tournament", 2, "Practice against myself", 1, "Leave", 255);
+                return;
+            }
+            DateTime opening = MonthlyPkOpening(now);
+            string when = now < opening ? "Next signup " + opening.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+                + " to 20:35 server time." : "Tournament rooms are not available yet.";
+            Page(user, 7, when + " One champion per group: 1-99, 100-119, 120-129 and 130+. Your group is " +
+                MonthlyPkGroup(user.Level) + ". Fighting ends by midnight.", "Back", 0, "Leave", 255);
+        }
+
         internal static void Talk(Player user, uint npc, uint option)
         {
             if (option >= 255) return;
@@ -1445,6 +1480,12 @@ namespace Albetros.Game
             try
             {
                 user.LastNPC = npcID;
+                // Only the two information pages are local. Practice still requires verified 31.npc option 1.
+                if (user.UsesNative5987Game && npcID == 31 && (linkBack == 0 || linkBack == 2))
+                {
+                    NpcServices.MonthlyPkPage(user, linkBack, DateTime.Now);
+                    return;
+                }
                 if (IsUnqualifiedTestResetNpc(npcID))
                 {
                     if (linkBack!=255)

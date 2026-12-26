@@ -215,7 +215,7 @@
       "group": "Game",
       "file": "Game/Handlers/Npc.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Npc.cs",
-      "sha256": "5C7C267C78E1C7330960CD7A5E6BBE41AB72564C7340B52434B95C45D2A37757"
+      "sha256": "0BF7FDACCBD9C25EEC1D8153E6BA4B9351A58CD25688ED106B15674E1CA61FD6"
     },
     {
       "group": "Game",
@@ -611,7 +611,7 @@
       "group": "Game",
       "file": "Game/Threads/Floor.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Threads\\Floor.cs",
-      "sha256": "809F1D437764E44858EF66E362D74565C289A5EB9BFCB3A128A8027FBA788127"
+      "sha256": "1400532723FE89ACF9F6E304AA979D4301582FC7D4C13CA6E41F915187D8DB47"
     },
     {
       "group": "Game",

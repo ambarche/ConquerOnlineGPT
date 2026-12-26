@@ -5342,5 +5342,18 @@ Check 'US3 Relay moves part three and later behind waiting units' (
     $relayUS3.Contains('$rest = if ($part -lt 3) { $before + [string[]]@($next) + $after } else { $before + $after + [string[]]@($next) }'))
 Check 'IC1 StatusTips 33-35 report no loose file, packages unchecked' (
     ($gapsIC1.Id -join ',') -eq '33,34,35' -and !($gapsIC1 | Where-Object { $_.PackagesChecked -ne $false }))
+$openingMP = $services.GetMethod('MonthlyPkOpening',$all)
+$noticeMP = $services.GetMethod('MonthlyPkNotice',$all)
+$groupMP = $services.GetMethod('MonthlyPkGroup',$all)
+$firstMP = [datetime]::new(2027,1,1,20,30,0)
+$callsMP = -31..5 | Where-Object { $noticeMP.Invoke($null,[object[]]@($firstMP.AddMinutes($_))) }
+Check 'MP1 first evening, three calls and five minutes to enter' (
+    ($callsMP -join ',') -eq '-30,-5,0' -and
+    $openingMP.Invoke($null,[object[]]@($firstMP.AddDays(-1))) -eq $firstMP -and
+    $openingMP.Invoke($null,[object[]]@($firstMP.AddSeconds(299))) -eq $firstMP -and
+    $openingMP.Invoke($null,[object[]]@($firstMP.AddMinutes(5))) -eq $firstMP.AddMonths(1))
+Check 'MP1 four groups and verified practice as second choice' (
+    ((1,99,100,119,120,129,130,140 | ForEach-Object { $groupMP.Invoke($null,[object[]]@([int]$_)) }) -join ',') -eq '1-99,1-99,100-119,100-119,120-129,120-129,130+,130+' -and
+    $npcFX12.Contains('"Monthly PK Tournament", 2, "Practice against myself", 1'))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

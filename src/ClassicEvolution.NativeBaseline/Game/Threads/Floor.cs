@@ -10,6 +10,7 @@ namespace Albetros.Game.Threads
     public class FloorThread
     {
         private uint groundExpiryCursor;
+        private DateTime lastMonthlyNotice;
         private readonly bool nativeGroundMaintenance = String.Equals(
             Environment.GetEnvironmentVariable("ALBETROS_GAME_NATIVE5987"), "1", StringComparison.Ordinal);
         public void Run()
@@ -33,6 +34,16 @@ namespace Albetros.Game.Threads
                         }
                         // An event a GM has just opened keeps the waiting room; the one of the hour is left out then.
                         DateTime matchTime = DateTime.Now;
+                        if (nativeGroundMaintenance && matchTime.Day == 1 && matchTime.Hour == 20)
+                        {
+                            DateTime minute = matchTime.Date.AddHours(20).AddMinutes(matchTime.Minute);
+                            if (minute > lastMonthlyNotice)
+                            {
+                                lastMonthlyNotice = minute;
+                                string notice = NpcServices.MonthlyPkNotice(minute);
+                                if (notice != null) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, notice));
+                            }
+                        }
                         string scheduledMatch = Handler.MatchAt(matchTime);
                         if (scheduledMatch != null && matchTime.Second == 0 && !Kernel.EventInProgress)
                         {
