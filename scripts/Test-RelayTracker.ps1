@@ -179,15 +179,19 @@ try {
     Expect ((Get-Saved) -eq 'code.txt' -and (Read-Fixture 'TRACKER.md') -eq 'Portal TESTED OK') "finish claimed independent state: $answer"
     Save-Tracker
 
-    # CH1: a saved change and its repair are taken out of the folder again. What is younger, the notes in docs and the tracker stay.
+    # CH1: a saved change and its repair are taken out of the folder again, with their notes and tracker state. What is younger stays.
     $ids = @()
+    $notes = @{ ground='- Base. Old state.'; change='- Base. Fixed state.'; younger='- Base. Fixed state. Younger note.'; repair='- Base. Repaired state. Younger note.' }
+    $rows = @{ ground='a,OPEN'; change="a,OPEN`r`nb,UNVERIFIED"; younger="a,OPEN`r`nb,UNVERIFIED`r`nc,UNVERIFIED"; repair="a,OPEN`r`nb,UNVERIFIED`r`nc,UNVERIFIED" }
     foreach ($step in 'ground','change','younger','repair') {
         $null = Invoke-Work begin -Agent claude -Text $step
         if ($step -eq 'ground') { Write-Fixture 'code.txt' ((1..20) -join "`r`n") }
         if ($step -eq 'change') { Write-Fixture 'code.txt' ((1..20 -replace '^2$','bad') -join "`r`n"); Write-Fixture 'bad.txt' 'bad' }
         if ($step -eq 'younger') { Write-Fixture 'code.txt' ((1..20 -replace '^2$','bad' -replace '^18$','good') -join "`r`n") }
         if ($step -eq 'repair') { Write-Fixture 'bad.txt' 'worse' }
-        Write-Fixture 'docs\STATUS.md' $step
+        if ($step -eq 'change') { & "$repo\scripts\TrackerState.ps1" $repo -Expected 'Portal TESTED OK' -To 'FIXED-UNTESTED' }
+        Write-Fixture 'docs\STATUS.md' $notes[$step]
+        Write-Fixture 'docs\COVERAGE.csv' $rows[$step]
         $answer = Invoke-Work finish -Agent claude -Text $step -Writer claude -Review pending
         Expect ($answer -match '(?m)^SAVED') "$step`: $answer"
         $ids += Invoke-FixtureGit rev-parse HEAD
@@ -195,9 +199,11 @@ try {
     $null = Invoke-Work begin -Agent claude -Text takeout
     $answer = Invoke-Work takeout -Agent claude -Text "$($ids[3]) $($ids[1])"
     Expect ($answer -match '(?m)^TAKEN OUT' -and !(Test-Path -LiteralPath "$repo\bad.txt")) "takeout: $answer"
-    Expect ((Read-Fixture 'code.txt') -eq ((1..20 -replace '^18$','good') -join "`r`n") -and (Read-Fixture 'docs\STATUS.md') -eq 'repair') 'took out something else'
+    Expect ((Read-Fixture 'code.txt') -eq ((1..20 -replace '^18$','good') -join "`r`n")) 'took out something else'
+    Expect ((Read-Fixture 'docs\STATUS.md') -ceq '- Base. Old state. Younger note.' -and (Read-Fixture 'docs\COVERAGE.csv') -ceq "a,OPEN`r`nc,UNVERIFIED") "left the notes of a change that is out: $(Read-Fixture 'docs\STATUS.md') $(Read-Fixture 'docs\COVERAGE.csv')"
+    Expect ((Read-Fixture 'TRACKER.md') -ceq 'Portal TESTED OK') 'left the tracker state of a change that is out'
     $answer = Invoke-Work finish -Agent claude -Text takeout -Writer claude -Review pending
-    Expect ((Get-Saved) -eq 'bad.txt|code.txt|docs/ATTEMPTS.md') "takeout saved: $answer"
+    Expect ((Get-Saved) -eq 'TRACKER.md|bad.txt|code.txt|docs/ATTEMPTS.md|docs/COVERAGE.csv|docs/STATUS.md') "takeout saved: $answer"
     # The same lines were changed again: nothing is left half done.
     $null = Invoke-Work begin -Agent claude -Text better
     Write-Fixture 'code.txt' ((1..20 -replace '^18$','better') -join "`r`n")
@@ -209,6 +215,24 @@ try {
     $answer = Invoke-Work finish -Agent claude -Text nothing
     Expect ($answer -match '^RELEASED') "overlap release: $answer"
     Save-Tracker
+    # A change of notes alone goes out too. When a younger one wrote over its sentence, it is not called taken out.
+    foreach ($turn in 'free','overwritten') {
+        $before = Read-Fixture 'docs\STATUS.md'
+        $null = Invoke-Work begin -Agent claude -Text notes
+        Write-Fixture 'docs\STATUS.md' "$before Only notes."
+        $null = Invoke-Work finish -Agent claude -Text notes -Writer claude -Review pending
+        $id = Invoke-FixtureGit rev-parse HEAD
+        if ($turn -eq 'overwritten') {
+            $null = Invoke-Work begin -Agent claude -Text again
+            Write-Fixture 'docs\STATUS.md' "$before Other notes."
+            $null = Invoke-Work finish -Agent claude -Text again -Writer claude -Review pending
+        }
+        $null = Invoke-Work begin -Agent claude -Text notes
+        $answer = Invoke-Work takeout -Agent claude -Text $id
+        if ($turn -eq 'free') { Expect ($answer -match '(?m)^TAKEN OUT' -and (Read-Fixture 'docs\STATUS.md') -ceq $before) "notes alone: $answer" }
+        else { Expect ($answer -match '(?m)^STOP: Younger changes touch the same notes' -and !(Get-Foreign) -and (Read-Fixture 'docs\STATUS.md') -ceq "$before Other notes.") "notes overwritten: $answer" }
+        $null = Invoke-Work finish -Agent claude -Text 'notes out' -Writer claude -Review pending
+    }
 
     # 3: a foreign change stays as it is; the tracker beside it is saved all the same.
     Write-Fixture 'AGENTS.md' 'foreign'

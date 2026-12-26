@@ -7,13 +7,23 @@
 function New-ReviewItem($commit,$writer,$pins) {
     [pscustomobject]@{ Commit=$commit; Writer=$writer; Pins=$pins; Approved=$null; Fault=$null; Fix=$null; Fixes=$null; Judged=$false; Tries=0; Note=$null }
 }
+# Who wrote and who checked a commit, as Work.ps1 finish recorded it there. Nothing: not recorded.
+function Get-SavedTeam($root,$commit) {
+    $ErrorActionPreference = 'Continue' # git writes to stderr when it does not know the commit
+    $text = (& git.exe -C $root log -1 --format=%B $commit 2>$null) -join "`n"
+    if ($text -cmatch '(?m)^Team: driver=\w+ write=(codex|claude) review=(codex|claude|pending)\s*$') {
+        $by = if ($Matches[2] -ne 'pending' -and $Matches[2] -ne $Matches[1]) { $Matches[2] }
+        [pscustomobject]@{ Writer=$Matches[1]; Approved=$by }
+    }
+}
 function Get-PendingRelease($root) {
     $file = "$root\.worker-state\reviews.json"
     if (![IO.File]::Exists($file)) { return }
     $saved = [IO.File]::ReadAllText($file) | ConvertFrom-Json -ErrorAction Stop
     if ($saved.Commit -notmatch '^[a-f0-9]{40}$' -or !$saved.Items) { throw 'Invalid pending release' }
     $old = $saved.Old
-    $items = @(foreach ($one in $saved.Items) {
+    $items = @()
+    foreach ($one in $saved.Items) {
         if ($one.Commit -notmatch '^[a-f0-9]{40}$' -or $one.Writer -notin 'codex','claude') { throw 'Invalid pending review' }
         if ($one.Approved -and ($one.Approved -notin 'codex','claude' -or $one.Approved -eq $one.Writer)) { throw 'A writer cannot approve its own change' }
         $item = New-ReviewItem $one.Commit $one.Writer $one.Pins
@@ -22,12 +32,27 @@ function Get-PendingRelease($root) {
         $item.Tries = [int]$one.Tries
         # Until 26 December a refusal was about the whole pile. It goes as a note to the check of each change.
         if ($one.Refusal) { $old = $one.Refusal }
-        $item
-    })
-    # Before, a checked change on top of the pile was only its newest commit.
+        $twin = $items | Where-Object { $_.Commit -eq $item.Commit } | Select-Object -First 1
+        # The old list had no approvals, and it named a repair under the author of the refused change.
+        $team = if ($twin -or !$one.PSObject.Properties['Approved']) { Get-SavedTeam $root $item.Commit }
+        if ($twin) {
+            # A repair without a check stood there a second time, under its own writer. One change is one item.
+            foreach ($name in 'Pins','Approved','Fault','Fix','Fixes','Judged','Tries','Note') { if (!$twin.$name) { $twin.$name = $item.$name } }
+            $twin.Writer = $item.Writer
+            $item = $twin
+        } else { $items += $item }
+        if ($team) {
+            $item.Writer = $team.Writer
+            if (!$item.Approved -or $item.Approved -eq $item.Writer) { $item.Approved = $team.Approved }
+        }
+        if ($item.Fault -or $item.Approved -eq $item.Writer) { $item.Approved = $null }
+    }
+    # Before, a checked change on top of the pile was only its newest commit. Its commit says who wrote and who checked it.
     if ($items.Commit -notcontains $saved.Commit) {
-        $item = New-ReviewItem $saved.Commit 'codex' $saved.Pins
-        $item.Approved = 'claude'
+        $team = Get-SavedTeam $root $saved.Commit
+        if (!$team) { throw "Nobody recorded who wrote $($saved.Commit), so it cannot be released" }
+        $item = New-ReviewItem $saved.Commit $team.Writer $saved.Pins
+        $item.Approved = $team.Approved
         $items += $item
     }
     if (!$items[-1].Pins) { $items[-1].Pins = $saved.Pins }

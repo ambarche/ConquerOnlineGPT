@@ -22,7 +22,13 @@ function Test-Unit {
     if ($script:testFault) { return $script:testFault }
     $script:testedPins = New-Stage takeout
 }
-function git.exe { $script:LASTEXITCODE = 0; $args -join ' ' }
+function Save-Tracker { }
+$teams = @{} # what the commits say about their writer and their check, by first letter
+function git.exe {
+    $script:LASTEXITCODE = 0
+    if ($args -contains '--format=%B') { return $teams["$("$($args[-1])"[0])"] }
+    $args -join ' '
+}
 # The false Work.ps1: its finish does what the real one does with the receipts.
 function Invoke-Work([string]$action,$Agent,$Text,$Writer,$Review,$RelayTested,$Repair) {
     $script:works += "$action $Text"
@@ -53,7 +59,7 @@ function Reset-Fixture {
     foreach ($path in [IO.Directory]::GetDirectories($dir,'release-*')) { [IO.Directory]::Delete($path,$true) }
     foreach ($name in 'reviews.json','release.txt') { [IO.File]::Delete("$dir\$name") }
     [IO.File]::WriteAllText("$dir\units.txt","later`r`n")
-    $script:asked = @(); $script:log = @(); $script:works = @(); $script:answers = @{}; $script:reviewAttempts = @{}; $script:waitingTold = $null; $script:testFault = $null
+    $script:asked = @(); $script:log = @(); $script:works = @(); $script:answers = @{}; $script:teams = @{}; $script:reviewAttempts = @{}; $script:waitingTold = $null; $script:testFault = $null
 }
 function Get-Released { if ([IO.File]::Exists("$dir\release.txt")) { [IO.File]::ReadAllText("$dir\release.txt")[0] } }
 function Get-Waiting { (@((Get-PendingRelease $fixture).Items | Where-Object { $_ } | ForEach-Object { $_.Commit[0] }) -join '') }
@@ -180,12 +186,31 @@ try {
     [IO.File]::WriteAllText($list,"Repair pending claude batch`r`nlater`r`n")
     $pile = @{ Commit='c'*40; Pins=$pins; Items=@(@{ Commit='a'*40; Writer='claude'; Refusal='Pile fault' },@{ Commit='b'*40; Writer='claude' }) }
     [IO.File]::WriteAllText("$dir\reviews.json",($pile | ConvertTo-Json -Depth 4))
+    $unknown = $false; try { $null = Get-PendingRelease $fixture } catch { $unknown = "$_" -match 'Nobody recorded who wrote c{40}' }
+    Expect $unknown 'invented a writer and a check for the old pile'
+    $teams = @{ c="Third`n`nTeam: driver=codex write=claude review=codex`n" }
+    $top = (Get-PendingRelease $fixture).Items[-1]
+    Expect ($top.Commit -eq 'c'*40 -and $top.Writer -eq 'claude' -and $top.Approved -eq 'codex') 'the old pile has another writer or check than its commit'
     $answers = @{ a='APPROVE' }
     Invoke-PendingReviews
     Expect ($lastPrompt -match 'Pile fault' -and !(Get-Released) -and (Get-Waiting) -eq 'abc' -and (Get-Lines) -eq 'later') 'the old pile'
     $reviewAttempts = @{}; $answers.b = 'APPROVE'
     Invoke-PendingReviews
     Expect (($asked -join ',') -eq 'codex a,codex b,codex b' -and (Get-Released) -eq 'c' -and !(Get-Waiting)) 'the old pile stays'
+
+    # An old repair stood twice, under the author of the refused change and under its writer. It gets one check, not by its writer.
+    foreach ($team in "Repair`n`nTeam: driver=codex write=codex review=pending", $null) {
+        Reset-Fixture
+        $pins = New-Stage twice
+        [IO.Directory]::Move("$dir\release-tested","$dir\release-$('b'*40)")
+        $pile = @{ Commit='b'*40; Pins=$pins; Items=@(@{ Commit='a'*40; Writer='claude' },@{ Commit='b'*40; Writer='claude' },@{ Commit='b'*40; Writer='codex' }) }
+        [IO.File]::WriteAllText("$dir\reviews.json",($pile | ConvertTo-Json -Depth 4))
+        $teams = @{ b=$team }
+        Expect ((Get-Waiting) -eq 'ab') 'an old repair stands twice'
+        $answers = @{ a='APPROVE'; b='APPROVE' }
+        Invoke-PendingReviews
+        Expect (($asked -join ',') -eq 'codex a,claude b' -and (Get-Released) -eq 'b' -and !(Get-Waiting)) 'an old repair blocks the release'
+    }
     'RELAY_QUOTA=PASS'
 } finally {
     if ((Split-Path $fixture -Leaf) -match '^quota-[a-f0-9]{32}$' -and (Split-Path $fixture -Parent) -eq (Join-Path (Split-Path $PSScriptRoot -Parent) '.worker-state')) {

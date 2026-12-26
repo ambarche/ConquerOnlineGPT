@@ -147,9 +147,11 @@ function Invoke-TakeOut($late) {
     $id = $late.First.Commit; $agent = $late.First.Writer
     $chain = @($late.Chain); [Array]::Reverse($chain)
     Say "$id is taken out, its repairs were refused and others wait for it."
+    Save-Tracker # an unsaved edit of the owner would keep the states of this change from going back
     $answer = Invoke-Work begin -Agent $agent -Text "Take out the refused change $id"
     if ($answer -notmatch '(?m)^STARTED') { Say $answer; return $false }
     $answer = Invoke-Work takeout -Agent $agent -Text ($chain -join ' ')
+    $byHand = @($answer -split "`r?`n" | Where-Object { $_ -match '^UNRESOLVED: ' }) -join ' '
     $why = if ($answer -match '(?m)^TAKEN OUT') { Test-Unit } else { $answer }
     if (!$why) {
         Invoke-Locked { Set-TakeOut $repo $id $late.Last.Commit $null }
@@ -157,7 +159,7 @@ function Invoke-TakeOut($late) {
         Say $answer
         if ($answer -match '(?m)^SAVED') {
             $fault = ($late.Last.Fault -replace '\s+',' ').Trim(); $fault = $fault.Substring(0,[Math]::Min(900,$fault.Length))
-            $line = "Change $id was taken out: $(& git.exe -C $repo log -1 --format=%s $id) Bring it back mended (git show $($late.Chain -join ' ')). It was refused for: $fault"
+            $line = "Change $id was taken out: $(& git.exe -C $repo log -1 --format=%s $id) Bring it back mended (git show $($late.Chain -join ' ')). $(if ($byHand) { "$byHand " })It was refused for: $fault"
             Edit-BotLines $list { param($lines) $line; $lines | Where-Object { $_ -notlike "Change $id was taken out:*" } }
             return $true
         }

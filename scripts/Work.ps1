@@ -76,6 +76,87 @@ function Save-Commit([string]$message) {
     [IO.File]::WriteAllText($file, $message, $utf8)
     Invoke-Git commit --quiet --file $file
 }
+# Notes as sentences, one on each line; the character 1 stands for the end of a line. Units share the long lines in docs.
+function Split-Notes([string]$text) {
+    $text = $text.Replace("`r`n", "`n")
+    if (-not $text.EndsWith("`n")) { $text += "`n" }
+    $text.Replace("`n", "$([char]1)`n") -replace '(?<=[.;])(?= )|(?<=(?:^|\n)- )(?=[^\n])|(?<=[^\n])(?=\x01)', "`n"
+}
+# Takes the sentences and rows that a commit wrote into a file of notes back, and keeps what is younger beside them.
+# False: one of them was changed again or is not clear, so nothing is written.
+function Undo-Notes([string]$name, [string]$id) {
+    $path = Join-Path $repo $name
+    if (-not (Test-Path -LiteralPath $path)) { return $true }
+    $temp = Join-Path $state 'takeout-notes'
+    Invoke-Git diff --no-color --no-ext-diff --no-renames --text --unified=1000000 "--output=$temp.diff" "$id^" $id '--' $name
+    $was = New-Object Text.StringBuilder
+    $new = New-Object Text.StringBuilder
+    $inside = $false
+    foreach ($line in [IO.File]::ReadAllText("$temp.diff", $utf8).Split("`n")) {
+        if (-not $inside) { $inside = $line.StartsWith('@@ '); continue }
+        if (-not $line -or $line[0] -eq '\') { continue }
+        if ($line[0] -ne '+') { [void]$was.Append($line.Substring(1)).Append("`n") }
+        if ($line[0] -ne '-') { [void]$new.Append($line.Substring(1)).Append("`n") }
+    }
+    $wasText = Split-Notes $was.ToString()
+    $newText = Split-Notes $new.ToString()
+    [IO.File]::WriteAllText("$temp.was", $wasText, $utf8)
+    [IO.File]::WriteAllText("$temp.new", $newText, $utf8)
+    & git.exe -C $repo -c core.autocrlf=false -c core.safecrlf=false diff --no-index --no-color --no-ext-diff --text --unified=0 "--output=$temp.diff" '--' "$temp.was" "$temp.new"
+    if ($LASTEXITCODE -gt 1) { return $false }
+    $wasParts = $wasText.Split("`n")
+    $newParts = $newText.Split("`n") # the last one is empty
+    $text = $utf8.GetString([IO.File]::ReadAllBytes($path))
+    $end = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $now = "`n" + (Split-Notes $text)
+    foreach ($line in [IO.File]::ReadAllText("$temp.diff", $utf8).Split("`n")) {
+        if ($line -notmatch '^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@') { continue }
+        $wasAt = [int]$Matches[1]; $wasCount = if ($Matches[2]) { [int]$Matches[2] } else { 1 }
+        $newAt = [int]$Matches[3]; $newCount = if ($Matches[4]) { [int]$Matches[4] } else { 1 }
+        # Git names the line before when a side is empty.
+        if ($newCount) { $newAt-- }
+        $gone = @(if ($wasCount) { $wasParts[($wasAt - 1)..($wasAt + $wasCount - 2)] })
+        $mine = @($newParts | Select-Object -Skip $newAt -First $newCount)
+        $left = @($newParts | Select-Object -Skip ([Math]::Max(0, $newAt - 2)) -First ([Math]::Min(2, $newAt)))
+        $right = @($newParts | Select-Object -Skip ($newAt + $newCount) -First 2 | Where-Object { $_ })
+        $done = $false
+        # With its neighbours on both sides, on one side, or alone, but only where there is exactly one such place.
+        foreach ($sides in 3, 1, 2, 0) {
+            $before = @(if ($sides -band 1) { $left })
+            $after = @(if ($sides -band 2) { $right })
+            $parts = $before + $mine + $after
+            if (-not $parts.Count) { continue }
+            $find = "`n" + ($parts -join "`n") + "`n"
+            $at = $now.IndexOf($find, [StringComparison]::Ordinal)
+            if ($at -lt 0 -or $now.IndexOf($find, $at + 1, [StringComparison]::Ordinal) -ge 0) { continue }
+            $put = "`n" + (($before + $gone + $after + @('')) -join "`n")
+            $now = $now.Remove($at, $find.Length).Insert($at, $put)
+            $done = $true
+            break
+        }
+        if (-not $done) { return $false }
+    }
+    $text = ($now.Substring(1) -replace '(?<!\x01)\n', '').Replace("$([char]1)`n", $end)
+    [IO.File]::WriteAllText($path, $text, $utf8)
+    Invoke-Git add '--' $name
+    return $true
+}
+# The items of the tracker whose state a commit changed.
+function Get-TrackerMoves([string]$id) {
+    $file = Join-Path $state 'takeout-notes.diff'
+    Invoke-Git diff --no-color --no-ext-diff --unified=0 "--output=$file" "$id^" $id '--' TRACKER.md
+    $body = ([IO.File]::ReadAllText($file, $utf8) -split '(?m)^@@ ', 2)[1]
+    if (-not $body) { return }
+    $word = '(?<=[ \t])(?:PLANNED|IN WORK|FIXED-UNTESTED|TESTED OK)(?=[ \t]*$)' # as in TrackerState.ps1
+    $lines = @($body.Split("`n") | ForEach-Object { $_.TrimEnd("`r") })
+    $was = @($lines | Where-Object { $_.StartsWith('-') } | ForEach-Object { $_.Substring(1).TrimStart([char]0xFEFF) })
+    foreach ($line in $lines) {
+        if (-not $line.StartsWith('+')) { continue }
+        $new = $line.Substring(1).TrimStart([char]0xFEFF)
+        $old = $was | Where-Object { $_ -cne $new -and $_ -cmatch $word -and ($_ -creplace $word, '#') -ceq ($new -creplace $word, '#') } | Select-Object -First 1
+        if ($old) { [pscustomobject]@{ before = $old; after = $new; to = [regex]::Match($old, $word).Value } }
+    }
+}
 
 if ($Action -in 'begin', 'finish', 'undo', 'resume', 'takeout') {
     if (-not $Agent) { Stop-Work 'Say who you are: -Agent codex, claude or gemini.' }
@@ -190,24 +271,46 @@ switch ($Action) {
         $driver = Assert-Driver
         if ((Get-Changes) -or $Text -notmatch '^[0-9a-f]{40}( [0-9a-f]{40})*$') { Stop-Work 'Takeout needs a clean folder and saved commits.' }
         $file = "$state\takeout.diff"
+        $moves = @()
         foreach ($id in $Text -split ' ') {
+            $why = $null
             & git.exe -C $repo merge-base --is-ancestor $id HEAD
-            $code = $LASTEXITCODE
-            if (!$code) {
-                # The notes in docs are changed by every unit and stay. The build writes its list of hashes anew.
-                Invoke-Git diff --binary --full-index "--output=$file" "$id^" $id '--' . ':(exclude)docs' ':(exclude)TRACKER.md'
-                if (!(Get-Item -LiteralPath $file).Length) { continue }
-                & git.exe -C $repo -c core.safecrlf=false apply --reverse --3way --whitespace=nowarn $file
-                $code = $LASTEXITCODE
+            if ($LASTEXITCODE) { $why = "$id is not a saved change of this folder." }
+            else {
+                # What the change says about itself goes with it, sentence by sentence, because every unit writes into these files.
+                # Only the log of attempts stays, and the list of hashes, which the build writes anew.
+                $skip = @(':(exclude)TRACKER.md', ':(exclude)docs/ATTEMPTS.md', ':(exclude)docs/inventory/cp03-native-cumulative-source-manifest-*.json')
+                $notes = @(Invoke-Git diff --name-only --no-renames --diff-filter=M "$id^" $id '--' docs @skip | Where-Object { $_ -match '\.(md|csv|txt)$' })
+                $skip += @($notes | ForEach-Object { ":(exclude,literal)$_" })
+                $states = @(Get-TrackerMoves $id)
+                Invoke-Git diff --binary --full-index --no-renames "--output=$file" "$id^" $id '--' . @skip
+                $size = (Get-Item -LiteralPath $file).Length
+                if ($size) {
+                    & git.exe -C $repo -c core.safecrlf=false apply --reverse --3way --whitespace=nowarn $file
+                    if ($LASTEXITCODE) { $why = "Younger changes touch the same lines as $id." }
+                } elseif (!$notes -and !$states) { $why = "$id has nothing that can be taken out." }
+                foreach ($name in $notes) {
+                    if (!$why -and !(Undo-Notes $name $id)) { $why = "Younger changes touch the same notes as $id in $name." }
+                }
+                $moves += $states
             }
-            if ($code) {
+            if ($why) {
                 # The folder was clean, so only the halves of this attempt go. The tracker of the owner stays.
                 Invoke-Git restore --source=HEAD --staged --worktree '--' . ':(exclude)TRACKER.md'
-                Stop-Work "Younger changes touch the same lines as $id."
+                Stop-Work $why
             }
         }
-        $line = "- $((Get-Date).ToString('yyyy-MM-dd HH:mm')) | $Agent | $($driver.unit) | taken out again | git show $Text`n"
+        # Last, because nothing can stop the taking out any more. An item that the owner rewrote is reported, as undo does it.
+        $open = @()
+        $tracker = "$repo\TRACKER.md"
+        foreach ($move in $moves) {
+            if (!(Test-Path -LiteralPath $tracker) -or [IO.File]::ReadAllLines($tracker) -ccontains $move.before) { continue }
+            try { $null = & "$PSScriptRoot\TrackerState.ps1" $repo -Expected $move.after -To $move.to }
+            catch { $open += "$($move.after) (was $($move.before)): $($_.Exception.Message)" }
+        }
+        $line = "- $((Get-Date).ToString('yyyy-MM-dd HH:mm')) | $Agent | $($driver.unit) | taken out again$(if ($open) { " | UNRESOLVED tracker rewrite: $($open -join '; ')" }) | git show $Text`n"
         [IO.File]::AppendAllText((Join-Path $repo 'docs\ATTEMPTS.md'), $line, $utf8)
+        foreach ($item in $open) { "UNRESOLVED: set the state of this tracker item back by hand: $item" }
         "TAKEN OUT: $Text"
     }
     'undo' {
