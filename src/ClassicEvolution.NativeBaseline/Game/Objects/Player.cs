@@ -4009,6 +4009,8 @@ namespace Albetros.Game
                 bool fan = i == ItemLocation.Fan;
                 if (fan || i == ItemLocation.Tower)
                 {
+                    // Canyon Item.IsBroken: neither socket nor base/plus points survive breakage.
+                    if (item.CurrentDura == 0) continue;
                     var stats = item.ItemtypeData.Value;
                     int gems = TalismanGem(item.Gem1, fan) + TalismanGem(item.Gem2, fan);
                     if (fan)

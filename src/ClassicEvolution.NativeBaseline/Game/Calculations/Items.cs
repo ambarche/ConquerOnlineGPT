@@ -177,6 +177,12 @@ namespace Albetros.Game.Calculations
         public static bool CanEquip(Player user, Structures.ItemInfo item)
         {
             bool pass = false;
+            // Albetros has no talisman level check. Follow Canyon UserPackage.TryItem
+            // using the loaded requirement for each quality of Fan and Tower.
+            var position = ItemPosition(item.StaticID);
+            if ((position == ItemLocation.Fan || position == ItemLocation.Tower) &&
+                (item.CurrentDura == 0 || item.ItemtypeData.Value.Requirements.Level > user.Level))
+                return false;
             if (Structures.ClosedClasses.Item(item.StaticID) && !Structures.ClosedClasses.Open(user)) return false;
             if (item.StaticID == 137010 && user.Permission < PlayerPermission.PM)
                 return false;

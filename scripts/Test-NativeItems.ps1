@@ -4921,5 +4921,40 @@ Check 'TW1 bot reads native life, attack, defence and final bonuses only for the
     $stat.GetMethod('TryDecodeNativeRequest',$all).Invoke($null,$argsTW) -and $argsTW[1] -eq 1000321 -and
     $readTW.Invoke($null,[object[]]@($requestTW,[uint32]1000321)) -eq '1001 1003 1004 1005 1024 1025 1026 1027' -and
     $null -eq $readTW.Invoke($null,[object[]]@($requestTW,[uint32]1001)))
+# TW1: FullBackup itemtype and refinerytype, original PacketHandler 2076.
+$canWearTW = $game.GetType('Albetros.Game.Calculations.Items',$true).GetMethod('CanEquip',$all)
+foreach ($slotTW in 'Fan','Tower') {
+    $idTW = if ($slotTW -eq 'Fan') { 201009 } else { 202009 }
+    $otherTW = if ($slotTW -eq 'Fan') { 'Tower' } else { 'Fan' }
+    Check "TW1 $slotTW quality and slot limits" ((Fits ($idTW-6) $slotTW) -and (Fits $idTW $slotTW) -and
+        -not (Fits ($idTW-7) $slotTW) -and -not (Fits ($idTW+1) $slotTW) -and -not (Fits $idTW $otherTW))
+    foreach ($partTW in 0,110,120,121,139,150,151,152,160,421,444,500,555,900,201,202) {
+        Check "TW1 $slotTW rejects refinery subtype $partTW" (-not $fitsRefinery.Invoke($null,[object[]]@([uint32]$partTW,[uint32]$idTW)))
+    }
+    $gearTW = Gear-TW $idTW 0 @{} @{}
+    $rowTW = $dataTW.GetValue($gearTW)
+    $reqTW = $rowTW.Requirements
+    $reqTW.Level = [byte]100
+    $rowTW.Requirements = $reqTW
+    $dataTW.SetValue($gearTW,$rowTW)
+    $argsWearTW = [object[]]@($heroTW,$gearTW)
+    Set-Field $heroTW '_level' ([byte]99)
+    Check "TW1 $slotTW below required level" (-not $canWearTW.Invoke($null,$argsWearTW))
+    Set-Field $heroTW '_level' ([byte]100)
+    Check "TW1 $slotTW at required level" ($canWearTW.Invoke($null,$argsWearTW))
+    $gearTW.CurrentDura = 0
+    Check "TW1 broken $slotTW cannot be equipped" (-not $canWearTW.Invoke($null,$argsWearTW))
+}
+$heroTW.Equipment.Fan = Gear-TW 201009 103 @{AttackMax=1200} @{AttackMax=1800}
+$heroTW.Equipment.Tower = Gear-TW 202009 123 @{MagicDefense=700} @{MagicDefense=1400}
+$heroTW.Equipment.Fan.CurrentDura = 0
+$heroTW.Equipment.Tower.CurrentDura = 0
+$heroTW.CalculateAttack()
+Check 'TW1 broken talismans lose all four final bonuses' ($heroTW.FinalDmgPlus -eq 0 -and $heroTW.FinalMagicDmgPlus -eq 0 -and
+    $heroTW.FinalDmgReduct -eq 0 -and $heroTW.FinalMagicDmgReduct -eq 0)
+$heroTW.Equipment.Fan.CurrentDura = 1
+$heroTW.Equipment.Tower.CurrentDura = 1
+$heroTW.CalculateAttack()
+Check 'TW1 repaired talismans restore base, plus and gems' ($heroTW.FinalDmgPlus -eq 4000 -and $heroTW.FinalMagicDmgReduct -eq 3100)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
