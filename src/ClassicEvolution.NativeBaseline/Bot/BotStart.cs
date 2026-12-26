@@ -491,7 +491,13 @@ partial class Program
     }
 
     // VP1: each button of the VIP window that asks the server, with the levels 0 to 6 and the sentence of every refusal.
-    static void BotVipButtons(Func<int,string,string,string[],bool> act)
+    // Reuse the death in BN1 and the open trade in LG1. The guest has no solo cooldown.
+    static void BotVipButtons(Func<int,string,string,string[],bool> act,string state,string refusal)
+    {
+        act(1,"VP1 "+state,@"^text \d+ SYSTEM: "+Regex.Escape(refusal),new[]{"vip 1"});
+    }
+
+    static void BotVipButtons(Func<int,string,string,string[],bool> act,uint[] ids)
     {
         Func<string,string> said=words=>@"^text \d+ SYSTEM: "+Regex.Escape(words);
         if(!act(0,"VP1 the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"})) return;
@@ -511,6 +517,19 @@ partial class Program
         act(0,"VP1 level 1 Remote Warehouse","^window warehouse open",new[]{"remotewarehouse 8"});
         act(0,"VP1 level 1 City Teleport",said("City Teleport needs VIP level 2. Your VIP level is 1."),new[]{"vip 1"});
         act(0,"VP1 level 2",null,new[]{"/vip 2"});
+        // Import-Albetros.sql eventspawns and Market flags 50 and 51 (PlayerShop.FlagDistance).
+        if(act(0,"VP1 event arena","^state .* map=1505 ",new[]{"/map 154 85 1505","/map 162 237 1505","/map 101 176 1505","/map 215 196 1505"}))
+            act(0,"VP1 event",said("You are in an event. Leave it first."),new[]{"vip 1"});
+        if(act(0,"VP1 beside a Market flag","^state .* map=1036 ",new[]{"/map 120 217 1036","/map 120 213 1036"}))
+        {
+            try
+            {
+                act(0,"VP1 open booth",null,new[]{"boothopen"});
+                act(0,"VP1 booth",said("Close your booth first."),new[]{"vip 1"});
+            }
+            finally { act(0,"VP1 close booth",null,new[]{"boothclose"}); }
+        }
+        act(0,"VP1 return for repairs","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
         act(0,"VP1 level 2 Remote Repair",@"^text \d+ SYSTEM: (All eligible worn equipment has been repaired|No eligible worn items need repair)\.",new[]{"remoterepair"});
         act(0,"VP1 level 2 nothing to repair",said("No eligible worn items need repair."),new[]{"remoterepair"});
         act(0,"VP1 level 2 City Teleport","^state .* map=1011 x=184 y=275 ",new[]{"vip 2"});
@@ -519,6 +538,29 @@ partial class Program
         act(0,"VP1 level 3",null,new[]{"/vip 3"});
         act(0,"VP1 level 3 Portal Teleport","^state .* map=1011 x=785 y=472 ",new[]{"vip 13"});
         act(0,"VP1 level 3 the time left",@"^text \d+ SYSTEM: Portal Teleport is not ready yet: (3 minutes|2 minutes( ([1-9]|[1-5]\d) seconds?)?) left\.",new[]{"vip 7"});
+        const string square="^state .* map=1002 x=300 y=278 ", phoenix="^state .* map=1011 x=184 y=275 ";
+        try
+        {
+            if(act(0,"VP1 leader in the square",square,new[]{"/map 300 278 1002"}) &&
+               act(1,"VP1 guest in the square",square,new[]{"/map 300 278 1002"}) &&
+               act(0,"VP1 create team",null,new[]{"teamcreate"}) &&
+               act(1,"VP1 request to join",null,new[]{"teamjoin "+ids[0]}) &&
+               act(0,"VP1 accept guest",null,new[]{"teamaccept "+ids[1]}))
+            {
+                act(0,"VP1 team portal requires six",said("Portal Teleport (Team) needs VIP level 6. Your VIP level is 3."),new[]{"vip 7 1"});
+                if(act(0,"VP1 team leader reaches Phoenix",phoenix,new[]{"vip 2 1"}) &&
+                   act(1,"VP1 invitation names leader and waits for consent",square,new[]{"vipquestion 2"}))
+                {
+                    act(1,"VP1 guest accepts",phoenix,new[]{"vip 2 3"});
+                    act(1,"VP1 acceptance only once",said("This invitation of your team is over."),new[]{"vip 2 3"});
+                }
+            }
+        }
+        finally
+        {
+            act(0,"VP1 dismiss team",null,new[]{"teamdismiss"});
+            act(1,"VP1 guest returns",square,new[]{"/map 300 278 1002"});
+        }
         act(0,"VP1 no VIP for the other checks",null,new[]{"/vip 0"});
         act(0,"VP1 back in the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
     }
@@ -662,7 +704,13 @@ partial class Program
                 bool dead=BotAnswer.Life(other)==0;
                 note(dead,"BN1 testbot2 is dead",hit+"\n"+other);
                 note(dead && blue.Length==0 && BotAnswer.Points(own)==points,"BN1 no blue name and no PK points on the Guild War map",blue.Length==0?own+"\n"+other:blue);
-                if(dead) act(1,"BN1 revive","^state .* life=[1-9]",new[]{"/revive"});
+                if(dead)
+                {
+                    act(0,"VP1 give fallen guest City Teleport",null,new[]{"/vip 2 "+BotNames[1]});
+                    BotVipButtons(act,"dead","Ghosts cannot go to the cities.");
+                    act(0,"VP1 clear guest VIP after death",null,new[]{"/vip 0 "+BotNames[1]});
+                    act(1,"BN1 revive","^state .* life=[1-9]",new[]{"/revive"});
+                }
             }
         }
         for(int i=0;i<2;i++) act(i,"BN1 return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
@@ -2466,9 +2514,9 @@ partial class Program
                     if(seconds!=0) note(BotVip(databasePassword,seconds).StartsWith("3 "),step+": the end is near",null);
                     return enter(0,step);
                 },clock,stop);
-                if(players[0]!=null) BotVipButtons(act);
                 if(checkRecovery(1))
                 {
+                    if(players[0]!=null) BotVipButtons(act,ids);
                     if(act(1,"P1 waiting room without event origin",waiting,new[]{"/map 54 65 1616"}))
                         act(1,"P1 waiting room portal to Twin City",square,new[]{"portal"});
                     act(1,"testbot2 goes to testbot1",@"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
@@ -2535,11 +2583,13 @@ partial class Program
                     });
                     trader=Regex.Match(players[0].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
                     partner=Regex.Match(players[1].Ask("pk",clock,stop),@"^pk (\d+) ",RegexOptions.Multiline).Groups[1].Value;
+                    act(1,"VP1 enable City Teleport before the trade",null,new[]{"/vip 2"});
                     act(0,"LG1 invite testbot2",null,new[]{"traderequest "+partner});
                     act(1,"LG1 invitation received",null,new[]{"tradewait "+trader+" 1"});
                     act(1,"LG1 accept invitation",null,new[]{"traderequest "+trader});
                     act(0,"LG1 first table open",null,new[]{"tradewait "+partner+" 3"});
                     act(1,"LG1 partner table open",null,new[]{"tradewait "+trader+" 3"});
+                    BotVipButtons(act,"trade","Finish your trade first.");
                 }
                 // Isolated servers only. Preserve the ordinary logout and reconnect checks below.
                 string wrong=(passwords[0][0]=='0'?"1":"0")+passwords[0].Substring(1);
@@ -2567,6 +2617,7 @@ partial class Program
                 if(trader!=null)
                 {
                     act(1,"LG1 partner table closed on disconnect",null,new[]{"tradewait "+trader+" 5"});
+                    act(1,"VP1 clear guest VIP after trade",null,new[]{"/vip 0"});
                     leave(1,"logout testbot2");
                 }
                 if(!enter(0,"LG1 next login succeeds")) return false;

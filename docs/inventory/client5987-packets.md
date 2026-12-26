@@ -136,7 +136,7 @@ Same as the original: 1110, 1026, 1130, 10005 (32-byte frame).
 - 1009 to the client: 33 with id at 8 and the own uid at 12 closes a claimed entry (3515133); 32 with the own uid closes a redeemed one (3515364), with another uid it turns the entry of the hunter into the CPs of u32 at 28.
 
 ## VIP window (VP1, 2026-12-26)
-1129 to the client: flags u32 at 4. 1128 both ways: mode u32 at 4 (0 alone, 1 ask the team, 2 question to a guest, 3 yes of the guest), place u32 at 8 (VipTrans.ini: 1-5 cities, 6-31 portals), seconds u32 at 12, name with length at 16. Modes from Canyon MsgVipUserHandle; which mode a "no" sends is UNVERIFIED (the server only writes it into the log). Texts are the lines STR_VIP_... of ini\Cn_Res.ini. "Text" means that this file has a text for it; whether the client also asks something is UNVERIFIED.
+1129 to the client: flags u32 at 4. 1128 both ways: mode u32 at 4 (0 alone, 1 ask the team, 2 question to a guest, 3 yes of the guest), place u32 at 8 (VipTrans.ini: 1-5 cities, 6-31 portals), seconds u32 at 12, name with length at 16. Modes from Canyon MsgVipUserHandle; which mode a "no" sends is UNVERIFIED (the server only writes it into the log). Texts are the lines STR_VIP_... of ini\Cn_Res.ini. Conquer.exe 5987 (2108607E): CDlgVip creates the 16 GUI.ini [338-n] controls at 0x5B7907 and reads StrTipInfo by level at 0x5B6B56. Local message 10015 goes through 0x5B6E6A to 0x5B6DEF. Only indices 0, 1, 4, 5 and 6 open teleport or avatar dialogs. Other indices branch at 0x5B6E1B to the return at 0x5B6E65 without a game request.
 
 | Button | Level | The client by itself | Asks the server | State |
 |---|---|---|---|---|
@@ -146,16 +146,16 @@ Same as the original: 1110, 1026, 1130, 10005 (32-byte frame).
 | Portal Teleport | 3 | list of portals, CDlgVipTransport; texts for ghost and closed map | 1128 mode 0, place 6-31 | written, UNVERIFIED in the client: 3 minutes |
 | City Teleport(TM) | 3 | the same list, "You are not in a team."; the guest gets CDlgVipQuery | 1128 mode 1, then 2 and 3 | written, UNVERIFIED in the client: 5 minutes |
 | Portal Teleport with the team | 6 (flag 0x10) | the same | 1128 mode 1, then 2 and 3 | written, UNVERIFIED in the client: 5 minutes; was open from level 3 |
-| VIP Hairstyles | 4 | text: go to the Barber in Twin City | nothing known | NPC 10002, VP2 |
+| VIP Hairstyles | 4 | text: go to the Barber in Twin City | none (338-11) | NPC 10002, VP2 |
 | VIP Avatars | 4 | window CDlgVipFace | 10010 action 151 | VP2 |
-| Bonus Lottery | 10 to 60 more, level of each UNVERIFIED (Canyon opens the flag at 2) | text | nothing known | extra not built, B4/B5 |
-| +Daily Quests | 4 | text | nothing known | extra not built, B4/B5 |
-| VIP Furniture | 2 | text: Furniture Store | nothing known | extra not built, B4/B5 |
-| Refinery & Artifact | 1-4: 1, 2, 4, 7 days more | text | nothing known | extra not built, B4/B5 |
-| +Blessing Time | 1-4: 10, 15, 20, 30% | text | nothing known | extra not built, B4/B5 |
-| +Friends | 1-6: 55, 60, 70, 80, 90, 100 | text | nothing known | extra not built, B4/B5 |
-| VIP Check | UNVERIFIED | UNVERIFIED | nothing known | not checked |
-| VIP Forums | UNVERIFIED | a web page; its address is UNVERIFIED (Cn_Res.ini has STR_VIP_CUSTOMER_URL, account.99.com) | nothing | the build turns newgenerationco.com into about:blank in five ini files (Gate2 no_page_of_a_stranger) |
+| Bonus Lottery | 10 to 60 more, level of each UNVERIFIED (Canyon opens the flag at 2) | text | none (338-15) | extra not built, B4/B5 |
+| +Daily Quests | 4 | text | none (338-13) | extra not built, B4/B5 |
+| VIP Furniture | 2 | text: Furniture Store | none (338-14) | extra not built, B4/B5 |
+| Refinery & Artifact | 1-4: 1, 2, 4, 7 days more | text | none (338-9) | extra not built, B4/B5 |
+| +Blessing Time | 1-4: 10, 15, 20, 30% | text | none (338-7) | extra not built, B4/B5 |
+| +Friends | 1-6: 55, 60, 70, 80, 90, 100 | text | none (338-10) | extra not built, B4/B5 |
+| VIP Check | no level test in handler | 1570 VIP_VIPqueryBtn at 0x5B67A6 shows the local help panel (+0x1234), requesting UI 0x4DA if needed | none | static trace |
+| VIP Forums | no level test in handler | 1571 VIP_VIPforumBtn at 0x5B6725 opens the nonempty URL at +0x1B0 via ShellExecute. Constructor 0x5B6FDA reads ini/Info.ini [HttpLink] Forum | none | scripts/bulletin.py replaces the old domain with about:blank (staged line 33). STR_VIP_CUSTOMER_URL belongs to 1573 at 0x5B6751 |
 
 No city refuses by mistake: cq_map types 1000 8192, 1002 8, 1011 24576, 1015 8192, 1020 24576, 1036 30, 1213 2 and 1039 65550 have neither TeleportDisable (64) nor PrisonMap, GuildMap or PkGame. The Lottery (700) and the Offline Training Ground (601) have 64.
 

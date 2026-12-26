@@ -5091,5 +5091,19 @@ Check 'VP1 remote repair reports only eligible gear' (
 Check 'VP1 refusals pass the half second limit of SendMessage and leave a line' (
     $loginFX1 -match 'void RefuseVip\(string what, string refusal\)\s*\{\s*Handler\.PlayJournal\.Write\(user, "vip",[^{}]*user\.TellAlways\(refusal\);' -and
     $player16 -match 'if \(!Jailed\) return false;\s*TellAlways\(')
+# CDlgVip command map in .rdata, then the dynamic button dispatch in .text.
+Check 'VP1 Check and Forums have separate local handlers' (
+    [BitConverter]::ToInt32($imageAS,(0x9386A0-0x401400)) -eq 1570 -and
+    [BitConverter]::ToInt32($imageAS,(0x9386AC-0x401400)) -eq 0x5B67A6 -and
+    [BitConverter]::ToInt32($imageAS,(0x938670-0x401400)) -eq 1571 -and
+    [BitConverter]::ToInt32($imageAS,(0x93867C-0x401400)) -eq 0x5B6725)
+Check 'VP1 only buttons 0 1 4 5 6 branch to dialogs, the others exit' (
+    [BitConverter]::ToString($imageAS,(0x5B6E0D-0x400C00),16) -ceq '74-49-49-74-23-83-E9-03-74-16-49-74-0B-49-75-48' -and
+    [BitConverter]::ToString($imageAS,(0x5B6E65-0x400C00),5) -ceq '5F-5E-C2-04-00')
+$infoVP1 = [IO.File]::ReadAllText((Join-Path $stageAS 'ini\Info.ini'))
+Check 'VP1 the staged VIP Forums button opens only a blank page' (
+    [BitConverter]::ToInt32($imageAS,(0x5B6FDA-0x400C00)) -eq 0x93871C -and
+    [Text.Encoding]::ASCII.GetString($imageAS,(0x93871C-0x401400),5) -ceq 'Forum' -and
+    $infoVP1 -match '(?m)^\[HttpLink\]\r?\nForum=about:blank\r?$')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

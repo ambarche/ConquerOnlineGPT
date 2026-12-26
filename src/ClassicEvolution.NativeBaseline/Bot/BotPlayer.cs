@@ -691,6 +691,52 @@ internal sealed class BotPlayer : IDisposable
         {
             case "state": break;
             case "viplevel": break;
+            case "teamcreate":
+            case "teamjoin":
+            case "teamaccept":
+            case "teamdismiss":
+            {
+                if (!TestAccount || World.Shared) return "REFUSED";
+                // Albetros TeamActionID, native [1023] TeamAction.
+                int action = words[0] == "teamcreate" ? 0 : words[0] == "teamjoin" ? 1 : words[0] == "teamaccept" ? 5 : 6;
+                uint target = action == 0 || action == 6 ? World.Uid : Number(words, 1, 0);
+                if (target == 0) return "REFUSED";
+                var team = BotBytes.Frame(12, 1023);
+                BotBytes.Put16(team, 4, action);
+                BotBytes.Put32(team, 8, target);
+                wire.Send(team);
+                good = Settle();
+                break;
+            }
+            case "vipquestion":
+            {
+                if (!TestAccount || World.Shared) return "REFUSED";
+                uint point = Number(words, 1, 0);
+                good = World.Wait(() => {
+                    byte[] p;
+                    return World.Last.TryGetValue(1128, out p) && p.Length == 25 + World.PeerName.Length &&
+                        BitConverter.ToUInt32(p, 4) == 2 && BitConverter.ToUInt32(p, 8) == point &&
+                        BitConverter.ToUInt32(p, 12) == 30 && p[16] == World.PeerName.Length &&
+                        Encoding.ASCII.GetString(p, 17, p[16]) == World.PeerName;
+                }, 5000);
+                break;
+            }
+            case "boothopen":
+            case "boothclose":
+            {
+                if (!TestAccount || World.Shared) return "REFUSED";
+                int x = World.X, y = World.Y;
+                bool open = words[0] == "boothopen";
+                var booth = Data(World.Uid, open ? 111 : 114, open ? (uint)(x | y << 16) : 0u, 0, x, y);
+                if (open)
+                {
+                    BotBytes.Put32(booth, 20, 0);
+                    BotBytes.Put32(booth, 36, UInt32.MaxValue);
+                }
+                wire.Send(booth);
+                good = Settle();
+                break;
+            }
             case "upgrades": good = RepeatUpgrades(); break;
             case "embedbag": good = RepeatEmbed(0); break;
             case "embedworn": good = RepeatEmbed(4); break;
