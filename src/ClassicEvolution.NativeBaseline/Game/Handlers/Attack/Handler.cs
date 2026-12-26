@@ -2753,7 +2753,11 @@ namespace Albetros.Game
             if (attacked is SOB && attacked.Map != null && GuildWar.IsObjective(attacked.Map.ID, attacked.UID))
             {
                 lock (GuildWar.RoundLock)
-                    if (GuildWar.Running && !GuildWar.Barred(attacker)) ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
+                    if (GuildWar.Running && !GuildWar.Barred(attacker))
+                    {
+                        if (attacked.UID == 6700 && attacker is Player) GuildWar.TellGuildless((Player)attacker, DateTime.Now);
+                        ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
+                    }
                 return;
             }
             ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
@@ -2812,11 +2816,8 @@ namespace Albetros.Game
                                 switch (sobatk.UID)
                                 {
                                     case 6700://pole 
-                                        role.GuildAttribute.BoostDonateMoney(damage / 500);
-                                        role.Money += damage / 250;
-                                        var holder = GuildWar.CurrentHolder;
-                                        if (holder != null) holder.TakeFunds(damage / 500);
                                         GuildWar.RecordDamage(role.Guild, damage, false);
+                                        GuildWar.PayHit(role, damage);
                                         break;
                                 }
                             }

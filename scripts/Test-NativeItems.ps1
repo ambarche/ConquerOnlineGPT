@@ -4526,6 +4526,31 @@ try {
     [void]$changeWarEV.Invoke($null, @($true))
     [void]$changeWarEV.Invoke($null, @($false))
     Check 'D7 a war that nobody holds has no winner' ($null -eq $winnerD7.GetValue($null) -and $savedD7.Count -eq 2)
+    $moveD7 = $war68.GetMethod('ToggleLeftGate', $all); $rightD7 = $war68.GetMethod('ToggleRightGate', $all)
+    $sobsD7[1].Health = 1234; $sobsD7[2].Health = 4321
+    [void]$moveD7.Invoke($null, $null); [void]$rightD7.Invoke($null, $null)
+    $openD7 = $sobsD7[1].Mesh -eq 251 -and $sobsD7[2].Mesh -eq 287
+    [void]$moveD7.Invoke($null, $null); [void]$rightD7.Invoke($null, $null)
+    Check 'D7 an opened and shut gate keeps its health of 5000000' ($openD7 -and $sobsD7[1].Mesh -eq 241 -and $sobsD7[2].Mesh -eq 271 -and
+        $sobsD7[1].Health -eq 1234 -and $sobsD7[2].Health -eq 4321 -and $sobsD7[1].MaxHealth -eq 5000000 -and $sobsD7[2].MaxHealth -eq 5000000)
+    $addressD7 = $war68.GetMethod('OtherPublicAddress', $all)
+    function Earns-D7([string]$own, [string[]]$others) { $addressD7.Invoke($null, [object[]]@([Net.IPAddress]::Parse($own), [Net.IPAddress[]]@($others | ForEach-Object { [Net.IPAddress]::Parse($_) }))) }
+    Check 'D7 silver for hits needs another public address' ((Earns-D7 '8.8.8.8' @('8.8.8.8','9.9.9.9')) -and !(Earns-D7 '8.8.8.8' @('8.8.8.8')) -and
+        !(Earns-D7 '8.8.8.8' @('::ffff:8.8.8.8','192.168.1.5','127.0.0.1')) -and !(Earns-D7 '10.0.0.2' @('9.9.9.9')))
+    $boardD7 = [Activator]::CreateInstance($game.GetType('Albetros.Game.EventScores', $true), $true)
+    $viewersD7 = (Find-Field $boardD7.GetType() 'viewers').GetValue($boardD7)
+    [void]$viewersD7.Add($leaderA); [void]$viewersD7.Add($leaderB)
+    $dropD7 = $boardD7.GetType().GetMethod('Drop', $all)
+    $filterD7 = { param($p) $p.GuildId -eq 7001 } -as $dropD7.GetParameters()[0].ParameterType
+    [void]$dropD7.Invoke($boardD7, [object[]]@($filterD7.PSObject.BaseObject))
+    Check 'D7 only who leaves loses the point list' ($viewersD7.Count -eq 1 -and $viewersD7.Contains($leaderB))
+    $winnerD7.SetValue($null, $aD7)
+    $freeD7 = $war68.GetMethod('RidesFree', $all)
+    $tripD7 = $service.GetMethod('For', $all).Invoke($null, [object[]]@([uint32]101611, [uint32]1, [int16]0))
+    $giftD7 = $service.GetMethod('Free', $all).Invoke($tripD7, $null)
+    Check 'D7 conductor is free for the winner and 1000 for others' ($freeD7.Invoke($null, @($aD7)) -and !$freeD7.Invoke($null, @($cD7)) -and !$freeD7.Invoke($null, @($null)) -and
+        (Find-Field $service 'Cost').GetValue($tripD7) -eq 1000 -and (Find-Field $service 'Cost').GetValue($giftD7) -eq 0 -and
+        (Find-Field $service 'Map').GetValue($giftD7) -eq 1214 -and $service.GetMethod('CanAfford', $all).Invoke($giftD7, @([uint32]0)))
     Check 'D7 an empty fund gives nothing' ($aD7.GetType().GetMethod('TakeFunds', $all).Invoke($aD7, [object[]]@([uint32]10)) -eq 0 -and $aD7.Money -eq 0)
 } finally {
     [void]$changeWarEV.Invoke($null, @($true))

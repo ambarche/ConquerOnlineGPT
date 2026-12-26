@@ -4509,6 +4509,7 @@ namespace Albetros.Game
                                             if (user.UsesNative5987Game) { Clans.Login(user); DemonQuest.Login(user); }
 
                                             GuildWar.Title(user);
+                                            GuildWar.MapChanged(user, 0);
                                             if (Database.CanVote(user))
                                             {
                                                 user.LastNPC = 123;

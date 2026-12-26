@@ -155,6 +155,7 @@ namespace Albetros.Game
 
         public DateTime NextAttack = DateTime.Now;
         public DateTime CanEnterGW = DateTime.Now;
+        internal DateTime GuildWarNoticeAt;
         public Packet.NobilityRankingInfo NobilityInformation;
         public DateTime BlessingEnds, LuckyTimeEnds, ExpBoostEnds = DateTime.Now;      
 
@@ -2978,6 +2979,7 @@ namespace Albetros.Game
                     if (!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
                     var service = Database.PaidNpcService.For(npc, option, PkPoints);
                     if (service == null) return RefuseNpc("With " + PkPoints + " PK points I cannot let you out. Wait until they go down.");
+                    if (Database.PaidNpcService.IsConductor(npc) && GuildWar.RidesFree(Guild)) service = service.Free();
                     if (!service.CanAfford(_money)) return RefuseNpc(service.Price);
                     if (service.Skill != 0)
                     {
@@ -7222,6 +7224,7 @@ namespace Albetros.Game
                         Data4 = 0,
                         Data5 = 0,
                     });
+                    uint leftMap = MapID;
                     if (!Map.Remove(this, true) && positionCommitted) return false;
                     DetachNativeMonsterTracking();
                     ClearDepartingScreen();
@@ -7237,6 +7240,7 @@ namespace Albetros.Game
                         var toSend = Kernel.CQMAP[Map.ID];
                         Send(Packet.MapInfoPacket.Create(toSend.MapID, toSend.DocID, toSend.Type));
                     }
+                    GuildWar.MapChanged(this, leftMap);
                     return true;
                 }
             return false;

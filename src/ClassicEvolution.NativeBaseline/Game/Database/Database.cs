@@ -1255,6 +1255,9 @@ namespace Albetros.Game
             internal bool Valid { get { return Skill != 0 ? Map == 0 && Cost != 0 : Map != 0; } }
             internal PaidNpcService WithPreviousMap(uint previous)
             { return Skill == 0 ? new PaidNpcService(Map,X,Y,previous,Cost,allowExactBalance,TokenType,GrantType,ClearDuelist) : this; }
+            // The four GuildConductors of 1038: "free for our members, 1,000 for others".
+            internal static bool IsConductor(uint npc) { return npc == 101611 || npc == 101613 || npc == 101615 || npc == 101617; }
+            internal PaidNpcService Free() { return Skill == 0 ? new PaidNpcService(Map,X,Y,PreviousMap,0,true,TokenType,GrantType,ClearDuelist) : this; }
             // Source NPC placement is from the historical recovery snapshot; NPC10 also exists
             // in the original player-owned dynamic DuelistSession. No wire-supplied coordinates.
             internal static bool IsFreeTravelNpc(uint npc)
@@ -3525,6 +3528,7 @@ namespace Albetros.Game
                     Name = reader.ReadString("Name"),
                     Location = new Core.Space.Point(reader.ReadUInt16("X"), reader.ReadUInt16("Y")),
                 };
+                GuildWar.LoadGate(mapID, npc);
                 // Rows copied from a live server: stalls (type 14) of players who are not here. They cover the flags of the market.
                 if (npc.Flag == 14 && mapID == 1036) continue;
                 ushort sobX = npc.X, sobY = npc.Y;

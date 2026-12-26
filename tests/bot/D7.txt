@@ -10,3 +10,8 @@
 # A player without a guild breaks the pole: the round goes on after 10 seconds, the holder stays unless a guild has points.
 # Dissolve C. No name on the pole, no titles, gates refuse everybody. Stop: "Nobody holds the pole, so there is no new winner."
 # The fund of the holder never goes below zero while its pole is hit.
+# D7 part 2. The holder opens and shuts both gates twice: health as before, never more than 5000000.
+# A hits the pole of B, both from different public addresses: the silver and donation of A together are what the fund of B lost. Same address, or an empty fund: points only, no silver.
+# A player without a guild hits the pole: he reads the notice at most every 10 seconds, no points.
+# Points on the board: who enters 1038 has the list at once, who leaves it has none, after the stop nobody has one.
+# Conductors 101611, 101613, 101615, 101617: members of the winner pay nothing, others 1,000.

@@ -34,6 +34,18 @@ namespace Albetros.Game
             }
         }
 
+        // Who no longer belongs to the event loses the list.
+        internal void Drop(Func<Player, bool> gone)
+        {
+            lock (viewers)
+                foreach (var player in viewers.Where(gone).ToArray())
+                {
+                    viewers.Remove(player);
+                    if (player.Client != null && player.Client.Connected)
+                        player.Send(Line(0, ""));
+                }
+        }
+
         internal void Clear()
         {
             lock (viewers)
@@ -96,8 +108,81 @@ namespace Albetros.Game
                     if (Running && board == finished) StartRound();
             }, null, 10000, System.Threading.Timeout.Infinite);
         }
-        public static uint LeftGateHp = 10000000;
-        public static uint RightGateHp = 10000000;
+        // StartRound of the original gives a shut gate 5000000 of 5000000; its toggle wrote 10000000 as the most.
+        internal const uint GateLife = 5000000;
+        public static uint LeftGateHp = GateLife;
+        public static uint RightGateHp = GateLife;
+        // The gate as it is loaded, so that the first move keeps its health.
+        internal static void LoadGate(uint map, SOB gate)
+        {
+            if (map != 1038 || !(gate.UID == 6701 && gate.Mesh == 241 || gate.UID == 6702 && gate.Mesh == 271)) return;
+            gate.MaxHP = GateLife;
+            gate.Health = GateLife;
+        }
+
+        // The holder pays for a hit on its pole as in the original, but the hitter and his guild share what was
+        // really taken, two parts to one as in the original.
+        internal static void PayHit(Player hitter, uint damage)
+        {
+            var holder = CurrentHolder;
+            uint due = damage / 500;
+            if (holder == null || due == 0 || !MayEarn(hitter)) return;
+            uint left = holder.TakeFunds(due);
+            if (left == 0) return;
+            try
+            {
+                uint donation = left / 3;
+                if (hitter.GuildAttribute.BoostDonateMoney(donation)) left -= donation;
+                hitter.Money += left;
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("GUILD_WAR_PAY_FAIL returned=" + holder.TryAddFunds(left, 0) + " silver=" + left + " " + Kernel.Failure(error));
+            }
+        }
+        // D-127: silver only when a member of another guild with another public address is on the map.
+        private static bool MayEarn(Player hitter)
+        {
+            return OtherPublicAddress(Address(hitter), UserManager.Select(p => p != null && p != hitter && p.Map != null &&
+                p.Map.ID == 1038 && p.GuildId != 0 && p.GuildId != hitter.GuildId).Select(Address));
+        }
+        private static System.Net.IPAddress Address(Player who)
+        {
+            try { return who.Client == null ? System.Net.IPAddress.None : who.IPAddress; }
+            catch (ObjectDisposedException) { return System.Net.IPAddress.None; }
+        }
+        internal static bool OtherPublicAddress(System.Net.IPAddress own, IEnumerable<System.Net.IPAddress> others)
+        {
+            string mine = PublicAddress(own);
+            return mine != null && others.Select(PublicAddress).Any(other => other != null && other != mine);
+        }
+        private static string PublicAddress(System.Net.IPAddress address)
+        {
+            if (address == null || System.Net.IPAddress.IsLoopback(address)) return null;
+            var b = address.GetAddressBytes();
+            if (b.Length == 16)
+            {
+                bool mapped = b.Take(10).All(x => x == 0) && b[10] == 0xff && b[11] == 0xff;
+                if (!mapped) return (b[0] & 0xe0) == 0x20 ? address.ToString() : null; // 2000::/3
+                b = b.Skip(12).ToArray();
+            }
+            bool closed = b[0] == 0 || b[0] == 10 || b[0] == 127 || b[0] >= 224 || b[0] == 169 && b[1] == 254 ||
+                b[0] == 172 && b[1] >= 16 && b[1] <= 31 || b[0] == 192 && b[1] == 168 || b[0] == 100 && b[1] >= 64 && b[1] <= 127;
+            return closed ? null : string.Join(".", b.Select(x => x.ToString()).ToArray());
+        }
+        internal const string NoGuildNotice = "You are in no guild, so your hits on the pole give no points and no silver.";
+        internal static bool TellGuildless(Player hitter, DateTime now)
+        {
+            if (hitter.Guild != null || now < hitter.GuildWarNoticeAt) return false;
+            hitter.GuildWarNoticeAt = now.AddSeconds(10);
+            hitter.SendSystemMsg(NoGuildNotice);
+            return true;
+        }
+        // The conductors of the castle carry the members of the winner for nothing.
+        internal static bool RidesFree(Structures.Guild guild)
+        {
+            return guild != null && guild == CurrentWinner;
+        }
         public static Dictionary<Structures.Guild, ulong> GuildScores = new Dictionary<Structures.Guild, ulong>();
         internal static void RecordDamage(Structures.Guild guild, uint damage, bool destroyed)
         {
@@ -200,7 +285,7 @@ namespace Albetros.Game
         public static void StartRound()
         {
             if (nextRound != null) { nextRound.Dispose(); nextRound = null; }
-            LeftGateHp = RightGateHp = 10000000;
+            LeftGateHp = RightGateHp = GateLife;
 
             var toUpdate = Kernel.Maps[1038].Search<SOB>(6700);//pole
             if (toUpdate != null)
@@ -232,15 +317,39 @@ namespace Albetros.Game
             board.Clear();
             board = new EventScores();
         }
+        private static List<string> Rows()
+        {
+            return Standings().Select((score, index) =>
+                "N° " + (index + 1) + ": " + score.Key.Name + ": " + score.Value).ToList();
+        }
+        private static bool Away(Player who) { return who.Map == null || who.Map.ID != 1038; }
+        // The list comes at once for who enters 1038 and goes for who leaves it.
+        internal static void MapChanged(Player who, uint from)
+        {
+            if (from != 1038 && Away(who)) return;
+            // Not on this thread: the caller may own a gate of its player.
+            System.Threading.ThreadPool.QueueUserWorkItem(state =>
+            {
+                try { ShowOrDrop(who); }
+                catch (Exception error) { Console.WriteLine("GUILD_WAR_LIST_FAIL " + Kernel.Failure(error)); }
+            });
+        }
+        private static void ShowOrDrop(Player who)
+        {
+            var current = board;
+            var rows = Rows();
+            if (!Away(who) && rows.Count > 0) current.Show(new[] { who }, rows);
+            current.Drop(p => p == who && Away(p));
+        }
         public static void UpdateScoreTable()
         {
             try
             {
                 var current = board;
-                var rows = Standings().Select((score, index) =>
-                    "N° " + (index + 1) + ": " + score.Key.Name + ": " + score.Value).ToList();
+                var rows = Rows();
                 if (rows.Count > 0)
-                    current.Show(UserManager.Select(u => u != null && u.Map.ID == 1038), rows);
+                    current.Show(UserManager.Select(u => u != null && !Away(u)), rows);
+                current.Drop(Away);
             }
             catch (Exception P) { Console.WriteLine(P); } 
             DelayedActions.RemoveAction(DelayedActionType.UpdateGWScores);
@@ -266,7 +375,7 @@ namespace Albetros.Game
                 }
                 else
                 {
-                    leftGate.MaxHP = 10000000;
+                    leftGate.MaxHP = GateLife;
                     leftGate.Health = LeftGateHp;
                     leftGate.Mesh = 241;
                     leftGate.SendToScreen(Packet.SpawnSob.Create(leftGate), true);
@@ -295,7 +404,7 @@ namespace Albetros.Game
                 }
                 else
                 {
-                    rightgate.MaxHP = 10000000;
+                    rightgate.MaxHP = GateLife;
                     rightgate.Health = RightGateHp;
                     rightgate.Mesh = 271;
                     rightgate.SendToScreen(Packet.SpawnSob.Create(rightgate), true);
