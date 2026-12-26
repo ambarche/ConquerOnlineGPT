@@ -7462,6 +7462,32 @@ namespace Albetros.Game
                 return true;
             }
         }
+        private ushort monthlyX, monthlyY;
+        internal bool EnterMonthlyRoom(NpcServices.MonthlyRoom room)
+        {
+            lock (persistenceGate)
+            {
+                if (!UsesNative5987Game || !FinishedLogin || !CanAcceptSessionInput() || !Alive ||
+                    MapID != 1002 || Map == null || Map.DynamicID != Map.ID || Trade != null ||
+                    Shop != null && Shop.Vending || Transformation != 0 || QualifierMatch != null ||
+                    Event != null || InEventFight || Tournament != TournamentType.None ||
+                    NpcServices.MonthlyPkGroup(Level) != room.Group) return false;
+                monthlyX = X;
+                monthlyY = Y;
+                return GotoDynamicMap(50, 51, 700, room);
+            }
+        }
+
+        internal void LeaveMonthlyRoom(NpcServices.MonthlyRoom room)
+        {
+            lock (persistenceGate)
+            {
+                if (Map != room || !CanAcceptSessionInput()) return;
+                if (ChangeMapToRecordedPlace(monthlyX, monthlyY, 1002))
+                    SendSystemMsg("Your Monthly PK wait has ended. You are back in Twin City.");
+            }
+        }
+
         internal volatile uint EliteWaitingRoom;
         internal DateTime EliteOpeningTime;
         internal ushort EliteReturnX, EliteReturnY;

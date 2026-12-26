@@ -162,7 +162,7 @@ namespace Albetros.Game
             {"freeze", "/freeze asks all players at once to join the Freeze War. It starts after one minute with at least 2 players.  Example: /freeze"},
             {"infect", "/infect asks all players at once to join the Infection. It starts after one minute with at least 2 players.  Example: /infect"},
             {"ctf", "/ctf asks all players at once to join Capture the Flag. It starts after one minute with at least 4 players.  Example: /ctf"},
-            {"event", "/event lists times. Use /event flame start or /event flame stop. Names: flame, elitepk, guildwar, arena, ctf, tdm, freeze, infect. /event stop cancels signup or ends the only active match without a winner."},
+            {"event", "/event lists times. Use /event flame start or /event flame stop. Names: flame, elitepk, monthlypk, guildwar, arena, ctf, tdm, freeze, infect. /event stop cancels signup or ends the only active match without a winner."},
             {"goto", "/goto name takes you to a player, also into the jail, but never into or out of an event or a fight.  Example: /goto Alex"},
             {"call", "/call name brings a player to you, also out of the jail, but never into or out of an event or a fight.  Example: /call Alex"},
             {"broadcast", "/broadcast text shows your text to all players in the middle of the screen.  Example: /broadcast The server stops in 5 minutes"},
@@ -205,6 +205,7 @@ namespace Albetros.Game
                     good = data.Length == 1 || data.Length == 2 && String.Equals(data[1], "stop", StringComparison.OrdinalIgnoreCase) ||
                         data.Length == 3 && (String.Equals(data[1], "flame", StringComparison.OrdinalIgnoreCase) ||
                         String.Equals(data[1], "elitepk", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(data[1], "monthlypk", StringComparison.OrdinalIgnoreCase) ||
                         String.Equals(data[1], "guildwar", StringComparison.OrdinalIgnoreCase) ||
                         String.Equals(data[1], "arena", StringComparison.OrdinalIgnoreCase) ||
                         BulletinOnly.Contains(data[1], StringComparer.OrdinalIgnoreCase) ||
@@ -287,7 +288,7 @@ namespace Albetros.Game
         private static readonly string[] MatchNames = { "ctf", "tdm", "freeze", "infect" };
         // NewGeneration ini/Activity.ini. Repeated level and regional entries share one name.
         internal static readonly string[] BulletinOnly = {
-            "monthlypk", "weeklypk", "teampk", "skillteampk", "classpk", "guildpk", "kingdomguildwar",
+            "weeklypk", "teampk", "skillteampk", "classpk", "guildpk", "kingdomguildwar",
             "horseracing", "discity", "treasureinblue", "fathersday", "battlefieldheroes", "swaprush",
             "anniversaryshoppingrush", "ancientbattlefield", "powerarena"
         };
@@ -665,6 +666,7 @@ namespace Albetros.Game
                         DateTime now = DateTime.Now;
                         user.SendSystemMsg("flame: " + NpcServices.FlameStatus(now, true));
                         user.SendSystemMsg("elitepk: " + NpcServices.EliteStatus(now, 0));
+                        user.SendSystemMsg("monthlypk: " + NpcServices.MonthlyStatus(now));
                         user.SendSystemMsg("guildwar: " + GuildWarStatus());
                         user.SendSystemMsg("arena: " + ArenaQualifier.Status());
                         foreach (string key in MatchNames)
@@ -693,6 +695,15 @@ namespace Albetros.Game
                         bool changed = GuildWar.ChangeRunning(startEvent);
                         string status = GuildWarStatus();
                         if (changed && startEvent) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, status));
+                        user.SendSystemMsg(status);
+                        return changed;
+                    }
+                    if (eventName == "monthlypk")
+                    {
+                        DateTime now = DateTime.Now;
+                        bool changed = NpcServices.ChangeMonthly(startEvent, now);
+                        string status = NpcServices.MonthlyStatus(now);
+                        if (changed) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, status));
                         user.SendSystemMsg(status);
                         return changed;
                     }

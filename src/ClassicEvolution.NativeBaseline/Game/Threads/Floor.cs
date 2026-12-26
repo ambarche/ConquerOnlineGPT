@@ -26,6 +26,7 @@ namespace Albetros.Game.Threads
                         foreach (var entry in Kernel.Clients)
                         {
                             Player player = entry.Value;
+                            NpcServices.CheckMonthlyRoom(player, DateTime.Now);
                             uint room = player.EliteWaitingRoom;
                             if (room == 0) continue;
                             if (player.MapID != room || (!NpcServices.StillWaitingElite(player, DateTime.Now)

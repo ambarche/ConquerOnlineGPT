@@ -842,6 +842,66 @@ namespace Albetros.Game
                 " Visit GeneralBravery in Twin City (324,192) for details.";
         }
 
+        // As in ArenaQualifier, share a dynamic copy of the original Duelist map.
+        internal sealed class MonthlyRoom : Map
+        {
+            internal readonly string Group;
+            internal MonthlyRoom(uint founder, string group) : base(founder, 700) { Group = group; }
+        }
+
+        private static readonly Dictionary<string, MonthlyRoom> monthlyRooms = new Dictionary<string, MonthlyRoom>();
+        private static DateTime manualMonthly, skipMonthly, roomOpening;
+
+        private static DateTime MonthlySignup(DateTime now)
+        {
+            if (manualMonthly != DateTime.MinValue && manualMonthly <= now && now < manualMonthly.AddMinutes(5)) return manualMonthly;
+            DateTime scheduled = MonthlyPkOpening(now);
+            return scheduled <= now && scheduled != skipMonthly ? scheduled : DateTime.MinValue;
+        }
+
+        internal static bool ChangeMonthly(bool start, DateTime now)
+        {
+            lock (monthlyRooms)
+            {
+                if ((MonthlySignup(now) != DateTime.MinValue) == start) return false;
+                DateTime scheduled = MonthlyPkOpening(now);
+                if (scheduled <= now) skipMonthly = scheduled;
+                else if (start && scheduled < now.AddMinutes(5)) skipMonthly = scheduled;
+                else if (!start && skipMonthly == scheduled) skipMonthly = DateTime.MinValue;
+                manualMonthly = start ? now : DateTime.MinValue;
+                monthlyRooms.Clear();
+                return true;
+            }
+        }
+
+        internal static string MonthlyStatus(DateTime now)
+        {
+            lock (monthlyRooms)
+            {
+                DateTime opened = MonthlySignup(now);
+                if (opened != DateTime.MinValue)
+                    return "Monthly PK signup at GeneralBravery until " + opened.AddMinutes(5).ToString("HH:mm:ss") +
+                        ". Waiting rooms only. Combat is not ready yet.";
+                DateTime next = MonthlyPkOpening(now);
+                if (next == skipMonthly) next = next.AddMonths(1);
+                return "Monthly PK closed. Next signup " + next.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+                    + " to 20:35 server time.";
+            }
+        }
+
+        internal static void CheckMonthlyRoom(Player user, DateTime now)
+        {
+            var room = user.Map as MonthlyRoom;
+            if (room == null) return;
+            lock (monthlyRooms)
+            {
+                MonthlyRoom current;
+                if (roomOpening == MonthlySignup(now) && monthlyRooms.TryGetValue(MonthlyPkGroup(user.Level), out current)
+                    && current == room) return;
+            }
+            user.LeaveMonthlyRoom(room);
+        }
+
         internal static void MonthlyPkPage(Player user, uint option, DateTime now)
         {
             if (option == 0)
@@ -850,11 +910,31 @@ namespace Albetros.Game
                     "Monthly PK Tournament", 2, "Practice against myself", 1, "Leave", 255);
                 return;
             }
-            DateTime opening = MonthlyPkOpening(now);
-            string when = now < opening ? "Next signup " + opening.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
-                + " to 20:35 server time." : "Tournament rooms are not available yet.";
-            Page(user, 7, when + " One champion per group: 1-99, 100-119, 120-129 and 130+. Your group is " +
-                MonthlyPkGroup(user.Level) + ". Fighting ends by midnight.", "Back", 0, "Leave", 255);
+            string group = MonthlyPkGroup(user.Level);
+            MonthlyRoom room = null;
+            DateTime opened;
+            lock (monthlyRooms)
+            {
+                opened = MonthlySignup(now);
+                if (option == 3 && opened != DateTime.MinValue)
+                {
+                    if (roomOpening != opened)
+                    {
+                        monthlyRooms.Clear();
+                        roomOpening = opened;
+                    }
+                    if (!monthlyRooms.TryGetValue(group, out room))
+                        monthlyRooms[group] = room = new MonthlyRoom(user.UID, group);
+                }
+            }
+            if (option == 2 && opened != DateTime.MinValue)
+                Page(user, 7, MonthlyStatus(now), "Enter group " + group, 3, "Back", 0, "Leave", 255);
+            else if (room == null)
+                Page(user, 7, MonthlyStatus(now) + " One champion per group: 1-99, 100-119, 120-129 and 130+. Your group is " +
+                    group + ". Fighting ends by midnight.", "Back", 0, "Leave", 255);
+            else if (!user.EnterMonthlyRoom(room))
+                Page(user, 7, "Join alive in Twin City, outside trade, vending, transformation or another event. If the room is unavailable, try again.", "OK", 255);
+            else CheckMonthlyRoom(user, DateTime.Now);
         }
 
         internal static void Talk(Player user, uint npc, uint option)
@@ -1480,8 +1560,8 @@ namespace Albetros.Game
             try
             {
                 user.LastNPC = npcID;
-                // Only the two information pages are local. Practice still requires verified 31.npc option 1.
-                if (user.UsesNative5987Game && npcID == 31 && (linkBack == 0 || linkBack == 2))
+                // Practice still requires verified 31.npc option 1.
+                if (user.UsesNative5987Game && npcID == 31 && (linkBack == 0 || linkBack == 2 || linkBack == 3))
                 {
                     NpcServices.MonthlyPkPage(user, linkBack, DateTime.Now);
                     return;

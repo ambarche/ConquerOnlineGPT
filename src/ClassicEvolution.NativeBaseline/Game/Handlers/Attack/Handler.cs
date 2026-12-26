@@ -1721,6 +1721,8 @@ namespace Albetros.Game
                             Player role = user as Player;
                             if (role == null)
                                 break;
+                            if (role.Map is NpcServices.MonthlyRoom)
+                            { role.SendSystemMsg("You cannot mount in Monthly PK."); break; }
                             if (role.Equipment.Steed == null)
                             { if (role.UsesNative5987Game) role.SendSystemMsg("Please equip a steed first."); break; }
                             if (role.ContainsFlag1(Effect1.Riding))
@@ -2807,6 +2809,7 @@ namespace Albetros.Game
         private static uint ApplyHit(Packet.InteractPacket packet, Entity attacker, Entity attacked, uint damage,
             string attack, bool critical, bool counter, HashSet<uint> struck = null)
         {
+            if (attacker.Map is NpcServices.MonthlyRoom || attacked.Map is NpcServices.MonthlyRoom) return 0;
             if (attacked is SOB && attacked.Map != null && GuildWar.IsObjective(attacked.Map.ID, attacked.UID))
             {
                 bool open;
@@ -3214,6 +3217,7 @@ namespace Albetros.Game
         {
             try
             {
+                if (attacker.Map is NpcServices.MonthlyRoom || attacked.Map is NpcServices.MonthlyRoom) return false;
                 if (!GuildWar.Running && attacked is SOB && attacked.Map != null && GuildWar.IsObjective(attacked.Map.ID, attacked.UID))
                     return false;
                 if (attacker.UID == attacked.UID)

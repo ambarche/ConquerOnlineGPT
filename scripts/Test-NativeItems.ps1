@@ -5355,5 +5355,18 @@ Check 'MP1 first evening, three calls and five minutes to enter' (
 Check 'MP1 four groups and verified practice as second choice' (
     ((1,99,100,119,120,129,130,140 | ForEach-Object { $groupMP.Invoke($null,[object[]]@([int]$_)) }) -join ',') -eq '1-99,1-99,100-119,100-119,120-129,120-129,130+,130+' -and
     $npcFX12.Contains('"Monthly PK Tournament", 2, "Practice against myself", 1'))
+$changeMP = $services.GetMethod('ChangeMonthly',$all)
+$signupMP = $services.GetMethod('MonthlySignup',$all)
+$manualMP = $firstMP.AddDays(-2)
+Check 'MP1 manual signup lasts five minutes and cannot be extended by another start' (
+    $changeMP.Invoke($null,[object[]]@($true,$manualMP)) -and
+    !$changeMP.Invoke($null,[object[]]@($true,$manualMP.AddMinutes(1))) -and
+    $signupMP.Invoke($null,[object[]]@($manualMP.AddSeconds(299))) -eq $manualMP -and
+    $signupMP.Invoke($null,[object[]]@($manualMP.AddMinutes(5))) -eq [datetime]::MinValue)
+Check 'MP1 GM stop closes the scheduled signup for this month only' (
+    $signupMP.Invoke($null,[object[]]@($firstMP)) -eq $firstMP -and
+    $changeMP.Invoke($null,[object[]]@($false,$firstMP.AddMinutes(1))) -and
+    $signupMP.Invoke($null,[object[]]@($firstMP.AddMinutes(2))) -eq [datetime]::MinValue -and
+    $signupMP.Invoke($null,[object[]]@($firstMP.AddMonths(1))) -eq $firstMP.AddMonths(1))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
