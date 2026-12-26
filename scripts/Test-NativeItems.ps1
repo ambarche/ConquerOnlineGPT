@@ -5294,5 +5294,25 @@ Check 'IC1 income updates are language gated separately from merchant 38 value 2
     [BitConverter]::ToInt32($imageAS,(0x7C9540-0x400C00)) -eq 0x7C87F1 -and
     [BitConverter]::ToString($imageAS,(0x7C87FD-0x400C00),12) -eq '81-F9-FF-00-00-00-75-04-3B-C3-74-13' -and
     [BitConverter]::ToString($imageAS,(0x7C881C-0x400C00),2) -eq '6A-3F')
+# IC1: 75E845 reads Place.Col into +0C. 7639BC compares the left list
+# count against it before calling 76081A. Neither arrow uses GUI.ini [0-3].
+$controlIC1 = [IO.File]::ReadAllText("$stageAS\ani\Control.ani")
+$arrowsIC1 = foreach ($vaIC1 in 0x760842,0x760856) {
+    $ptrIC1 = [BitConverter]::ToInt32($imageAS,($vaIC1-0x400C00))
+    $nameIC1 = [Text.Encoding]::ASCII.GetString($imageAS,($ptrIC1-0x401400),13)
+    if ($controlIC1 -match "(?m)^\[$nameIC1\]\r?\nFrameAmount=2\r?\nFrame0=([^\r\n]+)" -and
+        [IO.File]::Exists("$stageAS\$($Matches[1])")) { $nameIC1 }
+}
+Check 'IC1 status expansion after five columns has both arrow textures' (
+    [IO.File]::ReadAllText("$stageAS\ini\StatusTips.ini") -match '(?m)^Col=5\r?$' -and
+    [BitConverter]::ToString($imageAS,(0x7639BC-0x400C00),5) -eq '3B-46-0C-7E-0D' -and
+    ($arrowsIC1 -join ',') -eq 'PublicSelectU,PublicSelectD')
+# +0C on the individual icon is a display mode, not a packet flag or tip ID.
+$overlayIC1 = [BitConverter]::ToInt32($imageAS,(0x760AE9-0x400C00))
+Check 'IC1 mode 9 requests the flashing overlay and records its frame availability' (
+    [BitConverter]::ToString($imageAS,(0x760A63-0x400C00),5) -eq '83-E8-09-74-5F' -and
+    [Text.Encoding]::ASCII.GetString($imageAS,($overlayIC1-0x401400),12) -eq 'Icon_Glisten' -and
+    $controlIC1 -match '(?m)^\[Icon_Glisten\]\r?\nFrameAmount=(\d+)')
+"IC1 Icon_Glisten frames=$($Matches[1])"
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
