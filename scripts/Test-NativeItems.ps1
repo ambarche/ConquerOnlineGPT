@@ -4269,5 +4269,16 @@ Check 'P2 empty slot and repeated cleanup' ((Frames-P2 $redP2 $null $null) -eq '
 Check 'P2 team switch and restore personal garment even with matching type' (
     (Frames-P2 $blueP2 $redP2 $ownP2) -eq 'Unequip 702 9,Remove 702 0,Item 701 9' -and
     (Frames-P2 $redP2 $null $ownP2) -eq 'Unequip 701 9,Remove 701 0,Item 703 9,Equip 703 9')
+$pairAS3 = $program1.GetMethod('BotStormPair',$all)
+$firstAS3 = "hit 900001 to 123 action=2 skill=0 damage=10 receivedMs=2000`r`n"
+$secondAS3 = $firstAS3.Replace('2000','4000')
+Check 'AS3 two timed hits from one trap on the same target' (
+    $skillsAS3.Contains('!BotStormPair(answer,target)') -and
+    $pairAS3.Invoke($null,[object[]]@(($firstAS3+$secondAS3),'123')) -and
+    !$pairAS3.Invoke($null,[object[]]@($firstAS3,'123')) -and
+    !$pairAS3.Invoke($null,[object[]]@(($firstAS3+$firstAS3),'123')) -and
+    !$pairAS3.Invoke($null,[object[]]@(($firstAS3+$secondAS3.Replace('900001','900002')),'123')) -and
+    !$pairAS3.Invoke($null,[object[]]@(($firstAS3+$secondAS3.Replace('123','124')),'123')))
+Check 'AS3 verify saved vitality on the marked peer' ($botAS3 -match 'SELECT COUNT\(\*\) FROM Characters c JOIN accounts a ON a.UID=c.UID WHERE c.UID=@peer AND a.username=@peerName AND BINARY a.email=BINARY @peerMark AND c.Vitality=@vitality";\s*if\(Convert.ToInt32\(q.ExecuteScalar\(\)\)!=1\) throw')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

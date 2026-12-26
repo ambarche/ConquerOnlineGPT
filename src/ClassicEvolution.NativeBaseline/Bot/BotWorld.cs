@@ -31,6 +31,8 @@ internal sealed class BotText
 
 internal sealed class BotHit
 {
+    private static readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
+    internal readonly long ReceivedMs = Clock.ElapsedMilliseconds;
     internal uint From, To, Damage, ActivationType;
     internal int Action, Skill;
     internal bool Struck;

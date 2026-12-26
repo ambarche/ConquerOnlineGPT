@@ -763,7 +763,8 @@ internal sealed class BotPlayer : IDisposable
         {
             foreach (var t in World.Texts.Skip(texts)) answer.Append("text " + t.Channel + " " + t.From + ": " + t.Words + "\n");
             foreach (var h in World.Hits.Skip(hits)) answer.Append("hit " + h.From + " to " + h.To + " action=" + h.Action + " skill=" + h.Skill + " damage=" + h.Damage +
-                (h.Skill == 11660 || h.Skill == 8000 ? " activation=" + h.ActivationType : "") + "\n");
+                (h.Skill == 11660 || h.Skill == 8000 ? " activation=" + h.ActivationType :
+                 h.Action == 2 && h.From >= 900001 && h.From <= 989999 ? " receivedMs=" + h.ReceivedMs : "") + "\n");
             if (words[0] == "npc" || words[0] == "answer")
             {
                 answer.Append("page " + World.Page.Text.Replace('\n', ' ') + "\n");

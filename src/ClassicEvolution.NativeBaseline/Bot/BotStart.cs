@@ -997,6 +997,8 @@ partial class Program
                 q.Parameters.AddWithValue("@vitality",PeerVitality);
                 q.CommandText="UPDATE Characters c JOIN accounts a ON a.UID=c.UID SET c.Vitality=@vitality WHERE c.UID=@peer AND a.username=@peerName AND BINARY a.email=BINARY @peerMark";
                 q.ExecuteNonQuery();
+                q.CommandText="SELECT COUNT(*) FROM Characters c JOIN accounts a ON a.UID=c.UID WHERE c.UID=@peer AND a.username=@peerName AND BINARY a.email=BINARY @peerMark AND c.Vitality=@vitality";
+                if(Convert.ToInt32(q.ExecuteScalar())!=1) throw new InvalidOperationException("Peer vitality restore failed");
             }
 
             string keep=Keep(q);
@@ -1327,6 +1329,14 @@ partial class Program
         return note(mine!=null && BotAnswer.Thing(now,type,place)==mine,step+": it is there",now);
     }
 
+    static bool BotStormPair(string answer,string target)
+    {
+        var hits=Regex.Matches(answer,@"^hit (9\d{5}) to "+target+@" action=2 skill=0 damage=[1-9]\d* receivedMs=(\d+)\r?$",RegexOptions.Multiline);
+        if(hits.Count!=2 || hits[0].Groups[1].Value!=hits[1].Groups[1].Value) return false;
+        long gap=Int64.Parse(hits[1].Groups[2].Value)-Int64.Parse(hits[0].Groups[2].Value);
+        return Math.Abs(gap-2000)<=250; // Allow local scheduling jitter in packet arrival.
+    }
+
     static bool BotStormMissed(string cast,string wait,string stake)
     {
         return !Regex.IsMatch(cast+"\n"+wait,@"^hit 9\d{5} to "+stake+" action=2 ",RegexOptions.Multiline);
@@ -1340,7 +1350,7 @@ partial class Program
         Func<string,string,bool> has=(text,pattern)=>Regex.IsMatch(text,pattern,RegexOptions.Multiline);
         act(0,label+": weak hits",null,new[]{"/str 0"}); // testbot2 must live through each of them
 
-        Action<string,Func<string>> all=(who,aim)=>
+        Action<string,Func<bool,string>> all=(who,aim)=>
         {
             // A monster can walk away or fall before the hit, so each skill has three tries. ready comes after the aim and must show needed.
             Action<string,int,Action,Func<string>,string,string> strike=(step,skill,before,ready,needed,hit)=>
@@ -1349,7 +1359,7 @@ partial class Program
                 for(int i=0;i<3;i++)
                 {
                     if(before!=null) before();
-                    string target=aim();
+                    string target=aim(skill==11600);
                     if(target==null) { seen+="no target\n"; continue; }
                     string charged=ready==null?"":ready()+"\n";
                     // Targets and defenses can change. Test the multiplier with fixed rolls in Test-NativeItems.
@@ -1357,9 +1367,8 @@ partial class Program
                     string answer=charged+cast("skill "+skill+" "+target);
                     if(skill==11600) answer+="\n"+ask("wait 5000"); // two hits, the first after two seconds
                     seen+=answer+"\n";
-                    string pattern=hit.Replace("TARGET",target);
-                    var matched=Regex.Match(answer,pattern,RegexOptions.Multiline);
-                    if(!BotGood(answer) || (needed!=null && !has(charged,needed)) || !matched.Success) continue;
+                    if(!BotGood(answer) || (needed!=null && !has(charged,needed))) continue;
+                    if(skill==11600 ? !BotStormPair(answer,target) : !has(answer,hit.Replace("TARGET",target))) continue;
                     if(skill==11660 && ready!=null)
                     {
                         string after=ask("form");
@@ -1385,14 +1394,14 @@ partial class Program
                 if(form.Success && (UInt64.Parse(form.Groups[1].Value)&flurry)!=0) return; // 45 seconds
                 ask("/xp"); cast("skill 11610");
             },null,null,mine+"11610 damage=[1-9]");
-            strike(label+": DaggerStorm",11600,()=>ask("wait 21000"),null,null,@"^hit 9\d{5} to TARGET action=2 skill=0 damage=[1-9]");
+            strike(label+": DaggerStorm",11600,()=>ask("wait 21000"),null,null,null);
 
             // At 22 percent 40 throws without a spark come once in 20000 runs. A throw kills a pheasant; testbot2 is healed before each.
             string begun=cast("skill 11590"),thrown="",spark=null;
             note(has(begun,"^hit "+own+" to "+own+@" action=24 skill=11590 damage=1\r?$"),label+": KineticSpark on"+who,begun);
             for(int i=0;i<40 && spark==null;i++)
             {
-                string target=aim();
+                string target=aim(false);
                 if(target==null) continue;
                 string answer=ask("attack "+target)+"\n"+ask("wait 1500");
                 thrown+=answer+"\n";
@@ -1404,18 +1413,20 @@ partial class Program
         };
 
         // The pheasants of the Chain Bolt steps. testbot1 goes beside a living one.
-        all(" on a monster",()=>
+        all(" on a monster",storm=>
         {
-            foreach(string spot in new[]{"302 404","328 414","352 408"})
+            // A pheasant dies in one hit. FullBackup mobspawns 207-209, Macaque (2199 HP).
+            string map=storm?" 1020":" 1002";
+            foreach(string spot in storm ? new[]{"800 593","775 617","757 594"} : new[]{"302 404","328 414","352 408"})
             {
-                if(!BotGood(ask("/map "+spot+" 1002"))) continue;
+                if(!BotGood(ask("/map "+spot+map))) continue;
                 string now=look(0),mob=BotAnswer.Near(now,"monster",9);
                 if(mob==null) continue;
                 var at=Regex.Match(now,"^monster "+mob+@" .*?(\d+),(\d+) level=",RegexOptions.Multiline);
                 int x=Int32.Parse(at.Groups[1].Value),y=Int32.Parse(at.Groups[2].Value);
                 foreach(var side in BotSides)
                 {
-                    string there=ask("/map "+(x+side[0])+" "+(y+side[1])+" 1002");
+                    string there=ask("/map "+(x+side[0])+" "+(y+side[1])+map);
                     if(BotGood(there) && there.Contains(" x="+(x+side[0])+" y="+(y+side[1])+" ")) return mob;
                 }
             }
@@ -1435,7 +1446,7 @@ partial class Program
         if(state.Peer==0) { state.PeerVitality=stats[2]; state.Peer=UInt32.Parse(peer); }
         act(1,label+": testbot2 has much life",null,new[]{"/vit 275"});
         act(0,label+": attack everybody",null,new[]{"pkmode 0"});
-        all(" on a player",()=>
+        all(" on a player",storm=>
         {
             if(BotAnswer.Life(players[1].Ask("pk",clock,stop))==0) { players[1].Ask("/revive",clock,stop); players[1].Ask("wait 5500",clock,stop); } // 5 seconds of protection
             players[1].Ask("/heal",clock,stop);
