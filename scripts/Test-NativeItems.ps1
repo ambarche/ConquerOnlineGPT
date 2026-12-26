@@ -3954,38 +3954,77 @@ try {
 } finally { $playEventSV1.Dispose() }
 $waitChildSV1 = $launcher3.GetMethod('WaitPlayChild',$all)
 $ownerNameSV1 = 'PlayTest'+[Guid]::NewGuid().ToString('N')
-$ownerSV1 = [Threading.Mutex]::new($false,$ownerNameSV1)
+$ownerSV1 = $launcher3.GetMethod('PlayMutex',$all).Invoke($null,[object[]]@($ownerNameSV1))
+$eventSV1 = $launcher3.GetMethod('PlayEvent',$all).Invoke($null,[object[]]@(($ownerNameSV1+'Event')))
 $readySV1 = [Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset,($ownerNameSV1+'Ready'))
-$holdSV1 = '$m=[Threading.Mutex]::OpenExisting('''+$ownerNameSV1+'''); $m.WaitOne(); [Threading.EventWaitHandle]::OpenExisting('''+$ownerNameSV1+'Ready'').Set(); Start-Sleep 60'
+$holdSV1 = '$m=[Threading.Mutex]::OpenExisting('''+$ownerNameSV1+'''); $m.WaitOne(); [Threading.EventWaitHandle]::OpenExisting('''+$ownerNameSV1+'Ready'').Set(); Start-Sleep 90'
 $ownerInfoSV1 = [Diagnostics.ProcessStartInfo]::new("$PSHOME\powershell.exe",('-NoProfile -NonInteractive -EncodedCommand '+[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($holdSV1))))
 $ownerInfoSV1.UseShellExecute = $false
 $ownerInfoSV1.CreateNoWindow = $true
 $holderSV1 = [Diagnostics.Process]::Start($ownerInfoSV1)
 try {
-Check 'SV1 live launcher owns consent' ($readySV1.WaitOne(10000) -and $launcher3.GetMethod('PlayOwnerAlive',$all).Invoke($null,[object[]]@($ownerSV1)))
-foreach ($caseSV1 in 'expired','reset','crashed') {
-    $activeChildSV1 = [Threading.EventWaitHandle]::new(($caseSV1 -ne 'reset'),[Threading.EventResetMode]::ManualReset)
-    $sleepInfoSV1 = [Diagnostics.ProcessStartInfo]::new("$PSHOME\powershell.exe",'-NoProfile -NonInteractive -Command "Start-Sleep -Seconds 60"')
-    $sleepInfoSV1.UseShellExecute = $false
-    $sleepInfoSV1.CreateNoWindow = $true
-    $sleepChildSV1 = [Diagnostics.Process]::Start($sleepInfoSV1)
-    try {
-        $startTickSV1 = [Environment]::TickCount
-        if ($caseSV1 -eq 'expired') { $startTickSV1 = $startTickSV1 -bxor [int]::MinValue }
-        if ($caseSV1 -eq 'crashed') { $holderSV1.Kill(); [void]$holderSV1.WaitForExit(5000) }
-        $watchSV1 = [Diagnostics.Stopwatch]::StartNew()
-        $okSV1 = $waitChildSV1.Invoke($null,[object[]]@($sleepChildSV1,$activeChildSV1,$startTickSV1,$ownerSV1))
-        Check "SV1 address child exits promptly after $caseSV1" (!$okSV1 -and $sleepChildSV1.HasExited -and $watchSV1.ElapsedMilliseconds -lt 10000)
-    } finally {
-        if (!$sleepChildSV1.HasExited) { $sleepChildSV1.Kill() }
-        $sleepChildSV1.Dispose()
-        $activeChildSV1.Dispose()
+    foreach ($handleSV1 in $ownerSV1,$eventSV1) {
+        $rulesSV1 = $handleSV1.GetAccessControl().GetAccessRules($true,$false,[Security.Principal.SecurityIdentifier])
+        $rightsSV1 = if ($handleSV1 -is [Threading.Mutex]) { 'MutexRights' } else { 'EventWaitHandleRights' }
+        $needSV1 = if ($handleSV1 -is [Threading.Mutex]) { [int][Security.AccessControl.MutexRights]'Modify, Synchronize' } else { [int][Security.AccessControl.EventWaitHandleRights]::Synchronize }
+        Check "SV1 other administrator $rightsSV1" (@($rulesSV1 | Where-Object { $_.IdentityReference.Value -eq 'S-1-5-32-544' -and $_.AccessControlType -eq 'Allow' -and ($_.($rightsSV1) -band $needSV1) -eq $needSV1 }).Count -eq 1)
     }
-}
+    Check 'SV1 helper asks the event only for the granted right' (
+        $roadSV1.Contains('EventWaitHandle.OpenExisting(request,EventWaitHandleRights.Synchronize)') -and
+        $roadSV1.Contains('.ToString("N"),EventWaitHandleRights.Synchronize,out active)'))
+    Check 'SV1 live launcher owns consent' ($readySV1.WaitOne(10000) -and $launcher3.GetMethod('PlayOwnerAlive',$all).Invoke($null,[object[]]@($ownerSV1)))
+    foreach ($caseSV1 in 'expired','reset','crashed') {
+        $activeChildSV1 = [Threading.EventWaitHandle]::new(($caseSV1 -ne 'reset'),[Threading.EventResetMode]::ManualReset)
+        $sleepInfoSV1 = [Diagnostics.ProcessStartInfo]::new("$PSHOME\powershell.exe",'-NoProfile -NonInteractive -Command "Start-Sleep -Seconds 60"')
+        $sleepInfoSV1.UseShellExecute = $false
+        $sleepInfoSV1.CreateNoWindow = $true
+        $sleepChildSV1 = [Diagnostics.Process]::Start($sleepInfoSV1)
+        try {
+            $startTickSV1 = [Environment]::TickCount
+            if ($caseSV1 -eq 'expired') { $startTickSV1 = $startTickSV1 -bxor [int]::MinValue }
+            if ($caseSV1 -eq 'crashed') { $holderSV1.Kill(); [void]$holderSV1.WaitForExit(5000) }
+            $watchSV1 = [Diagnostics.Stopwatch]::StartNew()
+            $okSV1 = $waitChildSV1.Invoke($null,[object[]]@($sleepChildSV1,$activeChildSV1,$startTickSV1,$ownerSV1))
+            Check "SV1 address child exits promptly after $caseSV1" (!$okSV1 -and $sleepChildSV1.HasExited -and $watchSV1.ElapsedMilliseconds -lt 10000)
+        } finally {
+            if (!$sleepChildSV1.HasExited) { $sleepChildSV1.Kill() }
+            $sleepChildSV1.Dispose()
+            $activeChildSV1.Dispose()
+        }
+    }
 } finally {
     if (!$holderSV1.HasExited) { $holderSV1.Kill() }
-    $holderSV1.Dispose(); $readySV1.Dispose(); $ownerSV1.Dispose()
+    $holderSV1.Dispose(); $readySV1.Dispose(); $ownerSV1.Dispose(); $eventSV1.Dispose()
 }
+# The real command with a harmless program, a folder of the test and no administrator rights.
+$dirSV1 = Join-Path ([IO.Path]::GetTempPath()) ('Play & (test) '+[Guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($dirSV1)
+try {
+    $stubSV1 = "$dirSV1\stub.exe"
+    $makeSV1 = New-Object CodeDom.Compiler.CompilerParameters; $makeSV1.GenerateExecutable = $true; $makeSV1.OutputAssembly = $stubSV1; $makeSV1.CompilerOptions = '/target:winexe'
+    [void](New-Object Microsoft.CSharp.CSharpCodeProvider).CompileAssemblyFromSource($makeSV1, [string[]]@('using System;using System.IO;static class PlayStubSV1{static int Main(string[] a){System.Threading.Thread.Sleep(700);File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"..\\ran.txt"),String.Join(" ",a)+"|"+Environment.GetEnvironmentVariable("COR_PROFILER"));return a.Length==3?0:1;}}'))
+    foreach ($caseSV1 in 'same','changed') {
+        [IO.File]::Delete("$dirSV1\ran.txt")
+        $infoSV1 = $launcher3.GetMethod('PlayCommand',$all).Invoke($null,[object[]]@($stubSV1,"$dirSV1\copy",$playIdSV1,[int]-7))
+        Check "SV1 only a Windows program is elevated $caseSV1" ($infoSV1.Verb -eq 'runas' -and $infoSV1.FileName -eq "$([Environment]::SystemDirectory)\cmd.exe" -and $infoSV1.Arguments.Length -lt 2000)
+        if ($caseSV1 -eq 'changed') { [IO.File]::AppendAllText($stubSV1,'x') }
+        $runInfoSV1 = [Diagnostics.ProcessStartInfo]::new($infoSV1.FileName,$infoSV1.Arguments)
+        $runInfoSV1.UseShellExecute = $false
+        $runInfoSV1.CreateNoWindow = $true
+        $runInfoSV1.EnvironmentVariables['COR_PROFILER'] = 'planted'
+        $cmdSV1 = [Diagnostics.Process]::Start($runInfoSV1)
+        try {
+            $endedSV1 = $cmdSV1.WaitForExit(30000)
+            $ranSV1 = if ([IO.File]::Exists("$dirSV1\ran.txt")) { [IO.File]::ReadAllText("$dirSV1\ran.txt") } else { '' }
+            $wantSV1 = if ($caseSV1 -eq 'same') { '--play-loopback '+$playIdSV1.ToString('N')+' -7|' } else { '' }
+            $codeSV1 = if ($caseSV1 -eq 'same') { 0 } else { 5 }
+            Check "SV1 elevated copy is checked and removed $caseSV1" ($endedSV1 -and $cmdSV1.ExitCode -eq $codeSV1 -and $ranSV1 -ceq $wantSV1 -and ![IO.Directory]::Exists("$dirSV1\copy"))
+        } finally {
+            if (!$cmdSV1.HasExited) { $cmdSV1.Kill() }
+            $cmdSV1.Dispose()
+        }
+    }
+} finally { [IO.Directory]::Delete($dirSV1,$true) }
 $startAS2.Invoke($archerAS2,[object[]]@(250,60))
 $placementAS3 = $playerType.GetMethod('ClaimFocus',$all).Invoke($archerAS2,$null)
 try { $powerAS3 = $playerType.GetMethod('TakeStormFocus',$all).Invoke($archerAS2,$null) }

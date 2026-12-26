@@ -131,8 +131,12 @@ try {
     Expect ([IO.File]::ReadAllText((Save-Diff)) -match 'Portal FIXED-UNTESTED') 'state edit absent from review'
     $answer = Invoke-Work undo -Agent codex -Text portal
     Expect ((Read-Fixture 'TRACKER.md') -eq 'Portal PLANNED') 'undo left a false fix'
-    & "$repo\scripts\TrackerState.ps1" $repo -Expected 'Portal PLANNED' -To FIXED-UNTESTED
-    Write-Fixture 'code.txt' 'portal'
+    Expect ($answer -match 'git stash ([a-f0-9]{40})') "missing portal stash: $answer"
+    $portalStash = $Matches[1]
+    $answer = Invoke-Work finish -Agent codex -Text nothing
+    $answer = Invoke-Work begin -Agent codex -Text retry
+    $answer = Invoke-Work resume -Agent codex -Text $portalStash
+    Expect ((Read-Fixture 'TRACKER.md') -eq 'Portal FIXED-UNTESTED' -and (Read-Fixture 'code.txt') -eq 'portal') "retry: $answer"
     $answer = Invoke-Work finish -Agent codex -Text portal -Writer codex -Review claude
     Expect ((Get-Saved) -eq 'TRACKER.md|code.txt') "state edit saved separately: $answer"
 
@@ -157,6 +161,14 @@ try {
     Save-Tracker
 
     $answer = Invoke-Work begin -Agent codex -Text independent
+    & "$repo\scripts\TrackerState.ps1" $repo -Expected 'Portal FIXED-UNTESTED' -To 'TESTED OK'
+    Write-Fixture 'TRACKER.md' 'Renamed portal TESTED OK'
+    Write-Fixture 'code.txt' 'rename'
+    $answer = Invoke-Work undo -Agent codex -Text renamed
+    Expect ((Read-Fixture 'TRACKER.md') -ceq 'Renamed portal TESTED OK' -and (Read-Fixture 'docs\ATTEMPTS.md') -match 'UNRESOLVED tracker rewrite on undo: Portal TESTED OK') "silent rewrite: $answer"
+    Expect ($answer -match '(?m)^UNRESOLVED: .*Portal TESTED OK' -and $answer -match 'git stash ([a-f0-9]{40})') "unreported rewrite: $answer"
+    $answer = Invoke-Work resume -Agent codex -Text $Matches[1]
+    Expect ($answer -match '(?m)^TRACKER NOT RECORDED: Portal TESTED OK' -and $answer -match '(?m)^RESUMED:' -and (Read-Fixture 'code.txt') -eq 'rename' -and (Read-Fixture 'TRACKER.md') -ceq 'Renamed portal TESTED OK') "renamed item blocked retry: $answer"
     Write-Fixture 'TRACKER.md' 'Portal TESTED OK'
     Write-Fixture 'code.txt' 'retry'
     Expect ([IO.File]::ReadAllText((Save-Diff)) -notmatch 'Portal TESTED OK') 'review claimed an independent state edit'

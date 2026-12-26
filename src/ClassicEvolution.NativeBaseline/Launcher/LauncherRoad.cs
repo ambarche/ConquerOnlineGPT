@@ -6,6 +6,8 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -107,6 +109,26 @@ internal static partial class Launcher
 
     // For the internal loopback interface only, so no other PC sees these addresses, and not stored: a restart of Windows removes them.
     const int PlayLimit=30000;
+    // Consent can be given by a different administrator in this session.
+    static Mutex PlayMutex(string name)
+    {
+        var acl=new MutexSecurity();
+        acl.AddAccessRule(new MutexAccessRule(WindowsIdentity.GetCurrent().User,MutexRights.FullControl,AccessControlType.Allow));
+        acl.AddAccessRule(new MutexAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid,null),
+            MutexRights.Synchronize|MutexRights.Modify,AccessControlType.Allow));
+        bool created;
+        return new Mutex(false,name,out created,acl);
+    }
+    static EventWaitHandle PlayEvent(string name)
+    {
+        var acl=new EventWaitHandleSecurity();
+        acl.AddAccessRule(new EventWaitHandleAccessRule(WindowsIdentity.GetCurrent().User,EventWaitHandleRights.FullControl,AccessControlType.Allow));
+        acl.AddAccessRule(new EventWaitHandleAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid,null),
+            EventWaitHandleRights.Synchronize,AccessControlType.Allow));
+        bool created;
+        return new EventWaitHandle(true,EventResetMode.ManualReset,name,out created,acl);
+    }
+
     static int PlayLoopback(string id,string started)
     {
         Guid token;
@@ -117,7 +139,7 @@ internal static partial class Launcher
             string request="ClassicEvolutionPlay"+token.ToString("N");
             using(var gate=Mutex.OpenExisting(request+"Running"))
             using(var owner=Mutex.OpenExisting(request+"Owner"))
-            using(var active=EventWaitHandle.OpenExisting(request))
+            using(var active=EventWaitHandle.OpenExisting(request,EventWaitHandleRights.Synchronize))
             {
                 if(!gate.WaitOne(0)) return 5;
                 try
@@ -166,10 +188,32 @@ internal static partial class Launcher
             }
         }
     }
+    // Only Windows programs run as administrator from a place the player can change. They copy this program into a new folder that
+    // only administrators can write, compare the copy with the hash of this file and start the copy. So a changed program,
+    // or a .config or DLL beside it, is never started with these rights.
+    static ProcessStartInfo PlayCommand(string source,string folder,Guid token,int tick)
+    {
+        Require(source.IndexOf('%')<0 && folder.IndexOf('%')<0,"The folder of the launcher has a % in its name. Rename the folder, then press Play again.");
+        string system=Environment.SystemDirectory, hash=Hash(source).ToLowerInvariant();
+        string copy=Path.Combine(folder,"ClassicEvolution.Launcher.exe");
+        string spaced=String.Join(" ",Enumerable.Range(0,hash.Length/2).Select(i=>hash.Substring(i*2,2))); // Windows before 10 prints it so
+        // Variables of the player must not load other code into the copy.
+        string clean=String.Concat(new[]{"COR_ENABLE_PROFILING","COR_PROFILER","COR_PROFILER_PATH","APPDOMAIN_MANAGER_ASM","APPDOMAIN_MANAGER_TYPE",
+            "COMPLUS_InstallRoot","COMPLUS_Version"}.Select(x=>"set \""+x+"=\"&"));
+        string remove="rd /s /q \""+folder+"\"";
+        return new ProcessStartInfo(Path.Combine(system,"cmd.exe"),
+            "/d /e:on /v:off /s /c \""+clean+"(mkdir \""+folder+"\"&&copy /b /y \""+source+"\" \""+copy+"\">nul"+
+            "&&\""+Path.Combine(system,"certutil.exe")+"\" -hashfile \""+copy+"\" SHA256|\""+Path.Combine(system,"findstr.exe")+
+            "\" /i /x /l /c:\""+hash+"\" /c:\""+spaced+"\">nul"+
+            "&&start \"\" /wait /b \""+copy+"\" --play-loopback "+token.ToString("N")+" "+
+            tick.ToString(System.Globalization.CultureInfo.InvariantCulture)+
+            "&&("+remove+"&exit 0))&"+remove+"&exit 5\"") {
+            UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=system };
+    }
     static int ApplyPlayAddresses(Guid token,int tick,Func<string,bool> present,Func<ProcessStartInfo,bool> run)
     {
         EventWaitHandle active;
-        if(!EventWaitHandle.TryOpenExisting("ClassicEvolutionPlay"+token.ToString("N"),out active)) return 5;
+        if(!EventWaitHandle.TryOpenExisting("ClassicEvolutionPlay"+token.ToString("N"),EventWaitHandleRights.Synchronize,out active)) return 5;
         using(active)
         {
             // Only the two pinned addresses can reach netsh, never command-line input.
@@ -192,19 +236,19 @@ internal static partial class Launcher
         var missing=addresses.Where(x=>!Passage.IsAddressOfThisPc(x)).ToArray();
         if(missing.Length==0) return;
         Progress("Windows asks for administrator rights now. Answer Yes, so that the game finds the server.\nThis is needed once after each start of the PC.",0);
-        string system=Environment.SystemDirectory;
-        string id=Guid.NewGuid().ToString("N");
-        string request="ClassicEvolutionPlay"+id;
-        var info=new ProcessStartInfo(typeof(Launcher).Assembly.Location,"--play-loopback "+id+" "+Environment.TickCount) {
-            UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=system };
+        Guid id=Guid.NewGuid();
+        string request="ClassicEvolutionPlay"+id.ToString("N");
         const int limit=PlayLimit;
-        using(var owner=new Mutex(false,request+"Owner"))
-        using(var gate=new Mutex(false,request+"Running"))
-        using(var active=new EventWaitHandle(true,EventResetMode.ManualReset,request))
+        string source=typeof(Launcher).Assembly.Location;
+        using(new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read)) // nobody changes it between the hash and the copy
+        using(var owner=PlayMutex(request+"Owner"))
+        using(var gate=PlayMutex(request+"Running"))
+        using(var active=PlayEvent(request))
         {
             Require(owner.WaitOne(0),refused);
             try
             {
+                var info=PlayCommand(source,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),request),id,Environment.TickCount);
                 // Shell execution can block on the consent dialog itself.
                 var ended=Task.Run(()=>
                 {

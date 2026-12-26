@@ -35,7 +35,17 @@ if ($Owned -or $Expected -or $Stage -or $Revert) {
         & git.exe -C $Repo ls-files --error-unmatch -- TRACKER.md > $null
         if ($LASTEXITCODE) { throw 'Tracker is not saved yet.' }
     }
-    if ($Revert -and !(Test-Path -LiteralPath $path)) { return $false }
+    if ($Revert) {
+        foreach ($edit in $unit.edits) {
+            $edit | Add-Member NoteProperty to ([regex]::Match($edit.after,$state).Value)
+        }
+        if (!(Test-Path -LiteralPath $path)) {
+            foreach ($edit in $unit.edits) {
+                if ($edit.before -cne $edit.after) { $edit | Add-Member NoteProperty unresolved $true -PassThru }
+            }
+            return
+        }
+    }
     $encoding = [Text.UTF8Encoding]::new($false,$true)
     $access = if ($Expected -or $Revert) { 'ReadWrite' } else { 'Read' }
     $stream = [IO.File]::Open($path,'Open',$access,'None')
@@ -69,6 +79,10 @@ if ($Owned -or $Expected -or $Stage -or $Revert) {
             foreach ($edit in $unit.edits) {
                 if ($edit.before -ceq $edit.after) { continue }
                 $pos = Find-Entry $body $edit.after
+                if ($Revert) {
+                    $unresolved = $pos -lt 0 -and (Find-Entry $body $edit.before) -lt 0
+                    $edit | Add-Member NoteProperty unresolved $unresolved -PassThru
+                }
                 if ($pos -lt 0) {
                     if ($Revert) { continue }
                     throw "Tracker rewrite conflict. Restore the recorded line before saving: $($edit.after)"

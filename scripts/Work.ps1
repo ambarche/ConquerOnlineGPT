@@ -168,16 +168,38 @@ switch ($Action) {
             'CONFLICTS: resolve the overlapping changes before testing.'
         }
         Invoke-Git restore --staged -- .
+        # Replay exact state transitions against today's saved layout under the new lock.
+        $retryFile = "$state\tracker-$Text.json"
+        if (Test-Path -LiteralPath $retryFile) {
+            foreach ($edit in ([IO.File]::ReadAllText($retryFile) | ConvertFrom-Json).edits) {
+                try {
+                    if ([IO.File]::ReadAllLines("$repo\TRACKER.md") -ccontains $edit.after) { continue }
+                    & "$PSScriptRoot\TrackerState.ps1" $repo -Expected $edit.before -To $edit.to
+                } catch {
+                    # A renamed item must not block the saved work. Relay passes this line to the writer.
+                    "TRACKER NOT RECORDED: $($edit.after) (was $($edit.before)): $($_.Exception.Message) Record the current line with TrackerState.ps1."
+                }
+            }
+        }
         "RESUMED: $Text"
     }
     'undo' {
         $driver = Assert-Driver
         $kept = 'no files changed'
         Reset-TrackerIndex
-        $null = & "$PSScriptRoot\TrackerState.ps1" $repo -Revert
+        $edits = @(& "$PSScriptRoot\TrackerState.ps1" $repo -Revert | Where-Object { $_.before })
+        foreach ($edit in $edits) {
+            if ($edit.unresolved) {
+                $Text += " | UNRESOLVED tracker rewrite on undo: $($edit.after) (was $($edit.before))"
+            }
+        }
         if (Get-Changes -ExcludeTracker) {
             Invoke-Git stash push --quiet --include-untracked --message "failed $Agent - $($driver.unit)" '--' . ':(exclude)TRACKER.md'
-            $kept = "git stash $(Invoke-Git rev-parse 'stash@{0}')"
+            $stashId = Invoke-Git rev-parse 'stash@{0}'
+            $kept = "git stash $stashId"
+            if ($edits.Count) {
+                [IO.File]::WriteAllText("$state\tracker-$stashId.json",(@{ edits=$edits } | ConvertTo-Json -Depth 5),$utf8)
+            }
         }
         [IO.File]::Delete("$state\tracker-unit.txt")
         $line = "- $((Get-Date).ToString('yyyy-MM-dd HH:mm')) | $Agent | $($driver.unit) | $Text | $kept`n"
@@ -186,6 +208,7 @@ switch ($Action) {
         Save-Commit "Log a failed attempt: $($driver.unit)`n`nTeam: driver=$Agent write=$Agent review=pending`n"
         (Get-Item -LiteralPath $lock).LastWriteTime = Get-Date
         "UNDONE: the last good version is back ($kept). $Agent still holds the work: try another way, or run finish to let go."
+        foreach ($edit in $edits) { if ($edit.unresolved) { "UNRESOLVED: a rewrite changed this tracker item, check its state by hand: $($edit.after) (was $($edit.before))" } }
     }
     'tracker' {
         if (-not (Get-TrackerChange)) { 'TRACKER.md has not changed.'; break }
