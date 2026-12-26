@@ -1648,6 +1648,8 @@ partial class Program
                     act(1,"SF1 leave the charged caster","^state .* map=1002 ",new[]{"/map 300 278 1002"});
                     act(1,"SF1 return during status 28","^state .* map=1039 ",new[]{"/map "+spot+" 1039"});
                     act(1,"SF1 ready on arrival","^focus "+own+@" on\r?$",new[]{"charge"});
+                    // SpiritFocus has stopped Wave repeats on 1039. LevelUp can reset Strength on any repeat.
+                    act(0,"AS2 restore strength before focused hit","^text 2011 SYSTEM: Attack: 414-447 ",new[]{"/str 275"});
                     double focused=wound("AS2 MortalWound with SpiritFocus");
                     act(0,"SF1 caster spent the charge",@"^focus off\r?$",new[]{"form"});
                     act(1,"SF1 observer sees it spent","^focus "+own+@" off\r?$",new[]{"charge"});
