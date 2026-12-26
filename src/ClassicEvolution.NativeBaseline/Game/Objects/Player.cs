@@ -619,6 +619,15 @@ namespace Albetros.Game
             }
         }
 
+        // 5987 Conquer.exe: 1006 +76/+77 call 674346/67435A. The 10017 table
+        // at 7C9540 (base 38) calls those same setters for 51/50 respectively.
+        internal static UpdatePacket NativePastJobs(uint uid, byte first, byte previous)
+        {
+            var update = UpdatePacket.Create(uid, (UpdateType)51, (ulong)first);
+            update.AddUpdate((UpdateType)50, (ulong)previous);
+            return update;
+        }
+
         private void PublishRebirth(Database.RebirthChange r)
         {
             if (Profession != r.OldJob || Level != r.OldLevel || Reborn + 1 != r.Count || _body != r.OldBody ||
@@ -643,6 +652,7 @@ namespace Albetros.Game
             Reborn = r.Count; _exp = 0; _level = Rebirth.NewLevel; _statpt = r.Points; _body = r.NewBody;
             Strength = r.Strength; Vitality = r.Vitality; Agility = r.Agility; Spirit = r.Spirit;
             Profession = r.NewJob;
+            if (UsesNative5987Game) Send(NativePastJobs(UID, FirstProfession, PreviousProfession));
             Mesh = (uint)(Transformation * 10000000 + Face * 10000 + _body);
             var update = UpdatePacket.Create(UID, UpdateType.Reborn, Reborn);
             update.AddUpdate(UpdateType.Level, _level); update.AddUpdate(UpdateType.Experience, 0);
@@ -710,6 +720,7 @@ namespace Albetros.Game
             {
                 FirstProfession = classChange.PastJobs[0];
                 PreviousProfession = classChange.PastJobs[1];
+                if (UsesNative5987Game) Send(NativePastJobs(UID, FirstProfession, PreviousProfession));
                 foreach (ushort id in classChange.InvalidPureSkills())
                 {
                     if (!Skills.ContainsKey(id)) continue;

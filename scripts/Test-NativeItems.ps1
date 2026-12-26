@@ -4772,5 +4772,21 @@ Check 'HW2 Archer knives fit together' ((Hands-HW1 613043 613023) -and (Fits 613
 Check 'HW2 Warrior can replace the right weapon but gets an explanation for the left knife' (
     (Fits 613043 'WeaponR' 'Warrior') -and !(Fits 613023 'WeaponL' 'Warrior') -and
     $offhandHW2.Invoke($null,[object[]]@([uint32]613023,[Enum]::Parse($sortType,'Warrior'),5)) -eq 'Only Archers can hold a throwing knife in the left hand.')
+$infoAS3.GetField('Profession',$all).SetValue($meAS3,[byte]25)
+$infoAS3.GetField('FirstProfession',$all).SetValue($meAS3,[byte]15)
+$infoAS3.GetField('PreviousProfession',$all).SetValue($meAS3,[byte]55)
+[byte[]]$loginHW2 = $infoAS3.GetMethod('EncodeNative',$all).Invoke($null,[object[]]@($meAS3.PSObject.BaseObject,[uint32]100))
+$pastHW2 = $playerType.GetMethod('NativePastJobs',$all).Invoke($null,[object[]]@([uint32]10000043,[byte]15,[byte]55))
+[byte[]]$rawHW2 = $bytesAS1.Invoke($null,[object[]]@($pastHW2))
+$framesHW2 = $updateAS1.GetMethod('EncodeNativeUpdates',$all).Invoke($null,(,$rawHW2))
+Check 'HW2 rebirth and /pastjobs update the same two classes as login' (
+    ($loginHW2[75..77] -join ',') -eq '25,15,55' -and $framesHW2.Count -eq 1 -and
+    [BitConverter]::ToUInt32($framesHW2[0],8) -eq 10000043 -and
+    [BitConverter]::ToUInt32($framesHW2[0],12) -eq 2 -and
+    [BitConverter]::ToUInt32($framesHW2[0],16) -eq 51 -and
+    [BitConverter]::ToUInt32($framesHW2[0],20) -eq $loginHW2[76] -and
+    [BitConverter]::ToUInt32($framesHW2[0],44) -eq 50 -and
+    [BitConverter]::ToUInt32($framesHW2[0],48) -eq $loginHW2[77] -and
+    ([regex]::Matches($playerAS1,'Send\(NativePastJobs\(UID, FirstProfession, PreviousProfession\)\)')).Count -eq 2)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
