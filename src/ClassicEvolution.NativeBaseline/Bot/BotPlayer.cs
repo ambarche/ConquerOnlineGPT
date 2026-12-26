@@ -731,9 +731,21 @@ internal sealed class BotPlayer : IDisposable
             case "vip": // PacketHandler.PersonalVipPoint: mode 0, the place, no name
             {
                 var travel = BotBytes.Frame(17, 1128);
+                BotBytes.Put32(travel, 4, Number(words, 2, 0)); // 1 asks the team
                 BotBytes.Put32(travel, 8, Number(words, 1, 0));
                 wire.Send(travel);
                 good = Settle();
+                break;
+            }
+            case "remoterepair": Item(15, World.Uid, 0, 0); good = Settle(); break; // 1009 RepairAll
+            case "remotewarehouse": // Warehouse.TryDecodeNativeView: mode 0, no item
+            {
+                lock (World.Sync) World.Last.Remove(1102);
+                var view = WarehouseMove(Number(words, 1, 0), 0, true);
+                view[8] = 0;
+                wire.Send(view);
+                good = Settle();
+                lock (World.Sync) window = World.Last.ContainsKey(1102) ? "warehouse open" : "warehouse closed";
                 break;
             }
             case "jointdm": good = JoinDeathmatch(); break;

@@ -5061,5 +5061,21 @@ Check 'SF1 MsgName 24 removes the charge picture from the caster' (
 Check 'SF1 a broken charge ends its picture once, in order with the beginning' (
     $player16 -match 'private void CancelFocus\(\)\s*\{\s*if \([^\r\n]*Exchange\(ref focusReady, 0\) == 0\) return;\s*SendToScreen\(AttackProcessor\.SpiritFocusPictureEnd\(UID\), true\);' -and
     $player16 -match 'void BeginFocus\(int milliseconds\)\s*\{[^{}]*lock \(focusGate\)\s*\{\s*CancelFocus\(\);[^{}]*SendToScreen\(AttackProcessor\.SpiritFocusPicture\(UID\), true\);')
+# VP1. Every button of the VIP window answers. The levels are those of Cn_Res.ini STR_VIP_BACK, _TRANSPORT, _BACK_TEAM and _TRANSPORT_TEAM.
+$typeVP1 = $game.GetType('Albetros.Game.PacketHandler',$true)
+function Ask-VP1([string]$what, [object[]]$with) { $typeVP1.GetMethod($what,$all).Invoke($null,$with) }
+Check 'VP1 levels of City and Portal Teleport, alone and with the team' (
+    (@(foreach ($teamVP1 in $false,$true) { foreach ($placeVP1 in 1,5,6,31) { Ask-VP1 'VipTravelLevel' @($teamVP1,[int]$placeVP1) } }) -join ',') -eq '2,2,3,3,3,3,6,6')
+Check 'VP1 the warehouse of each city names its level' (
+    (@(1002,1036,1000,1020,1015,1011,1213,1038 | ForEach-Object { Ask-VP1 'WarehouseLevel' @([uint32]$_) }) -join ',') -eq '1,1,2,3,4,5,6,0')
+Check 'VP1 a level too low is told' (
+    (Ask-VP1 'VipLevelRefusal' @('City Teleport',[byte]2,[byte]1)) -ceq 'City Teleport needs VIP level 2. Your VIP level is 1.' -and
+    $null -eq (Ask-VP1 'VipLevelRefusal' @('City Teleport',[byte]2,[byte]2)))
+$waitVP1 = @(foreach ($secondsVP1 in 180,129.2,61,60,1,0,-5) { "$(Ask-VP1 'VipWait' @('X',[TimeSpan]::FromSeconds($secondsVP1)))" }) -join '|'
+Check 'VP1 the time left is told' ($waitVP1 -ceq ('X is not ready yet: 3 minutes left.|X is not ready yet: 2 minutes 10 seconds left.|' +
+    'X is not ready yet: 1 minute 1 second left.|X is not ready yet: 1 minute left.|X is not ready yet: 1 second left.||'))
+Check 'VP1 refusals pass the half second limit of SendMessage and leave a line' (
+    $loginFX1 -match 'void RefuseVip\(string what, string refusal\)\s*\{\s*Handler\.PlayJournal\.Write\(user, "vip",[^{}]*user\.TellAlways\(refusal\);' -and
+    $player16 -match 'if \(!Jailed\) return false;\s*TellAlways\(')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

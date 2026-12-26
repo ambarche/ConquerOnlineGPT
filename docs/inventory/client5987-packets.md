@@ -135,5 +135,29 @@ Same as the original: 1110, 1026, 1130, 10005 (32-byte frame).
 - 1034 (type check 3993716, receiver 3993752), reads up to 112: id u32 at 4, item uid 8, type 12, durability u16 at 16 and 18, mode u8 at 20 (0 list of the loser, 1 and 2 list of the hunter, 2 without item), socket progress u32 at 24, gems 28 and 29, plus 37, bless 38, bound 39, enchant 40, colour u16 at 52, loser uid 56 and name 60, hunter uid 76 and name 80 ("Hunter: %s", 1222217), CPs to claim u32 at 100, price 104, days that are over 108 (7 minus it is shown, 7 "expire tomorrow", more "Expired"). Read but not proven: 21, 32, 36, 44, 48, 50. Fox has the names this way, Canyon turned round.
 - 1009 to the client: 33 with id at 8 and the own uid at 12 closes a claimed entry (3515133); 32 with the own uid closes a redeemed one (3515364), with another uid it turns the entry of the hunter into the CPs of u32 at 28.
 
+## VIP window (VP1, 2026-12-26)
+1129 to the client: flags u32 at 4. 1128 both ways: mode u32 at 4 (0 alone, 1 ask the team, 2 question to a guest, 3 yes of the guest), place u32 at 8 (VipTrans.ini: 1-5 cities, 6-31 portals), seconds u32 at 12, name with length at 16. Modes from Canyon MsgVipUserHandle; which mode a "no" sends is UNVERIFIED (the server only writes it into the log). Texts are the lines STR_VIP_... of ini\Cn_Res.ini. "Text" means that this file has a text for it; whether the client also asks something is UNVERIFIED.
+
+| Button | Level | The client by itself | Asks the server | State |
+|---|---|---|---|---|
+| Remote Warehouse | 1 Twin City and Market, 2 Desert, 3 Ape, 4 Bird, 5 Phoenix, 6 map 1213 | window CDlgVipDepot | 1102 mode 0 and 1009 money query with the keeper's id | written, UNVERIFIED in the client: every refusal told |
+| Remote Repair | 2 | window CDlgVipRepairAll | 1009 action 15, id = own uid (log 2026-12-23) | written, UNVERIFIED in the client: "nothing to repair", missing silver or Meteors told |
+| City Teleport | 2 | list of cities, CDlgVipBack; texts for ghost and closed map | 1128 mode 0, place 1-5 | written, UNVERIFIED in the client: 3 minutes |
+| Portal Teleport | 3 | list of portals, CDlgVipTransport; texts for ghost and closed map | 1128 mode 0, place 6-31 | written, UNVERIFIED in the client: 3 minutes |
+| City Teleport(TM) | 3 | the same list, "You are not in a team."; the guest gets CDlgVipQuery | 1128 mode 1, then 2 and 3 | written, UNVERIFIED in the client: 5 minutes |
+| Portal Teleport with the team | 6 (flag 0x10) | the same | 1128 mode 1, then 2 and 3 | written, UNVERIFIED in the client: 5 minutes; was open from level 3 |
+| VIP Hairstyles | 4 | text: go to the Barber in Twin City | nothing known | NPC 10002, VP2 |
+| VIP Avatars | 4 | window CDlgVipFace | 10010 action 151 | VP2 |
+| Bonus Lottery | 10 to 60 more, level of each UNVERIFIED (Canyon opens the flag at 2) | text | nothing known | extra not built, B4/B5 |
+| +Daily Quests | 4 | text | nothing known | extra not built, B4/B5 |
+| VIP Furniture | 2 | text: Furniture Store | nothing known | extra not built, B4/B5 |
+| Refinery & Artifact | 1-4: 1, 2, 4, 7 days more | text | nothing known | extra not built, B4/B5 |
+| +Blessing Time | 1-4: 10, 15, 20, 30% | text | nothing known | extra not built, B4/B5 |
+| +Friends | 1-6: 55, 60, 70, 80, 90, 100 | text | nothing known | extra not built, B4/B5 |
+| VIP Check | UNVERIFIED | UNVERIFIED | nothing known | not checked |
+| VIP Forums | UNVERIFIED | a web page; its address is UNVERIFIED (Cn_Res.ini has STR_VIP_CUSTOMER_URL, account.99.com) | nothing | the build turns newgenerationco.com into about:blank in five ini files (Gate2 no_page_of_a_stranger) |
+
+No city refuses by mistake: cq_map types 1000 8192, 1002 8, 1011 24576, 1015 8192, 1020 24576, 1036 30, 1213 2 and 1039 65550 have neither TeleportDisable (64) nor PrisonMap, GuildMap or PkGame. The Lottery (700) and the Offline Training Ground (601) have 64.
+
 ## 1040 details of the status window (F30, 2026-12-23)
 - Request (0x79A8B0) and answer have 140 bytes: tick u32 at 4, player u32 at 8, then 32 values u32 from 12 to 136 (receiver 0x79A930) in the order of the legacy packet, so only the tick is new. The client compares the uid at 8 with its own.

@@ -22,20 +22,27 @@ namespace Albetros.Game
         private int vipDestination;
         private readonly HashSet<Player> vipGuests = new HashSet<Player>();
 
-        internal void VipTravel(Player player, int mode, int point, DateTime[] ready, Func<int, bool> move)
+        // Mode 1 asks the team, 3 is the yes of a guest. Null when the player has arrived, otherwise the reason; the same for move.
+        internal string VipTravel(Player player, int mode, int point, DateTime[] ready, Func<int, string> move)
         {
             lock (gate)
             {
-                if (player.Team != this || !All.Contains(player)) return;
+                if (player.Team != this || !All.Contains(player)) return "You are not in a team.";
+                string refusal;
                 if (mode == 3)
                 {
-                    if (DateTime.UtcNow < vipUntil && point == vipDestination &&
-                        vipGuests.Contains(player) && move(point)) vipGuests.Remove(player);
-                    return;
+                    if (DateTime.UtcNow >= vipUntil || point != vipDestination || !vipGuests.Contains(player))
+                        return "This invitation of your team is over.";
+                    refusal = move(point);
+                    if (refusal == null) vipGuests.Remove(player);
+                    return refusal;
                 }
                 int timer = point <= 5 ? 2 : 3;
-                if (mode != 1 || player.VipLevel < 3 || DateTime.UtcNow < vipUntil ||
-                    DateTime.UtcNow < ready[timer] || !move(point)) return;
+                string service = PacketHandler.VipTravelName(true, point);
+                refusal = PacketHandler.VipLevelRefusal(service, PacketHandler.VipTravelLevel(true, point), player.VipLevel) ??
+                    PacketHandler.VipWait(service, ready[timer] - DateTime.UtcNow) ??
+                    PacketHandler.VipWait("The next teleport of your team", vipUntil - DateTime.UtcNow) ?? move(point);
+                if (refusal != null) return refusal;
                 ready[timer] = DateTime.UtcNow.AddSeconds(300);
                 vipDestination = point;
                 vipUntil = DateTime.UtcNow.AddSeconds(30);
@@ -45,6 +52,7 @@ namespace Albetros.Game
                     vipGuests.Add(guest);
                     guest.Send(PacketHandler.VipQuestion(point, player.Name));
                 }
+                return null;
             }
         }
         // A question about one team, good for a minute, for one answer and only while both players and the team are there. Under gate.

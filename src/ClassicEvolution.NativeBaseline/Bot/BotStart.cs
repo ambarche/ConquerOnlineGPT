@@ -490,6 +490,39 @@ partial class Program
         act(0,"VP3 no VIP for the other checks",null,new[]{"/vip 0"});
     }
 
+    // VP1: each button of the VIP window that asks the server, with the levels 0 to 6 and the sentence of every refusal.
+    static void BotVipButtons(Func<int,string,string,string[],bool> act)
+    {
+        Func<string,string> said=words=>@"^text \d+ SYSTEM: "+Regex.Escape(words);
+        if(!act(0,"VP1 the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"})) return;
+        int[] flags={0,0x680,0xC6A0,0xC6E1,0xEEE3,0xEEEB,0xFFFF}; // Player.VipMasks
+        for(int level=6;level>=0;level--)
+        {
+            act(0,"VP1 /vip "+level,null,new[]{"/vip "+level});
+            act(0,"VP1 window of level "+level,"^vip level="+level+" flags="+flags[level]+@"\r?$",new[]{"viplevel"});
+        }
+        act(0,"VP1 level 0 City Teleport",said("City Teleport needs VIP level 2. Your VIP level is 0."),new[]{"vip 1"});
+        act(0,"VP1 level 0 Portal Teleport",said("Portal Teleport needs VIP level 3. Your VIP level is 0."),new[]{"vip 7"});
+        act(0,"VP1 level 0 Remote Repair",said("Remote Repair needs VIP level 2. Your VIP level is 0."),new[]{"remoterepair"});
+        act(0,"VP1 level 0 Remote Warehouse",said("The Remote Warehouse of this city needs VIP level 1. Your VIP level is 0."),new[]{"remotewarehouse 8"});
+        act(0,"VP1 a team teleport without a team",said("You are not in a team."),new[]{"vip 1 1"});
+        act(0,"VP1 a place that does not exist",said("This place is not in the list of the teleport."),new[]{"vip 32"});
+        act(0,"VP1 level 1",null,new[]{"/vip 1"});
+        act(0,"VP1 level 1 Remote Warehouse","^window warehouse open",new[]{"remotewarehouse 8"});
+        act(0,"VP1 level 1 City Teleport",said("City Teleport needs VIP level 2. Your VIP level is 1."),new[]{"vip 1"});
+        act(0,"VP1 level 2",null,new[]{"/vip 2"});
+        act(0,"VP1 level 2 Remote Repair",@"^text \d+ SYSTEM: (All your worn equipment is repaired|There is nothing to repair)",new[]{"remoterepair"});
+        act(0,"VP1 level 2 nothing to repair",said("There is nothing to repair."),new[]{"remoterepair"});
+        act(0,"VP1 level 2 City Teleport","^state .* map=1011 x=184 y=275 ",new[]{"vip 2"});
+        act(0,"VP1 level 2 the time left",@"^text \d+ SYSTEM: City Teleport is not ready yet: 2 minutes( \d+ seconds?)? left\.",new[]{"vip 1"});
+        act(0,"VP1 level 2 Portal Teleport",said("Portal Teleport needs VIP level 3. Your VIP level is 2."),new[]{"vip 7"});
+        act(0,"VP1 level 3",null,new[]{"/vip 3"});
+        act(0,"VP1 level 3 Portal Teleport","^state .* map=1011 x=785 y=472 ",new[]{"vip 13"});
+        act(0,"VP1 level 3 the time left",@"^text \d+ SYSTEM: Portal Teleport is not ready yet: 2 minutes( \d+ seconds?)? left\.",new[]{"vip 7"});
+        act(0,"VP1 no VIP for the other checks",null,new[]{"/vip 0"});
+        act(0,"VP1 back in the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+    }
+
     // FX2: points in vitality and spirit raise life and mana, potions fill up to the new maximum, a forged sum changes nothing.
     static void BotAttributes(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop)
     {
@@ -2393,6 +2426,7 @@ partial class Program
                     if(seconds!=0) note(BotVip(databasePassword,seconds).StartsWith("3 "),step+": the end is near",null);
                     return enter(0,step);
                 },clock,stop);
+                if(players[0]!=null) BotVipButtons(act);
                 if(checkRecovery(1))
                 {
                     if(act(1,"P1 waiting room without event origin",waiting,new[]{"/map 54 65 1616"}))

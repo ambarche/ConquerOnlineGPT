@@ -2809,8 +2809,13 @@ namespace Albetros.Game
         internal bool RefuseJailed()
         {
             if (!Jailed) return false;
-            SendSystemMsg(global::Albetros.Game.Handlers.WayBack.JailRefusal);
+            TellAlways(global::Albetros.Game.Handlers.WayBack.JailRefusal);
             return true;
+        }
+        // The answer to a click. SendMessage drops a text that comes within half a second of the last one.
+        internal void TellAlways(string message)
+        {
+            Send(new TalkPacket("SYSTEM", Name, message, string.Empty, 0x00ff0000, ChatType.System));
         }
         private bool MayTravel(uint map) { return global::Albetros.Game.Handlers.WayBack.MayGo(MapID, PreviousMap, map); }
         internal static string NpcStateRefusal(bool alive, bool trading, bool vending, bool near)
@@ -3736,14 +3741,16 @@ namespace Albetros.Game
             return price - (uint)((ulong)current * price / maximum);
         }
 
-        internal bool TryNativeRepairAll()
+        // Null when everything worn is whole again, otherwise the reason.
+        internal string NativeRepairAll()
         {
             Database.CurrencyWrite currency = null;
-            return CommitNativeInventoryWrites(() =>
+            string refusal = null;
+            bool done = CommitNativeInventoryWrites(() =>
             {
                 if (!Kernel.ExclusiveItemWorldBoundaryHeld || VipLevel < 2 || !Alive || !nativeCurrencyLoaded) return null;
                 var writes = new List<Database.InventoryWrite>();
-                uint remaining = _money;
+                ulong price = 0;
                 int meteors = 0;
                 // Canyon MsgItem EquipmentRepairAll visits the active set only.
                 for (ushort slot = 1; slot <= 19; slot++)
@@ -3754,19 +3761,18 @@ namespace Albetros.Game
                         !item.ItemtypeData.HasValue || item.Suspicious || Calculations.Items.IsArrow(item.StaticID) ||
                         Calculations.Items.ItemPosition(item.StaticID) == 0 || item.CurrentDura >= item.MaximumDura) continue;
                     if (item.CurrentDura == 0) meteors += 5;
-                    else
-                    {
-                        uint cost = RepairCost(item.ItemtypeData.Value.Price, item.CurrentDura, item.MaximumDura);
-                        if (remaining < cost) return null;
-                        remaining -= cost;
-                    }
+                    else price += RepairCost(item.ItemtypeData.Value.Price, item.CurrentDura, item.MaximumDura);
                     writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus,
                         item.Composition, item.SocketProgress, dura: item.MaximumDura)));
                 }
-                if (meteors > 0 && !AppendNativeMaterials(writes, 1088001, meteors, 0)) return null;
-                currency = new Database.CurrencyWrite(_money, _cp, remaining, _cp);
+                if (writes.Count == 0) { refusal = "There is nothing to repair. All your worn equipment is whole."; return null; }
+                if (price > _money) { refusal = "You need " + price + " silver to repair your equipment."; return null; }
+                if (meteors > 0 && !AppendNativeMaterials(writes, 1088001, meteors, 0))
+                { refusal = "You need " + meteors + " Meteors in your bag to repair your broken equipment."; return null; }
+                currency = new Database.CurrencyWrite(_money, _cp, _money - (uint)price, _cp);
                 return writes.ToArray();
             }, () => currency);
+            return done ? null : refusal ?? "Your equipment cannot be repaired now. Please try again in a moment.";
         }
 
         internal bool TryNativeRepair(uint uid)

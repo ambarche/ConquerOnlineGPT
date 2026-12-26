@@ -348,10 +348,12 @@ namespace Albetros.Game
         // Only the already opened nearby normal warehouse may be queried.
         private bool NativeWarehouseAuthorized(uint npc)
         {
-            if (Structures.Warehouse.WhToPos(npc) == 0) return false;
-            if (nativeDialogNpc != null && nativeDialogNpc.UID == npc &&
+            if (Structures.Warehouse.WhToPos(npc) != 0 && nativeDialogNpc != null && nativeDialogNpc.UID == npc &&
                 user.LastNPC == npc && NativeNpcNearby(nativeDialogNpc)) return true;
-            return NativeRemoteAccess() && NativeRemoteWarehouse(npc);
+            string refusal = RemoteWarehouseRefusal(npc);
+            if (refusal == null) return true;
+            RefuseVip("warehouse npc=" + npc, refusal);
+            return false;
         }
 
         // 5987 VipTrans.ini IDs, Canyon cq_viptranspoint map/x/y. IDs 1-5 are cities.
@@ -371,7 +373,48 @@ namespace Albetros.Game
             if (frame.Length < 25 || frame.Length != 25 + frame[16] ||
                 BitConverter.ToInt32(frame, 4) != 0) return 0;
             int id = BitConverter.ToInt32(frame, 8);
-            return id > 0 && id < VipPoints.GetLength(0) && level >= (id <= 5 ? 2 : 3) ? id : 0;
+            return VipPlace(id) && level >= VipTravelLevel(false, id) ? id : 0;
+        }
+
+        private static bool VipPlace(int id) { return id > 0 && id < VipPoints.GetLength(0); }
+
+        // Cn_Res.ini 5987: STR_VIP_BACK 2, STR_VIP_TRANSPORT 3, STR_VIP_BACK_TEAM 3, STR_VIP_TRANSPORT_TEAM 6 (flag 0x10 of 1129).
+        internal static byte VipTravelLevel(bool team, int id)
+        {
+            return (byte)(id <= 5 ? (team ? 3 : 2) : (team ? 6 : 3));
+        }
+
+        internal static string VipTravelName(bool team, int id)
+        {
+            return (id <= 5 ? "City Teleport" : "Portal Teleport") + (team ? " (Team)" : "");
+        }
+
+        internal static string VipLevelRefusal(string service, byte need, byte level)
+        {
+            return level >= need ? null : service + " needs VIP level " + need + ". Your VIP level is " + level + ".";
+        }
+
+        // Null when the time is over.
+        internal static string VipWait(string service, TimeSpan left)
+        {
+            if (left <= TimeSpan.Zero) return null;
+            int all = (int)Math.Ceiling(left.TotalSeconds), minutes = all / 60, seconds = all % 60;
+            string time = minutes == 0 ? "" : minutes + (minutes == 1 ? " minute" : " minutes");
+            if (seconds != 0) time += (time == "" ? "" : " ") + seconds + (seconds == 1 ? " second" : " seconds");
+            return service + " is not ready yet: " + time + " left.";
+        }
+
+        private string vipTold;
+        private DateTime vipToldAt;
+        // Every refusal of a VIP button: a line in the log and a sentence. One click can ask twice (warehouse items and silver).
+        private void RefuseVip(string what, string refusal)
+        {
+            Handler.PlayJournal.Write(user, "vip", what + " refused level=" + user.VipLevel + ": " + refusal);
+            var now = DateTime.UtcNow;
+            if (refusal == vipTold && Math.Abs((now - vipToldAt).TotalMilliseconds) < 300) return;
+            vipTold = refusal;
+            vipToldAt = now;
+            user.TellAlways(refusal);
         }
 
         internal static byte[] VipQuestion(int point, string name)
@@ -392,60 +435,96 @@ namespace Albetros.Game
         {
             lock (vipReady)
             {
-                if (frame.Length < 25 || frame.Length != 25 + frame[16]) return;
-                if (user.RefuseJailed()) return;
-                int mode = BitConverter.ToInt32(frame, 4);
-                if (mode != 0)
+                if (frame.Length < 25 || frame.Length != 25 + frame[16])
                 {
-                    int point = BitConverter.ToInt32(frame, 8);
-                    var team = user.Team;
-                    if (team == null || point <= 0 || point >= VipPoints.GetLength(0)) return;
-                    team.VipTravel(user, mode, point, vipReady, destination =>
-                    {
-                        if (!NativeRemoteAccess() || Kernel.CQMAP[user.MapID].ContainsFlag(MapTypeFlags.TeleportDisable) ||
-                            !user.ChangeMap(VipPoints[destination,1], VipPoints[destination,2], VipPoints[destination,0])) return false;
-                        user.Send(frame);
-                        return true;
-                    });
+                    Handler.PlayJournal.Write(user, "vip", "travel refused: wrong length " + frame.Length);
                     return;
                 }
-                int id = PersonalVipPoint(frame, user.VipLevel);
-                if (id == 0 || !NativeRemoteAccess() ||
-                    Kernel.CQMAP[user.MapID].ContainsFlag(MapTypeFlags.TeleportDisable)) return;
-                int timer = id <= 5 ? 0 : 1;
-                if (DateTime.UtcNow < vipReady[timer] ||
-                    !user.ChangeMap(VipPoints[id,1], VipPoints[id,2], VipPoints[id,0])) return;
-                vipReady[timer] = DateTime.UtcNow.AddSeconds(180);
-                user.Send(frame);
+                if (user.Jailed) Handler.PlayJournal.Write(user, "vip", "travel refused: in jail");
+                if (user.RefuseJailed()) return;
+                int mode = BitConverter.ToInt32(frame, 4), point = BitConverter.ToInt32(frame, 8);
+                string what = "travel mode=" + mode + " place=" + point, refusal;
+                if (mode != 0 && mode != 1 && mode != 3) // 0 alone, 1 with the team, 3 yes to the question; nothing else is proven
+                {
+                    Handler.PlayJournal.Write(user, "vip", what + " unknown");
+                    return;
+                }
+                if (!VipPlace(point)) refusal = "This place is not in the list of the teleport.";
+                else if (mode != 0)
+                {
+                    var team = user.Team;
+                    refusal = team == null ? "You are not in a team." :
+                        team.VipTravel(user, mode, point, vipReady, destination => VipMove(destination, frame));
+                }
+                else
+                {
+                    int timer = point <= 5 ? 0 : 1;
+                    if (PersonalVipPoint(frame, user.VipLevel) == 0)
+                        refusal = VipLevelRefusal(VipTravelName(false, point), VipTravelLevel(false, point), user.VipLevel);
+                    else refusal = VipWait(VipTravelName(false, point), vipReady[timer] - DateTime.UtcNow) ?? VipMove(point, frame);
+                    if (refusal == null) vipReady[timer] = DateTime.UtcNow.AddSeconds(180);
+                }
+                if (refusal == null) Handler.PlayJournal.Write(user, "vip", what + " done");
+                else RefuseVip(what, refusal);
             }
         }
 
-        private bool NativeRemoteAccess()
+        // Null when the player has arrived.
+        private string VipMove(int point, byte[] frame)
         {
+            // The sentences of the client: STR_VIP_BACK_FORBIDDEN_GHOST, STR_VIP_TRANSPORT_FORBIDDEN_GHOST and _MAP.
+            const string noMap = "You can't teleport in this map.";
+            string refusal = RemoteRefusal(point <= 5 ? "Ghosts cannot go to the cities." : "Ghosts cannot be teleported.", noMap);
+            if (refusal != null) return refusal;
+            if (Kernel.CQMAP[user.MapID].ContainsFlag(MapTypeFlags.TeleportDisable)) return noMap;
+            if (!user.ChangeMap(VipPoints[point,1], VipPoints[point,2], VipPoints[point,0]))
+                return "You cannot be taken there now. Please try again in a moment.";
+            user.Send(frame);
+            return null;
+        }
 
+        // Why a VIP service from afar is closed here and now, or null.
+        private string RemoteRefusal(string ghost, string wrongMap)
+        {
             Structures.MapStatus info;
-            if (!user.UsesNative5987Game || !NativeRegistered() || !user.CanAcceptSessionInput() ||
-                !user.FinishedLogin || !user.Alive || user.Map == null || user.Map.DynamicID != user.Map.ID ||
-                user.Map.ID != user.MapID || user.Trade != null || user.Shop != null && user.Shop.Vending ||
-                user.QualifierMatch != null || user.EventTeam != null || user.CtfTeam != null ||
-                user.Tournament != TournamentType.None || Kernel.EventMaps.Any(e => e.MapID == user.MapID) ||
+            if (!user.UsesNative5987Game || !NativeRegistered() || !user.CanAcceptSessionInput() || !user.FinishedLogin || user.Map == null)
+                return "This cannot be done now. Please try again in a moment.";
+            if (!user.Alive) return ghost;
+            string state = Player.NpcStateRefusal(true, user.Trade != null, user.Shop != null && user.Shop.Vending, true);
+            if (state != null) return state;
+            if (user.QualifierMatch != null) return "Finish your fight first.";
+            if (user.EventTeam != null || user.CtfTeam != null || user.Tournament != TournamentType.None ||
+                Kernel.EventMaps.Any(e => e.MapID == user.MapID)) return "You are in an event. Leave it first.";
+            if (user.Map.DynamicID != user.Map.ID || user.Map.ID != user.MapID ||
                 user.MapID == 700 || user.MapID == 1038 || user.MapID == 2060 ||
                 !Kernel.CQMAP.TryGetValue(user.MapID, out info) || info.ContainsFlag(MapTypeFlags.PrisonMap) ||
-                info.ContainsFlag(MapTypeFlags.GuildMap) || info.ContainsFlag(MapTypeFlags.PkGame)) return false;
-
-            return true;
+                info.ContainsFlag(MapTypeFlags.GuildMap) || info.ContainsFlag(MapTypeFlags.PkGame)) return wrongMap;
+            return null;
         }
 
-        private bool NativeRemoteWarehouse(uint npc)
+        // Canyon MsgPackage checks the keeper's city, independent of the player's location.
+        private string RemoteWarehouseRefusal(uint npc)
         {
-            // Canyon MsgPackage checks the keeper's city, independent of the player's location.
-            foreach (uint id in warehouseCities)
-            {
-                Map city;
-                if (VipWarehouseCity(user.VipLevel, id) && Kernel.Maps.TryGetValue(id, out city) && city.Search(npc) is Npc)
-                    return true;
-            }
-            return false;
+            byte need = 0;
+            if (Structures.Warehouse.WhToPos(npc) != 0)
+                foreach (uint id in warehouseCities)
+                {
+                    Map city;
+                    if (!Kernel.Maps.TryGetValue(id, out city) || !(city.Search(npc) is Npc)) continue;
+                    need = WarehouseLevel(id);
+                    break;
+                }
+            if (need == 0) return "This warehouse cannot be opened from here.";
+            string refusal = VipLevelRefusal("The Remote Warehouse of this city", need, user.VipLevel);
+            if (refusal != null) return refusal + " Without it, go to the warehouse keeper.";
+            return RemoteRefusal("You are dead. Revive first.", "The Remote Warehouse cannot be used on this map.");
+        }
+
+        // The lowest VIP level for the warehouse of this city, 0 if there is none.
+        internal static byte WarehouseLevel(uint city)
+        {
+            for (byte level = 1; level <= 6; level++) if (VipWarehouseCity(level, city)) return level;
+            return 0;
         }
 
         private static readonly uint[] warehouseCities = { 1002, 1036, 1000, 1020, 1015, 1011, 1213 };
@@ -585,7 +664,11 @@ namespace Albetros.Game
 
         private void RepairWornEquipment()
         {
-            if (NativeRemoteAccess()) user.TryNativeRepairAll();
+            string refusal = VipLevelRefusal("Remote Repair", 2, user.VipLevel) ??
+                RemoteRefusal("You are dead. Revive first.", "Remote Repair cannot be used on this map.") ?? user.NativeRepairAll();
+            if (refusal != null) { RefuseVip("repair", refusal); return; }
+            Handler.PlayJournal.Write(user, "vip", "repair done");
+            user.TellAlways("All your worn equipment is repaired.");
         }
 
         private void RunNativeItem(ItemPacket request, byte[] frame)
@@ -634,7 +717,8 @@ namespace Albetros.Game
                 case ItemAction.Sell: if (user.Alive) Handler.SellToShop(request, user); return;
                 case ItemAction.RepairAll:
                     if (Kernel.ExclusiveItemWorldBoundaryHeld) RepairWornEquipment();
-                    else Kernel.TryRunExclusiveItemMutation(RepairWornEquipment);
+                    else if (!Kernel.TryRunExclusiveItemMutation(RepairWornEquipment))
+                        RefuseVip("repair", "This cannot be done now. Please try again in a moment.");
                     return;
                 case ItemAction.Repair: user.TryNativeRepair(request.Id); return;
                 case ItemAction.BoothQuery: ShowNativeBooth(request.Id); return;
