@@ -3765,7 +3765,7 @@ namespace Albetros.Game
                     writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus,
                         item.Composition, item.SocketProgress, dura: item.MaximumDura)));
                 }
-                if (writes.Count == 0) { refusal = "There is nothing to repair. All your worn equipment is whole."; return null; }
+                if (writes.Count == 0) { refusal = "No eligible worn items need repair."; return null; }
                 if (price > _money) { refusal = "You need " + price + " silver to repair your equipment."; return null; }
                 if (meteors > 0 && !AppendNativeMaterials(writes, 1088001, meteors, 0))
                 { refusal = "You need " + meteors + " Meteors in your bag to repair your broken equipment."; return null; }

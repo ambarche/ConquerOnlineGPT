@@ -511,14 +511,14 @@ partial class Program
         act(0,"VP1 level 1 Remote Warehouse","^window warehouse open",new[]{"remotewarehouse 8"});
         act(0,"VP1 level 1 City Teleport",said("City Teleport needs VIP level 2. Your VIP level is 1."),new[]{"vip 1"});
         act(0,"VP1 level 2",null,new[]{"/vip 2"});
-        act(0,"VP1 level 2 Remote Repair",@"^text \d+ SYSTEM: (All your worn equipment is repaired|There is nothing to repair)",new[]{"remoterepair"});
-        act(0,"VP1 level 2 nothing to repair",said("There is nothing to repair."),new[]{"remoterepair"});
+        act(0,"VP1 level 2 Remote Repair",@"^text \d+ SYSTEM: (All eligible worn equipment has been repaired|No eligible worn items need repair)\.",new[]{"remoterepair"});
+        act(0,"VP1 level 2 nothing to repair",said("No eligible worn items need repair."),new[]{"remoterepair"});
         act(0,"VP1 level 2 City Teleport","^state .* map=1011 x=184 y=275 ",new[]{"vip 2"});
-        act(0,"VP1 level 2 the time left",@"^text \d+ SYSTEM: City Teleport is not ready yet: 2 minutes( \d+ seconds?)? left\.",new[]{"vip 1"});
+        act(0,"VP1 level 2 the time left",@"^text \d+ SYSTEM: City Teleport is not ready yet: (3 minutes|2 minutes( ([1-9]|[1-5]\d) seconds?)?) left\.",new[]{"vip 1"});
         act(0,"VP1 level 2 Portal Teleport",said("Portal Teleport needs VIP level 3. Your VIP level is 2."),new[]{"vip 7"});
         act(0,"VP1 level 3",null,new[]{"/vip 3"});
         act(0,"VP1 level 3 Portal Teleport","^state .* map=1011 x=785 y=472 ",new[]{"vip 13"});
-        act(0,"VP1 level 3 the time left",@"^text \d+ SYSTEM: Portal Teleport is not ready yet: 2 minutes( \d+ seconds?)? left\.",new[]{"vip 7"});
+        act(0,"VP1 level 3 the time left",@"^text \d+ SYSTEM: Portal Teleport is not ready yet: (3 minutes|2 minutes( ([1-9]|[1-5]\d) seconds?)?) left\.",new[]{"vip 7"});
         act(0,"VP1 no VIP for the other checks",null,new[]{"/vip 0"});
         act(0,"VP1 back in the square","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
     }
@@ -1795,7 +1795,7 @@ partial class Program
                 if(!act(0,"TW1 Remote Repair VIP",null,new[]{"/vip 2"}) ||
                    !act(0,"TW1 five Meteors per talisman",null,new[]{"/items 1088001 10"}) ||
                    !note(Regex.Matches(look(0),@"^item \d+ type=1088001 place=0 ",RegexOptions.Multiline).Count==10,"TW1 ten Meteors ready",look(0)) ||
-                   !act(0,"TW1 Remote Repair",@"^text \d+ SYSTEM: All your worn equipment is repaired\.",new[]{"remoterepair"})) return;
+                   !act(0,"TW1 Remote Repair",@"^text \d+ SYSTEM: All eligible worn equipment has been repaired\.",new[]{"remoterepair"})) return;
                 string repaired=read(0),observer=read(1),after=look(0);
                 note(BotAnswer.TalismansRepaired(fresh,broken,repaired,observer) &&
                     BotAnswer.Things(after)==worn && savedRepair(),"TW1 repair immediately restores both windows and saves full durability",

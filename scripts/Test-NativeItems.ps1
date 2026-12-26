@@ -5082,6 +5082,12 @@ Check 'VP1 a level too low is told' (
 $waitVP1 = @(foreach ($secondsVP1 in 180,129.2,61,60,1,0,-5) { "$(Ask-VP1 'VipWait' @('X',[TimeSpan]::FromSeconds($secondsVP1)))" }) -join '|'
 Check 'VP1 the time left is told' ($waitVP1 -ceq ('X is not ready yet: 3 minutes left.|X is not ready yet: 2 minutes 10 seconds left.|' +
     'X is not ready yet: 1 minute 1 second left.|X is not ready yet: 1 minute left.|X is not ready yet: 1 second left.||'))
+Check 'VP1 immediate teleport retry rounds up to three minutes' (
+    (Ask-VP1 'VipWait' @('City Teleport',[TimeSpan]::FromSeconds(179.5))) -ceq 'City Teleport is not ready yet: 3 minutes left.' -and
+    (Ask-VP1 'VipWait' @('Portal Teleport',[TimeSpan]::FromSeconds(179))) -ceq 'Portal Teleport is not ready yet: 2 minutes 59 seconds left.')
+Check 'VP1 remote repair reports only eligible gear' (
+    $player16.Contains('No eligible worn items need repair.') -and
+    $loginFX1.Contains('All eligible worn equipment has been repaired.'))
 Check 'VP1 refusals pass the half second limit of SendMessage and leave a line' (
     $loginFX1 -match 'void RefuseVip\(string what, string refusal\)\s*\{\s*Handler\.PlayJournal\.Write\(user, "vip",[^{}]*user\.TellAlways\(refusal\);' -and
     $player16 -match 'if \(!Jailed\) return false;\s*TellAlways\(')

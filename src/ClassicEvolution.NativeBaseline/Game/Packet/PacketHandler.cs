@@ -668,7 +668,7 @@ namespace Albetros.Game
                 RemoteRefusal("You are dead. Revive first.", "Remote Repair cannot be used on this map.") ?? user.NativeRepairAll();
             if (refusal != null) { RefuseVip("repair", refusal); return; }
             Handler.PlayJournal.Write(user, "vip", "repair done");
-            user.TellAlways("All your worn equipment is repaired.");
+            user.TellAlways("All eligible worn equipment has been repaired.");
         }
 
         private void RunNativeItem(ItemPacket request, byte[] frame)
