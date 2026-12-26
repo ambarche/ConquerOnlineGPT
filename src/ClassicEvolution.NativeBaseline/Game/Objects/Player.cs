@@ -422,12 +422,118 @@ namespace Albetros.Game
             return reply;
         }
 
+        private const string TrainingKey = "training:";
+        private bool trainingLoaded, trainingLeaving;
+        private long trainingLine;
+        private int trainingBudget, trainingUsed;
+
+        // A zero start marks a frozen balance. Reconnecting before claiming
+        // must never include time spent playing after the first return.
+        internal static int TrainingElapsed(long start, int budget, int frozen, long login)
+        {
+            if (budget < 1 || budget > 1440 || start < 0 || start > DateTime.MaxValue.Ticks) return -1;
+            if (start == 0) return frozen >= 0 && frozen <= budget ? frozen : -1;
+            if (frozen != 0) return -1;
+            return (int)Math.Min(budget, Math.Max(0L, login - start) / TimeSpan.TicksPerMinute);
+        }
+
+        // Canyon Character.GetAutoExerciseExpTimes, Albetros DEFAULT_EXPBALL = 600.
+        internal static int TrainingReward(int minutes)
+        {
+            return minutes * 5 * Common.DEFAULT_EXPBALL / 480;
+        }
+
+        private bool LoadTraining()
+        {
+            if (trainingLoaded) return true;
+            string text = Database.ReadLine(UID, TrainingKey, out trainingLine);
+            if (text == null) return false;
+            if (text != "" && text != TrainingKey + "claimed")
+            {
+                string[] fields = text.Split(':');
+                long start;
+                int budget, frozen;
+                if (fields.Length != 4 || fields[0] != "training" || !long.TryParse(fields[1], out start) ||
+                    !int.TryParse(fields[2], out budget) || !int.TryParse(fields[3], out frozen)) return false;
+                int used = TrainingElapsed(start, budget, frozen, TrainingLoginUtc.Ticks);
+                if (used < 0 || (start != 0 && !Database.WriteLine(UID, Name,
+                    TrainingKey + "0:" + budget + ":" + used, ref trainingLine))) return false;
+                trainingBudget = budget;
+                trainingUsed = used;
+            }
+            return trainingLoaded = true;
+        }
+
+        internal static byte[] TrainingInfo(int used, int budget, int level, int progress)
+        {
+            // Canyon MsgTrainingInfo
+            byte[] data = new byte[24];
+            BitConverter.GetBytes((ushort)16).CopyTo(data, 0);
+            BitConverter.GetBytes((ushort)2043).CopyTo(data, 2);
+            BitConverter.GetBytes((ushort)used).CopyTo(data, 4);
+            BitConverter.GetBytes((ushort)(budget - used)).CopyTo(data, 6);
+            BitConverter.GetBytes(level).CopyTo(data, 8);
+            BitConverter.GetBytes(progress).CopyTo(data, 12);
+            return data;
+        }
+
+        internal void ShowTraining()
+        {
+            lock (persistenceGate)
+            {
+                if (trainingLeaving || !OwnsSession() || !CanAcceptSessionInput() || !LoadTraining() || trainingBudget == 0) return;
+                int level = Level, progress = 0;
+                if (Level < 140)
+                {
+                    var preview = PlanItemExperience(true, (ulong)TrainingReward(trainingUsed));
+                    if (preview == null) return;
+                    level = preview.Level;
+                    var row = ServerDatabase.Context.LevelExperience.GetBySortAndLevel(ExperienceSort.User, preview.Level);
+                    if (row != null && row.Experience > 0)
+                        progress = (int)(preview.Exp / (double)row.Experience * 10000000);
+                }
+                Send(TrainingInfo(trainingUsed, trainingBudget, level, progress));
+            }
+        }
+
         internal void HandleOfflineTraining(byte[] request)
         {
-            if (TrainingLoginUtc == DateTime.MinValue) return;
-            DateTime now = DateTime.UtcNow;
-            byte[] reply = OfflineTrainingTime(request, VipLevel, now - TrainingLoginUtc, BlessingEnds - now.ToLocalTime());
-            if (reply != null) Send(reply);
+            if (TrainingLoginUtc == DateTime.MinValue || request == null || request.Length != 24 ||
+                BitConverter.ToUInt16(request, 0) != 16 || BitConverter.ToUInt16(request, 2) != 2044) return;
+            uint action = BitConverter.ToUInt32(request, 4);
+            if (action == 3) { ShowTraining(); return; }
+            lock (persistenceGate)
+            {
+                if (trainingLeaving || !OwnsSession() || !CanAcceptSessionInput() || Kernel.ShutdownRequested) return;
+                if (action == 4)
+                {
+                    if (!LoadTraining() || trainingBudget == 0) return;
+                    long line = trainingLine;
+                    int reward = TrainingReward(trainingUsed);
+                    SaveTogether(() => {
+                        if (reward > 0 && Level < 140 && !GainExpBall(reward, true)) return false;
+                        trainingUsed = trainingBudget = 0;
+                        return true;
+                    }, c => Database.PutLine(c, UID, Name, TrainingKey + "claimed", line));
+                    return;
+                }
+                if (action != 0 && action != 1) return;
+                byte[] query = (byte[])request.Clone();
+                query[4] = 0;
+                DateTime now = DateTime.UtcNow;
+                byte[] reply = OfflineTrainingTime(query, VipLevel, now - TrainingLoginUtc, BlessingEnds - now.ToLocalTime());
+                if (reply == null) return;
+                if (action == 0) { Send(reply); return; }
+                int budget = (int)BitConverter.ToUInt64(reply, 8);
+                if (budget == 0 || MapID == 601 || JustCreated || SavePending || !LoadTraining()) return;
+                if (trainingBudget != 0) { ShowTraining(); return; }
+                trainingLoaded = false;
+                if (!Database.WriteLine(UID, Name, TrainingKey + now.Ticks + ":" + budget + ":0", ref trainingLine)) return;
+                trainingLeaving = true;
+                reply[4] = 1;
+                Send(reply);
+            }
+            Disconnect(true);
         }
 
         public override bool FinishedLogin

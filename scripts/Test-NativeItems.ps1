@@ -5165,5 +5165,29 @@ Check 'B5 entry is not a time query' ($null -eq (Read-B5Training 6 600 6000))
 $queryB5[4] = 0
 $queryB5[0] = 15
 Check 'B5 reject malformed training query' ($null -eq (Read-B5Training 6 600 6000))
+$elapsedB5 = $trainingB5.DeclaringType.GetMethod('TrainingElapsed',$all)
+$rewardB5 = $trainingB5.DeclaringType.GetMethod('TrainingReward',$all)
+$infoB5 = $trainingB5.DeclaringType.GetMethod('TrainingInfo',$all)
+function Get-B5Elapsed([long]$start,[int]$budget,[int]$used,[long]$login) {
+    $elapsedB5.Invoke($null,[object[]]@($start,$budget,$used,$login))
+}
+$tickB5 = [TimeSpan]::TicksPerMinute
+Check 'B5 offline whole minutes and clock rollback' (
+    (Get-B5Elapsed 1 900 0 ($tickB5 * 2)) -eq 1 -and
+    (Get-B5Elapsed 100 900 0 99) -eq 0)
+Check 'B5 offline cap and pending claim frozen through reconnect' (
+    (Get-B5Elapsed 1 1440 0 ($tickB5 * 1500)) -eq 1440 -and
+    (Get-B5Elapsed 0 900 321 ($tickB5 * 1500)) -eq 321 -and
+    (Get-B5Elapsed 0 900 901 1) -eq -1 -and
+    (Get-B5Elapsed 1 1441 0 2) -eq -1)
+Check 'B5 offline five balls per eight hours' (
+    $rewardB5.Invoke($null,[object[]]@(1)) -eq 6 -and
+    $rewardB5.Invoke($null,[object[]]@(480)) -eq 3000 -and
+    $rewardB5.Invoke($null,[object[]]@(1440)) -eq 9000)
+$previewB5 = $infoB5.Invoke($null,[object[]]@(480,1260,107,2500000))
+Check 'B5 training preview used remaining level progress' ($previewB5.Length -eq 24 -and
+    [BitConverter]::ToUInt16($previewB5,0) -eq 16 -and [BitConverter]::ToUInt16($previewB5,2) -eq 2043 -and
+    [BitConverter]::ToUInt16($previewB5,4) -eq 480 -and [BitConverter]::ToUInt16($previewB5,6) -eq 780 -and
+    [BitConverter]::ToInt32($previewB5,8) -eq 107 -and [BitConverter]::ToInt32($previewB5,12) -eq 2500000)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
