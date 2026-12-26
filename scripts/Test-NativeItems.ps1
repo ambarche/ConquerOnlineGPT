@@ -3895,6 +3895,14 @@ Check 'AS3 DaggerStorm accepts duel bots and excludes structures before damage a
     $targetAS3.Invoke($null,[object[]]@($duelistAS3)) -and
     $targetAS3.Invoke($null,[object[]]@($ownerAS3)) -and $targetAS3.Invoke($null,[object[]]@($mobAS3)) -and
     !$targetAS3.Invoke($null,[object[]]@($stakeAS3)) -and $handlerAS2 -match 'if \(!StormTarget\(role\) \|\| [^\r\n]+continue;\s*var hit = KnifeHit')
+$duelistAS3.Map = $homeAS3
+$visitAS3 = $playerType.BaseType.GetProperty('MapVisit',$all).GetValue($duelistAS3,$null)
+$checkVisitAS3 = $stormTypeAS3.GetMethod('SameVisit',$all)
+Check 'AS3 target still on trap map' ($checkVisitAS3.Invoke($stormAS3,[object[]]@($duelistAS3,$visitAS3)))
+$duelistAS3.Map = New-Raw $floorMap
+Check 'AS3 target teleported after snapshot' (!$checkVisitAS3.Invoke($stormAS3,[object[]]@($duelistAS3,$visitAS3)))
+$duelistAS3.Map = $homeAS3
+Check 'AS3 old snapshot stays invalid after target returns' (!$checkVisitAS3.Invoke($stormAS3,[object[]]@($duelistAS3,$visitAS3)))
 $missAS3 = $program1.GetMethod('BotStormMissed',$all)
 $hitAS3 = 'cast' + [Environment]::NewLine + 'hit 900001 to 123 action=2 skill=0 damage=1'
 Check 'AS3 reject stake hits in either storm response' (
@@ -3925,7 +3933,7 @@ $gearHW1.WeaponR = New-Raw $itemType
 $gearHW1.WeaponR.StaticID = 410239
 Check 'HW1 compatible right hand restores the same left item' ($activeHW1.GetValue($gearHW1,$null).UniqueID -eq 721)
 Check 'AS3 each storm target checks the original visit before targeting and after damage calculation' (
-    $handlerAS2 -match 'foreach \(var role in storm\.Map\.QueryScreen[^\r\n]+\s*\{\s*if \(!storm\.OnOriginalMap\) break;\s*if \(!StormTarget[^\r\n]+\s*var hit = KnifeHit[^\r\n]+\s*if \(!storm\.OnOriginalMap\) break;')
+    $handlerAS2 -match 'foreach \(var target in storm\.Map\.QueryScreen[^\r\n]+Visit = e\.MapVisit[^\r\n]+\s*\{\s*if \(!storm\.OnOriginalMap\) break;\s*var role = target\.Role;\s*if \(!StormTarget\(role\) \|\| !storm\.SameVisit\(role, target\.Visit\)[^\r\n]+\s*var hit = KnifeHit[^\r\n]+\s*if \(!storm\.OnOriginalMap\) break;\s*if \(!storm\.SameVisit\(role, target\.Visit\)\) continue;\s*role\.SendToScreen')
 Check 'SV1 Play revokes consent even when the address wait throws' (
     $roadSV1 -match 'Passage\.AwaitAddresses[^\r\n]+\s*\}\s*finally\s*\{\s*active\.Reset\(\);\s*owner\.ReleaseMutex\(\);\s*try \{ Require\(gate\.WaitOne\(6000\)')
 $playIdSV1 = [Guid]::NewGuid()

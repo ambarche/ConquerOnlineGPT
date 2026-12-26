@@ -15,7 +15,7 @@ function Find-Entry([string]$text,[string]$entry) {
 }
 if ($Owned -or $Expected -or $Stage -or $Revert) {
     $ErrorActionPreference = 'Stop'
-    if (!(Test-Path -LiteralPath $driver) -or !(Test-Path -LiteralPath $path)) { return $false }
+    if (!(Test-Path -LiteralPath $driver)) { return $false }
     $id = ([IO.File]::ReadAllText($driver) | ConvertFrom-Json).trackerId
     if (!$id) { return $false }
     $unit = $null
@@ -28,12 +28,14 @@ if ($Owned -or $Expected -or $Stage -or $Revert) {
     }
     if (!$unit) {
         if (!$Expected) { return $false }
+        if (!(Test-Path -LiteralPath $path)) { throw 'Tracker missing during unit edit.' }
         $stamp = (Get-FileHash -LiteralPath $path).Hash
         & git.exe -C $Repo diff --quiet HEAD -- TRACKER.md
         if ($LASTEXITCODE) { throw 'Independent tracker edit pending.' }
         & git.exe -C $Repo ls-files --error-unmatch -- TRACKER.md > $null
         if ($LASTEXITCODE) { throw 'Tracker is not saved yet.' }
     }
+    if ($Revert -and !(Test-Path -LiteralPath $path)) { return $false }
     $encoding = [Text.UTF8Encoding]::new($false,$true)
     $access = if ($Expected -or $Revert) { 'ReadWrite' } else { 'Read' }
     $stream = [IO.File]::Open($path,'Open',$access,'None')
@@ -61,13 +63,16 @@ if ($Owned -or $Expected -or $Stage -or $Revert) {
             [void](Find-Entry $body $new)
             [IO.File]::WriteAllText($receipt,($unit | ConvertTo-Json -Depth 5 -Compress))
         } else {
-            # Replay only surviving unit transitions on the clean baseline. Undo in the current layout.
+            # Require every transition for review and finish. Undo only exact matches in the current layout.
             $projected = $unit.baseline
             $found = $false
             foreach ($edit in $unit.edits) {
                 if ($edit.before -ceq $edit.after) { continue }
                 $pos = Find-Entry $body $edit.after
-                if ($pos -lt 0) { continue }
+                if ($pos -lt 0) {
+                    if ($Revert) { continue }
+                    throw "Tracker rewrite conflict. Restore the recorded line before saving: $($edit.after)"
+                }
                 $found = $true
                 if ($Revert) {
                     $body = $body.Remove($pos,$edit.after.Length).Insert($pos,$edit.before)

@@ -38,10 +38,10 @@ function Invoke-Git {
     $output
 }
 function Test-UnitTracker {
-    (Get-Driver) -and (Get-TrackerChange) -and (& "$PSScriptRoot\TrackerState.ps1" $repo -Owned)
+    (Get-Driver) -and (& "$PSScriptRoot\TrackerState.ps1" $repo -Owned)
 }
-function Get-Changes {
-    $unitTracker = Test-UnitTracker
+function Get-Changes([switch]$ExcludeTracker) {
+    $unitTracker = !$ExcludeTracker -and (Test-UnitTracker)
     @(Invoke-Git status --porcelain --untracked-files=all | Where-Object { $unitTracker -or $_.Substring(3) -ne 'TRACKER.md' })
 }
 function Get-TrackerChange { Invoke-Git status --porcelain --untracked-files=all | Where-Object { $_.Substring(3) -eq 'TRACKER.md' } }
@@ -174,8 +174,8 @@ switch ($Action) {
         $driver = Assert-Driver
         $kept = 'no files changed'
         Reset-TrackerIndex
-        if (Test-UnitTracker) { $null = & "$PSScriptRoot\TrackerState.ps1" $repo -Revert }
-        if (Get-Changes) {
+        $null = & "$PSScriptRoot\TrackerState.ps1" $repo -Revert
+        if (Get-Changes -ExcludeTracker) {
             Invoke-Git stash push --quiet --include-untracked --message "failed $Agent - $($driver.unit)" '--' . ':(exclude)TRACKER.md'
             $kept = "git stash $(Invoke-Git rev-parse 'stash@{0}')"
         }

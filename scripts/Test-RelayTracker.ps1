@@ -116,6 +116,17 @@ try {
     $answer = Invoke-Work begin -Agent codex -Text portal
     & "$repo\scripts\TrackerState.ps1" $repo -Expected 'Portal PLANNED' -To FIXED-UNTESTED
     Write-Fixture 'code.txt' 'portal'
+    foreach ($rewrite in 'Renamed portal FIXED-UNTESTED','Portal PLANNED') {
+        Write-Fixture 'TRACKER.md' $rewrite
+        foreach ($mode in 'Owned','Stage') {
+            $options = @{ $mode = $true }
+            $conflict = $false
+            try { $null = & "$repo\scripts\TrackerState.ps1" $repo @options }
+            catch { if ($_.Exception.Message -notlike 'Tracker rewrite conflict*') { throw }; $conflict = $true }
+            Expect ($conflict -and (Read-Fixture 'TRACKER.md') -ceq $rewrite) "lost transition during $mode"
+        }
+    }
+    Write-Fixture 'TRACKER.md' 'Portal FIXED-UNTESTED'
     Expect ((Get-Foreign) -match 'TRACKER.md') 'state edit absent from unit'
     Expect ([IO.File]::ReadAllText((Save-Diff)) -match 'Portal FIXED-UNTESTED') 'state edit absent from review'
     $answer = Invoke-Work undo -Agent codex -Text portal

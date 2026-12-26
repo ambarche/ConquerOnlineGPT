@@ -655,7 +655,11 @@ namespace Albetros.Game
             internal int Visit;
             internal bool OnOriginalMap
             {
-                get { return Owner.MapVisit == Visit && object.ReferenceEquals(Owner.Map, Map); }
+                get { return SameVisit(Owner, Visit); }
+            }
+            internal bool SameVisit(Entity role, int visit)
+            {
+                return role.MapVisit == visit && object.ReferenceEquals(role.Map, Map);
             }
             internal int Left = StormTimes; internal DateTime Next = DateTime.Now.AddMilliseconds(StormPause);
         }
@@ -724,14 +728,18 @@ namespace Albetros.Game
             var owner = storm.Owner;
             ulong gain = 0;
             var elimination = owner.Event as Handlers.Events.EliminationMatch;
-            foreach (var role in storm.Map.QueryScreen(storm.Trap).OfType<Entity>().ToArray())
+            foreach (var target in storm.Map.QueryScreen(storm.Trap).OfType<Entity>().Select(e => new { Role = e, Visit = e.MapVisit }).ToArray())
             {
                 if (!storm.OnOriginalMap) break;
-                if (!StormTarget(role) || Calculations.Movement.Distance(storm.Trap, role) > StormReach || role.ContainsFlag1(Effect1.Fly) || !ValidTarget(owner, role)) continue;
+                var role = target.Role;
+                if (!StormTarget(role) || !storm.SameVisit(role, target.Visit) || Calculations.Movement.Distance(storm.Trap, role) > StormReach || role.ContainsFlag1(Effect1.Fly) || !ValidTarget(owner, role)) continue;
                 var hit = KnifeHit(owner, role, storm.Spell, 0, storm.Focus);
                 if (!storm.OnOriginalMap) break;
+                if (!storm.SameVisit(role, target.Visit)) continue;
                 role.SendToScreen(new Packet.InteractPacket { Action = InteractAction.Attack, SenderId = storm.Trap.UID, TargetId = role.UID,
                     PositionX = storm.Trap.X, PositionY = storm.Trap.Y, Effect = (uint)hit.Dmg, ActivationType = hit.ActivationType }, true);
+                if (!storm.OnOriginalMap) break;
+                if (!storm.SameVisit(role, target.Visit)) continue;
                 if (elimination != null && role is Player) { elimination.Hit(owner, (Player)role); continue; }
                 if (role is Monster) gain += Calculations.Experience.GiveExp(role, owner, (uint)hit.Dmg);
                 ApplyHit(new Packet.InteractPacket { SenderId = owner.UID }, owner, role, (uint)hit.Dmg, "11600/" + storm.Spell.Level, hit.ActivationType == 4, false);
