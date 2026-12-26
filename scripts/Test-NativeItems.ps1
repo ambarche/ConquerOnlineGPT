@@ -3745,8 +3745,16 @@ Check 'DR1 bot: it notes the slot and the order once' ($worldSK11.GetMethod('Gon
 $botDR1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Bot/BotStart.cs')
 Check 'DR1 bot: it leaves what lay there before and keeps only the thing with the right number' (
     $botDR1.Contains('if(old.Contains(g.Groups[1].Value) || !open.Any(row=>row[1]==g.Groups[2].Value) ||') -and
-    $botDR1.Contains('!things.Any(thing=>thing[0]==row[0])') -and $botDR1.Contains('take(1,label+": killer",lying,lost);') -and
+    $botDR1.Contains('take(1,label+": killer",lying,lost);') -and
     $botDR1.Contains('take(0,label+": testbot1",lying,new[]{row});'))
+Check 'DR1 bot checks the sender and exact drop before pickup even for new lookalikes' (
+    $botDR1.Contains('SELECT e.ItemUID FROM GroundItemEscrow e JOIN accounts a ON a.UID=e.SourceUID') -and
+    $botDR1.Contains('e.MapID=1004 AND e.X=@x AND e.Y=@y AND e.ExpiresTicks>@now') -and
+    $botDR1.Contains('tile.Length!=1 || tile[0].Value!=g.Value') -and
+    $botDR1 -match 'string uid=receipt\(1-who,g\);\s*if\(!open.Any\(row=>row\[0\]==uid && row\[1\]==g.Groups\[2\].Value\)\) continue;\s*if\(!act\(who,step\+": pick up"' -and
+    $botDR1.Contains('rows(view).TryGetValue(uid,out picked)') -and
+    $botDR1.Contains('rows(back).TryGetValue(row[0],out returned)') -and
+    $botDR1.Contains('returned[1]==row[1] && returned[2]=="0" && !rows(senderView).ContainsKey(row[0]) && saved(returnedBag)==returnedBag'))
 $dressDR1 = if ($botDR1 -match 'DeathDress=\{(.*)\};') { @([regex]::Matches($Matches[1], '\{(\d+),(\d+)\}')) } else { @() }
 $fixturesDR1 = if ($botDR1 -match 'const string Fixtures="([\d,]+)"') { $Matches[1].Split(',') } else { @() }
 Check 'DR1 bot: hat, necklace, armor, ring and boots fit their slots and are cleaned up' ((@($dressDR1 | ForEach-Object { $_.Groups[1].Value }) -join ',') -eq '1,2,3,6,8' -and

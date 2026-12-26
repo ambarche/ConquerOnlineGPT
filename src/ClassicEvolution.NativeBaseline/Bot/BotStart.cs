@@ -709,8 +709,31 @@ partial class Program
         const string lies=@"^ground (\d+) type=(\d+) (\d+),(\d+)";
         // The numbers that lie around this player already.
         Func<int,HashSet<string>> ground=who=>new HashSet<string>(Regex.Matches(look(who),lies,RegexOptions.Multiline).Cast<Match>().Select(g=>g.Groups[1].Value));
-        // Only these things. The ground has its own numbers, so what lay there before is left alone, and the number of the thing
-        // in the bag decides: another thing of the same kind goes down again.
+        // Ground UIDs are map counters. ItemCheck reserves one tile per drop, so match the
+        // visible tile to the marked sender's live receipt before sending pickup.
+        Func<int,Match,string> receipt=(sender,g)=>
+        {
+            using(var c=new MySqlConnection(Conn(User,password)))
+            using(var q=new MySqlCommand("SELECT e.ItemUID FROM GroundItemEscrow e JOIN accounts a ON a.UID=e.SourceUID "+
+                "JOIN Items i ON i.UID=e.ItemUID WHERE a.username=@name AND BINARY a.email=BINARY @mark "+
+                "AND e.MapID=1004 AND e.X=@x AND e.Y=@y AND e.ExpiresTicks>@now AND i.Owner=0 AND i.Position=0 AND i.ID=@type",c))
+            {
+                c.Open(); Tls(c);
+                q.CommandTimeout=10;
+                q.Parameters.AddWithValue("@name",BotAccounts[sender]);
+                q.Parameters.AddWithValue("@mark",BotMark);
+                q.Parameters.AddWithValue("@type",UInt32.Parse(g.Groups[2].Value));
+                q.Parameters.AddWithValue("@x",UInt16.Parse(g.Groups[3].Value));
+                q.Parameters.AddWithValue("@y",UInt16.Parse(g.Groups[4].Value));
+                q.Parameters.AddWithValue("@now",DateTime.UtcNow.Ticks);
+                using(var r=q.ExecuteReader())
+                {
+                    if(!r.Read()) return null;
+                    string uid=Convert.ToUInt32(r.GetValue(0)).ToString();
+                    return r.Read()?null:uid;
+                }
+            }
+        };
         Action<int,string,HashSet<string>,string[][]> take=(who,step,old,things)=>
         {
             string view=look(who);
@@ -721,10 +744,17 @@ partial class Program
                 if(open.Length==0) break;
                 if(old.Contains(g.Groups[1].Value) || !open.Any(row=>row[1]==g.Groups[2].Value) ||
                     !goTo(who,step+": to the thing",g.Groups[3].Value,g.Groups[4].Value)) continue;
-                act(who,step+": pick up",null,new[]{"pickup "+g.Groups[1].Value});
                 view=look(who);
-                foreach(var other in rows(view).Values.Where(row=>!owned.ContainsKey(row[0]) && !things.Any(thing=>thing[0]==row[0])).ToArray())
-                    act(who,step+": not its thing, put down",null,new[]{"item 37 "+other[0]});
+                var tile=Regex.Matches(view,lies,RegexOptions.Multiline).Cast<Match>()
+                    .Where(m=>m.Groups[3].Value==g.Groups[3].Value && m.Groups[4].Value==g.Groups[4].Value).ToArray();
+                if(!BotGood(view) || tile.Length!=1 || tile[0].Value!=g.Value) continue;
+                string uid=receipt(1-who,g);
+                if(!open.Any(row=>row[0]==uid && row[1]==g.Groups[2].Value)) continue;
+                if(!act(who,step+": pick up",null,new[]{"pickup "+g.Groups[1].Value})) break;
+                view=look(who);
+                string[] picked;
+                if(!note(BotGood(view) && rows(view).TryGetValue(uid,out picked) && picked[2]=="0" && picked[1]==g.Groups[2].Value,
+                    step+": received the exact drop "+uid,view)) break;
             }
         };
         bool worn=false;
@@ -854,10 +884,13 @@ partial class Program
                 {
                     if(!goTo(1,label+": back to testbot1",at.Groups[1].Value,at.Groups[2].Value)) break;
                     lying=ground(0);
-                    act(1,label+": give back "+row[1],null,new[]{"item 37 "+row[0]}); // original ItemAction.Drop
+                    if(!act(1,label+": give back "+row[1],null,new[]{"item 37 "+row[0]})) break; // original ItemAction.Drop
                     take(0,label+": testbot1",lying,new[]{row});
-                    string back=look(0);
-                    note(rows(back).ContainsKey(row[0]),label+": testbot1 has its own thing again",back);
+                    string back=look(0),senderView=look(1),returnedBag=BotAnswer.Things(back);
+                    string[] returned;
+                    if(!note(BotGood(back) && BotGood(senderView) && rows(back).TryGetValue(row[0],out returned) &&
+                        returned[1]==row[1] && returned[2]=="0" && !rows(senderView).ContainsKey(row[0]) && saved(returnedBag)==returnedBag,
+                        label+": testbot1 has its own thing again",back+"\n"+senderView)) break;
                 }
                 // What the test made does not stay with testbot2.
                 foreach(var row in lost.Where(row=>!mine.Contains(row[0]) && made.Contains("|"+row[1]+"|")))
