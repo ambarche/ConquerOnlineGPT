@@ -2679,7 +2679,7 @@ foreach ($cityJL1 in 1002, 1011, 1020, 1000, 1015) {
 Check 'JL1 every way asks the one rule before it costs anything' (
     [regex]::Matches($playerFX1, '!MayTravel\(').Count -eq 4 -and $playerFX1 -match 'npc != global::Albetros\.Game\.Handlers\.WayBack\.Warden && !MayTravel\(map\)' -and
     $playerFX1 -match '\|\| player\.RefuseJailed\(\)\) return false;\s+uint previous =' -and $playerFX1 -match 'UsesNative5987Game && RefuseJailed\(\)\) return false;' -and
-    $loginFX1 -match 'if \(user\.RefuseJailed\(\)\) return;\s+int mode' -and $loginFX1 -match 'user\.MapID == 1616 \|\| user\.JailEvent \|\|\s+user\.MapID != 6000 && user\.RefuseJailed\(\)\) return;')
+    $loginFX1 -match 'if \(user\.RefuseJailed\(\)\) return;\s+int mode' -and $loginFX1 -match 'user\.MapID == 1616 \|\| user\.JailEvent \|\|\s+!Handlers\.WayBack\.Jail\(user\.MapID\) && user\.RefuseJailed\(\)\) return;')
 $exitP1 = $handlerFX14.GetMethod('WaitingRoomExit', $all)
 function Test-WaitingExitP1([uint32]$from, [uint16]$x, [uint16]$y, [uint32]$previous = 0) {
     $p = New-Raw $playerType
@@ -2746,6 +2746,22 @@ try {
         Test-ReconnectEX1 $roomEX1 1036 0 '1002 300 278'
     }
 } finally { $roomsEX1.RemoveRange($slotEX1, ($roomsEX1.Count - $slotEX1)) }
+$guestJL5 = New-Raw $playerType
+$cipherFX14.SetValue($guestJL5,(New-Raw $cipherFX14.FieldType))
+$guestJL5.PreviousMapUSEINTOURNIES = 6001
+$guestJL5.PreviousX = 30; $guestJL5.PreviousY = 76
+$travelJL5 = $playerType.GetMethod('MayTravel',$all)
+foreach ($roomJL5 in 1616,2060) {
+    $guestJL5.MapID = $roomJL5
+    $argsJL5 = [object[]]@($guestJL5.PSObject.BaseObject,[uint32]0,[uint16]0,[uint16]0,[uint32]0)
+    $snapshotEX1.Invoke($null,$argsJL5)
+    Check "JL5 white prisoner in $roomJL5 can return only to war jail even on disconnect" (
+        $travelJL5.Invoke($guestJL5.PSObject.BaseObject,[object[]]@([uint32]6001)) -and
+        !$travelJL5.Invoke($guestJL5.PSObject.BaseObject,[object[]]@([uint32]1002)) -and
+        !$travelJL5.Invoke($guestJL5.PSObject.BaseObject,[object[]]@([uint32]6000)) -and
+        ($argsJL5[1..3] -join ' ') -eq '6001 30 76')
+}
+Check 'JL5 invalid event return stays in Guild War jail' ((Test-WaitingExitP1 6001 65535 65535 1038) -eq '6001 30 76')
 $jailRowJL4 = $mapsFX12[[uint32]6000]
 $mapsFX12.Clear(); foreach ($s in $keptFX12) { $mapsFX12.Add($s.MapID, $s) }; $activeFX12.SetValue($null, $wasFX12)
 $deathFX14 = [datetime]::Now

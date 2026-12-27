@@ -747,7 +747,7 @@ namespace Albetros.Game
             {
                 value = Math.Min(value, (short)10000);
                 // Include old black logins and names turning black inside jail before decay to red.
-                if (FinishedLogin && (MapID == 6000 || JailEvent || MapID == 1039 && (PreviousMap == 6000 || PreviousMap == Handlers.WayBack.Sentence)))
+                if (FinishedLogin && (MapID == 6000 || JailEvent && PreviousMapUSEINTOURNIES == 6000 || MapID == 1039 && (PreviousMap == 6000 || PreviousMap == Handlers.WayBack.Sentence)))
                 {
                     uint history = value < 30 && PreviousMap == Handlers.WayBack.Sentence ? (MapID == 1039 ? 6000u : 1002u) :
                         value >= 100 || _pk >= 100 && value >= 30 ? Handlers.WayBack.Sentence : PreviousMap;
@@ -3080,13 +3080,13 @@ namespace Albetros.Game
         // Why the last service of an NPC was refused; the page of the NPC says it.
         internal string NpcRefusal;
         private bool RefuseNpc(string why) { NpcRefusal = why; return false; }
-        // JL1: in the jail, or in the Training Ground and come from there.
-        internal bool JailEvent { get { return PreviousMapUSEINTOURNIES == 6000 &&
+        // Event transfers keep the jail of origin independently of ordinary travel history.
+        internal bool JailEvent { get { return Handlers.WayBack.Jail(PreviousMapUSEINTOURNIES) &&
             (MapID == 1616 || MapID == 2060 || Kernel.EventMaps.Any(e => e.MapID == MapID)); } }
-        internal bool Jailed { get { return JailTransferPending || Handlers.WayBack.Held(JailEvent ? 6000u : MapID, PreviousMap, PkPoints); } }
+        internal bool Jailed { get { return JailTransferPending || Handlers.WayBack.Held(JailEvent ? PreviousMapUSEINTOURNIES : MapID, PreviousMap, PkPoints); } }
         internal string JailMessage
         {
-            get { return MapID == 6001 || MapID == 1039 && PreviousMap == 6001 ? Handlers.WayBack.JailRefusal :
+            get { return MapID == 6001 || JailEvent && PreviousMapUSEINTOURNIES == 6001 || MapID == 1039 && PreviousMap == 6001 ? Handlers.WayBack.JailRefusal :
                 "You have " + PkPoints + " PK points. You may leave when your name is white (below 30 PK points)."; }
         }
         internal bool RefuseJailed()
@@ -3104,7 +3104,7 @@ namespace Albetros.Game
         {
             if (!Jailed) return true;
             if (JailTransferPending) return map == 6000;
-            if (JailEvent) return map == 6000 || InEventFight && (map == MapID ||
+            if (JailEvent) return map == PreviousMapUSEINTOURNIES || InEventFight && (map == MapID ||
                 MapID == 1616 && (map == 2060 || Kernel.EventMaps.Any(e => e.MapID == map)));
             return Handlers.WayBack.MayGo(MapID, PreviousMap, map);
         }
@@ -7802,7 +7802,7 @@ namespace Albetros.Game
                 x = monthlyX;
                 y = monthlyY;
             }
-            bool signup = MapID == 6000 && PreviousMapUSEINTOURNIES == 6000 && Kernel.EventInProgress &&
+            bool signup = Handlers.WayBack.Jail(MapID) && PreviousMapUSEINTOURNIES == MapID && Kernel.EventInProgress &&
                 Alive && !JailTransferPending && global::Albetros.Game.Handler.LeadsToWaitingRoom(LastNPC, x, y, map);
             if (UsesNative5987Game && !positionCommitted && !byCommand && !signup && !MayTravel(map)) { RefuseJailed(); return false; }
             if (StatusSet.ContainsKey(StatusType.ReviveProtection))
@@ -7817,7 +7817,7 @@ namespace Albetros.Game
                     if (!positionCommitted && Kernel.CQMAP.ContainsKey(map))
                     {
                         uint previous = global::Albetros.Game.Handlers.WayBack.Next(PreviousMap, MapID, map, PkPoints);
-                        if (!byCommand && (signup || JailEvent) && Jailed) previous = Handlers.WayBack.Sentence;
+                        if (!byCommand && PreviousMapUSEINTOURNIES == 6000 && (signup || JailEvent) && Jailed) previous = Handlers.WayBack.Sentence;
                         if (previous != PreviousMap)
                         {
                             Database.ModifyCharacter(previous, "PreviousMap", this.UID);
