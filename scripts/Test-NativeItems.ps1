@@ -5572,5 +5572,21 @@ Check 'JL2 CPAdmin takes exactly 1000 silver for the Training Ground' (
 Check 'JL2 PrizeOfficer offers a real claim and GM gifts need a recipient' (
     $services.GetMethod('Handles',$all).Invoke($null,@([uint32]1001)) -and $npcFX12.Contains('"Claim my prize.", 1') -and
     (Typed '/gift 1088000 Alex') -eq 'Allowed' -and (Typed '/gift 1088000') -eq 'Usage')
+Check 'EV2 MonkZhen individual signups at 03:48' (
+    (Page-MZ 3).Text.Contains('Next signup at 04:00') -and (Page-MZ 4).Text.Contains('Next signup at 05:00') -and
+    (Page-MZ 5).Text.Contains('Next signup at 04:20') -and (Page-MZ 6).Text.Contains('Next signup at 04:40') -and
+    (Page-MZ 4 'tdm').Text.Contains('Signup is open!'))
+$tdmEV2 = New-Raw $game.GetType('Albetros.Game.Handlers.Events.TDM.Handler',$true)
+$teamEV2 = $game.GetType('Albetros.Game.Handlers.Events.TDM.Team',$true)
+foreach ($colorEV2 in 'Red','Blue','White','Black') { $tdmEV2.$colorEV2 = New-Raw $teamEV2 }
+$tdmEV2.Red.Score = 12; $tdmEV2.Blue.Score = 2; $tdmEV2.White.Score = 5; $tdmEV2.Black.Score = 12
+$leaderEV2 = $tdmEV2.GetType().GetMethod('TimeoutLeader',$all).Invoke($tdmEV2.PSObject.BaseObject,$null)
+$memberEV2 = New-Raw $playerType
+$memberEV2.Event = $tdmEV2; $memberEV2.EventTeam = $tdmEV2.Red
+$qualifyEV2 = $game.GetType('Albetros.Game.Kernel').GetMethod('AutomaticEventSettlementQualified',$all)
+$argsEV2 = [object[]]@($memberEV2.PSObject.BaseObject,$tdmEV2.PSObject.BaseObject,$leaderEV2.PSObject.BaseObject)
+$wonEV2 = $qualifyEV2.Invoke($null,$argsEV2)
+$memberEV2.EventTeam = $tdmEV2.White
+Check 'EV2 TDM timeout keeps first highest score and rejects stale winner' ($wonEV2 -and !$qualifyEV2.Invoke($null,$argsEV2))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

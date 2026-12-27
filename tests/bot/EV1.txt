@@ -24,3 +24,5 @@
 # Freeze four teams again. Disconnect an eliminated player before victory, finish, restart and log in twice. Expect 300 units once with a full bag. Repeat with GM stop for zero.
 # /event ctf start, decline, refresh flag tab twice and replay OK. Expect no popup or move. Stop and restart, accept once and verify 1616 then stop and verify return.
 # Race OK against /event stop on each signup. Expect nobody left in 1616 and one named cancellation for all. Stop a sole live CTF the same way and check one no-winner notice.
+# EV2. Compare each 8588 detail time with /event. With full bags below cap, finish CTF at 5 flags and TDM at 15 kills. Relog twice. Expect CTF 600/300 and TDM 300/0 winner/other XP units once.
+# In four-team TDM let Red lead with 3 kills, Blue 0, White 1 and Black 2 at timeout. Only Red gets 300 units. Repeat with GM stop for zero.

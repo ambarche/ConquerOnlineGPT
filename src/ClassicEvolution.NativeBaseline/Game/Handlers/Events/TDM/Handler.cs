@@ -161,14 +161,16 @@ namespace Albetros.Game.Handlers.Events.TDM
         {
             if (ended || Red == null)
                 return;
-            ITeam top = Red;
-            if (Blue != null && Blue.Score > Red.Score)
-                top = Blue;
-            if (White != null && White.Score > Blue.Score)
-                top = White;
-            if (Black != null && Black.Score > White.Score)
-                top = Black;
-            EndEvent(top);
+            EndEvent(TimeoutLeader());
+        }
+        internal Team TimeoutLeader()
+        {
+            // Keep Albetros team order on ties, comparing each score to the leader so far.
+            Team top = Red;
+            if (Blue != null && Blue.Score > top.Score) top = Blue;
+            if (White != null && White.Score > top.Score) top = White;
+            if (Black != null && Black.Score > top.Score) top = Black;
+            return top;
         }
         public void TriggerWaitingPeriod()
         {
@@ -230,6 +232,7 @@ namespace Albetros.Game.Handlers.Events.TDM
                 var paid = new HashSet<uint>();
                 foreach (Player p in winners)
                 {
+                    if (!Kernel.AutomaticEventSettlementQualified(p, this, winner)) continue;
                     int amount = AwardOnce(paid, p.UID);
                     if (amount != 0)
                         Player.CleanupStep("tdm_reward_save", () => p.AwardMatchExperience(amount));

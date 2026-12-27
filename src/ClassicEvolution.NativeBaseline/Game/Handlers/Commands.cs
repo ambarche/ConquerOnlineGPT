@@ -381,7 +381,9 @@ namespace Albetros.Game
                 if (join) { buttons.Add("Join " + MatchTitle(name)); buttons.Add(2u); }
                 buttons.Add("Back"); buttons.Add(1u);
                 links = buttons.ToArray();
-                return state + MatchTitle(name) + ": " + MatchRules(name);
+                string timing = signup == name ? "Signup is open! " :
+                    "Next signup at " + NextMatch(now, name).ToString("HH:mm") + ". ";
+                return state + MatchTitle(name) + ": " + timing + MatchRules(name);
             }
             if (join) { buttons.Add("Join " + MatchTitle(signup)); buttons.Add(2u); }
             buttons.Add("How to play"); buttons.Add(1u);

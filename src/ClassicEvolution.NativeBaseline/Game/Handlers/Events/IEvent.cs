@@ -132,7 +132,7 @@ namespace Albetros.Game.Handlers.Events
                         var paid = new HashSet<uint>();
                         foreach (var role in winner.Members.ToArray())
                         {
-                            if (role.Event != this || role.EventTeam != winner) continue;
+                            if (!Kernel.AutomaticEventSettlementQualified(role, this, winner)) continue;
                             int amount = AwardOnce(paid, role.UID, true);
                             if (amount > 0) Player.CleanupStep("winner_save", () => role.AwardMatchExperience(amount));
                         }

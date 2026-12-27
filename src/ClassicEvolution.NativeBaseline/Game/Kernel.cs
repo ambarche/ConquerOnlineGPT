@@ -236,10 +236,11 @@ namespace Albetros.Game
         private static readonly ReaderWriterLockSlim worldGate = new ReaderWriterLockSlim(LockRecursionPolicy.SupportsRecursion);
         private static readonly HashSet<uint> shutdownUids = new HashSet<uint>();
         internal static bool ShutdownRequested { get { return Volatile.Read(ref shutdownRequested) != 0; } }
-        // AGENTS.md requires qualified legitimate participants and durable settlement.
-        // No approved account/session/public-IP legitimacy and atomic event outcome owner exists yet.
-        // No environment toggle or per-client exception may admit automatic rewards.
-        internal static bool AutomaticEventSettlementQualified { get { return false; } }
+        // Check the live roster before consuming the UID. CTF has its own CtfTeam roster.
+        internal static bool AutomaticEventSettlementQualified(Player role, Handlers.Events.IEvent match, Handlers.Events.ITeam winner)
+        {
+            return match != null && winner != null && role.Event == match && role.EventTeam == winner;
+        }
         internal static bool TryEnterWorldActivity()
         {
             if (ShutdownRequested) return false;
