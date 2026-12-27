@@ -14727,3 +14727,4 @@ Game,JL4,Owner 27 Dec + Albetros Player.Kill 2019 + Canyon CharacterBattle 1968 
 Game,JL5,Owner 27 Dec + Albetros Npc.cs 948 and TDM Team.cs 61 + Canyon GameEvent.cs 183,2,Event invitation and restricted travel with saved 6001 return on exit or disconnect,UNVERIFIED
 Game,GW2,Owner Dec27 + Albetros Player.DropItems 2044 and GuildWar.Running 17 + Warden 140,2,Protect 1038 deaths and schedule pole with global system result,UNVERIFIED
 Game,GW3,Albetros GetSynAttr 2625 + Canyon MsgAction 476 + 5987 log action 97,11,Send window attributes and winner flags at login and guild name on spawn,UNVERIFIED
+Game,GC1,Albetros Command_ItemID + Import-Albetros itemtype + Client5987Itemtypes,15,Atomic GM Super sets and 22 or 25 weapons,UNVERIFIED

@@ -117,6 +117,8 @@ namespace Albetros.Game
 
         // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
         internal static readonly string[][] NativeGmCommands = {
+            new[]{"/gear", "trojan|warrior|archer|ninja|water|fire|monk [plus] [bless] [HP]"},
+            new[]{"/weapons", "[all] [plus] [bless] [HP]"},
             new[]{"/pastjobs", "firstJob previousJob [online character name]"},
             new[]{"/vip", "0-6 [character name]"}, new[]{"/gift", "ItemID character name"},
             new[]{"/monsters", "[10-200]"}, new[]{"/duel", ""}, new[]{"/help", "[command]"}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
@@ -129,6 +131,7 @@ namespace Albetros.Game
             new[]{"/goto", "name"}, new[]{"/call", "name"}, new[]{"/broadcast", "text"}, new[]{"/addtitle", "11-22"} };
 
         internal static readonly string[] NativeHelp = {
+            "Super sets: /gear warrior 12 7 255, /weapons, /weapons all.   ",
             "Balance: /duel.   Places:  /map X Y MapID  and  /locate.   Life:  /heal  and  /revive.   ",
             "Character:  /vip 0-6 [name],  /level 1-140,  /job number,  /pastjobs first previous [name],  /str /agi /vit /spi /stat 0-65535,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
             "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /items ItemID count,  /set Money amount,  /set CP amount,  ",
@@ -138,6 +141,8 @@ namespace Albetros.Game
 
         // What /help <command> shows: what it does and one that can be typed as it stands.
         internal static readonly Dictionary<string, string> NativeHelpFor = new Dictionary<string, string> {
+            {"gear", "/gear class [plus] [bless] [HP] gives a full Super set. Choose trojan, warrior, archer, ninja, water, fire or monk. Example with defaults: /gear archer 12 7 255."},
+            {"weapons", "/weapons [all] [plus] [bless] [HP] gives 22 Super weapons including a shield. Add all for Pirate and Dragon-Warrior weapons too. Example with defaults: /weapons all 12 7 255."},
             {"duel", "/duel starts measuring your fight with the first player you hit or who hits you. Use /duel again for both scores."},
             {"monsters", "/monsters shows life and attack. /monsters 75 sets both to 75% for new ordinary monsters. Bosses, guards and XP stay unchanged."},
             {"help", "/help shows all commands.  /help and a command shows more about it, with an example."},
@@ -243,6 +248,14 @@ namespace Albetros.Game
                     good = data.Length >= 3 && data.Length <= 8 && NativeQualities.ContainsKey(data[2]);
                     for (int i = 3; good && i < data.Length; i++)
                         good = NativeNumber(data[i], 0, i == 3 ? 12u : i == 4 ? 7u : byte.MaxValue, out value) && (i != 4 || value == 0 || value % 2 == 1);
+                    break;
+                case "/gear":
+                case "/weapons":
+                    int start = NativeKitOptions(command, data);
+                    good = start > 0 && data.Length <= start + 3;
+                    for (int i = start; good && i < data.Length; i++)
+                        good = NativeNumber(data[i], 0, i == start ? 12u : i == start + 1 ? 7u : byte.MaxValue, out value)
+                            && (i != start + 1 || value == 0 || value % 2 == 1);
                     break;
                 case "/itemid":
                     good = data.Length >= 2 && data.Length <= 7 && NativeNumber(data[1], 1, uint.MaxValue, out value);
@@ -759,16 +772,19 @@ namespace Albetros.Game
                     return found.Length > 0;
             }
             bool committed=false;
+            string kitError = null;
             try
             {
                 bool entered=Kernel.TryRunExclusiveItemMutation(() =>
                 {
                     if (user.Permission!=PlayerPermission.GM || !user.FinishedLogin || !user.CanAcceptSessionInput() ||
                         user.Alive==(command=="/revive") || user.Trade!=null || (user.Shop!=null && user.Shop.Vending)) return;
-                    committed=ApplyNativeGmCommand(user,command,data);
+                    if (command == "/gear" || command == "/weapons")
+                        committed = GiveNativeKit(user, command, data, out kitError);
+                    else committed=ApplyNativeGmCommand(user,command,data);
                 });
                 if (entered && committed) user.SendSystemMsg(command + ": done.");
-                else user.SendSystemMsg(command=="/revive" ? "/revive: you are not dead." : command + ": not possible now.");
+                else user.SendSystemMsg(kitError ?? (command=="/revive" ? "/revive: you are not dead." : command + ": not possible now."));
             }
             catch (Exception ex)
             {
@@ -789,6 +805,63 @@ namespace Albetros.Game
             Console.WriteLine("VIP_SET by=" + user.UID + " account=" + account + " level=" + level + " end=none");
             if (other != null && other != user) other.SendSystemMsg("Your account has VIP level " + level + " now.");
             return true;
+        }
+
+        // Import-Albetros itemtype and Client5987Itemtypes. Repeated IDs are separate hand items.
+        private static readonly Dictionary<string, uint[]> NativeClassGear = new Dictionary<string, uint[]>(StringComparer.OrdinalIgnoreCase) {
+            {"trojan", new uint[]{118309,130309,410439,410439}},
+            {"warrior", new uint[]{111309,131309,410439,900309,560439}},
+            {"archer", new uint[]{113309,133309,500429,613429,613429}},
+            {"ninja", new uint[]{112309,135309,601439,601439}},
+            {"water", new uint[]{114309,134309,421439}},
+            {"fire", new uint[]{114309,134309,421439}},
+            {"monk", new uint[]{143309,136309,610439,610439}}
+        };
+        private static readonly uint[] NativeWeapons = {410439,420439,421439,430439,440439,450439,460439,480439,
+            481439,490439,500429,510439,511439,530439,540439,560439,561439,580439,601439,610439,613429,900309};
+
+        private static int NativeKitOptions(string command, string[] data)
+        {
+            if (command == "/gear")
+                return data.Length > 1 && data[1] != null && NativeClassGear.ContainsKey(data[1]) ? 2 : 0;
+            return data.Length > 1 && String.Equals(data[1], "all", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
+        }
+
+        internal static uint[] NativeKitIds(string command, string[] data)
+        {
+            if (command == "/weapons")
+                return NativeKitOptions(command, data) == 2 ? NativeWeapons.Concat(new uint[]{611439,612439,617439}).ToArray() : NativeWeapons;
+            var gear = NativeClassGear[data[1]];
+            var accessories = gear.Contains(421439u) ? new uint[]{121269,152279} : new uint[]{120269,150269};
+            return gear.Concat(accessories).Concat(new uint[]{160249,201009,202009}).ToArray();
+        }
+
+        private static bool GiveNativeKit(Player user, string command, string[] data, out string error)
+        {
+            error = null;
+            var ids = NativeKitIds(command, data);
+            int free = 40 - user.Inventory.Count;
+            if (free < ids.Length)
+            {
+                error = command + ": need " + ids.Length + " free bag slots. You have " + free + ".";
+                return false;
+            }
+            foreach (uint id in ids)
+                if (!Kernel.Itemtypes.ContainsKey(id))
+                {
+                    error = command + ": item " + id + " is unavailable. Nothing given.";
+                    return false;
+                }
+            int start = NativeKitOptions(command, data);
+            byte[] options = {12, 7, 255};
+            for (int i = start; i < data.Length; i++)
+                options[i - start] = byte.Parse(data[i], CultureInfo.InvariantCulture);
+            bool tao = command == "/gear" && ids.Contains(421439u);
+            return user.InsertNativeInventoryKit(ids.Select(id =>
+            {
+                byte gem = (byte)(id == 201009 ? 103 : id == 202009 ? 123 : tao || id == 421439 ? 3 : 13);
+                return new Structures.ItemInfo(id) { Plus = options[0], Bless = options[1], Enchant = options[2], Gem1 = gem, Gem2 = gem };
+            }).ToArray());
         }
 
         private static bool ApplyNativeGmCommand(Player user, string command, string[] data)

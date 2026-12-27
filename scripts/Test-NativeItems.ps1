@@ -6005,5 +6005,22 @@ Check 'GW3 authenticated 97 sends membership and title before acknowledgement' (
 Check 'GW3 first screen carries winner flags and sends the guild name to the viewer' (
     $loginFX1 -match '(?s)user.ShowNameColour\(\);.{0,200}GuildWar.Title\(user\).{0,6000}user.UpdateBroadcastSet\(true\)' -and
     $playerP2 -match 'other.ShowCountryTo\(this\);\s*SendGuildName\(other.GuildId\)')
+Check 'GC1 GM sets validate class, optional all and item limits' (
+    (Ask-Gm '/gear Monk 12 7 255') -eq 'Allowed' -and (Ask-Gm '/weapons ALL 0 0') -eq 'Allowed' -and
+    -not @('/gear','/gear all','/gear fire 13','/weapons 1 2','/weapons all 1 3 256','/weapons all all','/gear water 1 3 5 7' | Where-Object { (Ask-Gm $_) -ne 'Usage' }) -and
+    (Ask-Gm '/gear fire' 'Player') -eq 'Denied' -and (Ask-Gm '/weapons' 'PM') -eq 'Denied')
+$idsGC1 = $rules.GetMethod('NativeKitIds', $all)
+function KitGC1([string]$line) {
+    $words = $line.Split(' ')
+    $idsGC1.Invoke($null, [object[]]@($words[0], $words)) -join ' '
+}
+$setsGC1 = @{trojan='118309 130309 410439 410439'; warrior='111309 131309 410439 900309 560439'; archer='113309 133309 500429 613429 613429'
+    ninja='112309 135309 601439 601439'; monk='143309 136309 610439 610439'; water='114309 134309 421439'; fire='114309 134309 421439'}
+$weaponsGC1 = '410439 420439 421439 430439 440439 450439 460439 480439 481439 490439 500429 510439 511439 530439 540439 560439 561439 580439 601439 610439 613429 900309'
+Check 'GC1 exact class sets, paired weapons and extended list' (
+    -not @($setsGC1.Keys | Where-Object {
+        $pair = if ($_ -in 'water','fire') { '121269 152279' } else { '120269 150269' }
+        (Ask-Gm "/gear $_") -ne 'Allowed' -or (KitGC1 "/gear $_") -ne "$($setsGC1[$_]) $pair 160249 201009 202009"
+    }) -and (KitGC1 '/weapons') -eq $weaponsGC1 -and (KitGC1 '/weapons all') -eq "$weaponsGC1 611439 612439 617439")
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

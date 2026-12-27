@@ -4182,9 +4182,14 @@ namespace Albetros.Game
 
         internal bool InsertNativeInventoryItem(Structures.ItemInfo item)
         {
+            return InsertNativeInventoryKit(new[] { item });
+        }
+
+        internal bool InsertNativeInventoryKit(Structures.ItemInfo[] items)
+        {
             return CommitNativeInventoryWrites(() =>
-                item == null || !item.ItemtypeData.HasValue ? null :
-                new[] { new Database.InventoryWrite(item, 0, item.Amount, true) });
+                items.Any(item => item == null || !item.ItemtypeData.HasValue) ? null :
+                items.Select(item => new Database.InventoryWrite(item, 0, item.Amount, true)).ToArray());
         }
 
         private bool AddNativeInventoryItem(Structures.ItemInfo item)
