@@ -1,1 +1,4 @@
 - 7762 Warehouseman at 1858 (52,64) opens Market items and silver nearby. CW1 UNVERIFIED, Runtime-v3 44.npc and Test-NativeItems CW1.
+- 125 MineAssistant Phoenix (934,562) fire and water, retry or quit, correct at 40+ enters 1025. Canyon 5061410/17810, Test-NativeItems MN1 UNVERIFIED.
+- 126 MineAssistant Ape (523,889) fire and water, retry or quit, correct at 70+ enters 1026. Canyon 5061410/17830, Test-NativeItems MN1 UNVERIFIED.
+- 127 MineAssistant Desert (312,8) God helps those who help themselves, retry or quit, correct at 70+ enters 1027. Canyon 5061470/17860, Test-NativeItems MN1 UNVERIFIED.

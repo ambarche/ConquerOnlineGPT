@@ -633,7 +633,7 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
         internal const uint WarWarden = 140, CpAdmin = 1000, PrizeOfficer = 1001;
@@ -1157,9 +1157,30 @@ namespace Albetros.Game
             else CheckMonthlyRoom(user, DateTime.Now);
         }
 
+        // Original 125-127 greetings, 4293 link numbers and Canyon 5061410/5061470 answers.
+        private static void TalkMine(Player user, uint npc, uint option)
+        {
+            bool desert = npc == 127;
+            string proverb = desert ? "God helps those who help themselves." : "Fire and water have no mercy.";
+            if (option == 0)
+                Page(user, 9, proverb + " Hello, I am the assistant of the mine union. If you want to enter the mine cave, you must answer me a question first.",
+                    "No problem.", 1, "What!", 255);
+            else if (option == 1)
+                Page(user, 9, "What proverb did I speak just now?",
+                    desert ? "God will not help those who help themselves." : "Fire and ice have mercy.", 3,
+                    desert ? "God helps those who help others." : "Fire and ice have no mercy.", 3,
+                    desert ? "God will not help those who help others." : "Fire and water have mercy.", 3,
+                    proverb, 2);
+            else if (option == 3)
+                Page(user, 9, "Aw...wrong answer. Would you like to try again?", "Okay, let me try again.", 0, "I'd give it up.", 255);
+            else if (option == 2 && !user.TryNativeFreeTravel(npc, option) && user.CanAcceptSessionInput())
+                Page(user, 9, user.NpcRefusal, "I see.", 255);
+        }
+
         internal static void Talk(Player user, uint npc, uint option)
         {
             if (option >= 255) return;
+            if (Database.PaidNpcService.MineLevel(npc) != 0) { TalkMine(user, npc, option); return; }
             if (Lottery.IsBox(npc)) { TalkLuckyBox(user, npc, option); return; } // 5050060
             if (Handler.IsUnqualifiedFlameLitNpc(npc)) { TalkFlameLit(user, npc, option); return; } // 4452.npc to 4462.npc of the original
             switch (npc)

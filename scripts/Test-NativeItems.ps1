@@ -6170,5 +6170,11 @@ $itemCW1.UniqueID = [uint32]7762001
 $bagCW1.LoadItem($itemCW1,$reloadCW1)
 Check 'CW1 poker sees the Market item and counts it against the same limit' (
     $bagCW1.Get(7762001,7762) -eq $itemCW1 -and $bagCW1.RoomFor(7762,59) -and !$bagCW1.RoomFor(7762,60))
+$levelMN1 = $service.GetMethod('MineLevel',$all)
+Check 'MN1 only the right answer enters the local mine' ((Goes 125 2) -eq '1025 32 70' -and (Goes 126 2) -eq '1026 138 103' -and
+    (Goes 127 2) -eq '1027 138 103' -and (Goes 125 1) -eq 'nowhere' -and (Goes 127 3) -eq 'nowhere' -and (Goes 4293 2) -eq '1028 148 113')
+Check 'MN1 assistants offer the quiz and enforce Canyon levels' ((@(125,126,127,4293 | ForEach-Object {
+    $levelMN1.Invoke($null,@([uint32]$_)) }) -join ',') -eq '40,70,70,0' -and
+    $services.GetMethod('Handles',$all).Invoke($null,@([uint32]125)) -and $npcFX12.Contains('"No problem.", 1') -and $npcFX12.Contains('proverb, 2'))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

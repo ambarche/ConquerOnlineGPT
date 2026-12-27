@@ -1299,8 +1299,14 @@ namespace Albetros.Game
             internal PaidNpcService LeadTo(uint map, ushort x, ushort y) { return new PaidNpcService(map,x,y,PreviousMap,Cost,allowExactBalance,TokenType,GrantType,ClearDuelist,true); }
             // Source NPC placement is from the historical recovery snapshot; NPC10 also exists
             // in the original player-owned dynamic DuelistSession. No wire-supplied coordinates.
+            // Canyon 5061712-16 selects 17810, 17830 or 17860 by source map.
+            internal static int MineLevel(uint npc)
+            {
+                return npc == 125 ? 40 : npc == 126 || npc == 127 ? 70 : 0;
+            }
             internal static bool IsFreeTravelNpc(uint npc)
             {
+                if (MineLevel(npc) != 0) return true;
                 switch(npc)
                 {
                     case 950: case 1152: case 6701: case 6702: case 10: case 45: case 380: case 1338: case 1342: case 4293:
@@ -1313,7 +1319,7 @@ namespace Albetros.Game
             {
                 if(!IsFreeTravelNpc(npc) || npc==10) return false;
                 return option==0 || (npc==380 && option==2) ||
-                    (npc==4293 && (option==1 || option==3)) ||
+                    ((npc==4293 || MineLevel(npc)!=0) && (option==1 || option==3)) ||
                     (npc==5672 && (option==1 || option==2));
             }
             internal static bool FreeTravelOption(uint npc,uint option)
@@ -1321,7 +1327,7 @@ namespace Albetros.Game
                 if(!IsFreeTravelNpc(npc)) return false;
                 if(npc==1152) return option==8;
                 if(npc==10) return option==0;
-                if(npc==4293) return option==2;
+                if(npc==4293 || MineLevel(npc)!=0) return option==2;
                 if(npc==5672) return option==3;
                 // The poker room and its VIP hall have no condition in the original scripts either.
                 if(npc==6135 || npc==6297 || npc==6298 || npc==6299) return option==1 || option==2;
@@ -1334,7 +1340,9 @@ namespace Albetros.Game
                 if(instance!=map) return false;
                 switch(npc)
                 {
-                    case 10: case 6135: return map==1000;
+                    case 125: return map==1011;
+                    case 126: return map==1020;
+                    case 127: case 10: case 6135: return map==1000;
                     case 45: return map==1036;
                     case 380: case 4293: case 10054: return map==1002;
                     case 1338: return map==700;
@@ -1366,6 +1374,9 @@ namespace Albetros.Game
                     case 1338: return new PaidNpcService(1036,205,196,0,0,true);
                     case 1342: return new PaidNpcService(1002,430,378,0,0,true);
                     case 380: return new PaidNpcService(1038,350,339,0,0,true);
+                    case 125: return new PaidNpcService(1025,32,70,0,0,true);
+                    case 126: return new PaidNpcService(1026,138,103,0,0,true);
+                    case 127: return new PaidNpcService(1027,138,103,0,0,true);
                     case 4293: return new PaidNpcService(1028,148,113,0,0,true);
                     case 5050: return new PaidNpcService(1002,438,381,0,0,true);
                     case 5672: return new PaidNpcService(1010,89,43,0,0,true);
