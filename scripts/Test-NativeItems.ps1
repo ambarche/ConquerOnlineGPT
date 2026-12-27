@@ -5493,5 +5493,11 @@ Check 'AS1 right removal must return both original knives and empty both hands' 
 Check 'HW2 SpikedKnife fits Archer 45 and refuses Warrior 25 offhand' (
     $knifeJobHW2 -ge 40 -and $knifeJobHW2 -le 45 -and (Fits 613019 'WeaponR' 'Archer') -and
     $offhandHW2.Invoke($null,[object[]]@([uint32]613019,[Enum]::Parse($sortType,'Warrior'),5)) -eq 'Only Archers can hold a throwing knife in the left hand.')
+$singleHW2 = $program1.GetMethod('BotSingleKnife',$all)
+$heldHW2 = $bagAS1.Replace('bag=2','bag=1').Replace('4540 type=613019 place=0','4540 type=613019 place=4')
+Check 'HW2 Warrior keeps the Archer knife and the distinct refused knife stays in the bag' (
+    $singleHW2.Invoke($null,@($heldHW2,'4540','4541')) -and
+    !$singleHW2.Invoke($null,@($heldHW2,'4541','4540')) -and
+    !$singleHW2.Invoke($null,@($heldHW2.Replace('613019 place=4','410003 place=4'),'4540','4541')))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

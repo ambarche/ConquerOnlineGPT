@@ -1473,12 +1473,13 @@ partial class Program
             bool good=note(BotGood(now) && held(now,4)==right && held(now,5)==left && stored==all,"HW1 "+step+": hands and bag","seen\n"+now+"\nsaved\n"+stored);
             return act(1,"HW1 "+step+": testbot2 sees it","^sees "+own+" right="+right+" left="+left+@"\r?$",new[]{"hands"}) && good;
         };
-        Func<string,uint,int,string,bool> use=(step,type,place,sentence)=>
+        Func<string,string,int,string,bool> useUid=(step,mine,place,sentence)=>
         {
-            string mine=BotAnswer.NewBagItem(state.Items,look(0),type);
             if(sentence!=null) players[0].Ask("wait 600",clock,stop); // SendMessage discards a line within 500 ms of another one
             return act(0,"HW1 "+step,sentence==null?null:"^text 2005 SYSTEM: "+Regex.Escape(sentence)+@"\r?$",mine==null?new string[0]:new[]{"item 4 "+mine+" "+place});
         };
+        Func<string,uint,int,string,bool> use=(step,type,place,sentence)=>
+            useUid(step,BotAnswer.NewBagItem(state.Items,look(0),type),place,sentence);
         Action<uint> make=type=>act(0,"HW1 make "+type,null,new[]{"/itemid "+type});
 
         // HW2: send both choices explicitly. Matching types alone cannot prove a right-hand replacement.
@@ -1501,12 +1502,18 @@ partial class Program
             {
                 // Albetros PassJobReq applies even after rebirth below level 70.
                 act(0,label+" equip as Archer","^state .* class=45 ",new[]{"/job 45"});
-                use(label+" knife",knife,4,null);
+                string firstKnife=BotAnswer.NewBagItem(state.Items,look(0),knife);
+                useUid(label+" knife",firstKnife,4,null);
                 same(label+" Archer knife",knife,0);
+                string spareKnife=BotAnswer.NewBagItem(state.Items,look(0),knife);
                 act(0,label+" back to Warrior","^state .* class=25 ",new[]{"/job 25"});
                 same(label+" single knife",knife,0);
-                use(label+" second knife",knife,5,"Only Archers can hold a throwing knife in the left hand.");
+                string beforeRefusal=look(0);
+                bool ready=note(BotSingleKnife(beforeRefusal,firstKnife,spareKnife),label+" single knife UIDs",beforeRefusal);
+                useUid(label+" second knife",ready?spareKnife:null,5,"Only Archers can hold a throwing knife in the left hand.");
                 same(label+" refused knife",knife,0);
+                string afterRefusal=look(0);
+                note(BotSingleKnife(afterRefusal,firstKnife,spareKnife),label+" refused knife UIDs",afterRefusal);
             }
             use(label+" reset",spear,4,null); same(label+" reset",spear,0);
         }
@@ -1963,6 +1970,14 @@ partial class Program
         if(!BotSparkToggle(ask,note,own,step,ask("skill 11590"),false)) return;
         string after=ask("form");
         note(BotSparkForm(after,own,false),step+" confirmed in knife form",after);
+    }
+
+    static bool BotSingleKnife(string answer,string right,string spare)
+    {
+        return BotGood(answer) && !String.IsNullOrEmpty(right) && !String.IsNullOrEmpty(spare) && right!=spare &&
+            BotAnswer.Thing(answer,613019,4)==right &&
+            !Regex.IsMatch(answer,@"^item \d+ type=\d+ place=5 ",RegexOptions.Multiline) &&
+            Regex.IsMatch(answer,"^item "+spare+" type=613019 place=0 ",RegexOptions.Multiline);
     }
 
     static bool BotKnivesReturned(string answer,string right,string left)
