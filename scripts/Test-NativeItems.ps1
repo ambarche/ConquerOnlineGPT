@@ -1275,10 +1275,22 @@ class ProfilePM1 {
     static extern bool WritePrivateProfileStringA(string section,string key,string value,string path);
     [DllImport("kernel32.dll", ExactSpelling=true)]
     static extern int GetPrivateProfileIntA(string section,string key,int missing,string path);
+    // 4BD962, 4BDF20 and 4BE047 edit the same 10 x 10 table saved at 60D304.
+    static int Read(string path,int slot) {
+        return GetPrivateProfileIntA("Record","HotKey"+slot.ToString("D2"),-1,path);
+    }
     static int Main(string[] args) {
-        for(int i=0;i<10;i++) Console.WriteLine(GetPrivateProfileIntA("Record","HotKey3"+i,-1,args[0]));
+        int[] keys = new int[100];
+        for(int i=0;i<keys.Length;i++) keys[i]=Read(args[0],i);
+        for(int i=30;i<40;i++) Console.WriteLine(keys[i]);
+        for(int i=1;i<args.Length;i++) {
+            // Restore reads the saved slot, including -1 after a saved deletion.
+            int key=args[i]=="restore" ? Read(args[0],30) : args[i]=="delete" ? -1 : int.Parse(args[i]);
+            if(key!=-1 && key!=keys[30] && Array.IndexOf(keys,key)>=0) continue;
+            keys[30]=key;
+        }
         if(args.Length==1) return 0;
-        return WritePrivateProfileStringA("Record","HotKey30",args[1]=="delete"?null:args[1],args[0]) ? 0 : 1;
+        return WritePrivateProfileStringA("Record","HotKey30",keys[30]==-1?null:keys[30].ToString(),args[0]) ? 0 : 1;
     }
 }
 '@
@@ -1292,6 +1304,12 @@ class ProfilePM1 {
         $readPM1.Invoke($null,[object[]]@('Record','HotKey31',-1,$filePM1))
     }
     $roundsPM1 += (& $profilePM1 $filePM1) -join ','
+    $editsPM1 = @()
+    foreach ($editPM1 in '581 restore','581','delete restore','1096 restore','71','delete','1096 restore','') {
+        $stepsPM1 = @($editPM1.Split(' ') | Where-Object { $_ })
+        $editsPM1 += (& $profilePM1 $filePM1 @stepsPM1) -join ','
+        if ($LASTEXITCODE) { throw 'PM1 edit sequence failed' }
+    }
     Put3 "$game3\ini\info.ini" 'broken'
     Check 'S3 a damaged file of the update is repaired' ((Update3 $port3) -like '*was installed*' -and (Get3 'ini\info.ini') -eq 'one')
     # A repair has the same list as before. It stops at the second file, then the PC goes off in the middle of one.
@@ -5657,7 +5675,7 @@ Check 'PM1 native R.Button dispatch and shared HotKey%d%d save and reload format
     (Call-AS3 0x60D304) -eq 0x66D2E5 -and (Call-AS3 0x619935) -eq 0x66E395 -and
     (Bytes-AS3 0x66D301 5) -eq '68 D8 86 94 00' -and (Bytes-AS3 0x66E3AC 5) -eq '68 D8 86 94 00' -and
     [Text.Encoding]::ASCII.GetString($imageAS,0x5472D8,10) -ceq 'HotKey%d%d')
-Check 'PM1 changed, restored and absent PK bindings reopen independently of Party' (
+Check 'PM1 custom, default and absent PK bindings reopen independently of Party' (
     ($reloadPM1 -join ',') -eq '581,71,1096,71,4294967295,71' -and
     (Bytes-AS3 0x66D312 4) -eq '83 7D 10 FF' -and (Bytes-AS3 0x66D326 2) -eq '6A 00' -and
     (Bytes-AS3 0x66E3F3 2) -eq '6A FF')
@@ -5670,9 +5688,20 @@ Check 'PM1 stock key increments list index and sends through the same routine as
     ($orderPM1 -join ',') -eq '0,1,2,3,4' -and (Bytes-AS3 0x52993E 9) -eq '8B 45 FC 40 3B 45 F8 7C 07' -and
     (Call-AS3 0x529951) -eq 0x529880 -and (Call-AS3 0x52995A) -eq 0x5297DB -and (Call-AS3 0x529866) -eq 0x5297DB)
 $peersPM1 = $keysPM1[1..9] -join ','
-Check 'PM1 Win32 Change Restore Delete survive process exit and update with all nine other bindings intact' (
+Check 'PM1 Win32 rebind and delete survive process exit and update with all nine other bindings intact' (
     (Bytes-AS3 0x66D35C 6) -eq 'FF 15 34 62 8E 00' -and
     [Text.Encoding]::ASCII.GetString($imageAS,([BitConverter]::ToInt32($imageAS,0x4E4E34)-0x1400+2),26) -ceq 'WritePrivateProfileStringA' -and
     ($roundsPM1 -join '|') -eq "1096,$peersPM1|581,$peersPM1|1096,$peersPM1|-1,$peersPM1")
+Check 'PM1 Hotkey UI edits the saved table and shows None for an unbound PK slot' (
+    (Bytes-AS3 0x4BD962 12) -eq '6B C9 0A 03 CA 89 04 8D 08 40 A2 00' -and
+    (Call-AS3 0x4BDE46) -eq 0x66E395 -and (Call-AS3 0x619935) -eq 0x66E395 -and
+    (Bytes-AS3 0x4BDF28 7) -eq '89 04 B5 08 40 A2 00' -and
+    (Bytes-AS3 0x4BE04C 8) -eq '83 0C 85 08 40 A2 00 FF' -and
+    (Bytes-AS3 0x60D2ED 5) -eq 'BF 08 40 A2 00' -and
+    (Bytes-AS3 0x4BDBD1 12) -eq '8B 1C BD 08 40 A2 00 83 FB FF 75 33' -and
+    (Bytes-AS3 0x4BDBFE 5) -eq '68 5B 27 00 00' -and
+    (Select-String -LiteralPath "$stageAS\ini\StrRes.ini" -Pattern '^10075=None$' -Quiet))
+Check 'PM1 Restore undoes unsaved edits, keeps saved deletion and rejects a Party conflict' (
+    ($editsPM1 -join '|') -eq ((-1,-1,581,581,581,581,-1,-1 | ForEach-Object { "$_,$peersPM1" }) -join '|'))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
