@@ -6022,5 +6022,14 @@ Check 'GC1 exact class sets, paired weapons and extended list' (
         $pair = if ($_ -in 'water','fire') { '121269 152279' } else { '120269 150269' }
         (Ask-Gm "/gear $_") -ne 'Allowed' -or (KitGC1 "/gear $_") -ne "$($setsGC1[$_]) $pair 160249 201009 202009"
     }) -and (KitGC1 '/weapons') -eq $weaponsGC1 -and (KitGC1 '/weapons all') -eq "$weaponsGC1 611439 612439 617439")
+$gc2Good = '/dc','/bp','/rates','/systime','/report Gate stuck','/expball 600','/effect 0','/effect 63','/effect off','/disguise 0','/disguise 181625','/drop','/statustest','/chat 2000'
+$gc2Bad = '/dc now','/bp 1','/rates x','/systime 1','/report','/expball 0','/expball 2147483648','/effect 64','/effect off 1','/disguise 410439','/drop 1','/statustest 1','/chat 65535','/chat 100000'
+$addGC2 = -not $types.ContainsKey([uint32]181625)
+if ($addGC2) { Add-Type5987 181625 0 0 }
+try {
+    Check 'GC2 only GMs can use the old commands' (-not @($gc2Good | Where-Object { (Ask-Gm $_) -ne 'Allowed' -or (Ask-Gm $_ 'PM') -ne 'Denied' }))
+} finally { if ($addGC2) { [void]$types.Remove([uint32]181625) } }
+if ($addGC2) { $gc2Bad += '/disguise 181625' }
+Check 'GC2 rejects invalid words before dispatch' (-not @($gc2Bad | Where-Object { (Ask-Gm $_) -ne 'Usage' }))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

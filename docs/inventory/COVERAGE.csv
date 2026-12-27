@@ -14728,3 +14728,4 @@ Game,JL5,Owner 27 Dec + Albetros Npc.cs 948 and TDM Team.cs 61 + Canyon GameEven
 Game,GW2,Owner Dec27 + Albetros Player.DropItems 2044 and GuildWar.Running 17 + Warden 140,2,Protect 1038 deaths and schedule pole with global system result,UNVERIFIED
 Game,GW3,Albetros GetSynAttr 2625 + Canyon MsgAction 476 + 5987 log action 97,11,Send window attributes and winner flags at login and guild name on spawn,UNVERIFIED
 Game,GC1,Albetros Command_ItemID + Import-Albetros itemtype + Client5987Itemtypes,15,Atomic GM Super sets and 22 or 25 weapons,UNVERIFIED
+Game,GC2,Build-Original Commands.cs Command_Disconnect through Command_StatusTest and Chat,15,Eleven GM commands with native saves and Player.TellAlways replies,UNVERIFIED

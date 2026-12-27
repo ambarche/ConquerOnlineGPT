@@ -5865,6 +5865,17 @@ namespace Albetros.Game
             }
         }
 
+        internal bool SaveNativeGmChange(Func<bool> change)
+        {
+            lock (persistenceGate)
+            {
+                if (!UsesNative5987Game || Permission != PlayerPermission.GM || !FinishedLogin ||
+                    JustCreated || !CanAcceptSessionInput() || !change()) return false;
+                SaveCore();
+                return true;
+            }
+        }
+
         private void SaveCore()
         {
             if (JustCreated || !FinishedLogin || !OwnsSession()) return;

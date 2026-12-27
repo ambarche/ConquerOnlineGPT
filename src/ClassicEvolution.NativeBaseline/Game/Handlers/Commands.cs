@@ -117,6 +117,9 @@ namespace Albetros.Game
 
         // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
         internal static readonly string[][] NativeGmCommands = {
+            new[]{"/dc"}, new[]{"/bp"}, new[]{"/rates"}, new[]{"/systime"}, new[]{"/report","text"},
+            new[]{"/expball","positive amount"}, new[]{"/effect","0-63 or off"}, new[]{"/disguise","garment ItemID or 0"},
+            new[]{"/drop"}, new[]{"/statustest"}, new[]{"/chat","numeric chat type, e.g. 2000"},
             new[]{"/gear", "trojan|warrior|archer|ninja|water|fire|monk [plus] [bless] [HP]"},
             new[]{"/weapons", "[all] [plus] [bless] [HP]"},
             new[]{"/pastjobs", "firstJob previousJob [online character name]"},
@@ -131,6 +134,8 @@ namespace Albetros.Game
             new[]{"/goto", "name"}, new[]{"/call", "name"}, new[]{"/broadcast", "text"}, new[]{"/addtitle", "11-22"} };
 
         internal static readonly string[] NativeHelp = {
+            "Server: /dc, /bp, /rates, /systime, /report text, /chat 2000.   ",
+            "Character: /expball 600, /effect 0-63 or off, /disguise garmentID or 0, /drop (CTF), /statustest.   ",
             "Super sets: /gear warrior 12 7 255, /weapons, /weapons all.   ",
             "Balance: /duel.   Places:  /map X Y MapID  and  /locate.   Life:  /heal  and  /revive.   ",
             "Character:  /vip 0-6 [name],  /level 1-140,  /job number,  /pastjobs first previous [name],  /str /agi /vit /spi /stat 0-65535,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
@@ -141,6 +146,17 @@ namespace Albetros.Game
 
         // What /help <command> shows: what it does and one that can be typed as it stands.
         internal static readonly Dictionary<string, string> NativeHelpFor = new Dictionary<string, string> {
+            {"dc", "/dc saves your character and disconnects you."},
+            {"bp", "/bp shows your battle power."},
+            {"rates", "/rates shows drop percentages since restart."},
+            {"systime", "/systime shows the current server timestamp."},
+            {"report", "/report text saves a bug report. Example: /report Gate is stuck"},
+            {"expball", "/expball 600 grants 600 units of ExpBall experience."},
+            {"effect", "/effect 12 replaces the first status mask with bit 12 (0-63). /effect off clears that mask."},
+            {"disguise", "/disguise ItemID displays an existing garment. Use /disguise 0 to restore your outfit."},
+            {"drop", "/drop puts the CTF flag you carry on the ground."},
+            {"statustest", "/statustest shows active PK protection or starts the protection test."},
+            {"chat", "/chat 2000 sends Test to you in Talk. Use a numeric chat type."},
             {"gear", "/gear class [plus] [bless] [HP] gives a full Super set. Choose trojan, warrior, archer, ninja, water, fire or monk. Example with defaults: /gear archer 12 7 255."},
             {"weapons", "/weapons [all] [plus] [bless] [HP] gives 22 Super weapons including a shield. Add all for Pirate and Dragon-Warrior weapons too. Example with defaults: /weapons all 12 7 255."},
             {"duel", "/duel starts measuring your fight with the first player you hit or who hits you. Use /duel again for both scores."},
@@ -207,6 +223,20 @@ namespace Albetros.Game
             uint value, second; ushort x, y; bool good;
             switch (command)
             {
+                case "/dc": case "/bp": case "/rates": case "/systime": case "/drop": case "/statustest":
+                    good = data.Length == 1; break;
+                case "/report":
+                    good = data.Length > 1 && data.Skip(1).All(w => !String.IsNullOrWhiteSpace(w) && !w.Any(Char.IsControl)); break;
+                case "/expball": good = data.Length == 2 && NativeNumber(data[1], 1, int.MaxValue, out value); break;
+                case "/effect":
+                    good = data.Length == 2 && (String.Equals(data[1], "off", StringComparison.OrdinalIgnoreCase) ||
+                        NativeNumber(data[1], 0, 63, out value)); break;
+                case "/disguise":
+                    good = data.Length == 2 && NativeNumber(data[1], 0, uint.MaxValue, out value) &&
+                        (value == 0 || Calculations.Items.ItemPosition(value) == ItemLocation.Garment && Kernel.Itemtypes.ContainsKey(value)); break;
+                case "/chat":
+                    good = data.Length == 2 && NativeNumber(data[1], 0, ushort.MaxValue, out value) &&
+                        Enum.IsDefined(typeof(ChatType), (ChatType)value); break;
                 case "/event":
                     good = data.Length == 1 || data.Length == 2 && String.Equals(data[1], "stop", StringComparison.OrdinalIgnoreCase) ||
                         data.Length == 3 && (String.Equals(data[1], "flame", StringComparison.OrdinalIgnoreCase) ||
@@ -655,8 +685,8 @@ namespace Albetros.Game
             string command = data == null || data.Length == 0 ? "" : data[0].ToLowerInvariant();
             string result = action.ToString();
             if (action==NativeGmAction.Unavailable) user.SendSystemMsg("There is no such command. Write /help.");
-            else if (action==NativeGmAction.Denied) user.SendSystemMsg("You do not have permission to use this command.");
-            else if (action==NativeGmAction.Usage) user.SendSystemMsg("Write: " + String.Join(" ", NativeGmCommands.First(c => c[0] == command)));
+            else if (action==NativeGmAction.Denied) user.TellAlways("You do not have permission to use this command.");
+            else if (action==NativeGmAction.Usage) user.TellAlways("Write: " + String.Join(" ", NativeGmCommands.First(c => c[0] == command)));
             else result = RunNativeGmCommand(user, command, data) ? "done" : "refused";
             // Never what was typed after an unknown slash: it can be a sentence. After a known command only its numbers.
             PlayJournal.Write(user, "command", action==NativeGmAction.Unavailable ? result : command + PlayJournal.Numbers(data) + " " + result);
@@ -666,6 +696,16 @@ namespace Albetros.Game
         {
             switch (command)
             {
+                case "/dc":
+                    user.TellAlways("Logging out.");
+                    return user.TryDisconnectWithCleanupReceipt(true);
+                case "/bp": return Command_BattlePower(user, data);
+                case "/rates":
+                    if (Kernel.MobsKilled != 0) return Command_Rates(user, data);
+                    user.TellAlways("Rates since restart: 0 kills. No drop percentages yet.");
+                    return true;
+                case "/systime": return Command_SystemTime(user, data);
+                case "/chat": return Chat(user, data);
                 case "/monsters":
                     if (data.Length == 2 && !Monster.Difficulty.Save(int.Parse(data[1], CultureInfo.InvariantCulture)))
                     {
@@ -772,25 +812,51 @@ namespace Albetros.Game
                     return found.Length > 0;
             }
             bool committed=false;
-            string kitError = null;
+            string mutationRefusal = null;
+            string reply = null;
             try
             {
                 bool entered=Kernel.TryRunExclusiveItemMutation(() =>
                 {
-                    if (user.Permission!=PlayerPermission.GM || !user.FinishedLogin || !user.CanAcceptSessionInput() ||
-                        user.Alive==(command=="/revive") || user.Trade!=null || (user.Shop!=null && user.Shop.Vending)) return;
-                    if (command == "/gear" || command == "/weapons")
-                        committed = GiveNativeKit(user, command, data, out kitError);
+                    if (user.Permission!=PlayerPermission.GM || !user.FinishedLogin || !user.CanAcceptSessionInput()) return;
+                    if (command == "/report")
+                    {
+                        committed = user.CreateBugReport(String.Join(" ", data.Skip(1)));
+                        reply = "Report saved.";
+                        return;
+                    }
+                    if (user.Alive==(command=="/revive") || user.Trade!=null || (user.Shop!=null && user.Shop.Vending)) return;
+                    var protection = command == "/statustest" ? user.QueryStatus(StatusType.PkProtect) : null;
+                    if (command == "/drop" && (!user.ContainsFlag2(Effect2.CaryingFlag) ||
+                        user.MapID != 2060 || Kernel.CaptureTheFlag == null))
+                        mutationRefusal = user.ContainsFlag2(Effect2.CaryingFlag) ? "You are not in ctf!" : "You do not have the flag currently!";
+                    else if (protection != null)
+                    {
+                        Structures.StatusInfo info;
+                        if (protection.GetInfo(out info))
+                        {
+                            reply = String.Format("Status is enabled [{0},{1},{2},{3}]", info.Status, info.Power, info.Secs, info.Times);
+                            committed = true;
+                        }
+                    }
+                    else if (command == "/expball" || command == "/effect" || command == "/disguise" ||
+                        command == "/drop" || command == "/statustest")
+                    {
+                        committed = user.SaveNativeGmChange(() => ApplyNativeGmCommand(user, command, data));
+                        if (command == "/expball") { reply = "ExpBall: SUCCESSFUL"; mutationRefusal = "ExpBall: FAILED"; }
+                    }
+                    else if (command == "/gear" || command == "/weapons")
+                        committed = GiveNativeKit(user, command, data, out mutationRefusal);
                     else committed=ApplyNativeGmCommand(user,command,data);
                 });
-                if (entered && committed) user.SendSystemMsg(command + ": done.");
-                else user.SendSystemMsg(kitError ?? (command=="/revive" ? "/revive: you are not dead." : command + ": not possible now."));
+                if (entered && committed) user.TellAlways(reply ?? command + ": done.");
+                else user.TellAlways(mutationRefusal ?? (command=="/revive" ? "/revive: you are not dead." : command + ": not possible now."));
             }
             catch (Exception ex)
             {
                 committed=false;
                 Console.WriteLine("NATIVE_GM_MUTATION_FAIL {0}{1} {2}", command, PlayJournal.SetAttribute(data), Albetros.Game.Kernel.WriteFailure(ex));
-                user.SendSystemMsg("GM mutation not confirmed.");
+                user.TellAlways("GM mutation not confirmed.");
             }
             return committed;
         }
@@ -869,6 +935,14 @@ namespace Albetros.Game
             Structures.ProficiencySpellStructure known;
             switch (command)
             {
+                case "/expball": return user.GainExpBall(int.Parse(data[1], CultureInfo.InvariantCulture));
+                case "/effect":
+                    if (!String.Equals(data[1], "off", StringComparison.OrdinalIgnoreCase)) return Command_Effect(user, data);
+                    user.StatusEffect1 = 0;
+                    return true;
+                case "/disguise": return Command_ShowGear(user, data);
+                case "/drop": return Command_DropFlag(user, data);
+                case "/statustest": return Command_StatusTest(user, data);
                 case "/gift":
                     uint giftType = uint.Parse(data[1]);
                     if (!Kernel.Itemtypes.ContainsKey(giftType)) return false;
@@ -1463,7 +1537,8 @@ namespace Albetros.Game
         {
             if (user.Permission < PlayerPermission.Player) return false;
 
-            user.SendSystemMsg("Battle Power: {0}", user.BattlePower);
+            if (user.UsesNative5987Game) user.TellAlways(String.Format("Battle Power: {0}", user.BattlePower));
+            else user.SendSystemMsg("Battle Power: {0}", user.BattlePower);
             return true;
         }
         private static bool Command_LowerItem(Player user, string[] data)
@@ -1492,7 +1567,8 @@ namespace Albetros.Game
             dropString += " +(n) Item: " + ((Kernel.PlusItemsDropped / (Kernel.MobsKilled * 1.0))* 100).ToString("n4");
             dropString += " Elite Items: " + ((Kernel.ElitesDropped / (Kernel.MobsKilled * 1.0))* 100).ToString("n4");
             dropString += " Super Items: " + ((Kernel.SupersDropped / (Kernel.MobsKilled * 1.0))* 100).ToString("n4");
-            user.SendSystemMsg(dropString);
+            if (user.UsesNative5987Game) user.TellAlways(dropString);
+            else user.SendSystemMsg(dropString);
             return true;
         }
 
@@ -1619,7 +1695,8 @@ namespace Albetros.Game
         {
             if (user.Permission < PlayerPermission.GM) return false;
 
-            user.SendSystemMsg("Current system timestamp: {0}", Core.SystemTime.Now);
+            if (user.UsesNative5987Game) user.TellAlways(String.Format("Current system timestamp: {0}", Core.SystemTime.Now));
+            else user.SendSystemMsg("Current system timestamp: {0}", Core.SystemTime.Now);
             return true;
         }
 
