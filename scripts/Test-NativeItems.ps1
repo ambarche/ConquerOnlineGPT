@@ -5703,5 +5703,15 @@ Check 'PM1 Hotkey UI edits the saved table and shows None for an unbound PK slot
     (Select-String -LiteralPath "$stageAS\ini\StrRes.ini" -Pattern '^10075=None$' -Quiet))
 Check 'PM1 Restore undoes unsaved edits, keeps saved deletion and rejects a Party conflict' (
     ($editsPM1 -join '|') -eq ((-1,-1,581,581,581,581,-1,-1 | ForEach-Object { "$_,$peersPM1" }) -join '|'))
+# 5987 MFC WM_COMMAND / BN_CLICKED rows (raw offsets), Party through Chat excluding Message.
+$buttonsPM1 = 0,0x50EC80,0x50EBD8,0x51FAA0,0x50EB90,0x50EBA8,0x50EBC0,0x50EBF0,0,0x52CF60
+$matchedPM1 = foreach ($slotPM1 in 1,2,3,4,5,6,7,9) {
+    $rowPM1 = $buttonsPM1[$slotPM1]
+    $fieldsPM1 = 0,4,8,12,16,20 | ForEach-Object { [BitConverter]::ToInt32($imageAS,($rowPM1+$_)) }
+    if ($fieldsPM1[0] -eq 0x111 -and !$fieldsPM1[1] -and $fieldsPM1[2] -eq $fieldsPM1[3] -and
+        $fieldsPM1[4] -eq 0x39 -and $fieldsPM1[5] -eq (Call-AS3 $callsPM1[$slotPM1])) { $fieldsPM1[2] }
+}
+Check 'PM1 Party Trade Skills Items Options Quest Team Chat keys call their button handlers' (
+    ($matchedPM1 -join ',') -eq '1024,1010,1028,1007,1008,1009,1011,1095')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
