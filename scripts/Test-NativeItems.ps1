@@ -5499,5 +5499,10 @@ Check 'HW2 Warrior keeps the Archer knife and the distinct refused knife stays i
     $singleHW2.Invoke($null,@($heldHW2,'4540','4541')) -and
     !$singleHW2.Invoke($null,@($heldHW2,'4541','4540')) -and
     !$singleHW2.Invoke($null,@($heldHW2.Replace('613019 place=4','410003 place=4'),'4540','4541')))
+$refusalHW2 = $program1.GetMethod('BotKnifeRefusal',$all)
+$beforeHW2 = $heldHW2.Replace('amount=0','amount=0 plus=0') + "`nitem 4557 type=410003 place=0 amount=0 plus=0"
+Check 'HW2 refusing the spare knife preserves the displaced blade and both knives' (
+    $refusalHW2.Invoke($null,@($beforeHW2,$beforeHW2,'4540','4541')) -and
+    !$refusalHW2.Invoke($null,@($beforeHW2,$beforeHW2.Replace('4557 type','4558 type'),'4540','4541')))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

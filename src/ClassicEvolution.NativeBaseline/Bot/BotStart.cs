@@ -1513,7 +1513,8 @@ partial class Program
                 useUid(label+" second knife",ready?spareKnife:null,5,"Only Archers can hold a throwing knife in the left hand.");
                 same(label+" refused knife",knife,0);
                 string afterRefusal=look(0);
-                note(BotSingleKnife(afterRefusal,firstKnife,spareKnife),label+" refused knife UIDs",afterRefusal);
+                note(BotKnifeRefusal(beforeRefusal,afterRefusal,firstKnife,spareKnife),label+" refused knife UIDs",
+                    "before\n"+beforeRefusal+"\nafter\n"+afterRefusal);
             }
             use(label+" reset",spear,4,null); same(label+" reset",spear,0);
         }
@@ -1970,6 +1971,12 @@ partial class Program
         if(!BotSparkToggle(ask,note,own,step,ask("skill 11590"),false)) return;
         string after=ask("form");
         note(BotSparkForm(after,own,false),step+" confirmed in knife form",after);
+    }
+
+    static bool BotKnifeRefusal(string before,string after,string right,string spare)
+    {
+        return BotSingleKnife(before,right,spare) && BotSingleKnife(after,right,spare) &&
+            BotAnswer.Things(before)==BotAnswer.Things(after);
     }
 
     static bool BotSingleKnife(string answer,string right,string spare)
