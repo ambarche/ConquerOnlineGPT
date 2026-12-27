@@ -6905,6 +6905,36 @@ namespace Albetros.Game
             return len >= 12 && len <= 1024;
         }
 
+        internal static byte[] PrivatePreviewFrame(bool monster, uint uid, uint mesh, ushort x, ushort y)
+        {
+            if (!monster)
+                return SpawnNpc.EncodeNative(SpawnNpc.Create(new Npc {
+                    UID = uid, ID = uid, Location = new Core.Space.Point(x, y),
+                    Mesh = (ushort)mesh, Flag = 2, Name = "TestNpc" }));
+
+            // The original default MonsterInfo leaves Skills null. Use the initialized constructor.
+            var info = new Structures.MonsterInfo(mesh, 100, 1, "test") { ExtraExp = 0 };
+            var mob = new Monster(info) { UID = uid, X = x, Y = y, Direction = 2, Health = 100 };
+            return SpawnPlayerPacket.EncodeNativeMonster(SpawnPlayerPacket.Create(mob));
+        }
+
+        internal bool SendPrivatePreview(bool monster, uint mesh)
+        {
+            var map = Map;
+            if (map == null || !UsesNative5987Game) return false;
+            // Stay out of map and screen collections. Albetros' 300001 is a player to the native encoder.
+            var used = new HashSet<uint>();
+            foreach (var obj in map.Objects) used.Add(obj.UID);
+            uint uid = monster ? 500000u : 1u;
+            while (used.Contains(uid))
+            {
+                if (monster) uid--; else uid++;
+                if (monster ? !SpawnPlayerPacket.IsNativeMonsterUid(uid) : uid >= 100000) return false;
+            }
+            var frame = PrivatePreviewFrame(monster, uid, mesh, X, Y);
+            return frame != null && Map == map && map.Search(uid) == null && SendWire(frame);
+        }
+
         private bool SendWire(byte[] packet)
         {
             CombatDiagnostic.Wire(this, packet, "sendwire_entry");

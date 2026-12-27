@@ -1815,6 +1815,17 @@ function ModeReply-PM1([uint32]$mode) {
 }
 Check 'PM1 direct modes use a clean action 96' (((0..5 | ForEach-Object { ModeReply-PM1 $_ }) -join ',') -eq '0,1,2,3,4,5')
 Check 'PM1 wrap after Guild and reject unknown commands' (((6,7,8,9,10,65536 | ForEach-Object { ModeReply-PM1 $_ }) -join ',') -eq '0,0,0,0,refused,refused')
+$goodGC4 = '/testnpc 100','/testmob 1'
+$badGC4 = '/testnpc 0','/testnpc 65536','/testmob -1','/testmob 4294967296','/testnpc','/testmob 1 extra'
+Check 'GC4 private previews require GM and one positive mesh or monster ID' (
+    -not @($goodGC4 | Where-Object { (Ask-Gm $_) -ne 'Allowed' -or (Ask-Gm $_ Player) -ne 'Denied' }) -and
+    -not @($badGC4 | Where-Object { (Ask-Gm $_) -ne 'Usage' }))
+$previewGC4 = $playerType.GetMethod('PrivatePreviewFrame',$all)
+$npcGC4 = $previewGC4.Invoke($null,@($false,[uint32]1,[uint32]100,[uint16]40,[uint16]50))
+$mobGC4 = $previewGC4.Invoke($null,@($true,[uint32]500000,[uint32]100,[uint16]40,[uint16]50))
+Check 'GC4 native preview mesh, flag, monster identity and life' (
+    [BitConverter]::ToUInt16($npcGC4,20) -eq 100 -and $npcGC4[22] -eq 2 -and
+    [BitConverter]::ToUInt32($mobGC4,12) -eq 500000 -and [BitConverter]::ToUInt16($mobGC4,94) -eq 100)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
