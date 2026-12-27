@@ -151,18 +151,27 @@ namespace Albetros.Game.Handlers
         }
         // JL1: who entered the Training Ground from the jail is still a prisoner there; PreviousMap keeps the jail he came from.
         internal const uint TrainingGround = 1039, Warden = 42;
+        // JL4: 1039 is record-disabled, so Next never stores it as an ordinary return city.
+        // On 6000 and in training it marks a sentence. Plain 6000 in training is a visitor's return.
+        internal const uint Sentence = TrainingGround;
+        internal static bool Held(uint map, uint previous, int points)
+        {
+            if (map == 6001 || map == TrainingGround && previous == 6001) return true;
+            return (map == 6000 || map == TrainingGround && (previous == Sentence || previous == 6000)) &&
+                (points >= 100 || previous == Sentence && points >= 30);
+        }
         internal const string JailRefusal = "You are in jail. Only the Warden can let you out.";
         internal static bool Jail(uint map) { return map == 6000 || map == 6001; }
-        internal static bool Prisoner(uint map, uint previous) { return Jail(map) || map == TrainingGround && Jail(previous); }
+        internal static bool Prisoner(uint map, uint previous) { return Jail(map) || map == TrainingGround && (Jail(previous) || previous == Sentence); }
         // Between the jail and the Training Ground, and inside each of them. Everything else is up to the Warden or a GM.
         internal static bool MayGo(uint map, uint previous, uint to)
         {
-            return !Prisoner(map, previous) || to == map || (Jail(map) ? to == TrainingGround : to == previous);
+            return !Prisoner(map, previous) || to == map || (Jail(map) ? to == TrainingGround : to == (previous == Sentence ? 6000u : previous));
         }
         // The way out of a map: for a prisoner the start point of his jail, for everybody else the rule of Find.
         internal static uint Out(uint map, uint previous, out ushort x, out ushort y)
         {
-            uint jail = Jail(map) ? map : previous;
+            uint jail = Jail(map) ? map : previous == Sentence ? 6000u : previous;
             Structures.MapStatus info;
             if (!Prisoner(map, previous)) return Find(previous, out x, out y);
             if (Kernel.CQMAP.TryGetValue(jail, out info) && Kernel.DmapHandler.Maps.ContainsKey((int)jail))
@@ -181,10 +190,14 @@ namespace Albetros.Game.Handlers
             return NewTwinCity.MapId;
         }
         // What is kept as PreviousMap on the way from one map to another; from is 0 in an own copy of a map.
-        internal static uint Next(uint previous, uint from, uint to)
+        internal static uint Next(uint previous, uint from, uint to, int points)
         {
             ushort x, y;
+            bool sentenced = (from == 6000 || from == TrainingGround && previous != 6001) && Held(from, previous, points);
+            if (to == 6000 && (points >= 100 || sentenced)) return Sentence;
+            if (to == TrainingGround && sentenced) return Sentence;
             if (to == TrainingGround && Jail(from)) return from;
+            if (to == TrainingGround && from == to && previous == Sentence) return 6000;
             if (to == TrainingGround && from == to && Jail(previous)) return previous;
             return Find(Saved(to) ? to : Saved(from) ? from : previous, out x, out y);
         }

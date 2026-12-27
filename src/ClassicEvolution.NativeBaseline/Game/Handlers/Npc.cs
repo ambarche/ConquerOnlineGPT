@@ -633,7 +633,7 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
         internal const uint WarWarden = 140, CpAdmin = 1000, PrizeOfficer = 1001;
@@ -1171,6 +1171,16 @@ namespace Albetros.Game
                         Page(user, 20, user.NpcRefusal, "I see.", 255);
                     return;
                 case PrizeOfficer: TalkPrizeOfficer(user, option); return;
+                case Handlers.WayBack.Warden:
+                    if (user.MapID != 6000) return;
+                    if (user.Jailed) Page(user, 9, user.JailMessage, "I see.", 255);
+                    else if (option == 3)
+                    {
+                        if (!user.TryNativePaidNpcService(npc, option) && user.CanAcceptSessionInput())
+                            Page(user, 9, user.NpcRefusal, "I see.", 255);
+                    }
+                    else Page(user, 9, "You may leave for Twin City free of charge.", "Take me there.", 3, "I'll stay.", 255);
+                    return;
                 case WarWarden:
                     if (user.MapID != 6001) return;
                     if (option == 0) Page(user, 9, PardonHours, "Can you let me out?", 1, "Just passing by.", 255);

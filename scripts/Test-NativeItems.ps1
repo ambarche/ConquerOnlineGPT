@@ -2514,7 +2514,7 @@ foreach ($r in @(1002,8,300,278), @(1011,24576,193,266), @(1005,1,51,50), @(1028
     $mapsFX12.Add([uint32]$r[0], $s.PSObject.BaseObject)
 }
 function Find-FX12([uint32]$previous) { $a = [object[]]@($previous, [uint16]0, [uint16]0); $to = $wayFX12.GetMethod('Find', $all).Invoke($null, $a); "$to $($a[1]) $($a[2])" }
-function Next-FX12([uint32]$previous, [uint32]$from, [uint32]$to) { $wayFX12.GetMethod('Next', $all).Invoke($null, [object[]]@($previous, $from, $to)) }
+function Next-FX12([uint32]$previous, [uint32]$from, [uint32]$to, [int]$points = 0) { $wayFX12.GetMethod('Next', $all).Invoke($null, [object[]]@($previous, $from, $to, $points)) }
 foreach ($id in 0, 4242, 1002, 1005, 1028, 1036, 1038, 1039, 6000, 6001) { Check "FX12 from $id the way out leads to Twin City" ((Find-FX12 $id) -eq '1002 300 278') }
 $castleFX12 = (Find-FX12 1011) -split ' '
 Check "FX12 Phoenix Castle leads back to its own start point ($castleFX12)" ($castleFX12[0] -eq '1011' -and (Free-On 1011 $castleFX12[1] $castleFX12[2]) -and
@@ -2531,7 +2531,8 @@ function State-FX12([bool]$alive, [bool]$trading, [bool]$vending, [bool]$near) {
 Check 'FX12 dead, trading, selling and far away each have their own line' ($null -eq (State-FX12 $true $false $false $true) -and
     @((State-FX12 $false $false $false $true), (State-FX12 $true $true $false $true), (State-FX12 $true $false $true $true), (State-FX12 $true $false $false $false) | Where-Object { $_ } | Select-Object -Unique).Count -eq 4)
 $npcFX12 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Npc.cs')
-Check 'FX12 the pages say the reason' ([regex]::Matches($npcFX12, 'user\.NpcRefusal').Count -eq 7 -and
+Check 'FX12 the pages say the reason' ([regex]::Matches($npcFX12, 'user\.NpcRefusal').Count -eq 8 -and
+    $npcFX12 -match 'case Handlers\.WayBack\.Warden:[^:]+Page\(user, 9, user\.JailMessage,[^:]+!user\.TryNativePaidNpcService\(npc, option\)[^;]+Page\(user, 9, user\.NpcRefusal,' -and
     $npcFX12 -match 'case CpAdmin:[^:]+!user\.TryNativePaidNpcService\(npc, option\)[^;]+Page\(user, 20, user\.NpcRefusal,' -and
     $npcFX12 -match 'TryNativeBuyTeleporter\(npcID, linkBack\);[^}]*to place your teleporter now\." : user\.NpcRefusal\)')
 Check 'FX12 login passes the previous map through the shared resolver to WayBack' (
@@ -2618,6 +2619,7 @@ foreach ($jailJL1 in 6000, 6001) {
     Check "JL1 BoxerHuang leads to jail $jailJL1" ((@('Map', 'X', 'Y' | ForEach-Object { $service.GetField($_, $all).GetValue($s) }) -join ' ') -eq $cellJL1)
     Check "JL1 login in the Training Ground leads to jail $jailJL1" ((Test-LoginPlaceP1 1039 217 215 $jailJL1) -eq "moved $cellJL1")
     foreach ($mapJL1 in 1039, $jailJL1) {
+        (Find-Field $playerType '_pk').SetValue($deadFX14.PSObject.BaseObject, [int16]100)
         $deadFX14.MapID = $mapJL1; $deadFX14.PreviousMap = $jailJL1; (Find-Field $playerType '_health').SetValue($deadFX14.PSObject.BaseObject, [uint32]0)
         Check "JL1 dead on $mapJL1 the login leads to jail $jailJL1" ($handlerFX14.GetMethod('RecoverNativeDeathOnLogin', $all).Invoke($null, $loginArgsFX14) -and
             "$($deadFX14.MapID) $($deadFX14.X) $($deadFX14.Y)" -eq $cellJL1)
@@ -2626,6 +2628,7 @@ foreach ($jailJL1 in 6000, 6001) {
         (May-JL1 $jailJL1 1002 1039) -and (May-JL1 $jailJL1 1002 $jailJL1) -and (May-JL1 1039 $jailJL1 $jailJL1) -and (May-JL1 1039 $jailJL1 1039) -and
         -not @(1002, 1011, 1036, 1616, 700, 1038 | Where-Object { (May-JL1 $jailJL1 1002 $_) -or (May-JL1 1039 $jailJL1 $_) }))
 }
+(Find-Field $playerType '_pk').SetValue($deadFX14.PSObject.BaseObject, [int16]0)
 [void]$wallsJL1.Remove(6001)
 try {
     $deadFX14.MapID = 1039; $deadFX14.PreviousMap = 6001
@@ -5909,5 +5912,13 @@ Check 'VT1 login only for active timed VIP below three days' (
     !(Get-VipTimeVT1 6 0 $true) -and !(Get-VipTimeVT1 3 ($nowVP3+259200) $true) -and
     (Get-VipTimeVT1 3 ($nowVP3+259199) $true) -like 'VIP 3: 2 days 23 hours left,*' -and
     (Get-VipTimeVT1 3 ($nowVP3+3660) $true) -like 'VIP 3: 1 hour 1 minute left,*')
+function Held-JL4([uint32]$map, [uint32]$previous, [int]$points) { $wayFX12.GetMethod('Held',$all).Invoke($null,[object[]]@($map,$previous,$points)) }
+$sentenceJL4 = Next-FX12 1000 1000 6000 100
+$trainingJL4 = Next-FX12 $sentenceJL4 6000 1039 99
+Check 'JL4 black stays through training and red until white, red visitor free' (
+    (Held-JL4 6000 1000 100) -and (Held-JL4 1039 $trainingJL4 99) -and (Held-JL4 6000 (Next-FX12 $trainingJL4 1039 6000 30) 30) -and
+    -not (Held-JL4 6000 $sentenceJL4 29) -and -not (Held-JL4 6000 (Next-FX12 1002 1002 6000 99) 99))
+Check 'JL4 no silver exit for black names' ($null -eq $service.GetMethod('For',$all).Invoke($null,[object[]]@([uint32]42,[uint32]3,[int16]150)) -and
+    $service.GetField('Cost',$all).GetValue($service.GetMethod('For',$all).Invoke($null,[object[]]@([uint32]42,[uint32]3,[int16]29))) -eq 0)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

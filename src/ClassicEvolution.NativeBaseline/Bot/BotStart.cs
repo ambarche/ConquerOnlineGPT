@@ -370,7 +370,7 @@ partial class Program
     }
 
     // JL1: every city is found again, and a prisoner comes back into the jail and has no other way out.
-    static void BotJail(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Func<bool> relogin,Stopwatch clock,CancellationToken stop)
+    static void BotJail(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Func<int,bool> relogin,Stopwatch clock,CancellationToken stop)
     {
         const uint gate=1060020;
         const string jail="^state .* map=6000 ",ground="^state .* map=1039 ";
@@ -396,6 +396,8 @@ partial class Program
             act(0,"JL1 VIP city refused "+where,here,new[]{"vip 1"});
             act(0,"JL1 VIP portal refused "+where,here,new[]{"vip 7"});
         };
+        int beforeJail=BotAnswer.Points(players[0].Ask("pk",clock,stop));
+        if(beforeJail<0 || !relogin(100)) return;
         if(act(0,"JL1 into the jail",jail,new[]{"/map 29 72 6000"}))
         {
             closed("in the jail",jail);
@@ -415,11 +417,16 @@ partial class Program
             // From the jail a GM is a prisoner in the Training Ground as well; the login must lead back.
             if(act(0,"JL1 prisoner before logout",jail,new[]{"/map 29 72 6000"}) && act(0,"JL1 prisoner in the Training Ground",ground,new[]{"/map 217 215 1039"}))
             {
-                if(!relogin()) return;
+                if(!relogin(30)) return;
                 act(0,"JL1 login leads back to the jail",jail,new[]{"state"});
+                closed("still red",jail);
+                act(0,"JL4 Warden holds until white","^page .*30 PK points.*white",new[]{"npc 42"});
+                if(!relogin(29)) return;
+                act(0,"JL4 white visitor can leave","^state .* map=1002 ",new[]{"item 4 "+scroll});
             }
         }
         act(0,"JL1 the command of a GM is free","^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
+        if(!relogin(beforeJail)) return;
         act(0,"JL1 empty bag","^state .* bag=0 ",new[]{"/clearinventory"});
     }
 
@@ -2744,10 +2751,19 @@ partial class Program
                 BotAttributes(players,act,look,note,clock,stop);
                 BotWayBack(players,act,clock,stop);
                 BotMonkZhen(players,act,clock,stop);
-                BotJail(players,act,look,note,()=>
+                BotJail(players,act,look,note,jailPoints=>
                 {
-                    leave(0,"JL1 logout");
+                    if(!leave(0,"JL1 logout")) return false;
                     Thread.Sleep(5000); // the server first saves the player who left
+                    using(var c=new MySqlConnection(Conn(User,databasePassword)))
+                    using(var q=new MySqlCommand("UPDATE characters c JOIN accounts a ON a.UID=c.UID SET c.Pk=@pk WHERE a.username=@name AND BINARY a.email=BINARY @mark",c))
+                    {
+                        c.Open(); Tls(c);
+                        q.Parameters.AddWithValue("@pk",jailPoints);
+                        q.Parameters.AddWithValue("@name",BotAccounts[0]);
+                        q.Parameters.AddWithValue("@mark",BotMark);
+                        note(q.ExecuteNonQuery()==1,"JL4 set PK on offline testbot1",null);
+                    }
                     return enter(0,"JL1 login");
                 },clock,stop);
                 if(players[0]!=null) BotVipPacks(players,act,look,note,seconds=>BotVip(databasePassword,seconds),(step,seconds)=>

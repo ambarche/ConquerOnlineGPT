@@ -488,9 +488,10 @@ namespace Albetros.Game
         {
             // The sentences of the client: STR_VIP_BACK_FORBIDDEN_GHOST, STR_VIP_TRANSPORT_FORBIDDEN_GHOST and _MAP.
             const string noMap = "You can't teleport in this map.";
-            string refusal = RemoteRefusal(point <= 5 ? "Ghosts cannot go to the cities." : "Ghosts cannot be teleported.", noMap);
+            bool visitor = user.MapID == 6000 && !user.Jailed;
+            string refusal = RemoteRefusal(point <= 5 ? "Ghosts cannot go to the cities." : "Ghosts cannot be teleported.", noMap, visitor);
             if (refusal != null) return refusal;
-            if (Kernel.CQMAP[user.MapID].ContainsFlag(MapTypeFlags.TeleportDisable)) return noMap;
+            if (!visitor && Kernel.CQMAP[user.MapID].ContainsFlag(MapTypeFlags.TeleportDisable)) return noMap;
             if (!user.ChangeMap(VipPoints[point,1], VipPoints[point,2], VipPoints[point,0]))
                 return "You cannot be taken there now. Please try again in a moment.";
             user.Send(frame);
@@ -498,7 +499,7 @@ namespace Albetros.Game
         }
 
         // Why a VIP service from afar is closed here and now, or null.
-        private string RemoteRefusal(string ghost, string wrongMap)
+        private string RemoteRefusal(string ghost, string wrongMap, bool jailVisit = false)
         {
             Structures.MapStatus info;
             if (!user.UsesNative5987Game || !NativeRegistered() || !user.CanAcceptSessionInput() || !user.FinishedLogin || user.Map == null)
@@ -511,8 +512,8 @@ namespace Albetros.Game
                 Kernel.EventMaps.Any(e => e.MapID == user.MapID)) return "You are in an event. Leave it first.";
             if (user.Map.DynamicID != user.Map.ID || user.Map.ID != user.MapID ||
                 user.MapID == 700 || user.MapID == 1038 || user.MapID == 2060 ||
-                !Kernel.CQMAP.TryGetValue(user.MapID, out info) || info.ContainsFlag(MapTypeFlags.PrisonMap) ||
-                info.ContainsFlag(MapTypeFlags.GuildMap) || info.ContainsFlag(MapTypeFlags.PkGame)) return wrongMap;
+                !Kernel.CQMAP.TryGetValue(user.MapID, out info) || !jailVisit && (info.ContainsFlag(MapTypeFlags.PrisonMap) ||
+                info.ContainsFlag(MapTypeFlags.GuildMap) || info.ContainsFlag(MapTypeFlags.PkGame))) return wrongMap;
             return null;
         }
 

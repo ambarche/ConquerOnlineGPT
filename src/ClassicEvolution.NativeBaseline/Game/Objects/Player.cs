@@ -746,6 +746,23 @@ namespace Albetros.Game
             set
             {
                 value = Math.Min(value, (short)10000);
+                // Include old black logins and names turning black inside jail before decay to red.
+                if (FinishedLogin && (MapID == 6000 || MapID == 1039 && (PreviousMap == 6000 || PreviousMap == Handlers.WayBack.Sentence)))
+                {
+                    uint history = value < 30 && PreviousMap == Handlers.WayBack.Sentence ? (MapID == 6000 ? 1002u : 6000u) :
+                        value >= 100 || _pk >= 100 && value >= 30 ? Handlers.WayBack.Sentence : PreviousMap;
+                    if (history != PreviousMap)
+                    {
+                        try { Database.ModifyCharacter(history, "PreviousMap", UID); }
+                        catch (Exception error)
+                        {
+                            Console.WriteLine("JAIL_SAVE_FAIL " + Kernel.Failure(error));
+                            if (value < _pk) return; // Retry decay next tick. Never drop a PK penalty.
+                            history = PreviousMap;
+                        }
+                        PreviousMap = history;
+                    }
+                }
                 _pk = value;
                 if (FinishedLogin)
                 {
@@ -2609,7 +2626,7 @@ namespace Albetros.Game
             {
                 if (!player.UsesNative5987Game) return player.ChangeMap(x,y,map);
                 if (!Kernel.CQMAP.ContainsKey(map) || player.RefuseJailed()) return false;
-                uint previous = global::Albetros.Game.Handlers.WayBack.Next(player.PreviousMap, player.MapID, map);
+                uint previous = global::Albetros.Game.Handlers.WayBack.Next(player.PreviousMap, player.MapID, map, player.PkPoints);
                 destination = Database.PaidNpcService.Scroll(map,x,y,previous,type);
                 if (!Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
                     !Kernel.DmapHandler.Maps[(int)map].Check(destination.X,destination.Y)) return false;
@@ -3064,11 +3081,16 @@ namespace Albetros.Game
         internal string NpcRefusal;
         private bool RefuseNpc(string why) { NpcRefusal = why; return false; }
         // JL1: in the jail, or in the Training Ground and come from there.
-        internal bool Jailed { get { return global::Albetros.Game.Handlers.WayBack.Prisoner(MapID, PreviousMap); } }
+        internal bool Jailed { get { return global::Albetros.Game.Handlers.WayBack.Held(MapID, PreviousMap, PkPoints); } }
+        internal string JailMessage
+        {
+            get { return MapID == 6001 || MapID == 1039 && PreviousMap == 6001 ? Handlers.WayBack.JailRefusal :
+                "You have " + PkPoints + " PK points. You may leave when your name is white (below 30 PK points)."; }
+        }
         internal bool RefuseJailed()
         {
             if (!Jailed) return false;
-            TellAlways(global::Albetros.Game.Handlers.WayBack.JailRefusal);
+            TellAlways(JailMessage);
             return true;
         }
         // The answer to a click. SendMessage drops a text that comes within half a second of the last one.
@@ -3076,7 +3098,7 @@ namespace Albetros.Game
         {
             Send(new TalkPacket("SYSTEM", Name, message, string.Empty, 0x00ff0000, ChatType.System));
         }
-        private bool MayTravel(uint map) { return global::Albetros.Game.Handlers.WayBack.MayGo(MapID, PreviousMap, map); }
+        private bool MayTravel(uint map) { return !Jailed || global::Albetros.Game.Handlers.WayBack.MayGo(MapID, PreviousMap, map); }
         internal static string NpcStateRefusal(bool alive, bool trading, bool vending, bool near)
         {
             return !alive ? "You are dead. Revive first." : trading ? "Finish your trade first." :
@@ -3239,7 +3261,7 @@ namespace Albetros.Game
                     if((npc==6701 || npc==6702) && (Guild==null || Guild!=GuildWar.CurrentHolder)) return RefuseNpc(GateRefusal);
                     var service=npc==45 || npc==600075 ? Database.PaidNpcService.PreviousMapFor(npc,option,PreviousMap) :
                         Database.PaidNpcService.FreeTravelFor(npc,option);
-                    if(service!=null && !MayTravel(service.Map)) return RefuseNpc(global::Albetros.Game.Handlers.WayBack.JailRefusal);
+                    if(service!=null && !MayTravel(service.Map)) return RefuseNpc(JailMessage);
                     if(service==null || !Kernel.CQMAP.ContainsKey(service.Map) ||
                         !Kernel.DmapHandler.Maps.ContainsKey((int)service.Map)) return RefuseNpc(closed);
                     // Reject invalid original map coordinates before any durable write.
@@ -3248,7 +3270,7 @@ namespace Albetros.Game
                     catch(IndexOutOfRangeException) { return RefuseNpc(closed); }
                     if(service.ClearDuelist && Duelist!=null &&
                         (!object.ReferenceEquals(Duelist.Dueler,this) || !object.ReferenceEquals(Duelist.Map,Map))) return RefuseNpc("Your duel has not ended yet.");
-                    service=service.WithPreviousMap(global::Albetros.Game.Handlers.WayBack.Next(PreviousMap,Map.DynamicID==Map.ID?MapID:0,service.Map));
+                    service=service.WithPreviousMap(global::Albetros.Game.Handlers.WayBack.Next(PreviousMap,Map.DynamicID==Map.ID?MapID:0,service.Map, PkPoints));
                     if (npc == 1152 && !service.PrepareLabyrinth(Level, VirtuePoints))
                         return RefuseNpc(Albetros.Game.Handler.LabyrinthPrice(VirtuePoints));
                     return CommitNativeCurrency(_money,_cp,service)==Database.ItemMoveResult.Committed ||
@@ -3259,8 +3281,7 @@ namespace Albetros.Game
 
         internal static bool IsNativePaidNpcOption(uint npc, uint option)
         {
-            // PK=101 recognizes NPC42 option3 even when the actual player's PK makes it ineligible.
-            return Database.PaidNpcService.For(npc, option, 101) != null;
+            return Database.PaidNpcService.For(npc, option, 0) != null;
         }
         internal bool TryNativePaidNpcService(uint npc, uint option)
         {
@@ -3271,6 +3292,7 @@ namespace Albetros.Game
                 {
                     if (!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
                     if (npc == NpcServices.CpAdmin && Level < 20) return RefuseNpc("You need to reach level 20 first.");
+                    if (npc == Handlers.WayBack.Warden && (MapID != 6000 || Jailed)) return RefuseNpc(JailMessage);
                     var service = Database.PaidNpcService.For(npc, option, PkPoints);
                     if (service == null) return RefuseNpc("With " + PkPoints + " PK points I cannot let you out. Wait until they go down.");
                     service = GuildTeleporter.Lead(npc, service);
@@ -3291,11 +3313,11 @@ namespace Albetros.Game
                             if (Map.ID != 6001 || MapID != 6001 || !NpcServices.WarPardon(GuildWar.Running, DateTime.Now))
                                 return RefuseNpc(NpcServices.PardonHours);
                         }
-                        else if (npc != global::Albetros.Game.Handlers.WayBack.Warden && !MayTravel(map)) return RefuseNpc(global::Albetros.Game.Handlers.WayBack.JailRefusal);
+                        else if (npc != global::Albetros.Game.Handlers.WayBack.Warden && !MayTravel(map)) return RefuseNpc(JailMessage);
                         if (!Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
                             !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
                             return RefuseNpc("This place cannot be reached now.");
-                        service = service.WithPreviousMap(global::Albetros.Game.Handlers.WayBack.Next(PreviousMap, MapID, map));
+                        service = service.WithPreviousMap(global::Albetros.Game.Handlers.WayBack.Next(PreviousMap, MapID, map, PkPoints));
                     }
                     return CommitNativeCurrency(_money - service.Cost, _cp, service) == Database.ItemMoveResult.Committed ||
                         RefuseNpc("This could not be saved. Please try again.");
@@ -3382,7 +3404,7 @@ namespace Albetros.Game
                         !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
                         !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
                         return false;
-                    service = service.WithPreviousMap(global::Albetros.Game.Handlers.WayBack.Next(PreviousMap, MapID, map));
+                    service = service.WithPreviousMap(global::Albetros.Game.Handlers.WayBack.Next(PreviousMap, MapID, map, PkPoints));
                     return CommitNativeInventoryWrites(() =>
                     {
                         if (Inventory.Count >= 40 || Inventory.Values.Any(i => i.StaticID == service.GrantType) ||
@@ -3413,12 +3435,12 @@ namespace Albetros.Game
                     if (!OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
                     var service = Database.PaidNpcService.TokenTravelFor(npc, option);
                     uint map = service.Map;
-                    if (!MayTravel(map)) return RefuseNpc(global::Albetros.Game.Handlers.WayBack.JailRefusal);
+                    if (!MayTravel(map)) return RefuseNpc(JailMessage);
                     if (Map == null || Map.DynamicID != Map.ID ||
                         !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
                         !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
                         return false;
-                    service = service.WithPreviousMap(global::Albetros.Game.Handlers.WayBack.Next(PreviousMap, MapID, map));
+                    service = service.WithPreviousMap(global::Albetros.Game.Handlers.WayBack.Next(PreviousMap, MapID, map, PkPoints));
                     return CommitNativeInventoryWrites(() =>
                     {
                         var writes = new List<Database.InventoryWrite>();
@@ -7745,7 +7767,7 @@ namespace Albetros.Game
                 {
                     if (!positionCommitted && Kernel.CQMAP.ContainsKey(map))
                     {
-                        uint previous = global::Albetros.Game.Handlers.WayBack.Next(PreviousMap, MapID, map);
+                        uint previous = global::Albetros.Game.Handlers.WayBack.Next(PreviousMap, MapID, map, PkPoints);
                         if (previous != PreviousMap)
                         {
                             Database.ModifyCharacter(previous, "PreviousMap", this.UID);

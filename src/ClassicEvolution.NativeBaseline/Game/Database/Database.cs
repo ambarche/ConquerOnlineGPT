@@ -1453,7 +1453,7 @@ namespace Albetros.Game
                         Handlers.WayBack.Find(0, out x, out y);
                     return new PaidNpcService(1002,x,y,0,0,true);
                 }
-                if (npc == 42 && option == 3) return pkPoints == 100 ? null : new PaidNpcService(1002,518,356,0,pkPoints < 100 ? 0u : 500000u,pkPoints < 100);
+                if (npc == 42 && option == 3) return pkPoints >= 100 ? null : new PaidNpcService(1002,518,356,0,0,true);
                 if (npc == 43 && option == 2) return new PaidNpcService(6000,29,72,0,1000,true);
                 return null;
             }
