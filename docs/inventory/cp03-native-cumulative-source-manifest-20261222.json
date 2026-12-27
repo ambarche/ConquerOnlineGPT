@@ -47,7 +47,7 @@
       "group": "Game",
       "file": "Game/Calculations/Attack/PlayerToSob.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Calculations\\Attack\\PlayerToSob.cs",
-      "sha256": "39B3540C4D1E2DD3C9B554DFBEA3A24C749411CD4E4FDBE8A00AA4E5FDAC4D99"
+      "sha256": "98A949FF6EE821A327C48A8AD29738C8AB97B378F1CED01C2DF7ECFE729F1755"
     },
     {
       "group": "Game",
@@ -695,7 +695,7 @@
       "group": "Game",
       "file": "Game/Objects/Player.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Player.cs",
-      "sha256": "BD57ECB60E30B48740439FD6AD01DADC0E3A5FF78F9893B8C63E989D729F4AA6"
+      "sha256": "25214835E243F5FB2E2CE3221BC4A8CFB13F66F742CE5359C6CF1CD0A70CE116"
     },
     {
       "group": "Game",

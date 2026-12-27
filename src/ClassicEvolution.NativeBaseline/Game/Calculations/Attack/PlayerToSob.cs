@@ -21,6 +21,8 @@ namespace Albetros.Game.Calculations
             if (attacker.HasStatus(Core.Enum.StatusType.AttackPotion))
                 if (attacker.QueryStatus(Core.Enum.StatusType.AttackPotion).GetInfo(out inf))
                     dmg += dmg * (inf.Power % 100) / 100; 
+            // Training stakes use the same flat addition after multipliers as PlayerToMonster.
+            if (attacker.MapID == 1039) dmg += attacker.FinalDmgPlus;
             if (dmg < 1)
                 dmg = 1;
             return (int)dmg;
@@ -30,6 +32,7 @@ namespace Albetros.Game.Calculations
             double dmg = attacker.MagicAttack;
             dmg += spell.Power;
             dmg *= 1 + attacker.PhoenixPercentage;
+            if (attacker.MapID == 1039) dmg += attacker.FinalMagicDmgPlus;
             if (dmg < 1)
                 dmg = 1;
             return (int)dmg;
@@ -42,6 +45,7 @@ namespace Albetros.Game.Calculations
             if (spell != null && spell.PowerPercent > 0)
                 dmg *= spell.PowerPercent;
             dmg *= FocusFactor(attacker, spell);
+            if (attacker.MapID == 1039) dmg += attacker.FinalDmgPlus;
             if (dmg < 1)
                 dmg = 1;
             return (int)dmg;

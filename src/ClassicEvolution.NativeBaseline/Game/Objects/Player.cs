@@ -6845,10 +6845,17 @@ namespace Albetros.Game
         public void Recalculate()
         {
             CheckShadowKnife();
+            int physical = FinalDmgPlus, magic = FinalMagicDmgPlus;
+            int resist = FinalDmgReduct, magicResist = FinalMagicDmgReduct;
+            double bless = BlessedPercentage;
             RecalculateAttack();
             CalculateMaxLife();
             CalculateMaxMana();
             CalculateBattlePower();
+            if (UsesNative5987Game && FinishedLogin &&
+                (physical != FinalDmgPlus || magic != FinalMagicDmgPlus ||
+                 resist != FinalDmgReduct || magicResist != FinalMagicDmgReduct || bless != BlessedPercentage))
+                Send(StatWindow.Create(this));
         }
         // Canyon UserPackage 560 detaches the form when the original right knife leaves.
         private uint shadowKnifeUid;

@@ -5769,5 +5769,43 @@ Check 'AT1 Status spends 449 together or split and rejects excess or overflow' (
     (Allocate-AT1 @(449,0,0,0)) -eq '625,6,7,8,0' -and (Allocate-AT1 @(100,110,120,119)) -eq '276,116,127,127,0' -and
     (Allocate-AT1 @(0,0,450,0)) -eq 'refused' -and (Allocate-AT1 @(4294967295,2,0,0)) -eq 'refused')
 Check 'AT1 maximum spirit keeps usable mana within its field' ((Most-FX2 0 65535) -eq '135/196605 25/65535')
+# FT1. Fixed rolls and a guaranteed spell isolate flat points from Bless and ordinary attack.
+$heroFT = New-Raw $playerType
+$heroFT.Equipment = New-Raw (Find-Field $playerType 'Equipment').FieldType
+$heroFT.Equipment.Owner = $heroFT
+Set-Field $heroFT 'mapID' ([uint32]1039)
+$spellFT = New-Raw $woundRowAS2[[byte]0].GetType()
+$spellFT.Power = 10000
+$spellFT.Percent = 100
+$entityFT = $playerType.BaseType
+$meleeFT = $damageAS2.GetMethod('MeleeDamage',[type[]]@($entityFT,$entityFT,$spellFT.GetType()))
+$magicFT = $damageAS2.GetMethod('MagicDamage',[type[]]@($spellFT.GetType(),$entityFT,$entityFT))
+function Hits-FT1($from,$to) {
+    Set-Field $from '_attackMin' 10000
+    Set-Field $from '_attackMax' 10001
+    $a = $from.PSObject.BaseObject
+    $b = $to.PSObject.BaseObject
+    $meleeFT.Invoke($null,[object[]]@($a,$b,$null))
+    $magicFT.Invoke($null,[object[]]@($spellFT.PSObject.BaseObject,$a,$b))
+}
+function Read-FT1 {
+    $heroFT.CalculateAttack()
+    $frame = $stat.GetMethod('Create',$all).Invoke($null,[object[]]@($heroFT))
+    $bytes = $stat.GetMethod('op_Implicit',$all).Invoke($null,[object[]]@($frame))
+    $wire = $stat.GetMethod('EncodeNative',$all).Invoke($null,[object[]]@($bytes,[uint32]77))
+    foreach ($offset in 68,104,108,112,116) { [BitConverter]::ToUInt32($wire,$offset) }
+    foreach ($target in $stakeAS3,$monsterAS2,$victimAS2) { Hits-FT1 $heroFT $target }
+    Hits-FT1 $victimAS2 $heroFT
+}
+$bareFT = (Read-FT1) -join '/'
+$heroFT.Equipment.Fan = Gear-TW 201009 103 @{AttackMax=1200;MagicAttack=1100} @{AttackMax=1800;MagicAttack=1700}
+$heroFT.Equipment.Tower = Gear-TW 202009 123 @{MagicDefense=700} @{Defense=1500;MagicDefense=1400}
+$heroFT.Equipment.Fan.Bless = $heroFT.Equipment.Tower.Bless = 1
+Check 'FT1 native finals and physical/magic hits on stake, monster, player and back through Bless and Tower' (
+    ((Read-FT1) -join '/') -eq '2/4000/3800/2500/3100/14000/13800/13910/13800/13910/13800/7300/6700')
+$heroFT.Equipment.Fan = $heroFT.Equipment.Tower = $null
+Check 'FT1 removal restores all hits and native Status after recalculation' (
+    $bareFT -eq '0/0/0/0/0/10000/10000/9910/10000/9910/10000/10000/10000' -and
+    ((Read-FT1) -join '/') -eq $bareFT -and $playerAS1 -match 'CalculateBattlePower\(\);\s+if \(UsesNative5987Game && FinishedLogin[\s\S]{0,300}Send\(StatWindow.Create\(this\)\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
