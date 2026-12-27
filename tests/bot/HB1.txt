@@ -1,0 +1,2 @@
+# Isolated VIP4 in Budapest. Use 1200000 at Dec 27 03:38:19 local. Verify HeavenBlessExpires Dec 31 01:14:19 and English 5987 tooltip 2026/12/31/01 after use and relog.
+# With a short saved blessing relog and stay online. At the saved deadline expect 10017 type 17 zero, icon gone and stamina cap 100. Verify no blessing on relog.

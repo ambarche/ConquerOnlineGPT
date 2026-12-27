@@ -5873,5 +5873,14 @@ Check 'FR1 VIP6 QueryFlower offers 30 free roses' ($offerFR1.Length -eq 68 -and
 $spentFR1 = $frameFR1.Invoke($null,[object[]]@([byte]6,1))
 Check 'FR1 spent or unreadable claim never offers another gift' ([BitConverter]::ToUInt32($spentFR1,16) -eq 0 -and
     $null -eq $frameFR1.Invoke($null,[object[]]@([byte]6,-1)))
+$displayHB = $playerType.GetMethod('BlessingDisplaySeconds',$all)
+$startHB = [datetime]::new(2026,12,27,2,38,19,[DateTimeKind]::Utc)
+$minutesHB = $stoneB4.Invoke($null,[object[]]@(3,[byte]4))
+$endHB = $startHB.AddHours(1).AddMinutes($minutesHB)
+Check 'HB1 VIP4 lasts 93.6h and English 5987 shows Dec 31 01:14 on use and relog' (
+    $minutesHB -eq 5616 -and $displayHB.Invoke($null,@($startHB,$endHB)) -eq 369360 -and
+    $displayHB.Invoke($null,@($startHB.AddDays(1),$endHB)) -eq 282960)
+Check 'HB1 Pacific daylight time in March before Europe changes clocks' (
+    $displayHB.Invoke($null,@([datetime]::new(2026,3,15,0,0,0,[DateTimeKind]::Utc),[datetime]::new(2026,3,16,1,0,0))) -eq 115200)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

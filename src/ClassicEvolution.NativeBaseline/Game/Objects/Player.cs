@@ -170,6 +170,27 @@ namespace Albetros.Game
         public DateTime CanEnterGW = DateTime.Now;
         internal DateTime GuildWarNoticeAt;
         public Packet.NobilityRankingInfo NobilityInformation;
+        // English 5987 StatusTips [17], type 2: 0x760CB0 adds the timer to
+        // the start epoch. 0x760CD6 selects Pacific bias 480 and US DST
+        // (0x9530B0/C0). Only the tooltip needs this synthetic deadline.
+        internal static long BlessingDisplaySeconds(DateTime nowUtc, DateTime localEnd)
+        {
+            DateTime wall = DateTime.SpecifyKind(localEnd, DateTimeKind.Unspecified);
+            var pacific = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+            // The spring gap has no matching Pacific hour. Use the next valid hour.
+            if (pacific.IsInvalidTime(wall)) wall = wall.AddHours(1);
+            return Math.Max(0L, (long)(TimeZoneInfo.ConvertTimeToUtc(wall, pacific) - nowUtc).TotalSeconds);
+        }
+
+        private bool blessingDisplayed;
+        internal long BlessingSeconds()
+        {
+            if (!UsesNative5987Game) return Database.SecondsFromNow(BlessingEnds);
+            DateTime now = DateTime.UtcNow;
+            blessingDisplayed = BlessingEnds > now.ToLocalTime();
+            return blessingDisplayed ? BlessingDisplaySeconds(now, BlessingEnds) : 0L;
+        }
+
         public DateTime BlessingEnds, LuckyTimeEnds, ExpBoostEnds = DateTime.Now;      
 
         public GenericActionList<DelayedActionType> DelayedActions = new GenericActionList<DelayedActionType>();
@@ -7367,6 +7388,13 @@ namespace Albetros.Game
                 ExpireShape(DateTime.Now);
                 CheckVip();
                 RefreshDailyRoses();
+                // End the adjusted client timer at the real persisted deadline.
+                if (blessingDisplayed && DateTime.Now >= BlessingEnds)
+                {
+                    RemoveFlag1(Effect1.HeavenBless);
+                    Send(UpdatePacket.Create(UID, UpdateType.HeavensBlessing, 0L));
+                    blessingDisplayed = false;
+                }
                 if (Alive && !ContainsFlag1(Effect1.Fly))
                 {
                     byte toUp = 2;

@@ -181,7 +181,7 @@ namespace Albetros.Game
                         var until = DateTime.Now.AddMinutes(StoneMinutes(3, user.VipLevel));
                         rewards.Timer("HeavenBlessExpires", until, () => {
                             user.BlessingEnds = until;
-                            user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, Database.SecondsFromNow(user.BlessingEnds)));
+                            user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, user.BlessingSeconds()));
                         });
                         break;
                     }
@@ -190,7 +190,7 @@ namespace Albetros.Game
                         var until = DateTime.Now.AddMinutes(StoneMinutes(7, user.VipLevel));
                         rewards.Timer("HeavenBlessExpires", until, () => {
                             user.BlessingEnds = until;
-                            user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, Database.SecondsFromNow(user.BlessingEnds)));
+                            user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, user.BlessingSeconds()));
                         });
                         break;
                     }
@@ -199,7 +199,7 @@ namespace Albetros.Game
                         var until = DateTime.Now.AddMinutes(StoneMinutes(30, user.VipLevel));
                         rewards.Timer("HeavenBlessExpires", until, () => {
                             user.BlessingEnds = until;
-                            user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, Database.SecondsFromNow(user.BlessingEnds)));
+                            user.Send(Packet.UpdatePacket.Create(user.UID, UpdateType.HeavensBlessing, user.BlessingSeconds()));
                         });
                         break;
                     }

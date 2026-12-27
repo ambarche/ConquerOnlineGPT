@@ -4503,7 +4503,7 @@ namespace Albetros.Game
                                             if (user.BlessingEnds > DateTime.Now)
                                             {
                                                 user.AddFlag1(Effect1.HeavenBless);
-                                                update.AddUpdate(UpdateType.HeavensBlessing, Database.SecondsFromNow(user.BlessingEnds));
+                                                update.AddUpdate(UpdateType.HeavensBlessing, user.BlessingSeconds());
                                                 update.AddUpdate(UpdateType.OnlineTraining, 0);
                                                 user.NextOnlineTGExp = DateTime.Now.AddMinutes(10);
                                             }
