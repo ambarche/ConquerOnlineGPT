@@ -14722,4 +14722,4 @@ Game,VT1,Albetros PacketHandler 2549 + Canyon MsgVipUserHandle + 5987 StrRes 113
 Game,FR1,Build-Original InteractAction enum only + Canyon MsgAction LoginComplete and MsgFlower.Encode + 5987 STR_SEND_FLOWER_TIP,8,1150 daily rose allowance and gift feedback,UNVERIFIED
 Game,HB1,Build-Original UseItem and login + Canyon Character seconds + English 5987 StatusTips 17 and 0x760CD6 Pacific conversion,8,Local tooltip on stone and login with real expiry clear,UNVERIFIED
 combat,CF2,5987 owner Dec27 ids 5-9 + Canyon MsgItem.cs:978-1003 + Albetros DataAction.cs:84,5,pending,UNVERIFIED One 1034 per detention per login and 1009 updates in place. Bag preview OPEN
-Game,JL4,Owner 27 Dec + Albetros Player.cs PK decay 2472 + cq_map 1039 and 6000 + JL1,6,PreviousMap sentence through training and login with free visitors and no Warden bribe. PvP and events OPEN,UNVERIFIED
+Game,JL4,Owner 27 Dec + Albetros Player.Kill 2019 + Canyon CharacterBattle 1968 + cq_map 6000 + JL1,6,PvP jail after drops and sentence through training events and reconnect until white,UNVERIFIED

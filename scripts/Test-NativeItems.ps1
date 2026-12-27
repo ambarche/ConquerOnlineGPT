@@ -2679,7 +2679,7 @@ foreach ($cityJL1 in 1002, 1011, 1020, 1000, 1015) {
 Check 'JL1 every way asks the one rule before it costs anything' (
     [regex]::Matches($playerFX1, '!MayTravel\(').Count -eq 4 -and $playerFX1 -match 'npc != global::Albetros\.Game\.Handlers\.WayBack\.Warden && !MayTravel\(map\)' -and
     $playerFX1 -match '\|\| player\.RefuseJailed\(\)\) return false;\s+uint previous =' -and $playerFX1 -match 'UsesNative5987Game && RefuseJailed\(\)\) return false;' -and
-    $loginFX1 -match 'if \(user\.RefuseJailed\(\)\) return;\s+int mode' -and $loginFX1 -match 'user\.MapID == 1616 \|\| user\.RefuseJailed\(\)\) return;')
+    $loginFX1 -match 'if \(user\.RefuseJailed\(\)\) return;\s+int mode' -and $loginFX1 -match 'user\.MapID == 1616 \|\| user\.JailEvent \|\|\s+user\.MapID != 6000 && user\.RefuseJailed\(\)\) return;')
 $exitP1 = $handlerFX14.GetMethod('WaitingRoomExit', $all)
 function Test-WaitingExitP1([uint32]$from, [uint16]$x, [uint16]$y, [uint32]$previous = 0) {
     $p = New-Raw $playerType
@@ -2746,6 +2746,7 @@ try {
         Test-ReconnectEX1 $roomEX1 1036 0 '1002 300 278'
     }
 } finally { $roomsEX1.RemoveRange($slotEX1, ($roomsEX1.Count - $slotEX1)) }
+$jailRowJL4 = $mapsFX12[[uint32]6000]
 $mapsFX12.Clear(); foreach ($s in $keptFX12) { $mapsFX12.Add($s.MapID, $s) }; $activeFX12.SetValue($null, $wasFX12)
 $deathFX14 = [datetime]::Now
 foreach ($pair in @(0,20), @(19001,1), @(20000,0)) {
@@ -5920,5 +5921,27 @@ Check 'JL4 black stays through training and red until white, red visitor free' (
     -not (Held-JL4 6000 $sentenceJL4 29) -and -not (Held-JL4 6000 (Next-FX12 1002 1002 6000 99) 99))
 Check 'JL4 no silver exit for black names' ($null -eq $service.GetMethod('For',$all).Invoke($null,[object[]]@([uint32]42,[uint32]3,[int16]150)) -and
     $service.GetField('Cost',$all).GetValue($service.GetMethod('For',$all).Invoke($null,[object[]]@([uint32]42,[uint32]3,[int16]29))) -eq 0)
+$deathJL4 = $playerType.GetMethod('JailOnDeath',$all)
+function Sent-JL4([uint32]$map,[int]$pk,[bool]$pvp,[bool]$match,[bool]$war) {
+    $deathJL4.Invoke($null,[object[]]@($map,$pk,$pvp,$match,$war))
+}
+Check 'JL4 black PvP death goes straight to jail except in matches and war' (
+    (Sent-JL4 1000 100 $true $false $false) -and !(Sent-JL4 1000 99 $true $false $false) -and
+    !(Sent-JL4 1000 100 $false $false $false) -and !(Sent-JL4 700 100 $true $true $false) -and !(Sent-JL4 1038 100 $true $false $true))
+$oldJL4 = $mapsFX12[[uint32]6000]
+try {
+    $mapsFX12[[uint32]6000] = $jailRowJL4
+    $tileJL4 = (Out-JL1 6000 0) -split ' '
+    $guestJL4 = New-Raw $playerType
+    $cipherFX14.SetValue($guestJL4,(New-Raw $cipherFX14.FieldType))
+    $guestJL4.MapID = 2060; $guestJL4.PreviousMap = $sentenceJL4; $guestJL4.PreviousMapUSEINTOURNIES = 6000
+    $guestJL4.PreviousX = $tileJL4[1]; $guestJL4.PreviousY = $tileJL4[2]
+    (Find-Field $playerType '_pk').SetValue($guestJL4,[int16]30)
+    $argsJL4 = [object[]]@($guestJL4.PSObject.BaseObject,[uint32]0,[uint16]0,[uint16]0,[uint32]0)
+    $snapshotEX1.Invoke($null,$argsJL4)
+    Check 'JL4 red prisoner cannot travel from CTF and reconnects in jail' (
+        !$playerType.GetMethod('MayTravel',$all).Invoke($guestJL4.PSObject.BaseObject,[object[]]@([uint32]1002)) -and
+        ($argsJL4[1..3] -join ' ') -eq ($tileJL4 -join ' ') -and $argsJL4[1] -eq 6000)
+} finally { if ($null -eq $oldJL4) { [void]$mapsFX12.Remove([uint32]6000) } else { $mapsFX12[[uint32]6000] = $oldJL4 } }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

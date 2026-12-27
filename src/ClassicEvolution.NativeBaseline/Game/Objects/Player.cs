@@ -747,9 +747,9 @@ namespace Albetros.Game
             {
                 value = Math.Min(value, (short)10000);
                 // Include old black logins and names turning black inside jail before decay to red.
-                if (FinishedLogin && (MapID == 6000 || MapID == 1039 && (PreviousMap == 6000 || PreviousMap == Handlers.WayBack.Sentence)))
+                if (FinishedLogin && (MapID == 6000 || JailEvent || MapID == 1039 && (PreviousMap == 6000 || PreviousMap == Handlers.WayBack.Sentence)))
                 {
-                    uint history = value < 30 && PreviousMap == Handlers.WayBack.Sentence ? (MapID == 6000 ? 1002u : 6000u) :
+                    uint history = value < 30 && PreviousMap == Handlers.WayBack.Sentence ? (MapID == 1039 ? 6000u : 1002u) :
                         value >= 100 || _pk >= 100 && value >= 30 ? Handlers.WayBack.Sentence : PreviousMap;
                     if (history != PreviousMap)
                     {
@@ -3081,7 +3081,9 @@ namespace Albetros.Game
         internal string NpcRefusal;
         private bool RefuseNpc(string why) { NpcRefusal = why; return false; }
         // JL1: in the jail, or in the Training Ground and come from there.
-        internal bool Jailed { get { return global::Albetros.Game.Handlers.WayBack.Held(MapID, PreviousMap, PkPoints); } }
+        internal bool JailEvent { get { return PreviousMapUSEINTOURNIES == 6000 &&
+            (MapID == 1616 || MapID == 2060 || Kernel.EventMaps.Any(e => e.MapID == MapID)); } }
+        internal bool Jailed { get { return JailTransferPending || Handlers.WayBack.Held(JailEvent ? 6000u : MapID, PreviousMap, PkPoints); } }
         internal string JailMessage
         {
             get { return MapID == 6001 || MapID == 1039 && PreviousMap == 6001 ? Handlers.WayBack.JailRefusal :
@@ -3098,7 +3100,14 @@ namespace Albetros.Game
         {
             Send(new TalkPacket("SYSTEM", Name, message, string.Empty, 0x00ff0000, ChatType.System));
         }
-        private bool MayTravel(uint map) { return !Jailed || global::Albetros.Game.Handlers.WayBack.MayGo(MapID, PreviousMap, map); }
+        private bool MayTravel(uint map)
+        {
+            if (!Jailed) return true;
+            if (JailTransferPending) return map == 6000;
+            if (JailEvent) return map == 6000 || InEventFight && (map == MapID ||
+                MapID == 1616 && (map == 2060 || Kernel.EventMaps.Any(e => e.MapID == map)));
+            return Handlers.WayBack.MayGo(MapID, PreviousMap, map);
+        }
         internal static string NpcStateRefusal(bool alive, bool trading, bool vending, bool near)
         {
             return !alive ? "You are dead. Revive first." : trading ? "Finish your trade first." :
@@ -6118,8 +6127,24 @@ namespace Albetros.Game
                 PositionX = X, PositionY = Y, Damage = (ushort)(enabled ? 1 : 0) });
         }
 
+        internal volatile bool JailTransferPending;
+        internal static bool JailOnDeath(uint map, int points, bool pvp, bool match, bool war)
+        {
+            return pvp && points >= 100 && !match && map != 700 && map != 1005 && map != 1616 &&
+                map != 2060 && map != 6001 && !(map == 1038 && war) && !Kernel.EventMaps.Any(e => e.MapID == map);
+        }
+
+        private bool ShouldJail(Entity killer)
+        {
+            return UsesNative5987Game && Map != null && Map.DynamicID == Map.ID &&
+                JailOnDeath(MapID, PkPoints, killer is Player && killer.UID != UID,
+                    InEventFight || Event != null || QualifierMatch != null || Tournament != TournamentType.None ||
+                    Map is NpcServices.MonthlyRoom, GuildWar.Running);
+        }
+
         public override void Kill(Entity killer)
         {
+            JailTransferPending = ShouldJail(killer);
             if (CounterKill) SwitchCounterKill(false);
             if (Shaped) Transformation = 0;
             RemoveFlag1(Effect1.Fly);
@@ -6160,7 +6185,28 @@ namespace Albetros.Game
           
             var monthly = Map as NpcServices.MonthlyRoom;
             if (monthly != null) { NpcServices.MonthlyDeath(monthly, this); return; }
-            if (!InEventFight) DropItems(killer);
+            try { if (!InEventFight) DropItems(killer); }
+            finally
+            {
+                if (JailTransferPending) SendToJail();
+            }
+        }
+
+        private void SendToJail()
+        {
+            lock (persistenceGate)
+            {
+                if (!OwnsSession() || !CanAcceptSessionInput()) return; // final save uses the pending landing
+                ushort x, y;
+                if (Handlers.WayBack.Out(6000, 0, out x, out y) == 6000 && ChangeMapToRecordedPlace(x, y, 6000))
+                {
+                    JailTransferPending = false;
+                    RestoreAfterEvent();
+                    CleanupStep("jail_save", SaveCore);
+                    return;
+                }
+            }
+            Disconnect(true);
         }
         // CF1: one worn thing, chosen by chance, goes to the Confiscator instead of the ground (Canyon ItemManager.DetainItemAsync).
         private bool TryDetain(Player hunter)
@@ -7741,6 +7787,7 @@ namespace Albetros.Game
             RestoreAfterEvent();
             uint map; ushort x, y;
             if (PacketHandler.WaitingRoomExit(this, out map, out x, out y) && ChangeMapToRecordedPlace(x, y, map)) return true;
+            if (JailEvent) return false;
             return ChangeMap(300, 278, global::Albetros.Game.Handlers.NewTwinCity.MapId);
         }
 
@@ -7755,7 +7802,9 @@ namespace Albetros.Game
                 x = monthlyX;
                 y = monthlyY;
             }
-            if (UsesNative5987Game && !positionCommitted && !byCommand && !MayTravel(map)) { RefuseJailed(); return false; }
+            bool signup = MapID == 6000 && PreviousMapUSEINTOURNIES == 6000 && Kernel.EventInProgress &&
+                Alive && !JailTransferPending && global::Albetros.Game.Handler.LeadsToWaitingRoom(LastNPC, x, y, map);
+            if (UsesNative5987Game && !positionCommitted && !byCommand && !signup && !MayTravel(map)) { RefuseJailed(); return false; }
             if (StatusSet.ContainsKey(StatusType.ReviveProtection))
                 DetachStatus(StatusType.ReviveProtection);
             if (Shop != null && Shop.Vending)
@@ -7768,6 +7817,7 @@ namespace Albetros.Game
                     if (!positionCommitted && Kernel.CQMAP.ContainsKey(map))
                     {
                         uint previous = global::Albetros.Game.Handlers.WayBack.Next(PreviousMap, MapID, map, PkPoints);
+                        if (!byCommand && (signup || JailEvent) && Jailed) previous = Handlers.WayBack.Sentence;
                         if (previous != PreviousMap)
                         {
                             Database.ModifyCharacter(previous, "PreviousMap", this.UID);

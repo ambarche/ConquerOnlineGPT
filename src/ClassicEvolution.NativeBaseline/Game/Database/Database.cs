@@ -3786,6 +3786,13 @@ namespace Albetros.Game
             y = player.Y;
             // Persist the exit without moving a connected participant during an autosave.
             health = player.OwnHealth;
+            if (player.JailTransferPending)
+            {
+                map = Handlers.WayBack.Out(6000, 0, out x, out y);
+                if (map != 6000) throw new InvalidOperationException("No safe jail landing");
+                health = (uint)Math.Max(1, player.MaxLife);
+                return;
+            }
             if (player.Map is NpcServices.MonthlyRoom && player.MaxLife > 0) health = (uint)player.MaxLife;
             if (player.InTrainingRoom)
             {

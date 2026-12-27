@@ -1425,7 +1425,7 @@ namespace Albetros.Game
                     case 1050:
                     case 1100:
                         {
-                            if (Target == null || Target.Map is NpcServices.MonthlyRoom)
+                            if (Target == null || Target.Map is NpcServices.MonthlyRoom || Target is Player && ((Player)Target).JailTransferPending)
                                 break;
                             if (Target is Player)
                             {
@@ -3331,6 +3331,7 @@ namespace Albetros.Game
                     CombatDiagnostic.Health(attacker, attacked, "lethal_hp_after", damage);
                     var hunter = attacker as Player;
                     ulong expBefore = hunter == null ? 0 : hunter.Experience; int levelBefore = hunter == null ? 0 : hunter.Level;
+                    ushort deathX = attacked.X, deathY = attacked.Y;
                     attacked.Kill(attacker);
                     if (hunter != null && pkPoints != 0) hunter.PkPoints += pkPoints;
                     global::Albetros.Game.Handler.PlayJournal.Write(hunter ?? attacked as Player, hunter == null ? "died" : "kill",
@@ -3342,8 +3343,8 @@ namespace Albetros.Game
                         Action = InteractAction.Kill,
                         SenderId = attacker.UID,
                         TargetId = attacked.UID,
-                        PositionX = attacked.X,
-                        PositionY = attacked.Y,
+                        PositionX = deathX,
+                        PositionY = deathY,
                         Effect = 1
                     };
                     if (attacker is Player && (attacker as Player).KoSpellActive)

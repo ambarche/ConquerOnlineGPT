@@ -1193,7 +1193,8 @@ namespace Albetros.Game
                     Handler.PlayJournal.Write(user, "invitation", "npc=" + user.LastNPC + " option=" + option + " event=" + Kernel.EventInProgress);
                     Handler.DispatchMatchInvitation(user, option, () =>
                     {
-                        if (!user.Alive || !user.FinishedLogin || user.MapID == 1616 || user.RefuseJailed()) return;
+                        if (!user.Alive || !user.FinishedLogin || user.MapID == 1616 || user.JailEvent ||
+                            user.MapID != 6000 && user.RefuseJailed()) return;
                         nativeNpcOptions.Clear(); nativeNpcReady = false; nativeDialogNpc = null;
                         try { Handler.Npc(user, Handler.EventInvitation, option); }
                         finally { user.LastNPC = 0; }
@@ -1449,6 +1450,12 @@ namespace Albetros.Game
             map = player.PreviousMapUSEINTOURNIES;
             x = player.PreviousX;
             y = player.PreviousY;
+            if (map == 6000)
+            {
+                if (InvalidLoginPlace(map, x, y) == null) return true;
+                map = Handlers.WayBack.Out(6000, 0, out x, out y);
+                return map == 6000 && InvalidLoginPlace(map, x, y) == null;
+            }
             if (map != 1036 && !Handler.NativeMeetMapClosed(map) && InvalidLoginPlace(map, x, y) == null) return true;
             uint previous = map == 1036 ? (player.BeforeEventMarket ?? player.PreviousMap) : player.PreviousMap;
             map = Handlers.WayBack.Find(previous == 1036 ? 0u : previous, out x, out y);

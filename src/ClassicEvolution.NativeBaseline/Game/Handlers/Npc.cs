@@ -3040,7 +3040,7 @@ namespace Albetros.Game
                         return npcID;
                     })); scope.SetVariable("SetPreviousLocation", new Func<uint>(delegate()
                     {
-                        if(user.UsesNative5987Game && npcID != 8588 && npcID != EventInvitation) return 0;
+                        if(user.UsesNative5987Game && (user.JailEvent || npcID != 8588 && npcID != EventInvitation)) return 0;
                         user.BeforeEventMarket = user.MapID == 1036 ? (uint?)user.PreviousMap : null;
                         user.PreviousMapUSEINTOURNIES = user.MapID; // as in the original: every event sends back there
                         user.PreviousX = user.X;
