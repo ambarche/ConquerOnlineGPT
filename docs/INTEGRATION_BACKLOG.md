@@ -68,7 +68,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - GC3 UNVERIFIED. Compare worn IDs and steed RGB by UID after login, with unchanged rebirth count.
 - GC4 UNVERIFIED previews and /mob with unique IDs and one reward pass. OPEN /addnpc /deletenpc /addspawn with backup in Commands.cs.
 - GC5 UNVERIFIED CTF restart and early start, empty /table 2172. OPEN /tablestat /runpoker in Commands.cs pending native seating and round layouts.
-- TS1 UNVERIFIED city gates stack to five in shops and staged 5987 itemtype.dat. OPEN transfers, splitting and other scrolls.
+- CW1 UNVERIFIED poker Warehouseman 7762 shares Market items and silver with local range checks. TS1 UNVERIFIED city gates stack to five in shops and staged 5987 itemtype.dat. OPEN transfers, splitting and other scrolls.
 - GC7 UNVERIFIED GM /irc status and stop, start refused without an owner channel, no auto-connect.
 - GC6 UNVERIFIED eight GM trials including ArenaQualifier 2205 and /nobility with private 2064 info rank and remaining silver.
 Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do not transfer unverified 5517 packet layouts to Native5987.

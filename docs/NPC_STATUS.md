@@ -1,0 +1,1 @@
+- 7762 Warehouseman at 1858 (52,64) opens Market items and silver nearby. CW1 UNVERIFIED, Runtime-v3 44.npc and Test-NativeItems CW1.

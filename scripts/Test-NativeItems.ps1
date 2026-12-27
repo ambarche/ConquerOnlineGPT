@@ -6160,5 +6160,15 @@ $costTS1 = [object[]]@([uint32]1060020,[uint32]100,[uint32]5,[int]40,[uint32]0)
 Check 'TS1 old singleton counts and full bag reaches stack planning at full price' (
     $itemType.GetProperty('StackUnits',$all).GetValue($oldTS1.PSObject.BaseObject,$null) -eq 1 -and
     $game.GetType('Albetros.Game.Handler').GetMethod('TryNativeShopCost',$all).Invoke($null,$costTS1) -and $costTS1[4] -eq 500)
+$whCW1 = $game.GetType('Albetros.Game.Structures+Warehouse',$true)
+$posCW1 = $whCW1.GetMethod('WhToPos').Invoke($null,[object[]]@([uint32]7762))
+$reloadCW1 = $whCW1.GetMethod('PosToWH').Invoke($null,[object[]]@([uint32]$posCW1))
+Check 'CW1 poker deposits reload in Market storage' ($posCW1 -eq 5006 -and $reloadCW1 -eq 44)
+$bagCW1 = [Activator]::CreateInstance($whCW1,[object[]]@((New-Raw $game.GetType('Albetros.Game.Player',$true)).PSObject.BaseObject))
+$itemCW1 = New-Raw $game.GetType('Albetros.Game.Structures+ItemInfo',$true)
+$itemCW1.UniqueID = [uint32]7762001
+$bagCW1.LoadItem($itemCW1,$reloadCW1)
+Check 'CW1 poker sees the Market item and counts it against the same limit' (
+    $bagCW1.Get(7762001,7762) -eq $itemCW1 -and $bagCW1.RoomFor(7762,59) -and !$bagCW1.RoomFor(7762,60))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -14737,3 +14737,4 @@ Game,GC6,Build-Original Commands.cs and Player.Send 1022 1105 10017 1015 1109 pl
 Game,GC7,Build-Original Commands.Command_Irc and IrcClient.Stop plus owner decision 2026-12-27,15,GM status and QUIT with no public relay startup,UNVERIFIED
 Game,TS1,Build-Original UseItem City Scrolls and Structures Items plus owner 2026-12-25,2,Five gates per stack with legacy singles and shop totals,UNVERIFIED
 Launcher,TS1,5987 itemtype.dat and ShopFile.AddClientTypes field 47 for Albetros City Scrolls,2,Stage five per gate in update folder without replacing owner edits,UNVERIFIED
+Game,CW1,Albetros Warehouse.cs 44 to 5006 and Runtime-v3 44.npc plus owner CW1,2,7762 shares Market storage and keeps nearby NPC identity,UNVERIFIED

@@ -1866,6 +1866,8 @@ namespace Albetros.Game
                 }
                 if (user.Lang != Language.enUS && user.Lang != Language.xxx)
                     fileP = Application.StartupPath + @"\NPCs\" + user.Lang + npcID.ToString() + ".npc";
+                if (npcID == 7762)
+                    fileP = Application.StartupPath + @"\NPCs\" + Structures.Warehouse.StorageNpc(npcID) + ".npc";
                 // Prevent the old nontransactional grant from bypassing the durable native claim.
                 if (npcID == 10010 && !user.UsesNative5987Game && linkBack != 0) return;
                 if (user.UsesNative5987Game && NativeRecipeScriptHash(npcID) != null)

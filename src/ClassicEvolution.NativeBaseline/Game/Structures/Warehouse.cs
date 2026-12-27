@@ -9,10 +9,13 @@ namespace Albetros.Game
     {
         public class Warehouse
         {
+            // Keep the clicked UID for distance checks and replies. Share the script and storage only.
+            internal static uint StorageNpc(uint npc) { return npc == 7762 ? 44u : npc; }
+
             public static ushort WhToPos(uint Where)//Warehouse ID gives Item position
             {
                 ushort toRet = 0;
-                switch (Where)
+                switch (StorageNpc(Where))
                 {
                     case 8:
                         toRet = 5000;
@@ -77,10 +80,11 @@ namespace Albetros.Game
             }
             public List<Structures.ItemInfo> GetItemID(UInt32 itemid, UInt32 npc)
             {
+                uint key = StorageNpc(npc);
                 List<Structures.ItemInfo> list = new List<Structures.ItemInfo>();
-                if (mItems.ContainsKey(npc))
+                if (mItems.ContainsKey(key))
                 {
-                    foreach (Structures.ItemInfo i in mItems[npc].ThreadSafeDictionary().Values)
+                    foreach (Structures.ItemInfo i in mItems[key].ThreadSafeDictionary().Values)
                     {
                         if (i.StaticID == itemid)
                             list.Add(i);
@@ -90,18 +94,20 @@ namespace Albetros.Game
             }
             public Structures.ItemInfo Get(UInt32 uid, UInt32 npc)
             {
+                uint key = StorageNpc(npc);
                 Structures.ItemInfo i = null;
-                if (mItems.ContainsKey(npc))
+                if (mItems.ContainsKey(key))
                 {
-                    mItems[npc].TryGetValue(uid, out i);
+                    mItems[key].TryGetValue(uid, out i);
                 }
                 return i;
             }
             public Boolean RoomFor(UInt32 npc, Byte count)
             {
-                if (mItems.ContainsKey(npc))
+                uint key = StorageNpc(npc);
+                if (mItems.ContainsKey(key))
                 {
-                    return mItems[npc].Count + count <= MaxSize;
+                    return mItems[key].Count + count <= MaxSize;
                 }
                 return false;
             }
@@ -120,15 +126,17 @@ namespace Albetros.Game
             }
             public void LoadItem(Structures.ItemInfo i, UInt32 npc)
             {
-                if (!mItems.ContainsKey(npc))
-                    mItems.ThreadSafeAdd(npc, new Dictionary<uint, Structures.ItemInfo>());
-                mItems[npc].Add(i.UniqueID, i);
+                uint key = StorageNpc(npc);
+                if (!mItems.ContainsKey(key))
+                    mItems.ThreadSafeAdd(key, new Dictionary<uint, Structures.ItemInfo>());
+                mItems[key].Add(i.UniqueID, i);
             }
             internal void ShowNative(uint npc)
             {
+                uint key = StorageNpc(npc);
                 if (WhToPos(npc) == 0 || !Owner.CanAcceptSessionInput()) return;
                 Dictionary<uint, Structures.ItemInfo> stored;
-                var items = mItems.TryGetValue(npc, out stored)
+                var items = mItems.TryGetValue(key, out stored)
                     ? stored.ThreadSafeDictionary().Values.ToList()
                     : new List<Structures.ItemInfo>();
                 if (items.Count > MaxSize) return;
@@ -152,10 +160,11 @@ namespace Albetros.Game
 
             public void Show(UInt32 npc)
             {
+                uint key = StorageNpc(npc);
                 List<Structures.ItemInfo> items = new List<Structures.ItemInfo>();
-                if (!mItems.ContainsKey(npc))
-                    mItems.ThreadSafeAdd(npc, new Dictionary<uint, Structures.ItemInfo>());
-                foreach (Structures.ItemInfo i in mItems[npc].ThreadSafeDictionary().Values)
+                if (!mItems.ContainsKey(key))
+                    mItems.ThreadSafeAdd(key, new Dictionary<uint, Structures.ItemInfo>());
+                foreach (Structures.ItemInfo i in mItems[key].ThreadSafeDictionary().Values)
                 {
                     items.Add(i);
                     if (items.Count == 10)
@@ -175,6 +184,7 @@ namespace Albetros.Game
             // boundary and qualify all legacy queued item writers before admission.
             internal Database.ItemMoveResult MoveNative(uint npc, uint uid, bool deposit)
             {
+                uint key = StorageNpc(npc);
                 if (uid == 0 || WhToPos(npc) == 0) return Database.ItemMoveResult.Rejected;
                 ItemInfo item = null;
                 Dictionary<uint, ItemInfo> stored = null;
@@ -183,7 +193,7 @@ namespace Albetros.Game
                 byte[] inventoryReply = null;
                 var result = Owner.CommitNativeItemPositionPlan(() =>
                 {
-                    mItems.TryGetValue(npc, out stored);
+                    mItems.TryGetValue(key, out stored);
                     if (deposit)
                     {
                         if (!Owner.Inventory.TryGetValue(uid, out item) || item == null ||
@@ -221,7 +231,7 @@ namespace Albetros.Game
                         if (stored == null)
                         {
                             stored = new Dictionary<uint, ItemInfo>();
-                            mItems.Add(npc, stored);
+                            mItems.Add(key, stored);
                         }
                         item.Location = position;
                         stored.Add(uid, item);
@@ -245,14 +255,15 @@ namespace Albetros.Game
 
             public void Add(Structures.ItemInfo i, UInt32 npc)
             {
+                uint key = StorageNpc(npc);
                 Structures.ItemInfo owned;
                 if (i == null || WhToPos(npc) == 0 || !Owner.CanAcceptSessionInput() ||
                     i.Location != 0 || !Owner.Inventory.TryGetValue(i.UniqueID, out owned) ||
                     !object.ReferenceEquals(i, owned)) return;
-                if (!mItems.ContainsKey(npc))
-                    mItems.ThreadSafeAdd(npc, new Dictionary<uint, Structures.ItemInfo>());
-                if (mItems[npc].Count >= MaxSize || mItems[npc].ContainsKey(i.UniqueID)) return;
-                mItems[npc].Add(i.UniqueID, i);
+                if (!mItems.ContainsKey(key))
+                    mItems.ThreadSafeAdd(key, new Dictionary<uint, Structures.ItemInfo>());
+                if (mItems[key].Count >= MaxSize || mItems[key].ContainsKey(i.UniqueID)) return;
+                mItems[key].Add(i.UniqueID, i);
                 Owner.Send(new Packet.ItemPacket { Action= Core.Enum.ItemAction.Remove, Id = i.UniqueID});
                 i.Location= WhToPos(npc);
                 Database.ModifyItem(i.Location,"Position", i.UniqueID);
@@ -261,14 +272,15 @@ namespace Albetros.Game
             }
             public void Remove(UInt32 uid, UInt32 npc)
             {
+                uint key = StorageNpc(npc);
                 if (WhToPos(npc) == 0 || !Owner.CanAcceptSessionInput() || Owner.Inventory.Count >= 40) return;
-                if (mItems.ContainsKey(npc))
+                if (mItems.ContainsKey(key))
                 {
-                    if (mItems[npc].ContainsKey(uid) && !Owner.Inventory.ContainsKey(uid))
+                    if (mItems[key].ContainsKey(uid) && !Owner.Inventory.ContainsKey(uid))
                     {
-                        ItemInfo i = this.mItems[npc][uid];
+                        ItemInfo i = this.mItems[key][uid];
                         if (i == null || i.Location != WhToPos(npc)) return;
-                        this.mItems[npc].Remove(uid);
+                        this.mItems[key].Remove(uid);
                         i.Location = 0;
                         Database.ModifyItem(i.Location, "Position", i.UniqueID);
                         Owner.Send(Packet.ItemInfoPacket.Create(i, 1));
