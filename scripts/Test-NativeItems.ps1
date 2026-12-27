@@ -5807,5 +5807,33 @@ $heroFT.Equipment.Fan = $heroFT.Equipment.Tower = $null
 Check 'FT1 removal restores all hits and native Status after recalculation' (
     $bareFT -eq '0/0/0/0/0/10000/10000/9910/10000/9910/10000/10000/10000' -and
     ((Read-FT1) -join '/') -eq $bareFT -and $playerAS1 -match 'CalculateBattlePower\(\);\s+if \(UsesNative5987Game && FinishedLogin[\s\S]{0,300}Send\(StatWindow.Create\(this\)\)')
+# OH1. Replay 5987 Use 1596/410339 slot 5 after 1579/410339, then reverse.
+$heroOH = New-Raw $playerType
+$heroOH.Inventory = [Activator]::CreateInstance($bagType,[object[]]@(40))
+$gearOH = New-Raw $equipType
+$gearOH.Owner = $heroOH
+$gearOH.WeaponR = Item 1579 410339 0 $false $false $false
+$gearOH.WeaponR.Location = 4
+foreach ($uidOH in 1596..1635) {
+    $pieceOH = Item $uidOH 410339 0 $false $false $false
+    [void]$heroOH.Inventory.Add([uint32]$uidOH,$pieceOH)
+}
+$chooseOH = $equipType.GetMethod('OneHandDestination',$all)
+$publishOH = $equipType.GetMethod('PublishEquipped',$all)
+function Destination-OH([string]$job,[int]$rank) {
+    $chooseOH.Invoke($gearOH,[object[]]@([Enum]::Parse($slotType,'WeaponL'),[uint32]410339,[Enum]::Parse($sortType,$job),$rank))
+}
+Check 'OH1 promoted Trojan keeps left and first promotion replaces right' (
+    (Destination-OH Trojan 2) -eq 'WeaponL' -and (Destination-OH Trojan 1) -eq 'WeaponR')
+function Exchange-OH([uint32]$incoming,[uint32]$outgoing) {
+    $slotOH = Destination-OH Archer 5
+    $newOH = $heroOH.Inventory[$incoming]
+    $oldOH = $gearOH.WeaponR
+    $publishOH.Invoke($gearOH,[object[]]@($newOH.PSObject.BaseObject,$slotOH.PSObject.BaseObject,$oldOH.PSObject.BaseObject))
+    return ($heroOH.Inventory.Count -eq 40 -and !$heroOH.Inventory.ContainsKey($incoming) -and
+        $heroOH.Inventory[$outgoing].Location -eq 0 -and $heroOH.Inventory[$outgoing].UniqueID -eq $outgoing -and
+        $gearOH.WeaponR.UniqueID -eq $incoming -and $gearOH.WeaponR.Location -eq 4 -and $null -eq $gearOH.WeaponL)
+}
+Check 'OH1 full bag trades distinct blade UIDs both ways' ((Exchange-OH 1596 1579) -and (Exchange-OH 1579 1596))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

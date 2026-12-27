@@ -353,6 +353,31 @@ namespace Albetros.Game
                 return MoveNativeEquipment(item, loc, equip, update, false);
             }
 
+            internal ItemLocation OneHandDestination(ItemLocation requested, uint id, ProfessionSort job, int promotion)
+            {
+                if (requested == ItemLocation.WeaponL && WeaponR != null &&
+                    Calculations.Items.IsOneHand(WeaponR.StaticID) && Calculations.Items.IsOneHand(id) &&
+                    OffhandClassRefusal(id, job, promotion) != null)
+                    return ItemLocation.WeaponR;
+                return requested;
+            }
+
+            private void PublishEquipped(ItemInfo item, ItemLocation loc, ItemInfo previous)
+            {
+                ItemInfo owned;
+                if (!Owner.Inventory.TryGetValue(item.UniqueID, out owned) ||
+                    !object.ReferenceEquals(owned, item) || item.Location != 0 ||
+                    !Owner.Inventory.Remove(item.UniqueID))
+                    throw new InvalidOperationException("Inventory changed before publication");
+                if (previous != null)
+                {
+                    previous.Location = 0;
+                    Owner.Inventory.Add(previous.UniqueID, previous);
+                }
+                item.Location = (ushort)loc;
+                SetSlot(item, loc);
+            }
+
             private bool MoveNativeEquipment(ItemInfo item, ItemLocation loc, bool equip, bool update, bool repair)
             {
                 if (item == null || Owner == null || !Owner.UsesNative5987Game ||
@@ -360,6 +385,26 @@ namespace Albetros.Game
                 var result = Database.ItemMoveResult.Rejected;
                 Action execute = () =>
                 {
+                    if (equip && item.ItemtypeData.HasValue && Calculations.Items.IsOneHand(item.StaticID) &&
+                        (loc == ItemLocation.WeaponL || loc == ItemLocation.WeaponR))
+                    {
+                        loc = OneHandDestination(loc, item.StaticID, Owner.ProfessionSort, Owner.ProfessionLevel);
+                        var req = item.ItemtypeData.Value.Requirements;
+                        ProficiencySpellStructure skill;
+                        if (loc == ItemLocation.WeaponL)
+                            MoveRefusal = OffhandClassRefusal(item.StaticID, Owner.ProfessionSort, Owner.ProfessionLevel);
+                        else MoveRefusal = null;
+                        if (MoveRefusal != null) return;
+                        if (item.CurrentDura == 0) MoveRefusal = "Repair this weapon before equipping it.";
+                        else if (Owner.Level < req.Level) MoveRefusal = "This weapon requires level " + req.Level + ".";
+                        else if (!(Owner.Reborn > 0 && req.Level <= 70) && req.WeaponSkill > 0 &&
+                            (!Owner.Profs.TryGetValue((ushort)Calculations.Items.TypeOfItem(item.StaticID), out skill) ||
+                             skill.Level < req.WeaponSkill))
+                            MoveRefusal = "This weapon requires proficiency level " + req.WeaponSkill + ".";
+                        else if (!Calculations.Items.CanEquip(Owner, item))
+                            MoveRefusal = "Your character does not meet this weapon's class or equipment requirements.";
+                        if (MoveRefusal != null) return;
+                    }
                     ushort storage = 0;
                     ItemInfo previous = null, left = null; // left: comes off because it does not go with the new right-hand weapon
                     bool rightHand = loc == ItemLocation.WeaponR || loc == ItemLocation.ALTWeaponR;
@@ -431,18 +476,7 @@ namespace Albetros.Game
                             throw new InvalidOperationException("Equipment changed before publication");
                         if (equip)
                         {
-                            ItemInfo owned;
-                            if (!Owner.Inventory.TryGetValue(item.UniqueID, out owned) ||
-                                !object.ReferenceEquals(owned, item) || item.Location != 0 ||
-                                !Owner.Inventory.Remove(item.UniqueID))
-                                throw new InvalidOperationException("Inventory changed before publication");
-                            if (previous != null)
-                            {
-                                previous.Location = 0;
-                                Owner.Inventory.Add(previous.UniqueID, previous);
-                            }
-                            item.Location = (ushort)loc;
-                            SetSlot(item, loc);
+                            PublishEquipped(item, loc, previous);
                         }
                         else
                         {

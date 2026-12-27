@@ -608,6 +608,13 @@ namespace Albetros.Game
             if (!user.Inventory.ContainsKey(item.Id))
                 return;
             var itm = user.Inventory[item.Id];
+            if (user.UsesNative5987Game && Calculations.Items.IsOneHand(itm.StaticID) &&
+                (equipTo == ItemLocation.WeaponL || equipTo == ItemLocation.WeaponR))
+            {
+                // 5987 Use may select slot 5 even for Archer 45. Decide under the item lock.
+                user.Equipment.TryMoveNativeEquipment(itm, equipTo, true);
+                return;
+            }
             if (user.UsesNative5987Game && (equipTo == ItemLocation.WeaponL || equipTo == ItemLocation.ALTWeaponL))
             {
                 user.Equipment.MoveRefusal = Structures.Equipment.OffhandClassRefusal(itm.StaticID, user.ProfessionSort, user.ProfessionLevel);
