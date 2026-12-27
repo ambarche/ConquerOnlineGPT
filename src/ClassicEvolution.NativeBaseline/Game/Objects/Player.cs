@@ -979,6 +979,26 @@ namespace Albetros.Game
                 Equipment.PublishHistoryHands(classChange.HandMoves);
                 return;
             }
+            if (classChange.NextStats != null)
+            {
+                TakeAttributes(classChange.NextStats);
+                SendAttributes();
+                Recalculate();
+                CutToMaximum();
+                return;
+            }
+            if (classChange.DivorceMate != null)
+            {
+                Spouse = "None";
+                foreach (var mate in Kernel.Clients.Values.ToArray())
+                {
+                    if (mate == null || mate.Name != classChange.DivorceMate || mate.Spouse != Name) continue;
+                    mate.Spouse = "None";
+                    mate.Send(Packet.StringPacket.Create(StringAction.Mate, mate.Spouse, mate.UID));
+                }
+                Send(Packet.StringPacket.Create(StringAction.Mate, Spouse, UID));
+                return;
+            }
             if (Profession!=classChange.OldProfession || Level!=classChange.Level)
                 throw new InvalidOperationException("Class publication snapshot changed");
             foreach(ushort id in classChange.Skills)
@@ -3712,6 +3732,36 @@ namespace Albetros.Game
                     (old != 0 && !AppendNativeMaterials(writes, old, 1, 0)) || !AppendNativeNpcReward(writes, next)) return null;
                 return writes.ToArray();
             }));
+        }
+
+        // Recheck each paid branch inside the same boundary as the item debits.
+        internal bool TryCanyonExchange(uint npc)
+        {
+            Database.ClassNpcChange change = null;
+            Func<Database.ClassNpcChange> personal = () => change;
+            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            {
+                var writes = new List<Database.InventoryWrite>();
+                switch (npc)
+                {
+                    case 350050:
+                        change = Database.ClassNpcChange.ForReallot(Profession, Level, Reborn,
+                            new[] { Strength, Agility, Vitality, Spirit, _statpt });
+                        if (change == null || Transformation != 0 || !AppendNativeMaterials(writes, 1088000, 1, 0)) return null;
+                        break;
+                    case 600055:
+                        change = Database.ClassNpcChange.ForDivorce(Profession, Level, Name, Spouse);
+                        if (change == null || !AppendNativeMaterials(writes, 1088001, 1, 0) ||
+                            !AppendNativeMaterials(writes, 1088002, 1, 0)) return null;
+                        break;
+                    case 30104:
+                        if (HasItem(721127) || !AppendNativeMaterials(writes, 721125, 1, 0) ||
+                            !AppendNativeNpcReward(writes, 721127)) return null;
+                        break;
+                    default: return null;
+                }
+                return writes.ToArray();
+            }, characterPlan: npc == 30104 ? null : personal));
         }
 
         // One DragonBall for the other size of the same sex.

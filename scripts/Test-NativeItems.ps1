@@ -6176,5 +6176,34 @@ Check 'MN1 only the right answer enters the local mine' ((Goes 125 2) -eq '1025 
 Check 'MN1 assistants offer the quiz and enforce Canyon levels' ((@(125,126,127,4293 | ForEach-Object {
     $levelMN1.Invoke($null,@([uint32]$_)) }) -join ',') -eq '40,70,70,0' -and
     $services.GetMethod('Handles',$all).Invoke($null,@([uint32]125)) -and $npcFX12.Contains('"No problem.", 1') -and $npcFX12.Contains('proverb, 2'))
+$readNE1 = $game.GetType('Albetros.Game.CanyonTasks',$true).GetMethod('Read',$all)
+$walkNE1 = @{}
+foreach ($idNE1 in 350050,600055,30104) {
+    foreach ($stateNE1 in 0,1,2,3) {
+        $hasNE1 = [Func[uint32,bool]]{ param($item) $stateNE1 -eq 3 -and $item -ne 721127 }
+        $queueNE1 = New-Object System.Collections.Queue
+        $queueNE1.Enqueue(0)
+        while ($queueNE1.Count) {
+            $optNE1 = $queueNE1.Dequeue()
+            $keyNE1 = "$idNE1/$stateNE1/$optNE1"
+            if ($walkNE1.ContainsKey($keyNE1)) { continue }
+            $pageNE1 = $readNE1.Invoke($null,@([uint32]$idNE1,$optNE1,$stateNE1,[int](68+$stateNE1),($stateNE1 -ge 2),$hasNE1))
+            if (!$pageNE1 -or (!$pageNE1.Text -and !$pageNE1.Writes)) { throw "Broken Canyon task $keyNE1" }
+            $walkNE1[$keyNE1] = $pageNE1.Writes
+            for ($iNE1=1; $iNE1 -lt $pageNE1.Links.Count; $iNE1+=2) {
+                if ($pageNE1.Links[$iNE1] -ne 255) { $queueNE1.Enqueue($pageNE1.Links[$iNE1]) }
+            }
+        }
+    }
+}
+Check 'NE1 all offered tasks resolve and only three paths charge' (($walkNE1.Values.Where({$_}).Count -eq 3) -and
+    $walkNE1['350050/3/1'] -match '1047/0 502/1088000' -and $walkNE1['600055/3/12'] -match '502/1088001 502/1088002 1024/0' -and
+    $walkNE1['30104/3/1'] -match '502/721125 501/721127')
+$resetNE1 = $game.GetType('Albetros.Game.Database+ClassNpcChange',$true).GetMethod('ForReallot',$all)
+$argsNE1 = @([byte]135,[byte]70,[byte]1,[uint16[]](10,20,30,40,5))
+$nextNE1 = $resetNE1.Invoke($null,$argsNE1)
+$argsNE1[1] = [byte]69
+Check 'NE1 Water Taoist keeps all points at 70 and cannot pay at 69' (
+    ($nextNE1.GetType().GetField('NextStats',$all).GetValue($nextNE1) -join ',') -eq '0,2,3,5,95' -and !$resetNE1.Invoke($null,$argsNE1))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

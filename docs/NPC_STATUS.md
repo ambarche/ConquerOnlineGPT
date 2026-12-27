@@ -1,3 +1,6 @@
+- 350050 CelestialTao Market (291,200) decline or reset attributes for one DragonBall after rebirth at 70+. Canyon 743000, Test-NativeItems NE1 UNVERIFIED.
+- 600055 Starlit Market (73,173) stars and marriage, cancel or confirm divorce for a Meteor and Meteor Tear. Canyon 600500-12, Test-NativeItems NE1 UNVERIFIED.
+- 30104 GuruTodd Twin City (313,282) security or quest reply, protest trades 721125 for 721127. Canyon 402250/402256, Test-NativeItems NE1 UNVERIFIED.
 - 7762 Warehouseman at 1858 (52,64) opens Market items and silver nearby. CW1 UNVERIFIED, Runtime-v3 44.npc and Test-NativeItems CW1.
 - 125 MineAssistant Phoenix (934,562) fire and water, retry or quit, correct at 40+ enters 1025. Canyon 5061410/17810, Test-NativeItems MN1 UNVERIFIED.
 - 126 MineAssistant Ape (523,889) fire and water, retry or quit, correct at 70+ enters 1026. Canyon 5061410/17830, Test-NativeItems MN1 UNVERIFIED.

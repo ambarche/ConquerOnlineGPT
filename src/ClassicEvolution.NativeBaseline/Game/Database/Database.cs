@@ -1831,6 +1831,32 @@ namespace Albetros.Game
                 switch (body) { case 1003: return 1004; case 1004: return 1003; case 2001: return 2002; case 2002: return 2001; }
                 return 0;
             }
+            internal string DivorceName, DivorceMate;
+            internal ushort[] PriorStats, NextStats;
+            internal static ClassNpcChange ForDivorce(byte job, byte level, string name, string mate)
+            {
+                if (String.IsNullOrWhiteSpace(mate) || ReservedName(mate) || name == mate) return null;
+                return new ClassNpcChange(job, job, level, new ushort[0], 0, null) { DivorceName = name, DivorceMate = mate };
+            }
+
+            // Canyon ExecuteActionUserFixAttrAsync and cq_point_allot level 1, in login order.
+            internal static ClassNpcChange ForReallot(byte job, byte level, byte reborn, ushort[] prior)
+            {
+                if (reborn == 0 || level < 70 || prior == null || prior.Length != 5) return null;
+                int free = prior.Sum(x => (int)x) - 10;
+                if (free < 0 || free > ushort.MaxValue) return null;
+                ushort[] next;
+                switch (job / 10)
+                {
+                    case 1: case 2: next = new ushort[] {5,2,3,0,(ushort)free}; break;
+                    case 4: next = new ushort[] {2,7,1,0,(ushort)free}; break;
+                    case 5: next = new ushort[] {1,8,1,0,(ushort)free}; break;
+                    case 10: case 13: case 14: next = new ushort[] {0,2,3,5,(ushort)free}; break;
+                    default: return null;
+                }
+                return new ClassNpcChange(job, job, level, new ushort[0], 0, null) { PriorStats = prior, NextStats = next };
+            }
+
             internal static ClassNpcChange ForSize(byte job, byte level, ushort body)
             {
                 ushort next = OtherSize(body);
@@ -2083,6 +2109,30 @@ namespace Albetros.Game
             BindItemParameter(c,"@level",change.Level);
             c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Profession1=@oldJob AND Level=@level";
             if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Class snapshot mismatch");
+            if (change.DivorceMate != null)
+            {
+                BindItemParameter(c, "@self", change.DivorceName);
+                BindItemParameter(c, "@mate", change.DivorceMate);
+                c.CommandText = "UPDATE Characters SET Spouse='None' WHERE " +
+                    "(UID=@owner AND BINARY Name=@self AND BINARY Spouse=@mate) OR " +
+                    "(UID<>@owner AND BINARY Name=@mate AND BINARY Spouse=@self)";
+                if (c.ExecuteNonQuery() != 2) throw new InvalidOperationException("Marriage changed");
+                return;
+            }
+            if (change.NextStats != null)
+            {
+                for (int i = 0; i < 5; i++)
+                {
+                    BindItemParameter(c, "@before" + i, change.PriorStats[i]);
+                    BindItemParameter(c, "@after" + i, change.NextStats[i]);
+                }
+                c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Reborns>0 AND Level>=70 " +
+                    "AND Strength=@before0 AND Agility=@before1 AND Vitality=@before2 AND Spirit=@before3 AND StatPoints=@before4";
+                if (Convert.ToInt32(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Attributes changed");
+                c.CommandText = "UPDATE Characters SET Strength=@after0,Agility=@after1,Vitality=@after2,Spirit=@after3,StatPoints=@after4 WHERE UID=@owner";
+                c.ExecuteNonQuery();
+                return;
+            }
             if (change.PastJobs != null)
             {
                 c.CommandText = "SELECT Reborns FROM Characters WHERE UID=@owner";

@@ -624,6 +624,198 @@ namespace Albetros.Game
 
     // NPCs whose script in the original database has only its first page. The pages after it, the prices and the conditions are those
     // of the official tables, cq_action in Canyon 6090; the number of the first action stands at each NPC.
+    // Only the reviewed Canyon cq_task routes are exposed. The wire carries a local
+    // option index, never an action id. PacketHandler consumes each offered link once.
+    internal static class CanyonTasks
+    {
+        private sealed class Route
+        {
+            internal readonly List<int> Tasks = new List<int>();
+            internal readonly List<int> Starts = new List<int>();
+            internal Route(params int[] pairs)
+            {
+                for (int i = 0; i < pairs.Length; i += 2)
+                {
+                    Tasks.Add(pairs[i]);
+                    Starts.Add(pairs[i+1]);
+                }
+            }
+        }
+        // Pairs of cq_task id and first action. Slot zero is the initial conversation.
+        private static readonly Dictionary<uint, Route> routes = new Dictionary<uint, Route>
+        {
+            { 350050, new Route(743000,743001, 743001,743005) },
+            { 600055, new Route(600500,601600, 600501,601603, 600502,601606, 600503,601608,
+                600504,601611, 600505,601615, 600506,601617, 600507,601620, 600508,601624,
+                600509,601631, 600510,601635, 600511,601640, 600512,601650) },
+            { 30104, new Route(402250,402250, 402256,402256) }
+        };
+        internal static bool Handles(uint npc) { return routes.ContainsKey(npc); }
+
+        private sealed class Step
+        {
+            internal readonly int Next, Fail, Type;
+            internal readonly uint Data;
+            internal readonly string Text;
+            internal Step(int next, int fail, int type, uint data, string text = "")
+            { Next = next; Fail = fail; Type = type; Data = data; Text = text; }
+        }
+
+        // cq_action (id, next, fail, type, data, parameter), spaces normalized.
+        private static readonly Dictionary<int, Step> actions = new Dictionary<int, Step>
+        {
+            { 402250, new Step(402251, 402252, 503, 721127) },
+            { 402251, new Step(402258, 0, 101, 0, "Ok, we will deal with it when we are free.") },
+            { 402252, new Step(402253, 402254, 503, 721125) },
+            { 402253, new Step(402255, 0, 101, 0, "I know it's VillagerHead asked you to come here. Go to tell him we will deal with it once we are free. We are so busy now.") },
+            { 402254, new Step(402259, 0, 101, 0, "I am in charge of the security of the city. No bad guys can escape here.") },
+            { 402255, new Step(610030, 0, 102, 0, "I can't believe that you are so irresponsible. 402256") },
+            { 402256, new Step(402257, 0, 502, 721125) },
+            { 402257, new Step(0, 0, 501, 721127) },
+            { 402258, new Step(610030, 0, 102, 0, "So mean. 0") },
+            { 402259, new Step(610030, 0, 102, 0, "Wow, it is wonderful. 0") },
+            { 601600, new Step(601601, 0, 101, 0, "One star in the sky represents a person. When a star falls, one person will disappear. Then I will make up a new one.") },
+            { 601601, new Step(601602, 0, 102, 0, "You are great. 0") },
+            { 601602, new Step(610006, 0, 102, 0, "Can you give me a star? 600501") },
+            { 601603, new Step(601604, 0, 101, 0, "Every star represents a person on the earth. How can I give it to you? If you have nothing special, please do not disturb me.") },
+            { 601604, new Step(601605, 0, 102, 0, "I am leaving. 0") },
+            { 601605, new Step(610006, 0, 102, 0, "What are you busy with? 600502") },
+            { 601606, new Step(601607, 0, 101, 0, "Couples rely on each other as their stars in the sky do. When they do not get along well with each other, I shall") },
+            { 601607, new Step(610006, 0, 102, 0, "What will you do? 600503") },
+            { 601608, new Step(601609, 0, 101, 0, "I will make their stars move apart until they can no longer shine in each other. Then they will break up finally.") },
+            { 601609, new Step(601610, 0, 102, 0, "Why are you so cruel? 600504") },
+            { 601610, new Step(610006, 0, 102, 0, "I see. 0") },
+            { 601611, new Step(601612, 0, 101, 0, "I do not take them apart unless they have suffered a lot from their marriage and decide to end up their relationship.") },
+            { 601612, new Step(601613, 0, 102, 0, "Can you help me divorce? 600505") },
+            { 601613, new Step(610006, 0, 102, 0, "I see. 0") },
+            { 601615, new Step(601616, 0, 101, 0, "If your marriage left you nothing but regret and pain, then bring a meteor and a meteor tear, I can help you out.") },
+            { 601616, new Step(601619, 0, 102, 0, "Why are they needed? 600506") },
+            { 601617, new Step(601618, 0, 101, 0, "A star stays in the sky, then the person can revive. If it falls down as a meteor, he/she cannot, and I will get it back.") },
+            { 601618, new Step(610006, 0, 102, 0, "What is Meteor Tear for? 600507") },
+            { 601619, new Step(610006, 0, 102, 0, "I love my spouse. 0") },
+            { 601620, new Step(601621, 0, 101, 0, "The true love will move a meteor to tears, thus Meteor Tear is formed. I do not take Meteor Tear for myself.") },
+            { 601621, new Step(610006, 0, 102, 0, "For whom then? 600508") },
+            { 601624, new Step(601625, 0, 101, 0, "I shall give it to your spouse as comfort. I hope he/she will know the world is still full of love, and live happily.") },
+            { 601625, new Step(601626, 0, 102, 0, "I see. 0") },
+            { 601626, new Step(610006, 0, 102, 0, "Get divorced. 600509") },
+            { 601628, new Step(601629, 0, 101, 0, "The lovers should care for each other. Do not draw a conclusion in haste. You had better think it over.") },
+            { 601629, new Step(601630, 0, 102, 0, "I have made up my mind. 600510") },
+            { 601630, new Step(610006, 0, 102, 0, "Let me think it over. 0") },
+            { 601631, new Step(601628, 601632, 1025, 0) },
+            { 601632, new Step(601633, 0, 101, 0, "You are still single. Do not play such joke on me.") },
+            { 601633, new Step(610006, 0, 102, 0, "Just a joke. 0") },
+            { 601635, new Step(601636, 0, 101, 0, "Are you sure that you want to leave your lover?") },
+            { 601636, new Step(601637, 0, 102, 0, "Yeah. 600511") },
+            { 601637, new Step(610006, 0, 102, 0, "I changed my mind. 0") },
+            { 601640, new Step(601641, 0, 101, 0, "Since you have made up your mind, I shall help you and take away your Meteor Tear and Meteor.") },
+            { 601641, new Step(601642, 0, 102, 0, "Thanks. 600512") },
+            { 601642, new Step(610006, 0, 102, 0, "I changed my mind. 0") },
+            { 601650, new Step(601651, 601657, 503, 1088001) },
+            { 601651, new Step(601653, 601657, 503, 1088002) },
+            { 601653, new Step(601654, 0, 502, 1088001) },
+            { 601654, new Step(601655, 0, 502, 1088002) },
+            { 601655, new Step(601656, 0, 101, 0, "You divorced your spouse. I hope you can think it over before you get married next time. Do not come for divorce any more.") },
+            { 601656, new Step(700000, 0, 102, 0, "Thanks. 0") },
+            { 601657, new Step(601658, 0, 101, 0, "Sorry, you do not have a meteor and meteor tear.") },
+            { 601658, new Step(610006, 0, 102, 0, "I see. 0") },
+            { 610006, new Step(610011, 0, 104, 0, "10 10 6") },
+            { 610011, new Step(0, 0, 120, 0) },
+            { 610030, new Step(610011, 0, 104, 0, "10 10 30") },
+            { 610067, new Step(610011, 0, 104, 0, "10 10 67") },
+            { 700000, new Step(700001, 0, 104, 0, "10 10 6") },
+            { 700001, new Step(700002, 0, 120, 0) },
+            { 700002, new Step(0, 0, 1024, 0) },
+            { 743001, new Step(743002, 0, 101, 0, "Reborn level 70+ players can redistribute their attribute points at the cost of a dragonball.") },
+            { 743002, new Step(743003, 0, 102, 0, "I will reallot my points. 743001") },
+            { 743003, new Step(610067, 0, 102, 0, "Let me think it over. 0") },
+            { 743005, new Step(743006, 743008, 1001, 0, "metempsychosis == 0") },
+            { 743006, new Step(743007, 0, 101, 0, "You cannot reallot your ability points unless you are reborn and above level 70.") },
+            { 743007, new Step(610067, 0, 102, 0, "I see. 0") },
+            { 743008, new Step(743009, 743010, 1001, 0, "level < 70") },
+            { 743009, new Step(743007, 0, 101, 0, "Although you are reborn, you have not reached level 70. Please put in more efforts.") },
+            { 743010, new Step(743011, 743015, 503, 1088000) },
+            { 743011, new Step(743012, 0, 1047, 0) },
+            { 743012, new Step(743016, 0, 502, 1088000) },
+            { 743013, new Step(743014, 0, 101, 0, "Congratulations! You can reallot your ability points.") },
+            { 743014, new Step(610067, 0, 102, 0, "Thanks. 0") },
+            { 743015, new Step(743007, 0, 101, 0, "Sorry, you do not have a dragonball.") },
+            { 743016, new Step(743013, 0, 1085, 0, "gmlog/longzhuxidian %user_name[%account_id,%user_id],Use1DBtoReallotAttributePoint") },
+        };
+
+        internal sealed class Result
+        {
+            public byte Face;
+            public string Text = "", Writes = "";
+            public readonly List<object> Links = new List<object>();
+        }
+
+        // Plan the complete page before paying, including actions after menu creation.
+        internal static Result Read(uint npc, int option, int reborn, int level, bool married, Func<uint,bool> has)
+        {
+            Route route;
+            if (!routes.TryGetValue(npc, out route) || option < 0 || option >= route.Starts.Count) return null;
+            var page = new Result();
+            int id = route.Starts[option];
+            var seen = new HashSet<int>();
+            while (id != 0)
+            {
+                Step a;
+                if (!seen.Add(id) || !actions.TryGetValue(id, out a)) return Refuse(npc, id);
+                bool ok = true;
+                switch (a.Type)
+                {
+                    case 101: page.Text += a.Text; break;
+                    case 102:
+                        int split = a.Text.LastIndexOf(' '), task;
+                        if (split <= 0 || !int.TryParse(a.Text.Substring(split + 1), out task)) return Refuse(npc, id);
+                        int link = task == 0 ? 255 : route.Tasks.IndexOf(task);
+                        if (task != 0 && (link <= 0 || link >= 255)) return Refuse(npc, id);
+                        page.Links.Add(a.Text.Substring(0, split)); page.Links.Add(link);
+                        break;
+                    case 104: page.Face = byte.Parse(a.Text.Split(' ')[2]); break;
+                    case 120: break; // send after commit
+                    case 503: ok = has(a.Data); break;
+                    case 1001:
+                        if (a.Text == "metempsychosis == 0") ok = reborn == 0;
+                        else if (a.Text == "level < 70") ok = level < 70;
+                        else return Refuse(npc, id);
+                        break;
+                    case 1025: ok = married; break;
+                    case 501: case 502: case 1024: case 1047: case 1085:
+                        page.Writes += a.Type + "/" + a.Data + " ";
+                        break;
+                    default: return Refuse(npc, id);
+                }
+                id = ok ? a.Next : a.Fail;
+            }
+            if (page.Writes.Length != 0 && !(npc == 350050 && page.Writes == "1047/0 502/1088000 1085/0 " ||
+                npc == 600055 && page.Writes == "502/1088001 502/1088002 1024/0 " ||
+                npc == 30104 && page.Writes == "502/721125 501/721127 ")) return Refuse(npc, route.Starts[option]);
+            return page;
+        }
+        private static Result Refuse(uint npc, int action)
+        {
+            Console.WriteLine("NPC {0} refused Canyon action {1}", npc, action);
+            return null;
+        }
+        internal static void Talk(Player user, uint npc, uint option)
+        {
+            var page = Read(npc, (int)option, user.Reborn, user.Level, user.Spouse != "None", type => user.HasItem(type));
+            if (page == null) return;
+            if (page.Writes.Length != 0)
+            {
+                if (!user.TryCanyonExchange(npc))
+                {
+                    if (user.CanAcceptSessionInput()) NpcServices.Page(user, page.Face, user.NpcRefusal, "I see.", 255);
+                    return;
+                }
+                if (npc == 350050) Console.WriteLine("NPC 350050 uid={0} used one DragonBall to reallot points", user.UID);
+                if (npc == 30104) page = Read(npc, 0, 0, 0, false, type => type == 721127);
+            }
+            NpcServices.Page(user, page.Face, page.Text, page.Links.ToArray());
+        }
+    }
+
     internal static class NpcServices
     {
         internal const uint Alex = 3600, Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923, GuildDirector = 10003, ClanMan = 5533, CloudSaint = 2000;
@@ -633,7 +825,7 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
         internal const uint WarWarden = 140, CpAdmin = 1000, PrizeOfficer = 1001;
@@ -1180,6 +1372,7 @@ namespace Albetros.Game
         internal static void Talk(Player user, uint npc, uint option)
         {
             if (option >= 255) return;
+            if (CanyonTasks.Handles(npc)) { CanyonTasks.Talk(user, npc, option); return; }
             if (Database.PaidNpcService.MineLevel(npc) != 0) { TalkMine(user, npc, option); return; }
             if (Lottery.IsBox(npc)) { TalkLuckyBox(user, npc, option); return; } // 5050060
             if (Handler.IsUnqualifiedFlameLitNpc(npc)) { TalkFlameLit(user, npc, option); return; } // 4452.npc to 4462.npc of the original
