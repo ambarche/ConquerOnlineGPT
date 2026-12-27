@@ -1727,6 +1727,21 @@ $entryB5 = $game.GetType('Albetros.Game.Handler',$true).GetMethod('CanEnterLabyr
 Check 'B5 1152 free entry starts at level 70' (
     !$entryB5.Invoke($null,@([byte]69)) -and $entryB5.Invoke($null,@([byte]70)) -and
     $entryB5.Invoke($null,@([byte]130)))
+$decodePM1 = $game.GetType('Albetros.Game.Packet.DataPacket',$true).GetMethod('TryDecodeNativeLogin',$all)
+$replyPM1 = $game.GetType('Albetros.Game.Player',$true).GetMethod('NativeModeReply',$all)
+function ModeReply-PM1([uint32]$mode) {
+    [byte[]]$frame = New-Object byte[] 50
+    $frame[0] = 42; [BitConverter]::GetBytes([uint16]10010).CopyTo($frame,2); $frame[24] = 96
+    [BitConverter]::GetBytes([uint32]1000001).CopyTo($frame,8)
+    [BitConverter]::GetBytes($mode).CopyTo($frame,12); $frame[28] = 99
+    $argsPM1 = [object[]]@($frame,[uint32]1000001,$null)
+    if (!$decodePM1.Invoke($null,$argsPM1)) { return 'refused' }
+    $reply = $replyPM1.Invoke($null,[object[]]@($argsPM1[2].Id,$argsPM1[2].Data1))
+    if ($reply.Id -eq 1000001 -and [int]$reply.Action -eq 96 -and !$reply.Data3) { return $reply.Data1 }
+    return 'bad reply'
+}
+Check 'PM1 direct modes use a clean action 96' (((0..5 | ForEach-Object { ModeReply-PM1 $_ }) -join ',') -eq '0,1,2,3,4,5')
+Check 'PM1 wrap after Guild and reject unknown commands' (((6,7,8,9,10,65536 | ForEach-Object { ModeReply-PM1 $_ }) -join ',') -eq '0,0,0,0,refused,refused')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)

@@ -238,8 +238,8 @@ namespace Albetros.Game
             Health = MaxHealth;
             dyna.Insert(new Npc(32, 59, dyna, 10, 10, 10));
             CreateDuelist();
-            AttackMode = PkMode.Pk;
-            if (UsesNative5987Game) Send(new DataPacket(DataAction.SetPkMode) { Data1Low = (ushort)PkMode.Pk, Id = UID }); // the client attacks nobody in another mode
+            if (UsesNative5987Game) SetNativeAttackMode((uint)PkMode.Pk);
+            else AttackMode = PkMode.Pk;
         }
         public void CreateDuelist()
         {
@@ -1427,6 +1427,29 @@ namespace Albetros.Game
         public const int BaseReceiveBufferSize = 65535;
         public const int BaseSendBufferSize = 1025;
         public PkMode AttackMode = PkMode.Capture;
+
+        internal static DataPacket NativeModeReply(uint uid, uint requested)
+        {
+            // After Guild the remaining menu entries are unsupported here.
+            // Wrap to the first entry (PK). Never reinterpret a direct Revenge selection.
+            return new DataPacket(DataAction.SetPkMode) { Id = uid,
+                Data1 = requested > (uint)AttackProcessor.PkGuild ? (uint)PkMode.Pk : requested };
+        }
+
+        internal void SetNativeAttackMode(uint requested)
+        {
+            var reply = NativeModeReply(UID, requested);
+            var previous = AttackMode;
+            AttackMode = (PkMode)reply.Data1;
+            global::Albetros.Game.Handler.PlayJournal.Write(this, "mode", "from=" + (ushort)previous + " to=" + reply.Data1 +
+                " requested=" + requested + " uid=" + UID);
+            Send(reply);
+        }
+
+        internal void SendAttackMode()
+        {
+            Send(NativeModeReply(UID, (uint)AttackMode));
+        }
         // Who killed this player since the login; Revenge mode is against them. The original database has no table for enemies.
         internal readonly System.Collections.Concurrent.ConcurrentDictionary<uint, bool> Enemies = new System.Collections.Concurrent.ConcurrentDictionary<uint, bool>();
         private byte[] SendBuffer;    
@@ -7494,6 +7517,7 @@ namespace Albetros.Game
                     Map.Insert(this);
                     // As after every other map change; without flags, so the client allows the fight.
                     if (UsesNative5987Game) Send(Packet.MapInfoPacket.Create(map, Kernel.CQMAP.ContainsKey(map) ? Kernel.CQMAP[map].DocID : map, 0));
+                    if (UsesNative5987Game) SendAttackMode();
                     return true;
                 }
             return false;
@@ -7532,6 +7556,7 @@ namespace Albetros.Game
                     Send(Packet.MapInfoPacket.Create(info.MapID, info.DocID, info.Type));
                 }
                 else Send(Packet.MapInfoPacket.Create(MapID, Kernel.CQMAP.ContainsKey(MapID) ? Kernel.CQMAP[MapID].DocID : MapID, 0));
+                SendAttackMode();
                 UpdateBroadcastSet();
                 return true;
             }
@@ -7677,6 +7702,7 @@ namespace Albetros.Game
                     }
                     GuildWar.MapChanged(this, leftMap);
                     if (leavingMonthly) RestoreAfterEvent();
+                    if (UsesNative5987Game) SendAttackMode();
                     return true;
                 }
             return false;

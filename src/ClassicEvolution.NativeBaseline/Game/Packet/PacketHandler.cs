@@ -4437,8 +4437,12 @@ namespace Albetros.Game
                                     case DataAction.SetPkMode: 
                                         if (!user.ContainsFlag1(Effect1.Vortex)) 
                                         user.AttackPacket = null;
-                                        user.AttackMode = (PkMode)receive.Data1Low;
-                                        user.Send(receive);
+                                        if (user.UsesNative5987Game) user.SetNativeAttackMode(receive.Data1);
+                                        else
+                                        {
+                                            user.AttackMode = (PkMode)receive.Data1Low;
+                                            user.Send(receive);
+                                        }
                                         break;
                                     #endregion
                                     #region Request Friends
@@ -4520,11 +4524,7 @@ namespace Albetros.Game
                                                 return;
                                             }
                                             user.Equipment.DisplayGears();
-                                            user.Send(new DataPacket(DataAction.SetPkMode) //set default mode to capture on login!
-                                                          {
-                                                              Data1Low = (ushort)PkMode.Capture,
-                                                              Id = user.UID
-                                                          });
+                                            user.SendAttackMode();
                                             if (!user.FinishedLogin && user.TrainingLoginUtc == DateTime.MinValue) user.TrainingLoginUtc = DateTime.UtcNow;
                                             user.FinishedLogin = true;
                                             if (user.UsesNative5987Game && !user.Equipment.SeparateNativeHands())

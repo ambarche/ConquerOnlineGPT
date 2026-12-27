@@ -201,7 +201,9 @@ namespace Albetros.Game.Packet
                 frame[41] != 0) return false;
             ushort action = BitConverter.ToUInt16(frame, 24);
             if ((action < 74 || action > 78) && action != 96) return false;
-            if (action == 96 && BitConverter.ToUInt32(frame, 12) > 3) return false;
+            // 5987 0x529AFD..0x529BBE builds the list with IDs 0..9. The key
+            // (0x5298C6) and menu (0x529854) both send via 0x5297DB.
+            if (action == 96 && BitConverter.ToUInt32(frame, 12) > 9) return false;
             result.Id = authenticatedUid;
             result.Data1 = BitConverter.ToUInt32(frame, 12);
             result.Data2 = BitConverter.ToUInt32(frame, 16);
