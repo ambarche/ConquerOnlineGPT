@@ -66,5 +66,5 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - GC1 UNVERIFIED. Check seven Super sets at 140 with /prof all 20 and full-bag refusal for /weapons [all].
 - GC2 UNVERIFIED. Check eleven GM commands including stale CTF drops and capture after drop.
 - GC3 UNVERIFIED. Compare worn IDs and steed RGB by UID after login, with unchanged rebirth count.
-- GC4 UNVERIFIED /testnpc and /testmob previews. OPEN persistent NPC edits, /addspawn and /mob in Commands.cs.
+- GC4 UNVERIFIED previews and /mob with unique IDs and one reward pass. OPEN /addnpc /deletenpc /addspawn with backup in Commands.cs.
 Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do not transfer unverified 5517 packet layouts to Native5987.

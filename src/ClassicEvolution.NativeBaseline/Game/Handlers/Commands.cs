@@ -118,6 +118,7 @@ namespace Albetros.Game
         // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
         internal static readonly string[][] NativeGmCommands = {
             new[]{"/testnpc","mesh"}, new[]{"/testmob","monsterID"},
+            new[]{"/mob","mesh name"},
             new[]{"/dc"}, new[]{"/bp"}, new[]{"/rates"}, new[]{"/systime"}, new[]{"/report","text"},
             new[]{"/expball","positive amount"}, new[]{"/effect","0-63 or off"}, new[]{"/disguise","garment ItemID or 0"},
             new[]{"/drop"}, new[]{"/statustest"}, new[]{"/chat","numeric chat type, e.g. 2000"},
@@ -137,6 +138,7 @@ namespace Albetros.Game
 
         internal static readonly string[] NativeHelp = {
             "Private previews: /testnpc mesh, /testmob monsterID.   ",
+            "Summon a boss here: /mob mesh name.   ",
             "Server: /dc, /bp, /rates, /systime, /report text, /chat 2000.   ",
             "Character: /expball 600, /effect 0-63 or off, /disguise garmentID or 0, /drop (CTF), /statustest.   ",
             "Super sets: /gear warrior 12 7 255, /weapons, /weapons all.   ",
@@ -152,6 +154,7 @@ namespace Albetros.Game
         internal static readonly Dictionary<string, string> NativeHelpFor = new Dictionary<string, string> {
             {"testnpc", "/testnpc mesh previews an NPC at your feet for you alone. Example: /testnpc 100."},
             {"testmob", "/testmob monsterID previews a monster at your feet for you alone. Example: /testmob 1."},
+            {"mob", "/mob mesh name summons a level 140 boss with 5 million HP for one fight. Use 1-16 letters, digits, - or _. Example: /mob 100 Tiger."},
             {"loweritem", "/loweritem slot lowers one worn item to its rebirth level. Use slots 1-12. Example: /loweritem 4 for the right hand."},
             {"reborn", "Use /reborn to lower worn items in slots 1-11 to rebirth levels. This does not give your character a rebirth."},
             {"steed", "/steed R G B gives a steed in your bag. Each color ranges from 0 to 255. Example: /steed 255 128 0."},
@@ -234,6 +237,11 @@ namespace Albetros.Game
             {
                 case "/testnpc": case "/testmob":
                     good = data.Length == 2 && NativeNumber(data[1], 1, command == "/testnpc" ? ushort.MaxValue : uint.MaxValue, out value); break;
+                case "/mob":
+                    good = data.Length == 3 && NativeNumber(data[1], 1, uint.MaxValue, out value) &&
+                        !String.IsNullOrEmpty(data[2]) && data[2].Length <= 16 &&
+                        data[2].All(ch => ch < 128 && (Char.IsLetterOrDigit(ch) || ch == '-' || ch == '_'));
+                    break;
                 case "/loweritem":
                     good = data.Length == 2 && NativeNumber(data[1], (uint)ItemLocation.Head, (uint)ItemLocation.Steed, out value); break;
                 case "/steed":
@@ -708,6 +716,25 @@ namespace Albetros.Game
             PlayJournal.Write(user, "command", action==NativeGmAction.Unavailable ? result : command + PlayJournal.Numbers(data) + " " + result);
         }
 
+        private static readonly object SummonGate = new object();
+
+        internal static Monster SummonNativeBoss(Player user, uint mesh, string name)
+        {
+            lock (SummonGate)
+            {
+                var map = user.Map as Map;
+                if (map == null) return null;
+                var used = new HashSet<uint>(map.Objects.Select(obj => obj.UID));
+                uint uid = 500001;
+                while (used.Contains(uid)) uid++;
+                if (!SpawnPlayerPacket.IsNativeMonsterUid(uid)) return null;
+                // Set Boss before StartLife so ordinary monster difficulty cannot scale the original HP.
+                var info = new Structures.MonsterInfo(mesh, 5000000, 140, name) { Boss = true };
+                var boss = new Monster(info) { UID = uid, Location = user.Location, SingleFight = true };
+                return user.Map == map && map.Search(uid) == null && map.Insert(boss) ? boss : null;
+            }
+        }
+
         private static bool RunNativeGmCommand(Player user, string command, string[] data)
         {
             switch (command)
@@ -715,6 +742,11 @@ namespace Albetros.Game
                 case "/dc":
                     user.TellAlways("Logging out.");
                     return user.TryDisconnectWithCleanupReceipt(true);
+                case "/mob":
+                    var summoned = SummonNativeBoss(user, uint.Parse(data[1], CultureInfo.InvariantCulture), data[2]);
+                    user.TellAlways(summoned == null ? "Cannot summon a boss here." :
+                        "Summoned " + data[2] + " (" + summoned.UID + ") for one fight.");
+                    return summoned != null;
                 case "/testnpc": case "/testmob":
                     uint mesh = uint.Parse(data[1], CultureInfo.InvariantCulture);
                     if (command == "/testmob")

@@ -295,8 +295,13 @@ namespace Albetros.Game
            }
            #endregion        
        }  
+       internal bool SingleFight;
+       private int deathClaimed;
+       private volatile bool rewardsFinished;
+
        public override void Kill(Entity killer)
        {
+           if (SingleFight && System.Threading.Interlocked.Exchange(ref deathClaimed, 1) != 0) return;
            try
            {
                Kernel.MobsKilled++;
@@ -318,12 +323,22 @@ namespace Albetros.Game
                KilledAt = DateTime.Now.AddMilliseconds(randomExtra);
            }
            catch { }
+           finally
+           {
+               if (SingleFight) rewardsFinished = true;
+           }
        }
        public void Revive()
        {
            try
            {
                if (Alive || Map == null) return;
+               // The worker reaches this after the corpse timer. Keep the UID until loot has settled.
+               if (SingleFight)
+               {
+                   if (rewardsFinished && Map.Remove(this, true)) Kernel.ActiveMonsters.Remove(this);
+                   return;
+               }
                if (!Kernel.DmapHandler.Maps.ContainsKey((int)Map.ID))
                {
                    Kernel.WriteLine("NO MAP FOR ID: " + Map.ID);

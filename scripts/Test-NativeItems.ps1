@@ -6077,5 +6077,24 @@ Check 'GC3 original weapon and ring rebirth levels preserve quality and steed pa
     $lowerGC3.Invoke($null,@([uint32]410439,[uint16]4)) -eq 410029 -and
     $lowerGC3.Invoke($null,@([uint32]150269,[uint16]6)) -eq 150019 -and
     (New-Raw $playerType).GenerateSteedColor(255,128,1) -eq 0xff8001)
+Check 'GC4 /mob requires GM, positive mesh and one bounded name' (
+    (Ask-Gm '/mob 100 Tiger') -eq 'Allowed' -and (Ask-Gm '/mob 100 Tiger' Player) -eq 'Denied' -and
+    -not @('/mob 0 Tiger','/mob 4294967296 Tiger','/mob 1','/mob 1 A B','/mob 1 A!','/mob 1 ABCDEFGHIJKLMNOPQ' |
+        Where-Object { (Ask-Gm $_) -ne 'Usage' }))
+$mapGC4 = [Activator]::CreateInstance($floorMap,[object[]]@([uint32]700,[uint32]700))
+$gmGC4 = New-Raw $playerType
+$gmGC4.Map = $mapGC4
+$callGC4 = $rules.GetMethod('SummonNativeBoss',$all)
+$aGC4 = $callGC4.Invoke($null,@($gmGC4.PSObject.BaseObject,[uint32]100,'Tiger'))
+$bGC4 = $callGC4.Invoke($null,@($gmGC4.PSObject.BaseObject,[uint32]100,'Tiger'))
+$killsGC4 = $kernel.GetField('MobsKilled',$all)
+$beforeGC4 = $killsGC4.GetValue($null)
+$aGC4.Kill($null)
+$aGC4.Kill($null)
+$aGC4.Revive()
+Check 'GC4 summoned bosses have separate IDs and one kill each without respawn' (
+    $aGC4.UID -ne $bGC4.UID -and $bGC4.Boss -and $bGC4.Health -eq 5000000 -and
+    $killsGC4.GetValue($null) -eq ($beforeGC4 + 1) -and !$aGC4.Alive -and !$active11.Contains($aGC4) -and
+    $mapGC4.Objects.Count -eq 1 -and $mapGC4.Objects.Contains($bGC4))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
