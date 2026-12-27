@@ -1499,7 +1499,12 @@ partial class Program
             same(label+" left",type,job==25?0u:type);
             if(job==25)
             {
-                use(label+" knife",knife,4,null); same(label+" single knife",knife,0);
+                // Albetros PassJobReq applies even after rebirth below level 70.
+                act(0,label+" equip as Archer","^state .* class=45 ",new[]{"/job 45"});
+                use(label+" knife",knife,4,null);
+                same(label+" Archer knife",knife,0);
+                act(0,label+" back to Warrior","^state .* class=25 ",new[]{"/job 25"});
+                same(label+" single knife",knife,0);
                 use(label+" second knife",knife,5,"Only Archers can hold a throwing knife in the left hand.");
                 same(label+" refused knife",knife,0);
             }

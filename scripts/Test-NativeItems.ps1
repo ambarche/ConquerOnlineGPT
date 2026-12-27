@@ -473,6 +473,7 @@ function Add-Type5987([uint32]$id, [uint32]$price, [uint32]$cp) { $t = [Activato
 Add-Type5987 1002050 1000 0; Add-Type5987 1088000 10000 215; Add-Type5987 1050002 3400 0
 $unreadable = $shopType.GetMethod('AddClientTypes', $all).Invoke($null, [object[]]@($types, $rows)); $potion = $types[[uint32]1000040]
 Check 'BOT10 mall Meteor costs 13 CP' ((Sells 2888 1088001) -and $types[[uint32]1088001].EMoneyPrice -eq 13)
+$knifeJobHW2 = [int]$types[[uint32]613019].Requirements.Profession
 Check 'AS2 bot SpikedKnife attack bounds' ($types[[uint32]613019].AttackMin -eq 93 -and $types[[uint32]613019].AttackMax -eq 115)
 Check "every item type of the client is read ($unreadable of $($rows.Count))" ($unreadable -eq 0 -and $types.Count -ge $rows.Count -and $types[[uint32]511004].Requirements.Profession -eq 50 -and $types[[uint32]1088000].Name -eq 'item1088000')
 Check 'LifePotion gives 5000 HP for 3000 silver' ($potion.Id -eq 1000040 -and $potion.Price -eq 3000 -and $potion.Life -eq 5000 -and $types[[uint32]1002050].Price -eq 1000)
@@ -5489,5 +5490,8 @@ Check 'AS1 right removal must return both original knives and empty both hands' 
     $returnedAS1.Invoke($null,@($bagAS1,'4540','4541')) -and
     !$returnedAS1.Invoke($null,@($bagAS1,'4540','4542')) -and
     !$returnedAS1.Invoke($null,@(($bagAS1+"`nitem 4515 type=410005 place=5 amount=0"),'4540','4541')))
+Check 'HW2 SpikedKnife fits Archer 45 and refuses Warrior 25 offhand' (
+    $knifeJobHW2 -ge 40 -and $knifeJobHW2 -le 45 -and (Fits 613019 'WeaponR' 'Archer') -and
+    $offhandHW2.Invoke($null,[object[]]@([uint32]613019,[Enum]::Parse($sortType,'Warrior'),5)) -eq 'Only Archers can hold a throwing knife in the left hand.')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
