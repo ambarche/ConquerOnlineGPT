@@ -20,6 +20,7 @@ namespace Albetros.Game.Threads
                 if (!Kernel.TryEnterWorldActivity()) break;
                 try
                 {
+                    GuildWar.Tick(DateTime.Now);
                     NpcServices.TickMonthly(DateTime.Now);
                     if (Kernel.Clients.Count > 0)
                     {

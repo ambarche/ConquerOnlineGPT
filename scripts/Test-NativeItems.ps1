@@ -2782,6 +2782,7 @@ function Measure-FX8([uint32]$mapId, [uint32]$targetId, [uint32]$life, [uint32]$
     $award = $structureFX8.Invoke($null, $values)
     "$award $($values[4])"
 }
+$runningJL3.SetValue($null,$true) # FX8 measures an active war
 foreach ($uidFX8 in 6700..6702) {
     Check "FX8 Guild War $uidFX8 trains weapons and skills only" ((Measure-FX8 1038 $uidFX8 900 321) -eq '321 0' -and
         (Measure-FX8 1038 $uidFX8 15 321) -eq '15 0' -and (Measure-FX8 1038 $uidFX8 900 0) -eq '0 0' -and
@@ -3201,6 +3202,10 @@ $priorKeepEV = $keepEV.GetValue($null)
 $keepEV.SetValue($null,({ param($g) } -as $keepEV.FieldType)) # no database here
 $mapsEV.Add([uint32]1038,$warMapEV)
 try {
+    $tickGW2 = $war68.GetMethod('Tick',$all)
+    $runningJL3.SetValue($null,$false)
+    $satGW2 = [datetime]::new(2026,12,26,12,0,0)
+    $tickGW2.Invoke($null,@($satGW2))
     $dataEV = $guild68.GetType().GetField('_data',$all)
     $dataEV.SetValue($guild68,(New-Raw $dataEV.FieldType))
     $guild68.Name = 'Holder'
@@ -3218,6 +3223,7 @@ try {
         $wonEV.GetValue($null) -eq $guild68 -and
         $targetsEV[0].Name -eq 'Holder' -and $targetsEV[0].Health -eq 20000000 -and
         $targetsEV[1].Mesh -eq 241 -and $targetsEV[2].Mesh -eq 271)
+    $tickGW2.Invoke($null,@($satGW2.AddHours(1))) # manual stop survives the next tick
     $hitEV = [Activator]::CreateInstance($fight)
     foreach ($targetEV in $targetsEV) {
         $beforeEV = $targetEV.Health
@@ -3227,6 +3233,11 @@ try {
             $targetEV.Health -eq $(if ($poleEV) { $beforeEV } else { $beforeEV - 50 }) -and
             (Measure-FX8 1038 $targetEV.UID 900 321) -eq $(if ($poleEV) { '0 0' } else { '321 0' }))
     }
+    $tickGW2.Invoke($null,@($satGW2.AddHours(3)))
+    $tickGW2.Invoke($null,@($satGW2.AddDays(7)))
+    $startedGW2 = $runningJL3.GetValue($null)
+    $tickGW2.Invoke($null,@($satGW2.AddDays(7).AddHours(3)))
+    $endedGW2 = !$runningJL3.GetValue($null)
     Check 'EV1 restart once restores combat' ($changeWarEV.Invoke($null,@($true)) -and
         !$changeWarEV.Invoke($null,@($true)) -and (Measure-FX8 1038 6700 900 321) -eq '321 0')
 } finally {
@@ -5986,5 +5997,7 @@ try {
         !$playerType.GetMethod('MayTravel',$all).Invoke($guestJL4.PSObject.BaseObject,[object[]]@([uint32]1002)) -and
         ($argsJL4[1..3] -join ' ') -eq ($tileJL4 -join ' ') -and $argsJL4[1] -eq 6000)
 } finally { if ($null -eq $oldJL4) { [void]$mapsFX12.Remove([uint32]6000) } else { $mapsFX12[[uint32]6000] = $oldJL4 } }
+Check 'GW2 cold start is off and Saturday opens and settles' (!$wasJL3 -and $startedGW2 -and $endedGW2)
+Check 'GW2 death on 1038 exits before loot and confiscation' ($playerP2 -match 'void DropItems\(Entity killer\)\s*\{\s*if \(MapID == 1038\) return;')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

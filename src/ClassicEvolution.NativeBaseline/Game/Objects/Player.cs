@@ -6447,6 +6447,7 @@ namespace Albetros.Game
 
         public void DropItems(Entity killer)
         {
+            if (MapID == 1038) return; // No death loot or confiscation, even between wars.
             if (UsesNative5987Game)
             {
                 if (Map == null || MapID == 700 || !Kernel.CQMAP.ContainsKey(MapID)) return;

@@ -170,7 +170,25 @@ namespace Albetros.Game
         // Dissolution can own a player lock. Never take RoundLock from this lock.
         internal static readonly object Ownership = new object();
         public static GenericActionList<DelayedActionType> DelayedActions = new GenericActionList<DelayedActionType>();
-        public static volatile bool Running = true;
+        public static volatile bool Running;
+        private static bool inWeeklyWindow;
+
+        internal static bool Scheduled(DateTime now)
+        {
+            return now.DayOfWeek == DayOfWeek.Saturday && now.Hour >= 12 && now.Hour < 15;
+        }
+
+        internal static void Tick(DateTime now)
+        {
+            lock (RoundLock)
+            {
+                // Apply only the edges so a manual stop lasts through this window.
+                bool due = Scheduled(now);
+                if (due == inWeeklyWindow) return;
+                if (Running != due && !ChangeRunning(due)) return; // retry failed settlement
+                inWeeklyWindow = due;
+            }
+        }
         internal static readonly object RoundLock = new object();
 
         internal static bool IsObjective(uint map, uint uid)
@@ -388,12 +406,12 @@ namespace Albetros.Game
                 var winner = CurrentHolder;
                 if (winner == null)
                 {
-                    Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "The Guild War has ended. Nobody holds the pole, so there is no new winner."));
+                    Kernel.SendToServer("The Guild War is over. Nobody holds the pole, so there is no new winner.", null, 0xff0000, ChatType.System);
                     return true;
                 }
                 if (winner.DeleteFlag || !Keep("winner", () => KeepWinner(winner))) return false;
                 SetWinner(winner);
-                Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "The Guild War has ended. " + winner.Name + " holds the pole and is the winner!"));
+                Kernel.SendToServer("The Guild War is over. Winner: " + winner.Name + "!", null, 0xff0000, ChatType.System);
                 return true;
             }
         }

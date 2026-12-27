@@ -14725,3 +14725,4 @@ Game,HB1,Build-Original UseItem and login + Canyon Character seconds + English 5
 combat,CF2,5987 owner Dec27 ids 5-9 + Canyon MsgItem.cs:978-1003 + Albetros DataAction.cs:84,5,pending,UNVERIFIED One 1034 per detention per login and 1009 updates in place. Bag preview OPEN
 Game,JL4,Owner 27 Dec + Albetros Player.Kill 2019 + Canyon CharacterBattle 1968 + cq_map 6000 + JL1,6,PvP jail after drops and sentence through training events and reconnect until white,UNVERIFIED
 Game,JL5,Owner 27 Dec + Albetros Npc.cs 948 and TDM Team.cs 61 + Canyon GameEvent.cs 183,2,Event invitation and restricted travel with saved 6001 return on exit or disconnect,UNVERIFIED
+Game,GW2,Owner Dec27 + Albetros Player.DropItems 2044 and GuildWar.Running 17 + Warden 140,2,Protect 1038 deaths and schedule pole with global system result,UNVERIFIED

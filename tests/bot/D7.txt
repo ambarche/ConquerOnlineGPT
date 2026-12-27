@@ -28,3 +28,6 @@
 # B, its ally and A hit while open. HP falls. Break it, continue hitting for XP. Deputy closes at 100 HP, passage blocked. Break again.
 # New round resets both shut at 5000000. A stale answer after a break must refresh the page.
 # Shut gates and the pole: every player who sees them gets the lower health after each hit.
+# GW2. On 1038 repeat 20 deaths with 40 bag items and worn gear across white/red/black names, player and monster kills, war on/off. Compare UIDs, floor and Confiscator before/after.
+# Stop and restart outside Saturday 12:00-15:00. Stranger gets no pole damage, score or XP, gates still take hits. Start and repeat for pole damage. Restart inside the window and verify active war.
+# Observe from Twin City and as GM at stop and Saturday 15:00. One system line names the winner or says nobody holds the pole. A manual stop lasts until another start.

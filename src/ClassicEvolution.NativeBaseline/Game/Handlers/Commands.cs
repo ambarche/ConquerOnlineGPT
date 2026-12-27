@@ -298,7 +298,7 @@ namespace Albetros.Game
         internal static string GuildWarStatus()
         {
             return GuildWar.Running ? "The Guild War is on. Break the gates and the pole at 87,98 in the Guild Area. Only members of a guild score, and who holds the pole at the end wins." :
-                "The Guild War is over. The holder keeps the pole and the gates until the next war.";
+                "The Guild War is over. Next war: Saturday 12:00-15:00 server time.";
         }
 
         private const int MatchInterval = 20;
@@ -697,6 +697,7 @@ namespace Albetros.Game
                     if (eventName == "guildwar")
                     {
                         bool changed = GuildWar.ChangeRunning(startEvent);
+                        if (changed && !startEvent) return true; // Settle already told everyone, including the GM.
                         string status = GuildWarStatus();
                         if (changed && startEvent) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, status));
                         user.SendSystemMsg(status);

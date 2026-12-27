@@ -640,7 +640,7 @@ namespace Albetros.Game
         internal const string PardonHours = "During Guild War on Saturday from 12:00 to 14:59 server time, I release prisoners at minutes 00-05 and 30-35 each hour. At all other times, including after the war, you may leave.";
         internal static bool WarPardon(bool running, DateTime now)
         {
-            return !running || now.DayOfWeek != DayOfWeek.Saturday || now.Hour < 12 || now.Hour >= 15 ||
+            return !running || !GuildWar.Scheduled(now) ||
                 now.Minute <= 5 || (now.Minute >= 30 && now.Minute <= 35);
         }
 

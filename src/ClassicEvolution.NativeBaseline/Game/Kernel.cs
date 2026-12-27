@@ -576,6 +576,7 @@ namespace Albetros.Game
 
                 #endregion
                  Handler.SetupNpc();
+                 GuildWar.Tick(DateTime.Now);
                  FloorThread = new Thread(new Threads.FloorThread().Run);
                  FloorThread.Start();
 
