@@ -1817,6 +1817,13 @@ partial class Program
         ask("/heal");
     }
 
+    static bool BotWindowSlots(string view,string coat)
+    {
+        return !Regex.IsMatch(view,@"^item \d+ type=\d+ place=(2|3|10|11) ",RegexOptions.Multiline) &&
+            (coat==null ? view.Contains(" bag=0 ") :
+                view.Contains(" bag=1 ") && BotAnswer.Thing(view,132006,0)==coat);
+    }
+
     static void BotWindowGear(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,
         Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,Func<bool,bool> reconnect,Func<bool> savedRepair)
     {
@@ -1825,10 +1832,13 @@ partial class Program
         string start=look(0),stats=ask("stats");
         string uid=Regex.Match(ask("form"),@"^form (\d+) ",RegexOptions.Multiline).Groups[1].Value;
         int rank=state.RememberLevel(stats);
-        if(!note(uid!="" && BotGood(start) && start.Contains(" bag=0 ") &&
-            !Regex.IsMatch(start,@"^item \d+ type=\d+ place=(2|3|10|11) ",RegexOptions.Multiline) &&
-            rank>0,
-            "TW1 empty bag and free slots",start)) return;
+        string coat=BotAnswer.Thing(start,132006,3);
+        if(!note(uid!="" && BotGood(start) && start.Contains(" bag=0 ") && rank>0 &&
+            Regex.IsMatch(start,@"^state .* life=[1-9]\d*/",RegexOptions.Multiline) &&
+            BotAnswer.Things(start)==state.Items && BotAnswer.Thing(start,410005,4)==state.Blade.ToString() &&
+            !Regex.IsMatch(start,@"^item \d+ type=\d+ place=(2|10|11) ",RegexOptions.Multiline) &&
+            (coat!=null || BotWindowSlots(start,null)),
+            "TW1 alive with empty bag and original gear",start)) return;
         Func<int,string> read=who=>{
             string answer=players[who].Ask("window "+uid,clock,stop);
             return Regex.Match(answer,@"^window (\d+(?: \d+){7})\r?$",RegexOptions.Multiline).Groups[1].Value;
@@ -1843,6 +1853,9 @@ partial class Program
         };
         try
         {
+            if(coat!=null && !act(0,"TW1 starter coat off",null,new[]{"item 6 "+coat+" 3"})) return;
+            string free=look(0);
+            if(!note(BotGood(free) && BotWindowSlots(free,coat),"TW1 free slots and only starter coat in bag if worn",free)) return;
             if(!act(0,"TW1 Archer","^state .* class=45 ",new[]{"/job 45"}) ||
                !act(0,"TW1 level","^state .* level=130 ",new[]{"/level 130"}) ||
                !act(0,"TW1 strength",null,new[]{"/str 275"})) return;
@@ -1913,15 +1926,22 @@ partial class Program
                 foreach(int slot in new[]{10,11,2,3,4})
                 {
                     string item=Regex.Match(look(0),@"^item (\d+) type=\d+ place="+slot+" ",RegexOptions.Multiline).Groups[1].Value;
-                    if(item!="" && item!=state.Blade.ToString()) ask("item 6 "+item+" "+slot);
+                    if(item!="" && item!=coat && item!=state.Blade.ToString()) ask("item 6 "+item+" "+slot);
                 }
                 ask("/job "+state.Job);
                 ask("/level "+rank);
                 string[] names={"/str ","/agi ","/vit ","/spi ","/stat "};
                 for(int i=0;i<names.Length;i++) ask(names[i]+state.Stats[i]);
                 if(BotAnswer.Thing(look(0),410005,4)!=state.Blade.ToString()) ask("item 4 "+state.Blade+" 4");
-                if(note(BotAnswer.Thing(look(0),410005,4)==state.Blade.ToString(),"TW1 blade restored",look(0)))
-                    act(0,"TW1 empty bag","^state .* bag=0 ",new[]{"/clearinventory"});
+                if(coat!=null && BotAnswer.Thing(look(0),132006,0)==coat) ask("item 4 "+coat+" 3");
+                string restored=look(0);
+                if(note(BotGood(restored) && BotAnswer.Thing(restored,410005,4)==state.Blade.ToString() &&
+                    BotAnswer.Thing(restored,132006,3)==coat,"TW1 blade and starter coat restored",restored) &&
+                    act(0,"TW1 empty bag","^state .* bag=0 ",new[]{"/clearinventory"}))
+                {
+                    string end=look(0);
+                    note(BotGood(end) && BotAnswer.Things(end)==state.Items,"TW1 original items after cleanup",end);
+                }
                 ask("/heal");
             }
         }

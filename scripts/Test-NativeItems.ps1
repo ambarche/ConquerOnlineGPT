@@ -5513,5 +5513,15 @@ Check 'HW2 the Archer must become a Warrior with the same knife and bag before r
     !$changeHW2.Invoke($null,@($archerHW2,$warriorHW2.Replace('4557 type','4558 type'),'4540','4541')))
 Check 'AS3 requires a living return from the pheasants before restoring level and vitality' (
     $skillsAS3 -match '(?s)all\(" on a monster".*?string shelter=ask\("/map 300 278 1002"\);\s*if\(!note\(BotMapArrival\(shelter,"1002 x=300 y=278"\),[^\r\n]+return;\s*act\(0,label\+": original level".*?change=ask\("/vit "')
+$slotsTW1 = $program1.GetMethod('BotWindowSlots',$all)
+$coatTW1 = "item 1477 type=132006 place=0 amount=0 plus=0`nstate TestBot1 bag=1 worn=1"
+Check 'TW1 requires free slots and preserves the exact starter coat in the bag' (
+    $slotsTW1.Invoke($null,@('state TestBot1 bag=0 worn=1',$null)) -and
+    $slotsTW1.Invoke($null,@($coatTW1,'1477')) -and
+    !$slotsTW1.Invoke($null,@($coatTW1,'1478')) -and
+    !$slotsTW1.Invoke($null,@($coatTW1.Replace('place=0','place=3'),'1477')) -and
+    !$slotsTW1.Invoke($null,@($coatTW1.Replace('bag=1','bag=2'),'1477')))
+Check 'TW1 restores the original coat before clearing test items' (
+    $botAS3 -match '(?s)TW1 starter coat off.*?BotWindowSlots\(free,coat\).*?wear\(133003,3,.*?item!=coat.*?BotAnswer.Thing\(restored,132006,3\)==coat.*?TW1 empty bag.*?BotAnswer.Things\(end\)==state.Items')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
