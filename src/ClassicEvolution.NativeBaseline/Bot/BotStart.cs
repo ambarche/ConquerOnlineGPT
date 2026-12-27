@@ -1505,11 +1505,13 @@ partial class Program
                 string firstKnife=BotAnswer.NewBagItem(state.Items,look(0),knife);
                 useUid(label+" knife",firstKnife,4,null);
                 same(label+" Archer knife",knife,0);
-                string spareKnife=BotAnswer.NewBagItem(state.Items,look(0),knife);
+                string archer=look(0);
+                string spareKnife=BotAnswer.NewBagItem(state.Items,archer,knife);
                 act(0,label+" back to Warrior","^state .* class=25 ",new[]{"/job 25"});
                 same(label+" single knife",knife,0);
                 string beforeRefusal=look(0);
-                bool ready=note(BotSingleKnife(beforeRefusal,firstKnife,spareKnife),label+" single knife UIDs",beforeRefusal);
+                bool ready=note(BotKnifeJobChange(archer,beforeRefusal,firstKnife,spareKnife),label+" single knife UIDs",
+                    "Archer\n"+archer+"\nWarrior\n"+beforeRefusal);
                 useUid(label+" second knife",ready?spareKnife:null,5,"Only Archers can hold a throwing knife in the left hand.");
                 same(label+" refused knife",knife,0);
                 string afterRefusal=look(0);
@@ -1971,6 +1973,13 @@ partial class Program
         if(!BotSparkToggle(ask,note,own,step,ask("skill 11590"),false)) return;
         string after=ask("form");
         note(BotSparkForm(after,own,false),step+" confirmed in knife form",after);
+    }
+
+    static bool BotKnifeJobChange(string archer,string warrior,string right,string spare)
+    {
+        return Regex.IsMatch(archer,@"^state .* class=45 ",RegexOptions.Multiline) &&
+            Regex.IsMatch(warrior,@"^state .* class=25 ",RegexOptions.Multiline) &&
+            BotKnifeRefusal(archer,warrior,right,spare);
     }
 
     static bool BotKnifeRefusal(string before,string after,string right,string spare)

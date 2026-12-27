@@ -14704,3 +14704,4 @@ Bot,AS3,Build-Original Commands.cs 1026 + native Player.TryNativeCommandTeleport
 Bot,AS1,Build-Original Equipment.cs 507-522 vs native Equipment.cs 418-426 + bot-fail-20261226-234237 L2775-2776,5,Check both knife UIDs in bag and empty hands after right removal before RapidFire. Relay pending,UNVERIFIED
 Bot,HW2e,Build-Original Calculations/Items.cs 152-192 + bot-fail-20261226-234237 L3089-3131,3,Equip 613019 as Archer before Warrior offhand refusal. Check both UIDs and observer before and after refusal pending Relay,UNVERIFIED
 Bot,HW2f,Build-Original Calculations/Items.cs 152-175 + bot-fail-20261226-234237 L3091-3161,3,Compare all worn and bag rows across Warrior spare knife refusal after Archer equip,UNVERIFIED
+Bot,HW2g,Build-Original Calculations/Items.cs 152-175 + bot-fail-20261226-234237 L3089-3127,3,Require Archer 45 to Warrior 25 with unchanged knife UIDs and inventory before refusal,UNVERIFIED

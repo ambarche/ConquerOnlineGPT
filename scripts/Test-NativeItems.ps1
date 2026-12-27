@@ -5500,9 +5500,16 @@ Check 'HW2 Warrior keeps the Archer knife and the distinct refused knife stays i
     !$singleHW2.Invoke($null,@($heldHW2,'4541','4540')) -and
     !$singleHW2.Invoke($null,@($heldHW2.Replace('613019 place=4','410003 place=4'),'4540','4541')))
 $refusalHW2 = $program1.GetMethod('BotKnifeRefusal',$all)
-$beforeHW2 = $heldHW2.Replace('amount=0','amount=0 plus=0') + "`nitem 4557 type=410003 place=0 amount=0 plus=0"
+$beforeHW2 = $heldHW2.Replace('bag=1','bag=2').Replace('amount=0','amount=0 plus=0') + "`nitem 4557 type=410003 place=0 amount=0 plus=0"
 Check 'HW2 refusing the spare knife preserves the displaced blade and both knives' (
     $refusalHW2.Invoke($null,@($beforeHW2,$beforeHW2,'4540','4541')) -and
     !$refusalHW2.Invoke($null,@($beforeHW2,$beforeHW2.Replace('4557 type','4558 type'),'4540','4541')))
+$changeHW2 = $program1.GetMethod('BotKnifeJobChange',$all)
+$archerHW2 = $beforeHW2.Replace('level=14','class=45 level=14')
+$warriorHW2 = $archerHW2.Replace('class=45','class=25')
+Check 'HW2 the Archer must become a Warrior with the same knife and bag before refusal' (
+    $changeHW2.Invoke($null,@($archerHW2,$warriorHW2,'4540','4541')) -and
+    !$changeHW2.Invoke($null,@($archerHW2,$archerHW2,'4540','4541')) -and
+    !$changeHW2.Invoke($null,@($archerHW2,$warriorHW2.Replace('4557 type','4558 type'),'4540','4541')))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
