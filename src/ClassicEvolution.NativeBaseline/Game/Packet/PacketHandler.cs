@@ -1254,16 +1254,21 @@ namespace Albetros.Game
             uint kind, amount;
             if (!Kernel.Clients.TryGetValue(recipient, out target) || !user.GiveBouquet(target, item, out kind, out amount))
             {
-                user.SendSystemMsg(item == 0 ? "Cannot send free roses. Level 50+ men can send once a day to an online woman." : "Cannot send flowers. Choose an online female character and a valid bouquet. Sender must be male and level 50 or higher.");
+                Console.WriteLine("NATIVE_FLOWER refused sender={0} recipient={1} item={2}", user.UID, recipient, item);
+                bool spent = item == 0 && Database.JournalCount(user.UID, "dailyroses:", Lottery.Today()) > 0;
+                user.TellAlways(spent ? "You already sent today's free roses. Try again tomorrow." :
+                    item == 0 ? "Cannot send free roses. Level 50+ men can send once a day to an online woman." : "Cannot send flowers. Choose an online female character and a valid bouquet. Sender must be male and level 50 or higher.");
                 return;
             }
+            Console.WriteLine("NATIVE_FLOWER done sender={0} recipient={1} item={2} kind={3} amount={4}", user.UID, recipient, item, kind, amount);
+            if (item == 0) user.Send(Player.DailyRoseFrame(user.VipLevel, 1));
             string name = new[] { "red roses", "white roses", "orchids", "tulips" }[kind];
             byte[] notice = BouquetNotice(recipient, item, user.Name, target.Name, amount, kind);
             target.Send(notice);
             user.Send((byte[])notice.Clone());
             long total = Database.FlowerCount(recipient, "flower:" + kind + ":");
             target.SendSystemMsg(user.Name + " sent you " + amount + " " + name + (total >= amount ? ". Total " + name + ": " + total : "."));
-            user.SendSystemMsg("Sent " + amount + " " + name + " to " + target.Name + ".");
+            user.TellAlways("Sent " + amount + " " + name + " to " + target.Name + ".");
         }
 
         internal static void CloseNativeBooth(PlayerShop shop, System.Action refresh)
@@ -3758,7 +3763,11 @@ namespace Albetros.Game
                             {
                                 Action give = () => SendBouquet(BitConverter.ToUInt32(packet, 8), BitConverter.ToUInt32(packet, 12));
                                 if (Kernel.ExclusiveItemWorldBoundaryHeld) give();
-                                else Kernel.TryRunExclusiveItemMutation(give);
+                                else if (!Kernel.TryRunExclusiveItemMutation(give))
+                                {
+                                    Console.WriteLine("NATIVE_FLOWER refused busy sender={0} recipient={1} item={2}", user.UID, BitConverter.ToUInt32(packet, 8), BitConverter.ToUInt32(packet, 12));
+                                    user.TellAlways("Flowers could not be sent. Please try again.");
+                                }
                             }
                             break;
                         case 1038:
@@ -4599,6 +4608,7 @@ namespace Albetros.Game
                                                 hud.AddUpdate(UpdateType.Spirit, (ulong)user.Spirit);
                                                 hud.AddUpdate(UpdateType.Stats, (ulong)user.StatPoint);
                                                 user.Send(hud);
+                                                Player.CleanupStep("daily_roses", () => user.RefreshDailyRoses());
                                                 Player.CleanupStep("confiscator_lists", () => Confiscator.Login(user));
                                                 Player.CleanupStep("prize_notice", () => { if (Database.NextPrize(user.UID) > 0) user.SendSystemMsg("The PrizeOfficer in jail has a gift for you."); });
                                             }

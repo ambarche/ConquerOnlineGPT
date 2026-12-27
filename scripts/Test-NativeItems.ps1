@@ -5864,5 +5864,14 @@ Check 'VW1 remote VIP Rights refresh preserves local dialogs and warehouse acces
     $openVW1.Invoke($null,[object[]]@([uint32]12,$false)) -and
     -not $openVW1.Invoke($null,[object[]]@([uint32]12,$true)) -and
     -not $openVW1.Invoke($null,[object[]]@([uint32]8,$false)))
+$frameFR1 = $game.GetType('Albetros.Game.Player',$true).GetMethod('DailyRoseFrame',$all)
+$offerFR1 = $frameFR1.Invoke($null,[object[]]@([byte]6,0))
+Check 'FR1 VIP6 QueryFlower offers 30 free roses' ($offerFR1.Length -eq 68 -and
+    [BitConverter]::ToUInt16($offerFR1,0) -eq 60 -and [BitConverter]::ToUInt16($offerFR1,2) -eq 1150 -and
+    [BitConverter]::ToUInt32($offerFR1,4) -eq 2 -and [BitConverter]::ToUInt32($offerFR1,16) -eq 30 -and
+    [Text.Encoding]::ASCII.GetString($offerFR1,60,8) -eq 'TQServer')
+$spentFR1 = $frameFR1.Invoke($null,[object[]]@([byte]6,1))
+Check 'FR1 spent or unreadable claim never offers another gift' ([BitConverter]::ToUInt32($spentFR1,16) -eq 0 -and
+    $null -eq $frameFR1.Invoke($null,[object[]]@([byte]6,-1)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

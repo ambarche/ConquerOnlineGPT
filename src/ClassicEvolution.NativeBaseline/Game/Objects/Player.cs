@@ -319,6 +319,7 @@ namespace Albetros.Game
             byte level = VipLevel;
             Send(Packet.UpdatePacket.Create(UID, UpdateType.VIPLevel, (long)level));
             if (UsesNative5987Game) SendVipRights(level);
+            RefreshDailyRoses();
         }
 
         internal void SendVipRights(byte level)
@@ -4133,6 +4134,38 @@ namespace Albetros.Game
             return new uint[] { 1, 2, 3, 5, 10, 15, 30 }[vip];
         }
 
+        // Canyon MsgAction.LoginComplete and MsgFlower.Encode: QueryFlower carries
+        // the sender's allowance in RedRoses, not in the SendFlower amount.
+        internal static byte[] DailyRoseFrame(byte vip, int claims)
+        {
+            if (claims < 0) return null;
+            byte[] data = new byte[68];
+            BitConverter.GetBytes((ushort)60).CopyTo(data, 0);
+            BitConverter.GetBytes((ushort)1150).CopyTo(data, 2);
+            BitConverter.GetBytes(2u).CopyTo(data, 4);
+            BitConverter.GetBytes(claims == 0 ? DailyRoses(vip) : 0u).CopyTo(data, 16);
+            Packets.WriteString("TQServer", 60, data);
+            return data;
+        }
+
+        private uint roseDay;
+        private byte roseVip;
+        private DateTime roseRetry;
+        internal void RefreshDailyRoses()
+        {
+            if (!UsesNative5987Game || !FinishedLogin || Level < 50 || Body / 1000 != 1) return;
+            uint day = Lottery.Today();
+            byte tier = VipLevel;
+            if ((roseDay == day && roseVip == tier) || DateTime.UtcNow < roseRetry) return;
+            int claims = Database.JournalCount(UID, "dailyroses:", day);
+            byte[] frame = DailyRoseFrame(tier, claims);
+            if (frame == null) { roseRetry = DateTime.UtcNow.AddMinutes(1); return; }
+            Send(frame);
+            roseDay = day;
+            roseVip = tier;
+            if (claims == 0) TellAlways("Click the flower button, then select a woman to send today's free roses (" + DailyRoses(tier) + ").");
+        }
+
         internal bool GiveBouquet(Player target, uint uid, out uint type, out uint count)
         {
             if (uid == 0)
@@ -7333,6 +7366,7 @@ namespace Albetros.Game
                     return;
                 ExpireShape(DateTime.Now);
                 CheckVip();
+                RefreshDailyRoses();
                 if (Alive && !ContainsFlag1(Effect1.Fly))
                 {
                     byte toUp = 2;
