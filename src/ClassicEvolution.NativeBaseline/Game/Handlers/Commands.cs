@@ -119,7 +119,7 @@ namespace Albetros.Game
         internal static readonly string[][] NativeGmCommands = {
             new[]{"/test","magicID or spell SpellID"}, new[]{"/up1","type value"}, new[]{"/option"},
             new[]{"/offset","number"}, new[]{"/sob","mesh flag type"}, new[]{"/activate","number"},
-            new[]{"/arena","dialog option"},
+            new[]{"/arena","dialog option"}, new[]{"/nobility","silver days rank"},
             new[]{"/testnpc","mesh"}, new[]{"/testmob","monsterID"},
             new[]{"/mob","mesh name"},
             new[]{"/dc"}, new[]{"/bp"}, new[]{"/rates"}, new[]{"/systime"}, new[]{"/report","text"},
@@ -141,7 +141,7 @@ namespace Albetros.Game
             new[]{"/goto", "name"}, new[]{"/call", "name"}, new[]{"/broadcast", "text"}, new[]{"/addtitle", "11-22"} };
 
         internal static readonly string[] NativeHelp = {
-            "Trials: /test magicID, /test spell SpellID, /up1 type value, /option, /offset number, /sob mesh flag type, /activate number, /arena dialog option.   ",
+            "Trials: /test magicID, /test spell SpellID, /up1 type value, /option, /offset number, /sob mesh flag type, /activate number, /arena dialog option, /nobility silver days rank.   ",
             "Private previews: /testnpc mesh, /testmob monsterID.   ",
             "Summon a boss here: /mob mesh name.   ",
             "Server: /dc, /bp, /rates, /systime, /report text, /chat 2000.   ",
@@ -164,6 +164,7 @@ namespace Albetros.Game
             {"sob", "/sob 100 1 0 previews HellmouthCo at your feet. Give mesh, flag and type."},
             {"activate", "/activate 1 shows a self attack with that activation number. Your HP stays unchanged."},
             {"arena", "/arena 2 0 sends you a trial arena dialog and option without signing you up."},
+            {"nobility", "/nobility 3000000 60 -1 previews silver needed and days in the first row and your rank (-1 for unranked). Only you see it. Your donation stays unchanged."},
             {"testnpc", "/testnpc mesh previews an NPC at your feet for you alone. Example: /testnpc 100."},
             {"testmob", "/testmob monsterID previews a monster at your feet for you alone. Example: /testmob 1."},
             {"mob", "/mob mesh name summons a level 140 boss with 5 million HP for one fight. Use 1-16 letters, digits, - or _. Example: /mob 100 Tiger."},
@@ -266,6 +267,11 @@ namespace Albetros.Game
                     good = data.Length == 2 && NativeNumber(data[1], 0, uint.MaxValue, out value); break;
                 case "/arena":
                     good = data.Length == 3 && data.Skip(1).All(w => NativeNumber(w, 0, uint.MaxValue, out value)); break;
+                case "/nobility":
+                    int trialRank;
+                    good = data.Length == 4 && NativeNumber(data[1], 0, uint.MaxValue, out value) &&
+                        NativeNumber(data[2], 0, uint.MaxValue, out second) &&
+                        int.TryParse(data[3], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out trialRank); break;
                 case "/sob":
                     good = data.Length == 4 && data.Skip(1).All(w => NativeNumber(w, 0, ushort.MaxValue, out value)); break;
                 case "/testnpc": case "/testmob":
@@ -822,7 +828,7 @@ namespace Albetros.Game
                     Kernel.offset = int.Parse(data[1], CultureInfo.InvariantCulture);
                     user.TellAlways("Test offset stored: " + Kernel.offset + ". Nothing moves.");
                     return true;
-                case "/test": case "/up1": case "/option": case "/sob": case "/activate": case "/arena":
+                case "/test": case "/up1": case "/option": case "/sob": case "/activate": case "/arena": case "/nobility":
                     // Player.Send applies the native encoders. Arena uses the same builder as ArenaQualifier.
                     switch (command)
                     {
@@ -837,6 +843,12 @@ namespace Albetros.Game
                         case "/option": Command_Option(user, data); break;
                         case "/sob": Command_Window(user, data); break;
                         case "/activate": Command_Activate(user, data); break;
+                        case "/nobility":
+                            var ownInfo = new NobilityInfoString { UserId = user.UID, Donation = user.NobilityDonation, Nobility = user.Nobility };
+                            foreach (var trial in Nobility2Packet.CreateTrial(ownInfo, uint.Parse(data[1], CultureInfo.InvariantCulture),
+                                uint.Parse(data[2], CultureInfo.InvariantCulture), int.Parse(data[3], CultureInfo.InvariantCulture)))
+                                user.Send(trial);
+                            break;
                         case "/arena":
                             if (user.ArenaStats == null) { user.TellAlways("Arena statistics unavailable."); return false; }
                             user.Send(ArenaAction.Create(uint.Parse(data[1]), uint.Parse(data[2]), user));

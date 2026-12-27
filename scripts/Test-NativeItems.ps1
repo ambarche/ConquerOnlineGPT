@@ -6123,10 +6123,18 @@ Check 'GC5 empty TexasTableIndex10 matches 5987 CMsgTexasNpcInfo' (
     [BitConverter]::ToUInt16($frameGC5,2) -eq 2172 -and [BitConverter]::ToUInt32($frameGC5,4) -eq 101941 -and
     [BitConverter]::ToUInt32($frameGC5,20) -eq 0x6e232f -and [BitConverter]::ToUInt32($frameGC5,26) -eq 9 -and
     [BitConverter]::ToUInt32($frameGC5,38) -eq 10000 -and $frameGC5[51] -eq 0)
-$trialsGC6 = '/test 1000','/test spell 1000','/up1 HP -1','/up1 0 100','/option','/offset -80','/sob 100 1 0','/activate 4294967295','/arena 2 0'
+$trialsGC6 = '/test 1000','/test spell 1000','/up1 HP -1','/up1 0 100','/option','/offset -80','/sob 100 1 0','/activate 4294967295','/arena 2 0','/nobility 3000000 60 -1'
 Check 'GC6 client trials require GM in Talk' (-not @($trialsGC6 | Where-Object {
     (Ask-Gm $_) -ne 'Allowed' -or (Ask-Gm $_ Player) -ne 'Denied' -or (Ask-Gm $_ GM $false) -ne 'Unavailable' }))
-$badGC6 = '/test 65536','/test other 1','/up1 HP,Mana 2','/up1 HP 9223372036854775808','/option x','/offset 2147483648','/sob 1 2 -1','/activate -1','/arena 0 1 2'
+$badGC6 = '/test 65536','/test other 1','/up1 HP,Mana 2','/up1 HP 9223372036854775808','/option x','/offset 2147483648','/sob 1 2 -1','/activate -1','/arena 0 1 2','/nobility 1 2','/nobility 1 -2 3','/nobility 1 2 2147483648'
 Check 'GC6 malformed trials return usage' (-not @($badGC6 | Where-Object { (Ask-Gm $_) -ne 'Usage' }))
+$ownGC6 = [Activator]::CreateInstance($game.GetType('Albetros.Game.Packet.NobilityInfoString',$true))
+$ownGC6.UserId = 1000001; $ownGC6.Donation = 5000000000
+$pairGC6 = $nobility63.GetMethod('CreateTrial',$all).Invoke($null,@($ownGC6.PSObject.BaseObject,[uint32]3000000,[uint32]60,-1))
+$iconGC6 = Encode Nobility2Packet EncodeNative ($pairGC6[0])
+$rowGC6 = Encode Nobility2Packet EncodeNative ($pairGC6[1])
+Check 'GC6 rank goes to self info and leaves the second silver row intact' (
+    (U16 $iconGC6 4) -eq 3 -and [Text.Encoding]::ASCII.GetString($iconGC6,122,$iconGC6[121]) -eq '1000001 5000000000 0 -1' -and
+    (U16 $rowGC6 4) -eq 4 -and [BitConverter]::ToInt64($rowGC6,8) -eq 3000000 -and (U32 $rowGC6 20) -eq 60 -and (U32 $rowGC6 24) -eq 0)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

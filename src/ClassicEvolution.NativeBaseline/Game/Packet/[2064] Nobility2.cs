@@ -218,6 +218,15 @@ namespace Albetros.Game.Packet
             return packet;
         }
 
+        // 5987 action 4 (0x7A5E65) reads +8 and +20 per row. Legacy +24 starts row two.
+        // Action 3 (0x7A5EAF, vtable +0x11C) parses "%u %I64d %u %d" at 0x676B21.
+        internal static byte[][] CreateTrial(NobilityInfoString ownInfo, uint silver, uint days, int rank)
+        {
+            ownInfo.Rank = rank;
+            var remaining = new Nobility2Packet { Action = NobilityAction.QueryRemainingSilver, Data1 = silver, Unknown20 = days };
+            return new byte[][] { CreateInfo(ownInfo), remaining };
+        }
+
         public static Nobility2Packet CreateRemaining(NobilityType type, long donation)
         {
             var packet = new Nobility2Packet();

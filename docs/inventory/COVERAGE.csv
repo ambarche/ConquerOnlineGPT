@@ -14733,4 +14733,4 @@ Game,GC3,Build-Original Commands.cs and LowerItems.cs + Common.RebornItemLevels,
 Game,GC4,Build-Original Commands.cs Command_TestNpc and Command_TestMob,15,Private GM previews via native SpawnNpc and SpawnPlayerPacket,UNVERIFIED
 Game,GC4,Build-Original Commands.cs Command_Mob,15,Native /mob keeps level 140 and 5000000 HP with free boss UID and one kill per summon,UNVERIFIED
 Game,GC5,Build-Original Commands.cs CreateCtf StartCtf Command_Table and 5987 CMsgTexasNpcInfo 7CB9DE/7CBA84,15,CTF signup consumed once and empty trial table 2172 index 9,UNVERIFIED
-Game,GC6,Build-Original Commands.cs and Player.Send 1022 1105 10017 1015 1109 plus ArenaQualifier 2205,15,GM trials and stored offset with 2064 rank OPEN,UNVERIFIED
+Game,GC6,Build-Original Commands.cs and Player.Send 1022 1105 10017 1015 1109 plus ArenaQualifier 2205,15,GM trials and stored offset plus 5987 2064 rank 0x676B21 and silver 0x7A5E65,UNVERIFIED
