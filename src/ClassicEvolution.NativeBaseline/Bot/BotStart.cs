@@ -1224,6 +1224,29 @@ partial class Program
     sealed class KnifeState
     {
         internal uint Blade;
+        int bladeFree;
+
+        // The knives put the saved blade in the bag. Player.DropItems can drop it
+        // on death unless it is bound. Change only this UID while testbot1 is offline.
+        internal void BindBlade(MySqlCommand q,uint owner,bool restore)
+        {
+            q.Parameters.Clear();
+            q.Parameters.AddWithValue("@owner",owner);
+            q.Parameters.AddWithValue("@blade",Blade);
+            string where=" WHERE Owner=@owner AND UID=@blade AND ID=410005";
+            if(!restore)
+            {
+                q.CommandText="SELECT Free FROM Items"+where+" AND Position=4 FOR UPDATE";
+                object value=q.ExecuteScalar();
+                if(value==null || value==DBNull.Value) throw new InvalidOperationException("AS1 saved blade missing");
+                bladeFree=Convert.ToInt32(value);
+            }
+            q.Parameters.AddWithValue("@free",restore?bladeFree:1);
+            q.CommandText="UPDATE Items SET Free=@free"+where;
+            q.ExecuteNonQuery();
+            q.CommandText="SELECT COUNT(*) FROM Items"+where+" AND Free=@free";
+            if(Convert.ToInt32(q.ExecuteScalar())!=1) throw new InvalidOperationException("AS1 blade binding mismatch");
+        }
         internal int Job;
         internal long[] Stats;
         internal string Items;
@@ -1446,7 +1469,12 @@ partial class Program
                     rows.TryGetValue(id,out current);
                     if(before!=null && !Object.Equals(prior,current)) throw new InvalidOperationException("Skill restore failed for "+id);
                 }
-                if(state!=null) state.Restore(q,owner);
+                if(state!=null)
+                {
+                    // Undo the binding even if login failed before the equipment snapshot.
+                    if(before!=null) state.Restore(q,owner);
+                    state.BindBlade(q,owner,before!=null);
+                }
                 tx.Commit();
             }
         }
@@ -1592,9 +1620,8 @@ partial class Program
         string job=Regex.Match(start,@" class=(\d+) ").Groups[1].Value;
         string own=Regex.Match(players[0].Ask("form",clock,stop),@"^form (\d+) ",RegexOptions.Multiline).Groups[1].Value;
         var first=BotAnswer.Stats(players[0].Ask("stats",clock,stop));
-        if(!note(BotGood(start) && worn!=null && job.Length!=0 && own.Length!=0 && first!=null &&
+        if(!note(BotGood(start) && worn==state.Blade.ToString() && job.Length!=0 && own.Length!=0 && first!=null &&
             !Regex.IsMatch(start,@"^item \d+ type=\d+ place=5 ",RegexOptions.Multiline),"AS1 testbot1 before the knives",start)) return;
-        state.Blade=UInt32.Parse(worn);
         state.Job=Int32.Parse(job);
         state.Stats=first;
         state.Items=BotAnswer.Things(start);
@@ -2772,7 +2799,12 @@ partial class Program
                     }
                     for(int i=0;i<2;i++)
                         act(i,"Chain Bolt return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
-                    knifeSkills=BotKnifeSkills(databasePassword,ids[0],null);
+                    string beforeKnives=look(0);
+                    if(!note(BotGood(beforeKnives) && UInt32.TryParse(BotAnswer.Thing(beforeKnives,410005,4),out knifeState.Blade) &&
+                        knifeState.Blade!=0,"AS1 blade before logout",beforeKnives) || !leave(0,"AS1 logout before binding blade")) return false;
+                    Thread.Sleep(5000); // wait for the disconnect save before changing Free
+                    knifeSkills=BotKnifeSkills(databasePassword,ids[0],null,knifeState);
+                    if(!enter(0,"AS1 login with bound blade")) return false;
                     BotKnives(players,act,look,note,clock,stop,knifeState);
                     BotWindowGear(players,act,look,note,clock,stop,knifeState,damage=>{
                         if(!leave(0,"TW1 logout wearing +12 gear")) return false;

@@ -5523,5 +5523,11 @@ Check 'TW1 requires free slots and preserves the exact starter coat in the bag' 
     !$slotsTW1.Invoke($null,@($coatTW1.Replace('bag=1','bag=2'),'1477')))
 Check 'TW1 restores the original coat before clearing test items' (
     $botAS3 -match '(?s)TW1 starter coat off.*?BotWindowSlots\(free,coat\).*?wear\(133003,3,.*?item!=coat.*?BotAnswer.Thing\(restored,132006,3\)==coat.*?TW1 empty bag.*?BotAnswer.Things\(end\)==state.Items')
+Check 'AS1 binds the saved blade offline and checks its UID on return' (
+    $botAS3 -match '(?s)leave\(0,"AS1 logout before binding blade".*?knifeSkills=BotKnifeSkills\(databasePassword,ids\[0\],null,knifeState\).*?enter\(0,"AS1 login with bound blade".*?BotKnives\(players' -and
+    $botAS3.Contains('worn==state.Blade.ToString()'))
+Check 'AS3 verifies original binding even after an interrupted login' (
+    $botAS3 -match '(?s)void BindBlade.*?Owner=@owner AND UID=@blade AND ID=410005.*?SELECT Free FROM Items.*?restore\?bladeFree:1.*?UPDATE Items SET Free=@free.*?SELECT COUNT\(\*\) FROM Items.*?AND Free=@free' -and
+    $botAS3 -match 'if\(before!=null\) state.Restore\(q,owner\);\s*state.BindBlade\(q,owner,before!=null\);')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
