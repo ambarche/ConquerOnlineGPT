@@ -368,11 +368,24 @@ namespace Albetros.Game
         };
         private readonly DateTime[] vipReady = new DateTime[4];
 
-        // Canyon MsgVipUserHandle, personal mode only. Handle already checked length and trailer.
+        // 5987 file 393184 clears the buffer (348571), writes size 32, byte mode +4
+        // and DWORD place +8. Both travel dialogs and consent (1D8078) use it.
+        private static bool VipRequest(byte[] frame)
+        {
+            if (frame.Length < 25 || BitConverter.ToUInt16(frame, 0) != frame.Length - 8 ||
+                BitConverter.ToUInt16(frame, 2) != 1128) return false;
+            if (frame.Length == 40 && frame[16] == 0)
+            {
+                for (int i = 12; i < 32; ++i)
+                    if (frame[i] != 0) return false;
+                return true;
+            }
+            return frame.Length == 25 + frame[16]; // Canyon MsgVipUserHandle
+        }
+
         internal static int PersonalVipPoint(byte[] frame, byte level)
         {
-            if (frame.Length < 25 || frame.Length != 25 + frame[16] ||
-                BitConverter.ToInt32(frame, 4) != 0) return 0;
+            if (!VipRequest(frame) || BitConverter.ToInt32(frame, 4) != 0) return 0;
             int id = BitConverter.ToInt32(frame, 8);
             return VipPlace(id) && level >= VipTravelLevel(false, id) ? id : 0;
         }
@@ -421,14 +434,14 @@ namespace Albetros.Game
         internal static byte[] VipQuestion(int point, string name)
         {
             byte[] bytes = System.Text.Encoding.GetEncoding(1252).GetBytes(name);
-            byte[] frame = new byte[25 + bytes.Length];
+            // 5987 receiver 393200 passes +16 directly to the invitation text as a C string.
+            byte[] frame = new byte[40];
             BitConverter.GetBytes((ushort)(frame.Length - 8)).CopyTo(frame, 0);
             BitConverter.GetBytes((ushort)1128).CopyTo(frame, 2);
             BitConverter.GetBytes(2).CopyTo(frame, 4);
             BitConverter.GetBytes(point).CopyTo(frame, 8);
             BitConverter.GetBytes(30).CopyTo(frame, 12);
-            frame[16] = (byte)bytes.Length;
-            bytes.CopyTo(frame, 17);
+            Buffer.BlockCopy(bytes, 0, frame, 16, Math.Min(15, bytes.Length));
             return frame;
         }
 
@@ -436,9 +449,9 @@ namespace Albetros.Game
         {
             lock (vipReady)
             {
-                if (frame.Length < 25 || frame.Length != 25 + frame[16])
+                if (!VipRequest(frame))
                 {
-                    Handler.PlayJournal.Write(user, "vip", "travel refused: wrong length " + frame.Length);
+                    RefuseVip("travel size=" + frame.Length, "The teleport request could not be read. Please choose a destination again.");
                     return;
                 }
                 if (user.Jailed) Handler.PlayJournal.Write(user, "vip", "travel refused: in jail");
@@ -447,7 +460,7 @@ namespace Albetros.Game
                 string what = "travel mode=" + mode + " place=" + point, refusal;
                 if (mode != 0 && mode != 1 && mode != 3) // 0 alone, 1 with the team, 3 yes to the question; nothing else is proven
                 {
-                    Handler.PlayJournal.Write(user, "vip", what + " unknown");
+                    RefuseVip(what, "This teleport option is unknown.");
                     return;
                 }
                 if (!VipPlace(point)) refusal = "This place is not in the list of the teleport.";
@@ -4481,7 +4494,7 @@ namespace Albetros.Game
                                             update.AddUpdate(UpdateType.QuizPoints, 10000);
                                             update.AddUpdate(UpdateType.PkPt, user.PkPoints);
                                             user.Send(update);
-                                            if (user.UsesNative5987Game) user.Send(Player.VipFrame(user.VipLevel));
+                                            if (user.UsesNative5987Game) user.SendVipRights(user.VipLevel);
                                             user.TellVipAtLogin();
                                             user.Send(receive);
 

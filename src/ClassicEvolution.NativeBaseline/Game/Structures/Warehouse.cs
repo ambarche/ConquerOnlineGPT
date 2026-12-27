@@ -146,6 +146,7 @@ namespace Albetros.Game
                     frames.Add(frame);
                 }
                 foreach (var frame in frames) Owner.Send(frame);
+                Handler.PlayJournal.Write(Owner, "vip", "warehouse view npc=" + npc + " sent items=" + items.Count);
             }
 
 

@@ -2350,11 +2350,11 @@ Check 'B2 team request cannot travel solo' ($pointB2.Invoke($null,[object[]]@($f
 $askB3 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('VipQuestion',$all)
 foreach ($pointB3 in 1,31) {
     $promptB3 = $askB3.Invoke($null,[object[]]@([int]$pointB3,'Alex'))
-    Check "B3 team prompt $pointB3" ($promptB3.Length -eq 29 -and
-        [BitConverter]::ToUInt16($promptB3,0) -eq 21 -and [BitConverter]::ToUInt16($promptB3,2) -eq 1128 -and
+    Check "B3 team prompt $pointB3" ($promptB3.Length -eq 40 -and
+        [BitConverter]::ToUInt16($promptB3,0) -eq 32 -and [BitConverter]::ToUInt16($promptB3,2) -eq 1128 -and
         [BitConverter]::ToInt32($promptB3,4) -eq 2 -and [BitConverter]::ToInt32($promptB3,8) -eq $pointB3 -and
-        [BitConverter]::ToInt32($promptB3,12) -eq 30 -and $promptB3[16] -eq 4 -and
-        [Text.Encoding]::ASCII.GetString($promptB3,17,4) -eq 'Alex')
+        [BitConverter]::ToInt32($promptB3,12) -eq 30 -and $promptB3[20] -eq 0 -and
+        [Text.Encoding]::ASCII.GetString($promptB3,16,4) -ceq 'Alex')
 }
 # E1: acceptance starts the duel. The next interaction is with the arena exit.
 $npcDirE1 = Join-Path (Split-Path $game.Location) 'NPCs'
@@ -5849,5 +5849,15 @@ function Enter-VP5([byte]$level, [uint32]$points, [bool]$failMap) {
 }
 Check 'VP5 Simon checks level and balance before charging' ((Enter-VP5 69 2000 $false) -eq 'Refused/2000' -and (Enter-VP5 70 1999 $false) -eq 'Refused/1999')
 Check 'VP5 Simon saves entry with debit or rolls both back' ((Enter-VP5 70 2000 $false) -eq 'Committed/1351/0' -and (Enter-VP5 70 2000 $true) -eq 'Rejected/2000')
+$clickVW1 = [byte[]]::new(40)
+$clickVW1[0] = 32
+$clickVW1[2] = 0x68
+$clickVW1[3] = 4
+$clickVW1[8] = 5
+Check 'VW1 5987 city click requires VIP 2' ((@(foreach ($tierVW1 in 1,2,6) {
+    $pointB2.Invoke($null,[object[]]@($clickVW1,[byte]$tierVW1))
+}) -join ',') -eq '0,5,5')
+$clickVW1[31] = 1
+Check 'VW1 5987 rejects dirty travel padding' ($pointB2.Invoke($null,[object[]]@($clickVW1,[byte]6)) -eq 0)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

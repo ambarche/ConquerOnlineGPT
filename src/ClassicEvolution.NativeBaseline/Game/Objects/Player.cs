@@ -318,7 +318,14 @@ namespace Albetros.Game
         {
             byte level = VipLevel;
             Send(Packet.UpdatePacket.Create(UID, UpdateType.VIPLevel, (long)level));
-            if (UsesNative5987Game) Send(VipFrame(level));
+            if (UsesNative5987Game) SendVipRights(level);
+        }
+
+        internal void SendVipRights(byte level)
+        {
+            Send(VipFrame(level));
+            // A disabled button can produce no request to answer.
+            if (level == 1) TellAlways("You have VIP level 1. Remote Repair and City Teleport require VIP level 2.");
         }
 
         // At the login: the last day, the last hour, or an end that came while the player was away.

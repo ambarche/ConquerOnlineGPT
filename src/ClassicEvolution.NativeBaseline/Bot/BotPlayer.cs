@@ -723,10 +723,10 @@ internal sealed class BotPlayer : IDisposable
                 uint point = Number(words, 1, 0);
                 good = World.Wait(() => {
                     byte[] p;
-                    return World.Last.TryGetValue(1128, out p) && p.Length == 25 + World.PeerName.Length &&
+                    return World.Last.TryGetValue(1128, out p) && p.Length == 40 &&
                         BitConverter.ToUInt32(p, 4) == 2 && BitConverter.ToUInt32(p, 8) == point &&
-                        BitConverter.ToUInt32(p, 12) == 30 && p[16] == World.PeerName.Length &&
-                        Encoding.ASCII.GetString(p, 17, p[16]) == World.PeerName;
+                        BitConverter.ToUInt32(p, 12) == 30 &&
+                        Encoding.ASCII.GetString(p, 16, 16).TrimEnd('\0') == World.PeerName;
                 }, 5000);
                 break;
             }
@@ -785,7 +785,7 @@ internal sealed class BotPlayer : IDisposable
             case "portal": good = Portal((int)Number(words, 1, 0), (int)Number(words, 2, 0)); break;
             case "vip": // PacketHandler.PersonalVipPoint: mode 0, the place, no name
             {
-                var travel = BotBytes.Frame(17, 1128);
+                var travel = BotBytes.Frame(32, 1128);
                 BotBytes.Put32(travel, 4, Number(words, 2, 0)); // 1 asks the team
                 BotBytes.Put32(travel, 8, Number(words, 1, 0));
                 wire.Send(travel);

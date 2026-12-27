@@ -14717,3 +14717,4 @@ Launcher,PM1,5987 4BD962/4BDE46/4BE04C + StrRes 10075 + 60D304-60D31F/61991F-619
 Game,FT1,Build-Original PlayerToSob + Canyon BattleSystem 629-630/744-745 and MsgPlayerAttribInfo + TW1 5987 79AAC5-79AB01,3,Push 1040 after final or Bless changes and add Fan after stake multipliers on 1039. Test-NativeItems FT1 synthetic equip/remove and damage,UNVERIFIED
 Game,OH1,Build-Original PacketHandler 688-701 + Equipment.EquipItem + Canyon UserPackage 369-374 + 5987 log 02:14:33-34 UTC,3,Use slot 5 swaps right blades when class forbids left. Full bag UID round trip,UNVERIFIED
 Game,VP5,Albetros 1152.npc 5/8 + owner Dec 27 + 5987 StrRes and Cn_Res,8,Simon 70+ debit 2000 VP with map 1351 or roll back. VIP pages and tips updated,UNVERIFIED
+Game,VW1,Build-Original PacketHandler 2549 + Canyon MsgVipUserHandle + 5987 file 348571 393184 393200 1D8078,8,32-byte travel body and team prompt with name at 16. VIP1 notice and warehouse view log,UNVERIFIED
