@@ -1483,14 +1483,17 @@ namespace Albetros.Game
             _statpt = values[4];
         }
         // Message 1024: the original keeps the player at 4 and strength, agility, vitality and spirit from 8 on (zf5517 the same).
-        // Canyon has a tick at 4, the player at 8 and the four numbers from 12 on. The place of the player tells which one it is.
+        // 5987 Status 0x5440A9 -> 0x67E0AB -> 0x7A65AE: clear (0x749171), tick at 4, zero at 8,
+        // four uint deltas at 12..24 in login order (0x7D711F). Canyon puts the player at 8.
         internal static bool TryDecodeAttributes(byte[] frame, uint uid, out uint[] add)
         {
             add = null;
             if (frame == null || uid == 0 || frame.Length < 32 || BitConverter.ToUInt16(frame, 0) + 8 != frame.Length ||
                 BitConverter.ToUInt16(frame, 2) != 1024) return false;
             int body = frame.Length - 8;
-            int at = body == 24 ? 8 : body >= 28 && BitConverter.ToUInt32(frame, 8) == uid ? 12 : 0;
+            uint marker = BitConverter.ToUInt32(frame, 8);
+            int at = body == 24 ? 8 : 0;
+            if ((body == 28 && marker == 0) || (body >= 28 && marker == uid)) at = 12;
             if (at == 0) return false;
             add = new uint[4];
             for (int i = 0; i < 4; i++) add[i] = BitConverter.ToUInt32(frame, at + 4 * i);
@@ -6801,7 +6804,7 @@ namespace Albetros.Game
             {
                 _maxMana = Common.MulDiv(_maxMana, Common.GetTaoistManaBonus(ProfessionLevel), 100);
             }
-            _maxMana += bonusMana;
+            _maxMana = Math.Min(ushort.MaxValue, _maxMana + bonusMana); // Mana and MaxMana are ushort
             SetUpdate(UpdateType.MaxMana, (ulong)_maxMana, SynchroType.True);
         }
 

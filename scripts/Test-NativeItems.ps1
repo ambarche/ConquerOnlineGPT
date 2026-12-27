@@ -494,8 +494,8 @@ Check 'P3 forging purchases require mall CPs and room for the whole order' (
 # GM commands of the 5987 client.
 $classify = $rules.GetMethod('ClassifyNativeGmCommand', $all); $rank = $classify.GetParameters()[0].ParameterType
 function Ask-Gm([string]$line, [string]$as = 'GM', [bool]$talk = $true) { "$($classify.Invoke($null, [object[]]@([Enum]::Parse($rank, $as), [string[]]$line.Split(' '), $talk)))" }
-$good = '/help', '/map 300 278 1002', '/locate', '/set money 1000000', '/set CP 1000', '/level 1', '/LEVEL 140', '/job 15', '/job 145', '/str 275', '/stat 0', '/skill 1000 4', '/prof 410 20', '/prof all 20', '/prof ALL 5', '/heal', '/revive', '/xp', '/finditem dragon', '/itemid 410009', '/itemid 410009 12 7 255 13 13', '/clearinventory'
-$wrong = '/map 300 278', '/set gold 5', '/set money -1', '/level 0', '/level 141', '/level', '/job 16', '/job 35', '/job 102', '/job 146', '/str 276', '/skill 1000', '/prof 410 21', '/prof all', '/prof all 21', '/prof every 20', '/heal 5', '/finditem ab', '/itemid', '/itemid 410009 13', '/itemid 410009 1 2', '/itemid 410009 1 9', '/itemid x'
+$good = '/help', '/map 300 278 1002', '/locate', '/set money 1000000', '/set CP 1000', '/level 1', '/LEVEL 140', '/job 15', '/job 145', '/str 275', '/str 276', '/str 300', '/stat 449', '/spi 65535', '/stat 0', '/skill 1000 4', '/prof 410 20', '/prof all 20', '/prof ALL 5', '/heal', '/revive', '/xp', '/finditem dragon', '/itemid 410009', '/itemid 410009 12 7 255 13 13', '/clearinventory'
+$wrong = '/map 300 278', '/set gold 5', '/set money -1', '/level 0', '/level 141', '/level', '/job 16', '/job 35', '/job 102', '/job 146', '/str 65536', '/skill 1000', '/prof 410 21', '/prof all', '/prof all 21', '/prof every 20', '/heal 5', '/finditem ab', '/itemid', '/itemid 410009 13', '/itemid 410009 1 2', '/itemid 410009 1 9', '/itemid x'
 $good += '/duel','/vip 0','/VIP 4','/vip 6','/vip 3 Alex'
 $wrong += '/vip','/vip -1','/vip 7','/vip 7 Alex','/vip Alex 3'
 Check 'commands of a GM' (-not @($good | Where-Object { (Ask-Gm $_) -ne 'Allowed' }) -and -not @($wrong | Where-Object { (Ask-Gm $_) -ne 'Usage' }))
@@ -5757,5 +5757,17 @@ $emptyPM1 = @(-1) * 9
 Check 'PM1 all ten menus reopen after repair with only the last slot bound and the first deleted' (
     ($firstSlotsPM1 -join ',') -eq (($keysPM1 | ForEach-Object { $_; $emptyPM1 }) -join ',') -and
     ($lastSlotsPM1 -join ',') -eq (($keysPM1 | ForEach-Object { $emptyPM1; $_ }) -join ','))
+# AT1: 5987 CMsgAllot 0x7A65AE, tick then four zero bytes before the deltas.
+function Allocate-AT1([uint32[]]$delta) {
+    $frame = Frame-FX2 28 12 0 $delta
+    [BitConverter]::GetBytes([uint32]123456).CopyTo($frame, 4)
+    $argsAT1 = [object[]]@($frame, [uint32]10000047, $null)
+    if (-not $readFX2.Invoke($null, $argsAT1)) { return 'decode failed' }
+    Spend-FX2 $argsAT1[2] 449 176
+}
+Check 'AT1 Status spends 449 together or split and rejects excess or overflow' (
+    (Allocate-AT1 @(449,0,0,0)) -eq '625,6,7,8,0' -and (Allocate-AT1 @(100,110,120,119)) -eq '276,116,127,127,0' -and
+    (Allocate-AT1 @(0,0,450,0)) -eq 'refused' -and (Allocate-AT1 @(4294967295,2,0,0)) -eq 'refused')
+Check 'AT1 maximum spirit keeps usable mana within its field' ((Most-FX2 0 65535) -eq '135/196605 25/65535')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -327,12 +327,11 @@ internal sealed class BotPlayer : IDisposable
         return p;
     }
 
-    // Strength, agility, vitality, spirit. The form with the tick, as Canyon reads it (MsgAllot.cs); the builder of the 5987 client was not read yet.
-    internal static byte[] Points(uint uid, uint[] add)
+    // Strength, agility, vitality, spirit. 5987 0x7A65AE clears the body and leaves bytes 8..11 zero.
+    internal static byte[] Points(uint[] add)
     {
         var p = BotBytes.Frame(28, 1024);
         BotBytes.Put32(p, 4, Tick);
-        BotBytes.Put32(p, 8, uid);
         for (int i = 0; i < 4; i++) BotBytes.Put32(p, 12 + 4 * i, add[i]);
         return p;
     }
@@ -837,7 +836,7 @@ internal sealed class BotPlayer : IDisposable
                 }, 5000);
                 break;
             }
-            case "points": wire.Send(Points(World.Uid, Enumerable.Range(1, 4).Select(i => Number(words, i, 0)).ToArray())); good = Settle(); break;
+            case "points": wire.Send(Points(Enumerable.Range(1, 4).Select(i => Number(words, i, 0)).ToArray())); good = Settle(); break;
             case "pk": good = Settle(); break;
             case "charge":
             case "form": good = Settle(); break;

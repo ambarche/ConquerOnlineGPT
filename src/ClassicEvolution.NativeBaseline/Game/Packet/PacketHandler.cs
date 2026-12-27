@@ -2756,7 +2756,7 @@ namespace Albetros.Game
                                 bool read = Player.TryDecodeAttributes(packet, user.UID, out add);
                                 bool added = read && user.AddAttributes(add, packet);
                                 Handler.PlayJournal.Write(user, "attributes", (added ? "done" : "refused") + " size=" + packet.Length +
-                                    (read ? " add=" + String.Join(",", add) : " unknown_layout") + " free=" + user.StatPoint +
+                                    (read ? " add=" + String.Join(",", add) : " unknown_layout hex=" + BitConverter.ToString(packet, 0, Math.Min(packet.Length, 36))) + " free=" + user.StatPoint +
                                     " life=" + user.Health + "/" + user.MaxHealth + " mana=" + user.Mana + "/" + user.MaxMana);
                                 if (!added)
                                 {

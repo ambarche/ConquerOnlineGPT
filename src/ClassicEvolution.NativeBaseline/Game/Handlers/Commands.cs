@@ -121,7 +121,7 @@ namespace Albetros.Game
             new[]{"/vip", "0-6 [character name]"}, new[]{"/gift", "ItemID character name"},
             new[]{"/monsters", "[10-200]"}, new[]{"/duel", ""}, new[]{"/help", "[command]"}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
             new[]{"/set", "0-999999999 or /set Money 0-999999999 or /set CP 0-2147483647 or /set Virtue 0-999999"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 135, 145"},
-            new[]{"/str", "0-275"}, new[]{"/agi", "0-275"}, new[]{"/vit", "0-275"}, new[]{"/spi", "0-275"}, new[]{"/stat", "0-275"},
+            new[]{"/str", "0-65535"}, new[]{"/agi", "0-65535"}, new[]{"/vit", "0-65535"}, new[]{"/spi", "0-65535"}, new[]{"/stat", "0-65535"},
             new[]{"/skill", "SkillID level"}, new[]{"/prof", "WeaponType 0-20 or /prof all 20"}, new[]{"/heal", ""}, new[]{"/revive", ""}, new[]{"/xp", ""},
             new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""}, new[]{"/items", "ItemID 1-40"},
             new[]{"/item", "name normal|refined|unique|elite|super [plus] [bless] [HP] [gem1] [gem2]"},
@@ -130,7 +130,7 @@ namespace Albetros.Game
 
         internal static readonly string[] NativeHelp = {
             "Balance: /duel.   Places:  /map X Y MapID  and  /locate.   Life:  /heal  and  /revive.   ",
-            "Character:  /vip 0-6 [name],  /level 1-140,  /job number,  /pastjobs first previous [name],  /str /agi /vit /spi /stat 0-275,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
+            "Character:  /vip 0-6 [name],  /level 1-140,  /job number,  /pastjobs first previous [name],  /str /agi /vit /spi /stat 0-65535,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
             "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /items ItemID count,  /set Money amount,  /set CP amount,  ",
             "/monsters [10-200], /set Virtue points,  /clearinventory (deletes everything in the bag).   /permission shows your rank.   ",
             "/item name super plus bless HP gem1 gem2.   Players:  /goto name,  /call name,  /broadcast text,  /addtitle 11-22.   Events: /event, /help event,  /tdm,  /freeze,  /infect,  /ctf.   ",
@@ -149,7 +149,7 @@ namespace Albetros.Game
             {"level", "/level 1-140 changes your level.  Example: /level 120"},
             {"job", "/job number changes your class.  15 Trojan, 25 Warrior, 45 Archer, 55 Ninja, 135 Water Taoist, 145 Fire Taoist.  Example: /job 15"},
             {"pastjobs", "/pastjobs firstJob previousJob [name] restores the two past classes of a twice-reborn online character. Omit the name for yourself. Example: /pastjobs 45 45 Alex"},
-            {"str", "/str, /agi, /vit, /spi and /stat with 0-275 set strength, agility, vitality, spirit and the free points.  Example: /vit 200"},
+            {"str", "/str, /agi, /vit, /spi and /stat with 0-65535 set strength, agility, vitality, spirit and the free points.  Example: /vit 200"},
             {"skill", "/skill SkillID level gives a skill.  Example: /skill 1095 4 is Stigma, /skill 1090 4 is Magic Shield, /skill 1045 4 is Fast Blade."},
             {"prof", "/prof WeaponType 0-20 sets one weapon skill, /prof all 20 sets all.  Example: /prof 410 20 is for blades."},
             {"heal", "/heal fills your life and mana."},
@@ -231,7 +231,7 @@ namespace Albetros.Game
                         NativeNumber(data[2],10,145,out second) && NativeJobExists(second);
                     break;
                 case "/str": case "/agi": case "/vit": case "/spi": case "/stat":
-                    good = data.Length == 2 && NativeNumber(data[1], 0, 275, out value); break;
+                    good = data.Length == 2 && NativeNumber(data[1], 0, ushort.MaxValue, out value); break;
                 case "/skill": good = data.Length == 3 && NativeNumber(data[1], 1, ushort.MaxValue, out value) && NativeNumber(data[2], 0, byte.MaxValue, out second); break;
                 case "/prof": good = data.Length == 3 && (String.Equals(data[1], "all", StringComparison.OrdinalIgnoreCase) || NativeNumber(data[1], 1, ushort.MaxValue, out value)) && NativeNumber(data[2], 0, 20, out second); break;
                 case "/finditem": good = data.Length == 2 && data[1].Length >= 3; break;
@@ -1131,7 +1131,7 @@ namespace Albetros.Game
         {
             if (user.Permission < PlayerPermission.Player) return false;
             if (data.Length < 2) return false;
-            var toSet = Math.Min((ushort)275, ushort.Parse(data[1]));
+            var toSet = ushort.Parse(data[1]);
             user.SetCharacterAttributes(toSet, user.Agility, user.Vitality, user.Spirit, user.StatPoint);
             return true;
         }
@@ -1139,7 +1139,7 @@ namespace Albetros.Game
         {
             if (user.Permission < PlayerPermission.Player) return false;
             if (data.Length < 2) return false;
-            var toSet = Math.Min((ushort)275, ushort.Parse(data[1]));
+            var toSet = ushort.Parse(data[1]);
             user.SetCharacterAttributes(user.Strength, toSet, user.Vitality, user.Spirit, user.StatPoint);
             return true;
         }
@@ -1147,7 +1147,7 @@ namespace Albetros.Game
         {
             if (user.Permission < PlayerPermission.Player) return false;
             if (data.Length < 2) return false;
-            var toSet = Math.Min((ushort)275, ushort.Parse(data[1]));
+            var toSet = ushort.Parse(data[1]);
             user.SetCharacterAttributes(user.Strength, user.Agility, toSet, user.Spirit, user.StatPoint);
             return true;
         }
@@ -1155,7 +1155,7 @@ namespace Albetros.Game
         {
             if (user.Permission < PlayerPermission.Player) return false;
             if (data.Length < 2) return false;
-            var toSet = Math.Min((ushort)275, ushort.Parse(data[1]));
+            var toSet = ushort.Parse(data[1]);
             user.SetCharacterAttributes(user.Strength, user.Agility, user.Vitality, toSet, user.StatPoint);
             return true;
         }
@@ -1163,7 +1163,7 @@ namespace Albetros.Game
         {
             if (user.Permission < PlayerPermission.Player) return false;
             if (data.Length < 2) return false;
-            var toSet = Math.Min((ushort)275, ushort.Parse(data[1]));
+            var toSet = ushort.Parse(data[1]);
             user.SetCharacterAttributes(user.Strength, user.Agility, user.Vitality, user.Spirit, toSet);
             return true;
         }
