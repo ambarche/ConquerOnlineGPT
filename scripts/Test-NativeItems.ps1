@@ -1282,15 +1282,21 @@ class ProfilePM1 {
     static int Main(string[] args) {
         int[] keys = new int[100];
         for(int i=0;i<keys.Length;i++) keys[i]=Read(args[0],i);
-        for(int i=30;i<40;i++) Console.WriteLine(keys[i]);
+        bool table=args.Length>1 && args[1]=="table";
+        for(int i=table?0:30;i<(table?100:40);i++) Console.WriteLine(keys[i]);
+        int slot=30;
         for(int i=1;i<args.Length;i++) {
+            if(table && i==1) continue;
+            if(args[i].StartsWith("@")) { slot=int.Parse(args[i].Substring(1)); continue; }
             // Restore reads the saved slot, including -1 after a saved deletion.
-            int key=args[i]=="restore" ? Read(args[0],30) : args[i]=="delete" ? -1 : int.Parse(args[i]);
-            if(key!=-1 && key!=keys[30] && Array.IndexOf(keys,key)>=0) continue;
-            keys[30]=key;
+            int key=args[i]=="restore" ? Read(args[0],slot) : args[i]=="delete" ? -1 : int.Parse(args[i]);
+            if(key!=-1 && key!=keys[slot] && Array.IndexOf(keys,key)>=0) continue;
+            keys[slot]=key;
         }
-        if(args.Length==1) return 0;
-        return WritePrivateProfileStringA("Record","HotKey30",keys[30]==-1?null:keys[30].ToString(),args[0]) ? 0 : 1;
+        if(args.Length==(table?2:1)) return 0;
+        for(int i=0;i<keys.Length;i++)
+            if(!WritePrivateProfileStringA("Record","HotKey"+i.ToString("D2"),keys[i]==-1?null:keys[i].ToString(),args[0])) return 1;
+        return 0;
     }
 }
 '@
@@ -1310,6 +1316,15 @@ class ProfilePM1 {
         $editsPM1 += (& $profilePM1 $filePM1 @stepsPM1) -join ','
         if ($LASTEXITCODE) { throw 'PM1 edit sequence failed' }
     }
+    # Synthetic assignments at both edges of each menu, using the ten distinct R.Button keys.
+    $menusPM1 = "$game3\Log\Realm\1000003\Setup.ini"
+    Put3 $menusPM1 "[Record]`r`n"
+    $bindPM1 = foreach ($m in 0..9) { "@$($m*10)"; $keysPM1[$m] }
+    $movePM1 = foreach ($m in 0..9) { "@$($m*10)"; 'delete'; "@$($m*10+9)"; $keysPM1[$m] }
+    $null = & $profilePM1 $menusPM1 table @bindPM1
+    if ($LASTEXITCODE) { throw 'PM1 menu save failed' }
+    $firstSlotsPM1 = & $profilePM1 $menusPM1 table @movePM1
+    if ($LASTEXITCODE) { throw 'PM1 menu rebind failed' }
     Put3 "$game3\ini\info.ini" 'broken'
     Check 'S3 a damaged file of the update is repaired' ((Update3 $port3) -like '*was installed*' -and (Get3 'ini\info.ini') -eq 'one')
     # A repair has the same list as before. It stops at the second file, then the PC goes off in the middle of one.
@@ -1383,6 +1398,8 @@ class ProfilePM1 {
     [IO.File]::Delete("$folder3\files\data\new\b.txt"); $less3 = Make3; Put3 "$folder3\files\data\new\b.txt" 'two'; Put3 "$folder3\files\x.dll" 'x'
     Check 'S3 the server program refuses a missing file and a program' ($less3 -like '*missing in the folder*' -and (Make3) -like 'x.dll cannot be in an update*')
     $refusal3 = $list3.GetMethod('Refusal', $all)
+    $lastSlotsPM1 = & $profilePM1 $menusPM1 table
+    if ($LASTEXITCODE) { throw 'PM1 menu reload failed' }
     $keptPM1 = (Get3 $pathsPM1[0]) -ceq $defaultsPM1 -and (Get3 $pathsPM1[1]) -ceq $customPM1
     $bad3 = '..\x.txt', 'a\..\..\x.txt', 'C:\x.txt', '\x.txt', 'a/b.txt', 'a\\b.txt', 'a.txt:b', 'a. \b.txt', 'nul.txt', 'ini\GAMESE~1.INI', 'ini\GameSetup.ini', 'screenshot\1.bmp', 'Conquer.exe', 'Server.dat', 'version.dat', 'ini\x.update-new', 'update-before\1', 'update-state\installed.txt'
     Check 'S3 no path outside the game, no program and no file of the player' (@($bad3 | Where-Object { -not $refusal3.Invoke($null, [object[]]@([string]$_)) }).Count -eq 0 -and -not $refusal3.Invoke($null, [object[]]@('ini\itemtype.dat')))
@@ -5732,5 +5749,13 @@ Check 'PM1 both layouts map Message click 4165 to the same command 3309 checked 
     (Bytes-AS3 0x910418 20) -eq '11 01 00 00 00 00 00 00 45 10 00 00 45 10 00 00 39 00 00 00' -and
     (Bytes-AS3 $clickPM1 8) -eq '6A 00 68 ED 0C 00 00 E8' -and (Call-AS3 ($clickPM1+7)) -eq 0x667ACF -and
     (Bytes-AS3 0x667AD8 16) -eq 'FF 74 24 08 FF 74 24 08 68 64 04 00 00 50 FF 15')
+Check 'PM1 5987 save and reload advance ten columns per menu through the same 100 slots' (
+    (Bytes-AS3 0x61991F 5) -eq 'BF 08 40 A2 00' -and
+    (Bytes-AS3 0x60D309 23) -eq 'FF 45 FC 83 C7 04 83 7D FC 0A 7C E0 FF 45 F4 81 FF 98 41 A2 00 7C D2' -and
+    (Bytes-AS3 0x61993C 23) -eq 'FF 45 E4 83 C7 04 83 7D E4 0A 7C E0 FF 45 E0 81 FF 98 41 A2 00 7C D1')
+$emptyPM1 = @(-1) * 9
+Check 'PM1 all ten menus reopen after repair with only the last slot bound and the first deleted' (
+    ($firstSlotsPM1 -join ',') -eq (($keysPM1 | ForEach-Object { $_; $emptyPM1 }) -join ',') -and
+    ($lastSlotsPM1 -join ',') -eq (($keysPM1 | ForEach-Object { $emptyPM1; $_ }) -join ','))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
