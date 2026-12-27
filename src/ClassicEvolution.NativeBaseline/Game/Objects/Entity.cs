@@ -102,7 +102,8 @@ namespace Albetros.Game
         public int Counteraction;
 
         public bool CounterKill = false;
-        public DateTime LastCounter = DateTime.Now;
+        internal readonly object CounterGate = new object();
+        public DateTime LastCounter = DateTime.MinValue;
         
         public IThreadSafeDictionary<Effect1, Stat1> ActiveStat1 = new ThreadSafeDictionary<Effect1, Stat1>();
         public IThreadSafeDictionary<Effect2, Stat2> ActiveStat2 = new ThreadSafeDictionary<Effect2, Stat2>();

@@ -5529,5 +5529,17 @@ Check 'AS1 binds the saved blade offline and checks its UID on return' (
 Check 'AS3 verifies original binding even after an interrupted login' (
     $botAS3 -match '(?s)void BindBlade.*?Owner=@owner AND UID=@blade AND ID=410005.*?SELECT Free FROM Items.*?restore\?bladeFree:1.*?UPDATE Items SET Free=@free.*?SELECT COUNT\(\*\) FROM Items.*?AND Free=@free' -and
     $botAS3 -match 'if\(before!=null\) state.Restore\(q,owner\);\s*state.BindBlade\(q,owner,before!=null\);')
+$whirlPU2 = $r73[[uint16]10315]; $counterPU2 = $r73[[uint16]6003]
+$whirlPU2[[byte]0].UseStamina = 50; $counterPU2[[byte]2].Power = 1
+[void]$ranksPU.Invoke($null,$null)
+Check 'PU2 DragonWhirl costs 30 across five ranks and Perseverance allows a shield only with a non-bow two-hander' (
+    !(0..4 | Where-Object { $whirlPU2[[byte]$_].UseStamina -ne 30 }) -and
+    (0..4 | ForEach-Object { $whirlPU2[[byte]$_].Range }) -join ',' -eq '3,3,4,4,5' -and
+    $whirlPU2[[byte]4].Power -eq 30115 -and $r73[[uint16]10311][[byte]0].Sort -eq 41 -and
+    (Hands-HW1 560085 900109 $true) -and !(Hands-HW1 500003 900109 $true))
+Check 'PU2 Counter-Kill replaces FullBackup power 1 and uses the same retaliation for magic, bows and melee' (
+    ((0..4 | ForEach-Object { $counterPU2[[byte]$_].Power }) -join ',') -eq '30020,30028,30036,30042,30050' -and
+    $counterPU2[[byte]2].Percent -eq 30 -and (Alex-Field $counterPU2[[byte]2] NativeColdTime) -eq 15000 -and
+    ([regex]::Matches($hitBN1,'if \((t.Hit && )?TryCounterKill\(')).Count -eq 3)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

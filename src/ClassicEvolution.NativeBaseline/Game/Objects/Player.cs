@@ -5953,8 +5953,23 @@ namespace Albetros.Game
             RemoveFlag2(Effect2.Oblivion);
             KoCount = 0;
         }
+        // Canyon Role.SetScapegoatAsync and CharacterBattle death cleanup.
+        internal void SwitchCounterKill(bool toggle)
+        {
+            bool enabled;
+            lock (CounterGate)
+            {
+                enabled = toggle && !CounterKill && Alive && Skills.ContainsKey(6003);
+                CounterKill = enabled;
+            }
+            Send(new Packet.InteractPacket {
+                Action = Core.Enum.InteractAction.CounterKillSwitch, SenderId = UID, TargetId = UID,
+                PositionX = X, PositionY = Y, Damage = (ushort)(enabled ? 1 : 0) });
+        }
+
         public override void Kill(Entity killer)
         {
+            if (CounterKill) SwitchCounterKill(false);
             if (Shaped) Transformation = 0;
             RemoveFlag1(Effect1.Fly);
             RemoveFlag1(Effect1.Riding);

@@ -2606,21 +2606,7 @@ namespace Albetros.Game
                                         {
                                             if (receive.SenderId != user.UID)
                                                 return;
-                                            if (user.CounterKill)
-                                            {
-                                                user.CounterKill = !user.CounterKill;
-                                                receive.Damage = 0;
-                                                user.Send(receive);
-                                                user.LastCounter = DateTime.Now;
-                                            }
-                                            else if (user.Stamina > 99)
-                                            {
-                                                user.Stamina -= 100;
-                                                user.CounterKill = true;
-                                                receive.Damage = 1;
-                                                user.Send(receive);
-                                                user.LastCounter = DateTime.Now;
-                                            }
+                                            user.SwitchCounterKill(true);
                                             break;
                                         }
                                     case InteractAction.InteractRequest:

@@ -960,6 +960,33 @@ namespace Albetros.Game
             return packet;
         }
 
+        // Albetros counter frame and skill award, Canyon sort 29 uses the learned power.
+        private static bool TryCounterKill(Entity defender, Entity attacker)
+        {
+            var ninja = defender as Player;
+            if (ninja == null || !ninja.CounterKill || !ninja.Alive || !attacker.Alive ||
+                ninja.ContainsFlag1(Effect1.Fly)) return false;
+            var rank = KnifeRank(ninja, 6003);
+            if (rank == null || DateTime.Now < ninja.LastCounter.AddMilliseconds(rank.NativeColdTime) ||
+                !Calculations.Damage.PercentSuccess(rank.Percent) || !ValidTarget(ninja, attacker)) return false;
+            lock (ninja.CounterGate)
+            {
+                var now = DateTime.Now;
+                if (!ninja.CounterKill || now < ninja.LastCounter.AddMilliseconds(rank.NativeColdTime)) return false;
+                ninja.LastCounter = now;
+            }
+            uint damage = (uint)Math.Max(0, Calculations.Damage.MeleeDamage(ninja, attacker, rank));
+            var reply = new Packet.InteractPacket {
+                Action = InteractAction.CounterKill, SenderId = ninja.UID, TargetId = attacker.UID,
+                PositionX = attacker.X, PositionY = attacker.Y, Unknown2 = damage };
+            ulong exp = attacker is Monster ? Calculations.Experience.GiveExp(attacker, ninja, damage) : 0UL;
+            ApplyHit(reply, ninja, attacker, damage, "6003/" + rank.Level, false, true);
+            ninja.SendToScreen(reply, true);
+            if (exp > 0 && ninja.Level < 140) ninja.GainExp(exp);
+            ninja.SkillExp(6003, 100);
+            return true;
+        }
+
         public static void ProcessMagicAttack(Packet.InteractPacket packet, Entity user, bool plainAttack = false, ushort procWeapon = 0)
         {
             try
@@ -998,6 +1025,15 @@ namespace Albetros.Game
                         packet.PositionX = user.X;
                         packet.PositionY = user.Y;
                     }
+                }
+                if (packet.MagicType == 10315)
+                {
+                    if (caller5987 == null) return;
+                    caller5987.AttackPacket = null;
+                    if (!user.Alive || !user.Skills.ContainsKey(10315)) return;
+                    packet.TargetId = 0;
+                    packet.PositionX = user.X;
+                    packet.PositionY = user.Y;
                 }
                 if (packet.MagicType == 1051) { ProcessDash(packet, caller5987); return; }
                 uint nextSpellDelay = 750;
@@ -2050,6 +2086,24 @@ namespace Albetros.Game
                         }
                     #endregion
                     #region Circle
+                    case 10315:
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user) || !Calculations.Damage.TakeCost(spell, user)) return;
+                            foreach (var role in user.Map.QueryScreen(user).OfType<Entity>().ToArray())
+                            {
+                                if (role == user || !role.Alive || role.ContainsFlag1(Effect1.Fly) ||
+                                    Calculations.Movement.Distance(user, role) > spell.Range || !ValidTarget(user, role)) continue;
+                                int damage = Calculations.Damage.MeleeDamage(user, role, spell);
+                                var hit = new Targ(role, damage);
+                                if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                                {
+                                    hit.Dmg = (int)(damage * 1.5);
+                                    hit.ActivationType = 4;
+                                }
+                                SpellTargets.Add(hit);
+                            }
+                            break;
+                        }
                     case 5010:
                     case 7020:
                     case 10415:
@@ -2304,35 +2358,11 @@ namespace Albetros.Game
                         }
 
 
-                        try
+                        if (t.Hit && TryCounterKill(t.Who, user))
                         {
-                            if (t.Who.CounterKill && DateTime.Now > t.Who.LastCounter.AddSeconds(15) && t.Who.Skills.ContainsKey(6003))
-                            {
-                                SpellInformation newSpell = SpellTable.SpellInformations[6003][(byte)t.Who.Skills[6003].Level];
-                                if (Calculations.Damage.PercentSuccess(30) && !t.Who.ContainsFlag1(Effect1.Fly))
-                                {
-                                    if (ValidTarget(t.Who, user))
-                                    {
-                                        int retrib = Calculations.Damage.MeleeDamage(t.Who, user) / 2;
-                                        ApplyHit(packet, t.Who, user, (uint)retrib, "6003/" + newSpell.Level, false, true);
-                                        t.Who.SendToScreen(new Packet.InteractPacket
-                                        {
-                                            Action = InteractAction.CounterKill,
-                                            SenderId = t.Who.UID,
-                                            TargetId = user.UID,
-                                            PositionX = user.X,
-                                            PositionY = user.Y,
-                                            Unknown2 = (uint)retrib,
-                                        }, true);
-                                        if (t.Who is Player)
-                                            (t.Who as Player).SkillExp(6003, 100);
-                                        t.Who.LastCounter = DateTime.Now;
-                                    }
-                                    return;
-                                }
-                            }
+                            if (!user.Alive) break;
+                            continue;
                         }
-                        catch { }
                         if (t.Hit && t.Dmg > 0 && t.Who is Monster)
                         {
                             ulong earned = Calculations.Experience.GiveExp(t.Who, user as Player, (uint)t.Dmg);
@@ -2501,35 +2531,7 @@ namespace Albetros.Game
                         }
                     }
                 }
-                try
-                {
-                    if (targ.CounterKill && DateTime.Now > targ.LastCounter.AddSeconds(15) && targ.Skills.ContainsKey(6003))
-                    {
-                        SpellInformation spell = SpellTable.SpellInformations[6003][(byte)targ.Skills[6003].Level];
-                        if (spell != null && Calculations.Damage.PercentSuccess(30) && !targ.ContainsFlag1(Effect1.Fly))
-                        {
-                            if (ValidTarget(targ, user))
-                            {
-                                int retrib = Calculations.Damage.MeleeDamage(targ, user) / 2;
-                                ApplyHit(packet, targ, user, (uint)retrib, "6003/" + spell.Level, false, true);
-                                targ.SendToScreen(new Packet.InteractPacket
-                                {
-                                    Action = InteractAction.CounterKill,
-                                    SenderId = targ.UID,
-                                    TargetId = user.UID,
-                                    PositionX = user.X,
-                                    PositionY = user.Y,
-                                    Unknown2 = (uint)retrib,
-                                }, true);
-                                if (targ is Player)
-                                    (targ as Player).SkillExp(6003, 100);
-                                targ.LastCounter = DateTime.Now;
-                            }
-                            return;
-                        }
-                    }
-                }
-                catch { }
+                if (TryCounterKill(targ, user)) return;
                 if(dmg > 0)
                 {
                     uint gateAward = ApplyHit(packet, user, targ, dmg, "shoot", rolledCritical, false);
@@ -2759,36 +2761,7 @@ namespace Albetros.Game
                 }
                 #endregion
                 #region Counter Kill
-                try
-                {
-                    if (targ.CounterKill && DateTime.Now > targ.LastCounter.AddSeconds(15) && targ.Skills.ContainsKey(6003))
-                    {
-                        SpellInformation spell = SpellTable.SpellInformations[6003][(byte)targ.Skills[6003].Level];
-                        if (spell != null && Calculations.Damage.PercentSuccess(30) && !targ.ContainsFlag1(Effect1.Fly))
-                        {
-                            if (ValidTarget(targ, user))
-                            {
-                                int retrib = Calculations.Damage.MeleeDamage(targ, user)/2 ;
-                                ApplyHit(packet, targ, user, (uint)retrib, "6003/" + spell.Level, false, true);
-                                targ.SendToScreen(new Packet.InteractPacket
-                                {
-                                    Action = InteractAction.CounterKill,
-                                    SenderId = targ.UID,
-                                    TargetId = user.UID,
-                                    PositionX = user.X,
-                                    PositionY = user.Y,
-                                    Unknown2 = (uint)retrib,
-                                }, true);
-                                if (targ is Player)
-                                    (targ as Player).SkillExp(6003, 100);
-                                targ.LastCounter = DateTime.Now;
-                            }
-                            CombatDiagnostic.Mark("VALIDATE", "counterkill_branch_return");
-                            return;
-                        }
-                    }
-                }
-                catch { CombatDiagnostic.Mark("VALIDATE", "existing_catch"); }
+                if (TryCounterKill(targ, user)) return;
                 #endregion
 
                 if (dmg > 0)

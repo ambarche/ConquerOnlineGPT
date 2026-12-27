@@ -152,9 +152,29 @@ namespace Albetros.Game
             ushort[] mana = {80,123,169,280,405}, distance = {9,11,13,14,14};
             int[] shield = {1200,2800,5200,8000,12000}, seconds = {30,35,40,50,60};
             int[] blade = {2500,3500,5000,7000,10000};
+            // Canyon 10315-19 and 6012-16. FullBackup charges 50 for Whirl
+            // and stores Counter-Kill as sort 5 with power 1.
+            ushort[] radius = {3,3,4,4,5};
+            int[] whirlPower = {30105,30110,30110,30115,30115};
+            uint[] whirlExp = {191500,758600,1564500,3685000,0};
+            int[] counterPower = {30020,30028,30036,30042,30050};
+            byte[] counterLevels = {70,90,110,120,0};
+            uint[] counterExp = {5400,12000,16500,27000,0};
             uint[] waterExp = {950,1190,1442,1690,0}, fireExp = {28028389,56976183,136801964,298009073,0};
             for (byte i = 0; i < levels.Length; i++)
             {
+                AddMissingPureRank(new SpellInformation { ID=10315, Level=i, Sort=40, CanKill=true, Multi=true,
+                    Target=4, Percent=100, Range=radius[i], Distance=17, NeedExperience=whirlExp[i],
+                    NeedLevel=levels[i] },whirlPower[i]);
+                SpellInformations[10315][i].UseStamina = 30;
+                AddMissingPureRank(new SpellInformation { ID=6003, Level=i, Target=16, Distance=17,
+                    NeedExperience=counterExp[i], NeedLevel=counterLevels[i] },counterPower[i]);
+                var counter = SpellInformations[6003][i];
+                counter.Sort = 29;
+                counter.Percent = 30;
+                counter.NativeColdTime = 15000;
+                counter.SetDatabasePower(counterPower[i]);
+
                 AddMissingPureRank(new SpellInformation { ID=30000, Level=i, Sort=6, Target=1, UseMana=mana[i],
                     Percent=100, Distance=17, Status=94, NeedExperience=waterExp[i], NeedLevel=levels[i], UseStamina=30 },0);
                 var azure = SpellInformations[30000][i];

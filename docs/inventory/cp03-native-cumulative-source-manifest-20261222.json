@@ -167,7 +167,7 @@
       "group": "Game",
       "file": "Game/Handlers/Attack/Handler.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\T65-GuildWarAffiliation-20261221\\Handler.cs",
-      "sha256": "3E8EF4ACDE28DF3C2BBB78B3714DD45B4B962DAB836721F0C35507430124B3D9"
+      "sha256": "FBD6DC8417DD5D4992514A9A502DB073D7CD8DE92BE8AFFA2BF45355FA07DAA9"
     },
     {
       "group": "Game",
@@ -623,7 +623,7 @@
       "group": "Game",
       "file": "Game/Objects/Entity.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Objects\\Entity.cs",
-      "sha256": "F396361120E839D514C639EFA5E397C5D3EE83F285A17E617A37AE7ACCEC92C1"
+      "sha256": "5BB5FAA3F64066C18C88F506C19FC6358EC036AA25C3C9A7599DA365B89A8E6C"
     },
     {
       "group": "Game",
@@ -683,7 +683,7 @@
       "group": "Game",
       "file": "Game/Packet/PacketHandler.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Combat5517-Portal5517\\PacketHandler.cs",
-      "sha256": "D661BD54D7C0FB2E73194CC15CAF092E38C69F912F61C8FD0DFC9C4558FB9FE5"
+      "sha256": "448BB343DDD83194B03D7A2F0DD8AFBB39B81D177C40DDAB224CF286B1F7AC64"
     },
     {
       "group": "Game",
@@ -695,7 +695,7 @@
       "group": "Game",
       "file": "Game/Objects/Player.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Player.cs",
-      "sha256": "B76C7B211EA31C29FBB864F8BCC35757BED336922866561102A36A4DE3598E22"
+      "sha256": "B42B0F0BC567409F286182B839986A2D01A08531B1588A8439EB485BBED30588"
     },
     {
       "group": "Game",
@@ -827,7 +827,7 @@
       "group": "Game",
       "file": "Game/Database/SpellDatabase.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\SPELLTABLE-01\\Source\\Database\\SpellDatabase.cs",
-      "sha256": "3EF07189790CFAAE4BB5DCBC8518E152AC477C6B235724BC9A9CADCAE01EBA15"
+      "sha256": "65B7E281245FC1F9CDB8DC9F2B1B844A89C6D597FDDDDC53661B7B8705739E48"
     },
     {
       "group": "Game",
