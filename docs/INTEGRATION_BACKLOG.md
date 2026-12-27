@@ -68,4 +68,5 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - GC3 UNVERIFIED. Compare worn IDs and steed RGB by UID after login, with unchanged rebirth count.
 - GC4 UNVERIFIED previews and /mob with unique IDs and one reward pass. OPEN /addnpc /deletenpc /addspawn with backup in Commands.cs.
 - GC5 UNVERIFIED CTF restart and early start, empty /table 2172. OPEN /tablestat /runpoker in Commands.cs pending native seating and round layouts.
+- GC6 UNVERIFIED seven GM trials including ArenaQualifier 2205. OPEN /nobility third value at +24 overlaps the next 5987 silver entry.
 Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do not transfer unverified 5517 packet layouts to Native5987.

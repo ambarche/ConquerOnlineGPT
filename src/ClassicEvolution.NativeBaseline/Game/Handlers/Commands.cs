@@ -117,6 +117,9 @@ namespace Albetros.Game
 
         // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
         internal static readonly string[][] NativeGmCommands = {
+            new[]{"/test","magicID or spell SpellID"}, new[]{"/up1","type value"}, new[]{"/option"},
+            new[]{"/offset","number"}, new[]{"/sob","mesh flag type"}, new[]{"/activate","number"},
+            new[]{"/arena","dialog option"},
             new[]{"/testnpc","mesh"}, new[]{"/testmob","monsterID"},
             new[]{"/mob","mesh name"},
             new[]{"/dc"}, new[]{"/bp"}, new[]{"/rates"}, new[]{"/systime"}, new[]{"/report","text"},
@@ -138,6 +141,7 @@ namespace Albetros.Game
             new[]{"/goto", "name"}, new[]{"/call", "name"}, new[]{"/broadcast", "text"}, new[]{"/addtitle", "11-22"} };
 
         internal static readonly string[] NativeHelp = {
+            "Trials: /test magicID, /test spell SpellID, /up1 type value, /option, /offset number, /sob mesh flag type, /activate number, /arena dialog option.   ",
             "Private previews: /testnpc mesh, /testmob monsterID.   ",
             "Summon a boss here: /mob mesh name.   ",
             "Server: /dc, /bp, /rates, /systime, /report text, /chat 2000.   ",
@@ -153,6 +157,13 @@ namespace Albetros.Game
 
         // What /help <command> shows: what it does and one that can be typed as it stands.
         internal static readonly Dictionary<string, string> NativeHelpFor = new Dictionary<string, string> {
+            {"test", "/test 1000 tries magic action 52. /test spell 1000 shows a spell hitting you for 1000 without changing your HP."},
+            {"up1", "/up1 HP 100 sends a display update only. Use an update name or its number and a signed value."},
+            {"option", "/option sends the HellmouthCO string trial (action 64) to you."},
+            {"offset", "/offset 80 stores a server test number. Nothing reads it here or in original Albetros, so nothing moves."},
+            {"sob", "/sob 100 1 0 previews HellmouthCo at your feet. Give mesh, flag and type."},
+            {"activate", "/activate 1 shows a self attack with that activation number. Your HP stays unchanged."},
+            {"arena", "/arena 2 0 sends you a trial arena dialog and option without signing you up."},
             {"testnpc", "/testnpc mesh previews an NPC at your feet for you alone. Example: /testnpc 100."},
             {"testmob", "/testmob monsterID previews a monster at your feet for you alone. Example: /testmob 1."},
             {"mob", "/mob mesh name summons a level 140 boss with 5 million HP for one fight. Use 1-16 letters, digits, - or _. Example: /mob 100 Tiger."},
@@ -239,6 +250,24 @@ namespace Albetros.Game
             uint value, second; ushort x, y; bool good;
             switch (command)
             {
+                case "/test":
+                    good = (data.Length == 2 || data.Length == 3 && String.Equals(data[1], "spell", StringComparison.OrdinalIgnoreCase)) &&
+                        NativeNumber(data[data.Length - 1], 0, ushort.MaxValue, out value); break;
+                case "/up1":
+                    UpdateType update; long amount;
+                    good = data.Length == 3 && !String.IsNullOrEmpty(data[1]) && data[1].All(Char.IsLetterOrDigit) &&
+                        Enum.TryParse(data[1], true, out update) && Enum.IsDefined(typeof(UpdateType), update) && update != UpdateType.None &&
+                        long.TryParse(data[2], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out amount);
+                    break;
+                case "/offset":
+                    int offset;
+                    good = data.Length == 2 && int.TryParse(data[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out offset); break;
+                case "/activate":
+                    good = data.Length == 2 && NativeNumber(data[1], 0, uint.MaxValue, out value); break;
+                case "/arena":
+                    good = data.Length == 3 && data.Skip(1).All(w => NativeNumber(w, 0, uint.MaxValue, out value)); break;
+                case "/sob":
+                    good = data.Length == 4 && data.Skip(1).All(w => NativeNumber(w, 0, ushort.MaxValue, out value)); break;
                 case "/testnpc": case "/testmob":
                     good = data.Length == 2 && NativeNumber(data[1], 1, command == "/testnpc" ? ushort.MaxValue : uint.MaxValue, out value); break;
                 case "/mob":
@@ -789,6 +818,32 @@ namespace Albetros.Game
         {
             switch (command)
             {
+                case "/offset":
+                    Kernel.offset = int.Parse(data[1], CultureInfo.InvariantCulture);
+                    user.TellAlways("Test offset stored: " + Kernel.offset + ". Nothing moves.");
+                    return true;
+                case "/test": case "/up1": case "/option": case "/sob": case "/activate": case "/arena":
+                    // Player.Send applies the native encoders. Arena uses the same builder as ArenaQualifier.
+                    switch (command)
+                    {
+                        case "/test":
+                            if (data.Length == 3) Command_atk(user, new[] { command, data[2] });
+                            else Command_Test(user, data);
+                            break;
+                        case "/up1":
+                            user.Send(UpdatePacket.Create(user.UID, (UpdateType)Enum.Parse(typeof(UpdateType), data[1], true),
+                                long.Parse(data[2], CultureInfo.InvariantCulture)));
+                            break;
+                        case "/option": Command_Option(user, data); break;
+                        case "/sob": Command_Window(user, data); break;
+                        case "/activate": Command_Activate(user, data); break;
+                        case "/arena":
+                            if (user.ArenaStats == null) { user.TellAlways("Arena statistics unavailable."); return false; }
+                            user.Send(ArenaAction.Create(uint.Parse(data[1]), uint.Parse(data[2]), user));
+                            break;
+                    }
+                    user.TellAlways(command + " trial sent to your client.");
+                    return true;
                 case "/dc":
                     user.TellAlways("Logging out.");
                     return user.TryDisconnectWithCleanupReceipt(true);
