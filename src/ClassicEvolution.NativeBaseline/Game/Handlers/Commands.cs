@@ -122,7 +122,7 @@ namespace Albetros.Game
             new[]{"/arena","dialog option"}, new[]{"/nobility","silver days rank"},
             new[]{"/testnpc","mesh"}, new[]{"/testmob","monsterID"},
             new[]{"/mob","mesh name"},
-            new[]{"/dc"}, new[]{"/bp"}, new[]{"/rates"}, new[]{"/systime"}, new[]{"/report","text"},
+            new[]{"/dc"}, new[]{"/bp"}, new[]{"/rates"}, new[]{"/systime"}, new[]{"/irc","status|stop|start"}, new[]{"/report","text"},
             new[]{"/expball","positive amount"}, new[]{"/effect","0-63 or off"}, new[]{"/disguise","garment ItemID or 0"},
             new[]{"/drop"}, new[]{"/statustest"}, new[]{"/chat","numeric chat type, e.g. 2000"},
             new[]{"/gear", "trojan|warrior|archer|ninja|water|fire|monk [plus] [bless] [HP]"},
@@ -144,7 +144,7 @@ namespace Albetros.Game
             "Trials: /test magicID, /test spell SpellID, /up1 type value, /option, /offset number, /sob mesh flag type, /activate number, /arena dialog option, /nobility silver days rank.   ",
             "Private previews: /testnpc mesh, /testmob monsterID.   ",
             "Summon a boss here: /mob mesh name.   ",
-            "Server: /dc, /bp, /rates, /systime, /report text, /chat 2000.   ",
+            "Server: /dc, /bp, /rates, /systime, /irc status|stop|start, /report text, /chat 2000.   ",
             "Character: /expball 600, /effect 0-63 or off, /disguise garmentID or 0, /drop (CTF), /statustest.   ",
             "Super sets: /gear warrior 12 7 255, /weapons, /weapons all.   ",
             "Equipment: /loweritem 4, /reborn (lowers worn gear only, no rebirth), /steed 255 128 0.   ",
@@ -174,6 +174,7 @@ namespace Albetros.Game
             {"dc", "/dc saves your character and disconnects you."},
             {"bp", "/bp shows your battle power."},
             {"rates", "/rates shows drop percentages since restart."},
+            {"irc", "/irc status checks the relay. /irc stop requests a disconnect. /irc start is unavailable because no owner channel is configured."},
             {"systime", "/systime shows the current server timestamp."},
             {"report", "/report text saves a bug report. Example: /report Gate is stuck"},
             {"expball", "/expball 600 grants 600 units of ExpBall experience."},
@@ -285,6 +286,8 @@ namespace Albetros.Game
                     good = data.Length == 2 && NativeNumber(data[1], (uint)ItemLocation.Head, (uint)ItemLocation.Steed, out value); break;
                 case "/steed":
                     good = data.Length == 4 && data.Skip(1).All(w => NativeNumber(w, 0, 255, out value)); break;
+                case "/irc":
+                    good = data.Length == 2 && IsIrcAction(data[1]); break;
                 case "/reborn":
                 case "/dc": case "/bp": case "/rates": case "/systime": case "/drop": case "/statustest":
                     good = data.Length == 1; break;
@@ -884,6 +887,7 @@ namespace Albetros.Game
                     if (Kernel.MobsKilled != 0) return Command_Rates(user, data);
                     user.TellAlways("Rates since restart: 0 kills. No drop percentages yet.");
                     return true;
+                case "/irc": return Command_Irc(user, data);
                 case "/systime": return Command_SystemTime(user, data);
                 case "/chat": return Chat(user, data);
                 case "/monsters":
@@ -2679,45 +2683,41 @@ namespace Albetros.Game
             return true;
         }
 
+        private static bool IsIrcAction(string word)
+        {
+            return String.Equals(word, "status", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(word, "stop", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(word, "start", StringComparison.OrdinalIgnoreCase);
+        }
+
         private static bool Command_Irc(Player user, string[] data)
         {
             if (user.Permission < PlayerPermission.GM) return false;
-            if (data.Length < 2)
+            if (data.Length < 2 || !IsIrcAction(data[1]) ||
+                (data.Length > 2 && !String.Equals(data[1], "stop", StringComparison.OrdinalIgnoreCase)))
             {
-                user.SendSystemMsg("{0}: controls the irc relay bot", data[0]);
-                user.SendSystemMsg("Format: {0} <start|stop> [stop msg]", data[0]);
+                user.SendSystemMsg("Write: /irc status|stop|start");
                 return false;
             }
 
-            switch (data[1].ToLower())
+            string action = data[1].ToLowerInvariant();
+            if (action == "start")
             {
-                case "start":
-                    {
-                        if (!Kernel.IrcBot.IsConnected)
-                        {
-                            Kernel.IrcBot.Start();
-                            return true;
-                        }
-                        break;
-                    }
-                case "stop":
-                    {
-                        if (Kernel.IrcBot.IsConnected)
-                        {
-                            var quit = "IrcBot shutdown via command";
-                            if (data.Length > 2)
-                            {
-                                quit = string.Join(" ", data, 2, data.Length - 2);
-                            }
-
-                            Kernel.IrcBot.Stop("{0}: {1}", user.Name, quit);
-                            return true;
-                        }
-                        break;
-                    }
+                user.SendSystemMsg("IRC cannot start. No channel is configured for this server.");
+                return false;
+            }
+            bool connected = Kernel.IrcBot.IsConnected;
+            if (action == "status" || !connected)
+            {
+                user.SendSystemMsg(connected ? "IRC is connected." : "IRC is disconnected.");
+                return true;
             }
 
-            return false;
+            // Albetros Stop sends QUIT. Only status can confirm the disconnect.
+            string quit = data.Length > 2 ? string.Join(" ", data, 2, data.Length - 2) : "IrcBot shutdown via command";
+            bool sent = Kernel.IrcBot.Stop("{0}: {1}", user.Name, quit);
+            user.SendSystemMsg(sent ? "IRC disconnect requested." : "IRC disconnect request failed.");
+            return sent;
         }
 
         private static bool Command_Broadcast(Player user, string[] data)

@@ -552,28 +552,11 @@ namespace Albetros.Game
                 #region IrcBot init
 
                 IrcBot.Encoding = Encoding.Default;
-                IrcBot.Host = "109.74.200.40";
-                IrcBot.Port = 6668;
-                IrcBot.Nickname = "HellmouthBot";
-                IrcBot.Ident = "HellmouthBot";
-                IrcBot.Realname = "HellmouthBot";
-                IrcBot.Password = "hellmouth1025";
+                // No owner channel configured. Never auto-connect to the legacy relay.
                 IrcBot.Connected += IrcBot_Connected;
                 IrcBot.ChannelMessage += IrcBot_ChannelMessage;
                 IrcBot.PrivateMessage += IrcBot_PrivateMessage;
                 IrcBot.ErrorOccured += IrcBot_ErrorOccured;
-                if (Environment.MachineName == "HD-T3736CN")
-                {
-                    try
-                    {
-                        IrcBot.Start();
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine("Failed to start IrcBot: {0}", ex.Message);
-                    }
-                }
-
                 #endregion
                  Handler.SetupNpc();
                  GuildWar.Tick(DateTime.Now);

@@ -6136,5 +6136,8 @@ $rowGC6 = Encode Nobility2Packet EncodeNative ($pairGC6[1])
 Check 'GC6 rank goes to self info and leaves the second silver row intact' (
     (U16 $iconGC6 4) -eq 3 -and [Text.Encoding]::ASCII.GetString($iconGC6,122,$iconGC6[121]) -eq '1000001 5000000000 0 -1' -and
     (U16 $rowGC6 4) -eq 4 -and [BitConverter]::ToInt64($rowGC6,8) -eq 3000000 -and (U32 $rowGC6 20) -eq 60 -and (U32 $rowGC6 24) -eq 0)
+Check 'GC7 IRC actions require GM Talk' (-not @('/irc status','/irc stop','/irc start' | Where-Object {
+    (Ask-Gm $_) -ne 'Allowed' -or (Ask-Gm $_ Player) -ne 'Denied' -or (Ask-Gm $_ GM $false) -ne 'Unavailable' }))
+Check 'GC7 rejects unknown actions and extra words' (-not @('/irc','/irc join','/irc start host','/irc stop now' | Where-Object { (Ask-Gm $_) -ne 'Usage' }))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

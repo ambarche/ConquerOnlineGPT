@@ -27,7 +27,7 @@
 - F24: 12 NPCs marked "moved" keep only their distance to the centre. The original Login knows only 1060/1086, the client sends 1542; keep SRP6.
 - S6: first full run of Make-PlayerPackage.cmd (2.6 GB, make a new build first) and a Play from the package. S5: second PC and the Windows question.
 - Four old warnings in the Game build; the final gate wants zero. S4: the bigger windows were never seen in the game.
-# UNVERIFIED | GC1 wear, GC2 /drop lock, GC3 UID relog, GC4 previews, GC5 CTF and /table, GC6 eight GM trials including /nobility. OPEN GC4 persistent edits, GC5 /tablestat /runpoker.
+# UNVERIFIED | GC1 wear, GC2 /drop lock, GC3 UID relog, GC4 previews, GC5 CTF and /table, GC6 eight GM trials including /nobility, GC7 /irc status and stop with start refused. OPEN GC4 persistent edits, GC5 /tablestat /runpoker.
 - PT1/PT2 UNVERIFIED. Bot checks arrival then reads state for Conductress 10056. Twin City fallback and Bird Island 1014,706 to 523,330 and back pending Relay. HW1, SV1, TR1, JL1 and FX1 pending.
 - P1/EX1 UNVERIFIED. Relay to check both towns from 1616. GM stop, saved exits and late Revive 26/26. EX1.txt expulsion and 5987 screens pending.
 - F01-F04, F12, F13, F17: use, equip, shops, warehouse, ground items, item rewards, bound items, effects of drops, instance drops.
