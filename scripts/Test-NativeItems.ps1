@@ -5713,5 +5713,15 @@ $matchedPM1 = foreach ($slotPM1 in 1,2,3,4,5,6,7,9) {
 }
 Check 'PM1 Party Trade Skills Items Options Quest Team Chat keys call their button handlers' (
     ($matchedPM1 -join ',') -eq '1024,1010,1028,1007,1008,1009,1011,1095')
+# 5987 dispatch subtracts 3164 before indexing the second Message route.
+$messagePM1 = [BitConverter]::ToInt32($imageAS,(0x62408A-0x400C00+4*(3309-3164)))
+Check 'PM1 Message key and command 3309 toggle the same window' (
+    (Bytes-AS3 0x61F6BB 5) -eq '05 A4 F3 FF FF' -and (Bytes-AS3 0x61F6CB 7) -eq 'FF 24 85 8A 40 62 00' -and
+    (Bytes-AS3 $messagePM1 7) -eq '8D 8B B8 17 00 00 E8' -and (Bytes-AS3 0x6252DE 7) -eq '8D 8E B8 17 00 00 E8' -and
+    (Call-AS3 ($messagePM1+6)) -eq (Call-AS3 $callsPM1[8]) -and (Bytes-AS3 0x4DAF37 9) -eq '84 C0 74 03 57 EB 02 6A 05')
+Check 'PM1 PK menu event 10015 forwards its selection and the key forwards its list value to the same sender' (
+    [BitConverter]::ToInt32($imageAS,0x51B214) -eq 0x529854 -and (Bytes-AS3 0x529857 7) -eq '81 7D 08 1F 27 00 00' -and
+    (Bytes-AS3 0x529861 6) -eq '75 08 FF 75 10 E8' -and (Bytes-AS3 0x529956 5) -eq 'FF 30 8B CB E8' -and
+    (Call-AS3 0x529866) -eq (Call-AS3 0x52995A) -and (Bytes-AS3 0x529826 5) -eq '6A 01 FF 75 08' -and (Call-AS3 0x529832) -eq 0x694DBB)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
