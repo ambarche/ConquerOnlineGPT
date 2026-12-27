@@ -134,6 +134,7 @@ namespace Albetros.Game
             new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""}, new[]{"/items", "ItemID 1-40"},
             new[]{"/item", "name normal|refined|unique|elite|super [plus] [bless] [HP] [gem1] [gem2]"},
             new[]{"/tdm", ""}, new[]{"/freeze", ""}, new[]{"/infect", ""}, new[]{"/ctf", ""}, new[]{"/event", "[name start|stop]"},
+            new[]{"/createctf", ""}, new[]{"/startctf", ""},
             new[]{"/goto", "name"}, new[]{"/call", "name"}, new[]{"/broadcast", "text"}, new[]{"/addtitle", "11-22"} };
 
         internal static readonly string[] NativeHelp = {
@@ -147,7 +148,7 @@ namespace Albetros.Game
             "Character:  /vip 0-6 [name],  /level 1-140,  /job number,  /pastjobs first previous [name],  /str /agi /vit /spi /stat 0-65535,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
             "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /items ItemID count,  /set Money amount,  /set CP amount,  ",
             "/monsters [10-200], /set Virtue points,  /clearinventory (deletes everything in the bag).   /permission shows your rank.   ",
-            "/item name super plus bless HP gem1 gem2.   Players:  /goto name,  /call name,  /broadcast text,  /addtitle 11-22.   Events: /event, /help event,  /tdm,  /freeze,  /infect,  /ctf.   ",
+            "/item name super plus bless HP gem1 gem2.   Players:  /goto name,  /call name,  /broadcast text,  /addtitle 11-22.   Events: /event, /help event,  /tdm,  /freeze,  /infect,  /ctf, /createctf, /startctf.   ",
             "More about one of them, with an example:  /help map,  /help itemid,  /help job,  /help skill." };
 
         // What /help <command> shows: what it does and one that can be typed as it stands.
@@ -196,6 +197,8 @@ namespace Albetros.Game
             {"freeze", "/freeze asks all players at once to join the Freeze War. It starts after one minute with at least 2 players.  Example: /freeze"},
             {"infect", "/infect asks all players at once to join the Infection. It starts after one minute with at least 2 players.  Example: /infect"},
             {"ctf", "/ctf asks all players at once to join Capture the Flag. It starts after one minute with at least 4 players.  Example: /ctf"},
+            {"createctf", "/createctf ends the current Capture the Flag match without a winner and opens a fresh one-minute signup. Example: /createctf"},
+            {"startctf", "/startctf starts Capture the Flag immediately. With fewer than 4 players, signup closes and everyone returns. Example: /startctf"},
             {"event", "/event lists times. Use /event flame start or /event flame stop. Names: flame, elitepk, monthlypk, guildwar, arena, ctf, tdm, freeze, infect. /event stop cancels signup or ends the only active match without a winner."},
             {"goto", "/goto name takes you to a player, also into the jail, but never into or out of an event or a fight.  Example: /goto Alex"},
             {"call", "/call name brings a player to you, also out of the jail, but never into or out of an event or a fight.  Example: /call Alex"},
@@ -507,12 +510,19 @@ namespace Albetros.Game
                 lock (eventStart)
                 {
                     if (!Object.ReferenceEquals(closeSignup, close)) return;
-                    closeSignup = null;
-                    close();
-                    ClearMatchInvitations();
-                    OpenMatch(start);
+                    StartSignupMatch(start);
                 }
             };
+        }
+
+        // Under eventStart, consume the timer's identity before moving any players.
+        private static void StartSignupMatch(Action start)
+        {
+            var close = closeSignup;
+            closeSignup = null;
+            close();
+            ClearMatchInvitations();
+            OpenMatch(start);
         }
 
         // A flag-tab refresh can request another popup during the same signup.
@@ -601,9 +611,14 @@ namespace Albetros.Game
         // A GM waits for every running event. The hour waits for the same kind and for the one of a GM; other kinds overlap as in the original.
         internal static string RunningEvent(string command, bool scheduled)
         {
+            return RunningEventExcept(command, scheduled, null);
+        }
+
+        private static string RunningEventExcept(string command, bool scheduled, Capture_The_Flag.Handler replacing)
+        {
             if (System.Threading.Thread.VolatileRead(ref matchesOpening) > 0) return "An event";
             var flags = Kernel.CaptureTheFlag;
-            if (flags != null && flags.Red != null && (!scheduled || command == "/ctf")) return "Capture the Flag";
+            if (flags != null && flags != replacing && flags.Red != null && (!scheduled || command == "/ctf")) return "Capture the Flag";
             foreach (Player p in Kernel.Clients.Values)
             {
                 var running = p.Event;
@@ -620,6 +635,40 @@ namespace Albetros.Game
 
         internal static string StartNativeEvent(string command) { return OpenEvent(command, false); }
         internal static string StartScheduledEvent(string command) { return OpenEvent(command, true); }
+
+        internal static string ControlCtf(bool create)
+        {
+            lock (eventStart)
+            {
+                var flags = Kernel.CaptureTheFlag;
+                if (create || !Kernel.EventInProgress)
+                {
+                    string running = RunningEventExcept("/ctf", false, create ? flags : null);
+                    if (running != null) return running + " is still running.";
+                }
+                if (Kernel.EventInProgress)
+                {
+                    if (signupName != "ctf" || flags == null || !flags.WaitingPeriod || closeSignup == null)
+                        return "Cannot change CTF during signup for " + signupName + ".";
+                    flags.DelayedActions.RemoveAction(DelayedActionType.CTFStart);
+                    if (!create)
+                    {
+                        StartSignupMatch(flags.Start);
+                        return flags.Red == null ? "CTF cancelled. At least 4 players are needed." : null;
+                    }
+                    StopNativeEvent();
+                    flags = null;
+                }
+                if (create)
+                {
+                    if (flags != null) flags.Destroy();
+                    return OpenEvent("/ctf", false);
+                }
+                Kernel.CaptureTheFlag = flags = new Capture_The_Flag.Handler();
+                OpenMatch(flags.Start);
+                return flags.Red == null ? "CTF cancelled. At least 4 players are needed." : null;
+            }
+        }
 
         // The question of the event at once. Null when it was asked, otherwise why not.
         private static string OpenEvent(string command, bool scheduled)
@@ -849,6 +898,11 @@ namespace Albetros.Game
                     string refusal = data.Length == 2 ? StopNativeEvent() : startEvent ? StartNativeEvent("/" + eventName) : StopNamedMatch(eventName);
                     user.SendSystemMsg(refusal ?? (startEvent ? "Signup open for one minute." : "Event stopped."));
                     return refusal == null;
+                case "/createctf": case "/startctf":
+                    bool createFlags = command == "/createctf";
+                    string flagError = ControlCtf(createFlags);
+                    user.SendSystemMsg(flagError ?? (createFlags ? "CTF signup open for one minute." : "Capture the Flag started."));
+                    return flagError == null;
                 case "/tdm": case "/freeze": case "/infect": case "/ctf":
                     string whyNot = StartNativeEvent(command);
                     user.SendSystemMsg("{0}: {1}", command, whyNot ?? "all players are asked to join. It starts in one minute.");

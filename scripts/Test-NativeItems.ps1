@@ -6096,5 +6096,22 @@ Check 'GC4 summoned bosses have separate IDs and one kill each without respawn' 
     $aGC4.UID -ne $bGC4.UID -and $bGC4.Boss -and $bGC4.Health -eq 5000000 -and
     $killsGC4.GetValue($null) -eq ($beforeGC4 + 1) -and !$aGC4.Alive -and !$active11.Contains($aGC4) -and
     $mapGC4.Objects.Count -eq 1 -and $mapGC4.Objects.Contains($bGC4))
+Check 'GC5 only GMs can replace or immediately start CTF without arguments' (
+    -not @('/createctf','/startctf' | Where-Object {
+        (Ask-Gm $_) -ne 'Allowed' -or (Ask-Gm $_ Player) -ne 'Denied' -or (Ask-Gm "$_ extra") -ne 'Usage'
+    }))
+$controlGC5 = $rules.GetMethod('ControlCtf',$all)
+$oldGC5 = [Activator]::CreateInstance($ctfTypeEV)
+$oldGC5.Map = [Activator]::CreateInstance($floorMap,[object[]]@([uint32]2060,[uint32]2060))
+$oldGC5.Red = $ctorGC2.Invoke(@([Enum]::Parse($sideGC2,'Red'),$oldGC5.RedSpawns[0],[uint32]10001,$oldGC5.PSObject.BaseObject))
+$activeEV.SetValue($null,$oldGC5.PSObject.BaseObject)
+$openedGC5 = $controlGC5.Invoke($null,@($true))
+$freshGC5 = $activeEV.GetValue($null)
+$waitingGC5 = $freshGC5.WaitingPeriod
+$shortGC5 = $controlGC5.Invoke($null,@($false))
+Check 'GC5 replacement ends old match and immediate short start consumes signup' (
+    $null -eq $openedGC5 -and !$oldGC5.Red -and $waitingGC5 -and !$freshGC5.WaitingPeriod -and
+    $shortGC5 -like '*4 players*' -and !$activeEV.GetValue($null) -and !$signupEX1.GetValue($null) -and
+    !$rules.GetField('closeSignup',$all).GetValue($null))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

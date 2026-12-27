@@ -14732,3 +14732,4 @@ Game,GC2,Build-Original Commands.cs Command_Disconnect through Command_StatusTes
 Game,GC3,Build-Original Commands.cs and LowerItems.cs + Common.RebornItemLevels,15,Native GM gear lowering by UID and AddSteed RGB,UNVERIFIED
 Game,GC4,Build-Original Commands.cs Command_TestNpc and Command_TestMob,15,Private GM previews via native SpawnNpc and SpawnPlayerPacket,UNVERIFIED
 Game,GC4,Build-Original Commands.cs Command_Mob,15,Native /mob keeps level 140 and 5000000 HP with free boss UID and one kill per summon,UNVERIFIED
+Game,GC5,Build-Original Commands.cs CreateCtf and StartCtf,15,Native GM replacement and immediate start share eventStart and consume signup once,UNVERIFIED
