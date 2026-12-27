@@ -4569,6 +4569,7 @@ namespace Albetros.Game
                                                 hud.AddUpdate(UpdateType.Stats, (ulong)user.StatPoint);
                                                 user.Send(hud);
                                                 Player.CleanupStep("confiscator_lists", () => Confiscator.Login(user));
+                                                Player.CleanupStep("prize_notice", () => { if (Database.NextPrize(user.UID) > 0) user.SendSystemMsg("The PrizeOfficer in jail has a gift for you."); });
                                             }
                                                 user.LoadNobility();
                                                 user.SendNobilityIconToScreen();

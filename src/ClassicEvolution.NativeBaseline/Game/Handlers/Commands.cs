@@ -118,7 +118,7 @@ namespace Albetros.Game
         // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
         internal static readonly string[][] NativeGmCommands = {
             new[]{"/pastjobs", "firstJob previousJob [online character name]"},
-            new[]{"/vip", "0-6 [character name]"},
+            new[]{"/vip", "0-6 [character name]"}, new[]{"/gift", "ItemID character name"},
             new[]{"/monsters", "[10-200]"}, new[]{"/duel", ""}, new[]{"/help", "[command]"}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
             new[]{"/set", "0-999999999 or /set Money 0-999999999 or /set CP 0-2147483647 or /set Virtue 0-999999"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 135, 145"},
             new[]{"/str", "0-275"}, new[]{"/agi", "0-275"}, new[]{"/vit", "0-275"}, new[]{"/spi", "0-275"}, new[]{"/stat", "0-275"},
@@ -144,6 +144,7 @@ namespace Albetros.Game
             {"map", "/map X Y MapID takes you to a place.  Example: /map 300 278 1002 is Twin City.  /locate shows where you are now."},
             {"locate", "/locate shows the place where you stand, written as /map would need it."},
             {"set", "/set Money 5000000 sets your silver.  /set CP 100000 sets your CPs.  /set Virtue 5000 sets your virtue points."},
+            {"gift", "/gift ItemID name gives one item. If the player is offline or the bag is full, the PrizeOfficer in jail keeps it. Example: /gift 1088000 Alex"},
             {"vip", "/vip 0-6 [name] sets the VIP level of you or of another player, also one who is offline. It stays until you change it.  Example: /vip 3 Alex"},
             {"level", "/level 1-140 changes your level.  Example: /level 120"},
             {"job", "/job number changes your class.  15 Trojan, 25 Warrior, 45 Archer, 55 Ninja, 135 Water Taoist, 145 Fire Taoist.  Example: /job 15"},
@@ -221,6 +222,7 @@ namespace Albetros.Game
                          String.Equals(data[1], "CP", StringComparison.OrdinalIgnoreCase) && Database.ValidNativeCurrency(0, value) ||
                          String.Equals(data[1], "Virtue", StringComparison.OrdinalIgnoreCase) && value <= 999999);
                     break;
+                case "/gift": good = data.Length >= 3 && NativeNumber(data[1], 1, uint.MaxValue, out value) && !String.IsNullOrWhiteSpace(data[2]); break;
                 case "/vip": good = data.Length >= 2 && NativeNumber(data[1], 0, 6, out value); break;
                 case "/level": good = data.Length == 2 && NativeNumber(data[1], 1, 140, out value); break;
                 case "/job": good = data.Length == 2 && NativeNumber(data[1], 10, 145, out value) && NativeJobExists(value); break;
@@ -791,6 +793,25 @@ namespace Albetros.Game
             Structures.ProficiencySpellStructure known;
             switch (command)
             {
+                case "/gift":
+                    uint giftType = uint.Parse(data[1]);
+                    if (!Kernel.Itemtypes.ContainsKey(giftType)) return false;
+                    string giftName = String.Join(" ", data.Skip(2));
+                    long owner = Database.CharacterNumber(giftName);
+                    if (owner <= 0 || owner > uint.MaxValue) return false;
+                    var receiver = Kernel.Clients.Values.FirstOrDefault(p => p.UID == owner && p.FinishedLogin && p.CanAcceptSessionInput());
+                    if (Structures.ClosedClasses.Item(giftType) && (receiver == null || !Structures.ClosedClasses.Open(receiver))) return false;
+                    if (receiver != null && receiver.Inventory.Count < 40 && receiver.Trade == null && (receiver.Shop == null || !receiver.Shop.Vending))
+                    {
+                        if (!receiver.InsertNativeInventoryItem(new Structures.ItemInfo(giftType))) return false;
+                        receiver.SendSystemMsg("You received a gift from the GM.");
+                        return true;
+                    }
+                    long receipt = 0;
+                    if (!Database.WriteLine((uint)owner, "", Database.PrizePrefix + giftType, ref receipt)) return false;
+                    user.SendSystemMsg("The PrizeOfficer is holding the gift for " + giftName + ".");
+                    if (receiver != null) receiver.SendSystemMsg("The PrizeOfficer in jail has a gift for you.");
+                    return true;
                 case "/itemid": return Command_ItemID(user, data);
                 case "/item":
                     uint named = NativeItemByName(data[1], data[2]);

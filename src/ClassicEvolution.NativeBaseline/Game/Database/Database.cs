@@ -1402,7 +1402,7 @@ namespace Albetros.Game
                 if (npc == 1010 && option == 1) return new PaidNpcService(1037,330,339,0,100,false);
                 if (npc == 1010 && option == 2) return new PaidNpcService(1005,51,71,0,100,false);
                 if (npc == 5322 && option == 5) return new PaidNpcService(1039,217,215,0,15000,false);
-                if (npc == 1000 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
+                if (npc == 1000 && option == 1) return new PaidNpcService(1039,217,215,0,1000,true);
                 if (npc == 1002 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
                 if (npc == 1003 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
                 if (npc == 10021 && option == 1) return new PaidNpcService(1005,51,71,0,50,false);
@@ -1582,6 +1582,7 @@ namespace Albetros.Game
         internal sealed class JournalEntry
         {
             internal uint Recipient;
+            internal long PrizeLine;
             internal readonly string Name, Kind, Text; internal readonly int Limit; internal readonly uint Since;
             internal JournalEntry(string name, string kind, string text, int limit, uint since) { Name = name; Kind = kind; Text = text; Limit = limit; Since = since; }
         }
@@ -1589,6 +1590,12 @@ namespace Albetros.Game
         private static void WriteJournal(System.Data.IDbCommand c, uint owner, JournalEntry entry)
         {
             c.Parameters.Clear();
+            if (entry.PrizeLine != 0)
+            {
+                if (entry.Kind != PrizePrefix || Run(c, "DELETE FROM bugs WHERE id={0} AND user_id={1} AND LENGTH(user_name)=0 AND bug={2}",
+                    entry.PrizeLine, owner, PrizePrefix + entry.Text) != 1) throw new InvalidOperationException("Prize already claimed");
+                return;
+            }
             BindItemParameter(c, "@owner", owner); BindItemParameter(c, "@name", entry.Name); BindItemParameter(c, "@kind", entry.Kind + "%"); BindItemParameter(c, "@entry", entry.Kind + entry.Text);
             BindItemParameter(c, "@since", entry.Since); BindItemParameter(c, "@time", UnixNow());
             c.CommandText = "SELECT COUNT(*) FROM bugs WHERE user_id=@owner AND time>=@since AND bug LIKE @kind";
@@ -3356,6 +3363,16 @@ namespace Albetros.Game
             }
         }
         // Player reports always carry the character name. Only server credits have an empty sender.
+        internal const string PrizePrefix = "gmprize: ";
+        internal static long NextPrize(uint owner)
+        {
+            return AskAlone("SELECT MIN(id) FROM bugs WHERE user_id={0} AND LENGTH(user_name)=0 AND bug LIKE {1}", owner, PrizePrefix + "%");
+        }
+        internal static long PrizeType(uint owner, long line)
+        {
+            return AskAlone("SELECT SUBSTRING(bug,{0}) FROM bugs WHERE id={1} AND user_id={2} AND LENGTH(user_name)=0 AND bug LIKE {3}",
+                PrizePrefix.Length + 1, line, owner, PrizePrefix + "%");
+        }
         internal const string FreezeCredit = "freeze: participation";
         private const string FreezeFilter = "user_id={0} AND LENGTH(user_name)=0 AND bug={1}";
         internal static long NextFreezeCredit(uint owner)

@@ -2443,7 +2443,8 @@ function State-FX12([bool]$alive, [bool]$trading, [bool]$vending, [bool]$near) {
 Check 'FX12 dead, trading, selling and far away each have their own line' ($null -eq (State-FX12 $true $false $false $true) -and
     @((State-FX12 $false $false $false $true), (State-FX12 $true $true $false $true), (State-FX12 $true $false $true $true), (State-FX12 $true $false $false $false) | Where-Object { $_ } | Select-Object -Unique).Count -eq 4)
 $npcFX12 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Npc.cs')
-Check 'FX12 the pages say the reason' ([regex]::Matches($npcFX12, 'user\.NpcRefusal').Count -eq 6 -and # the sixth is "Buy Guild Teleporter" of D7
+Check 'FX12 the pages say the reason' ([regex]::Matches($npcFX12, 'user\.NpcRefusal').Count -eq 7 -and
+    $npcFX12 -match 'case CpAdmin:[^:]+!user\.TryNativePaidNpcService\(npc, option\)[^;]+Page\(user, 20, user\.NpcRefusal,' -and
     $npcFX12 -match 'TryNativeBuyTeleporter\(npcID, linkBack\);[^}]*to place your teleporter now\." : user\.NpcRefusal\)')
 Check 'FX12 login passes the previous map through the shared resolver to WayBack' (
     $loginFX1 -match 'ResolveLoginPlace\(ref mapId, ref x, ref y, player\.PreviousMap, out reason\)' -and
@@ -5563,5 +5564,13 @@ $damagePU2 = $shotAS2.Invoke($null,[object[]]@($starPU2[[byte]4].PSObject.BaseOb
 Check 'PU2 StarArrow accepts stakes and duel bots without pushing and deals bow damage to a stake' (
     $hitBN1 -match 'if \(!StarTarget\(Target\)' -and $damagePU2 -gt 0 -and
     $targetPU2.Invoke($null,[object[]]@($stakeAS3)) -and $targetPU2.Invoke($null,[object[]]@($duelistAS3)))
+$tripJL2 = $service.GetMethod('For',$all).Invoke($null,[object[]]@([uint32]1000,[uint32]1,[int16]0))
+$payJL2 = $service.GetMethod('CanAfford',$all)
+Check 'JL2 CPAdmin takes exactly 1000 silver for the Training Ground' (
+    (Find-Field $service 'Map').GetValue($tripJL2) -eq 1039 -and $payJL2.Invoke($tripJL2,@([uint32]1000)) -and
+    -not $payJL2.Invoke($tripJL2,@([uint32]999)) -and $services.GetMethod('Handles',$all).Invoke($null,@([uint32]1000)))
+Check 'JL2 PrizeOfficer offers a real claim and GM gifts need a recipient' (
+    $services.GetMethod('Handles',$all).Invoke($null,@([uint32]1001)) -and $npcFX12.Contains('"Claim my prize.", 1') -and
+    (Typed '/gift 1088000 Alex') -eq 'Allowed' -and (Typed '/gift 1088000') -eq 'Usage')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

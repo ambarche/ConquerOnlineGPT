@@ -3200,6 +3200,7 @@ namespace Albetros.Game
                 lock (persistenceGate)
                 {
                     if (!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
+                    if (npc == NpcServices.CpAdmin && Level < 20) return RefuseNpc("You need to reach level 20 first.");
                     var service = Database.PaidNpcService.For(npc, option, PkPoints);
                     if (service == null) return RefuseNpc("With " + PkPoints + " PK points I cannot let you out. Wait until they go down.");
                     service = GuildTeleporter.Lead(npc, service);
@@ -3499,12 +3500,12 @@ namespace Albetros.Game
         }
 
         // Questinfo 3175-3194. Use the PowerEXPBall experience calculation from UseItem (722057).
-        internal bool ClaimMonthly(long line, uint gem)
+        internal bool ClaimMonthly(long line, uint gem, uint npc)
         {
             if (line <= 0 || (gem != 700013 && gem != 700003)) return false;
             Database.CurrencyWrite currency = null;
             Database.ClassNpcChange change = null;
-            return RunNativeNpcItemMutation(31, () => CommitNativeInventoryWrites(() =>
+            return (npc == 31 || npc == NpcServices.PrizeOfficer) && RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
             {
                 if (!nativeCurrencyLoaded || (ulong)_money + 2000000 > (ulong)Albetros.Core.Common.MAX_USERMONEY) return null;
                 var writes = new List<Database.InventoryWrite>();
@@ -3523,6 +3524,20 @@ namespace Albetros.Game
             }, () => currency, announce: () =>
             {
                 if (change.ExperienceReward != null) PublishItemExperience(change.ExperienceReward, false, 0);
+            }, characterPlan: () => change));
+        }
+
+        internal bool ClaimGift(long line, uint type)
+        {
+            Database.ClassNpcChange change = null;
+            return line > 0 && RunNativeNpcItemMutation(NpcServices.PrizeOfficer, () => CommitNativeInventoryWrites(() =>
+            {
+                if (Inventory.Count >= 40 || !Kernel.Itemtypes.ContainsKey(type)) return null;
+                var item = new Structures.ItemInfo(type);
+                if (!item.ItemtypeData.HasValue || item.Location != 0) return null;
+                change = Database.ClassNpcChange.ForJournal(Profession, Level,
+                    new Database.JournalEntry("", Database.PrizePrefix, type.ToString(), 0, 0) { PrizeLine = line });
+                return new[] { new Database.InventoryWrite(item, 0, item.Amount, true) };
             }, characterPlan: () => change));
         }
 

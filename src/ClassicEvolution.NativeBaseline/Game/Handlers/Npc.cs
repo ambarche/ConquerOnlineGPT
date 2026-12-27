@@ -612,10 +612,10 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
-        internal const uint WarWarden = 140;
+        internal const uint WarWarden = 140, CpAdmin = 1000, PrizeOfficer = 1001;
         internal const string PardonHours = "During Guild War on Saturday from 12:00 to 14:59 server time, I release prisoners at minutes 00-05 and 30-35 each hour. At all other times, including after the war, you may leave.";
         internal static bool WarPardon(bool running, DateTime now)
         {
@@ -1089,7 +1089,7 @@ namespace Albetros.Game
             catch (Exception e) { Console.WriteLine("MONTHLY_PRIZE_FAIL " + Kernel.Failure(e)); return -1; }
         }
 
-        internal static void MonthlyPkPage(Player user, uint option, DateTime now)
+        internal static void MonthlyPkPage(Player user, uint option, DateTime now, uint npc = 31)
         {
             if (option == 0)
             {
@@ -1100,11 +1100,12 @@ namespace Albetros.Game
             if (option >= 4)
             {
                 long line = PendingMonthly(user.UID);
-                if (line <= 0) Page(user, 7, line < 0 ? "I cannot check prizes now. Try again later." :
+                if (line == 0 && npc == PrizeOfficer) Page(user, 10, "You have no prizes to claim.", "I see.", 255);
+                else if (line <= 0) Page(user, 7, line < 0 ? "I cannot check prizes now. Try again later." :
                     "No prize is waiting. A prize requires two different public addresses in the group.", "I see.", 255);
                 else if (option == 4) Page(user, 7, "Choose a Super Gem. You also get 2,000,000 silver, Power EXP Ball experience and 5 EXP Balls.",
                     "Super Dragon Gem", 5, "Super Phoenix Gem", 6, "Later", 255);
-                else Page(user, 7, user.ClaimMonthly(line, MonthlyGem(option)) ? "You received your Monthly PK prize." :
+                else Page(user, 7, user.ClaimMonthly(line, MonthlyGem(option), npc) ? "You received your Monthly PK prize." :
                     "I cannot give the prize now. Make room for six items and 2,000,000 silver, then check again.", "I see.", 255);
                 return;
             }
@@ -1142,6 +1143,13 @@ namespace Albetros.Game
             if (Handler.IsUnqualifiedFlameLitNpc(npc)) { TalkFlameLit(user, npc, option); return; } // 4452.npc to 4462.npc of the original
             switch (npc)
             {
+                case CpAdmin:
+                    if (option == 0) Page(user, 20, "At level 20 or above, you can enter the Training Ground for 1,000 silver.",
+                        "Please teleport me there", 1, "Just passing by.", 255);
+                    else if (option == 1 && !user.TryNativePaidNpcService(npc, option) && user.CanAcceptSessionInput())
+                        Page(user, 20, user.NpcRefusal, "I see.", 255);
+                    return;
+                case PrizeOfficer: TalkPrizeOfficer(user, option); return;
                 case WarWarden:
                     if (user.MapID != 6001) return;
                     if (option == 0) Page(user, 9, PardonHours, "Can you let me out?", 1, "Just passing by.", 255);
@@ -1171,6 +1179,25 @@ namespace Albetros.Game
                 case Registrar: TalkRegistrar(user, option); return; // window 489, message 2080
                 case Confiscator.Market: case Confiscator.Jail: Confiscator.Talk(user, option); return; // 5005200 to 5005242
             }
+        }
+
+        // Albetros 1001.npc and Fox 17500-17519. Both officers use the same Monthly PK receipt.
+        private static void TalkPrizeOfficer(Player user, uint option)
+        {
+            if (option == 0)
+            {
+                Page(user, 10, "I keep your GM gifts and Monthly PK prizes until you can collect them.", "Claim my prize.", 1, "Just passing by.", 255);
+                return;
+            }
+            if (option == 5 || option == 6) { MonthlyPkPage(user, option, DateTime.Now, PrizeOfficer); return; }
+            if (option != 1) return;
+            long line = Database.NextPrize(user.UID);
+            if (line == 0) { MonthlyPkPage(user, 4, DateTime.Now, PrizeOfficer); return; }
+            long type = line > 0 ? Database.PrizeType(user.UID, line) : 0;
+            string message = type <= 0 || type > uint.MaxValue ? "I cannot check prizes now. Try again later." :
+                user.Inventory.Count >= 40 ? "Make room for one item and come back." :
+                user.ClaimGift(line, (uint)type) ? "You received your gift." : "I cannot give you the gift now. Try again later.";
+            Page(user, 10, message, "I see.", 255);
         }
 
         private static void TalkMoon(Player user, uint option)
