@@ -5541,5 +5541,27 @@ Check 'PU2 Counter-Kill replaces FullBackup power 1 and uses the same retaliatio
     ((0..4 | ForEach-Object { $counterPU2[[byte]$_].Power }) -join ',') -eq '30020,30028,30036,30042,30050' -and
     $counterPU2[[byte]2].Percent -eq 30 -and (Alex-Field $counterPU2[[byte]2] NativeColdTime) -eq 15000 -and
     ([regex]::Matches($hitBN1,'if \((t.Hit && )?TryCounterKill\(')).Count -eq 3)
+$starPU2 = $r73[[uint16]10313]
+Check 'PU2 StarArrow aims half a second and spends one arrow and 50 stamina before rolling 90 percent' (
+    !(0..4 | Where-Object { $sPU2 = $starPU2[[byte]$_]
+        $sPU2.UseArrows -ne 1 -or $sPU2.UseStamina -ne 50 -or $sPU2.Percent -ne 90 -or (Alex-Field $sPU2 NativeIntone) -ne 500 }) -and
+    ((0..4 | ForEach-Object { $starPU2[[byte]$_].Power }) -join ',') -eq '30100,30104,30108,30113,30120' -and
+    $hitBN1 -match '(?s)case 10313:.{0,600}?bow.StaticID / 1000 != 500.*?starAim\(Target\).*?if \(!Calculations.Damage.TakeCost\(spell, user\)\) return;\s*if \(!Calculations.Damage.PercentSuccess\(spell.Percent\)\)')
+$landPU2 = $attackV1.GetMethod('StarLanding',$all)
+$freePU2 = [Func[int,int,bool]]{param($x,$y) $x -ne 17}
+$stopPU2 = $landPU2.Invoke($null,[object[]]@(10,10,14,10,$freePU2))
+$diagPU2 = $landPU2.Invoke($null,[object[]]@(10,10,8,12,$freePU2))
+Check 'PU2 StarArrow stops before a wall and pushes at most four diagonal steps' (
+    $stopPU2.X -eq 16 -and $stopPU2.Y -eq 10 -and $diagPU2.X -eq 4 -and $diagPU2.Y -eq 16)
+$targetPU2 = $attackV1.GetMethod('StarTarget',$all)
+$pushPU2 = $attackV1.GetMethod('PushStarTarget',$all)
+# Stationary targets must return before looking up the shooter's map.
+foreach ($fixedPU2 in $stakeAS3,$duelistAS3) {
+    $pushPU2.Invoke($null,[object[]]@($null,$fixedPU2.PSObject.BaseObject))
+}
+$damagePU2 = $shotAS2.Invoke($null,[object[]]@($starPU2[[byte]4].PSObject.BaseObject,$archerAS2.PSObject.BaseObject,$stakeAS3.PSObject.BaseObject))
+Check 'PU2 StarArrow accepts stakes and duel bots without pushing and deals bow damage to a stake' (
+    $hitBN1 -match 'if \(!StarTarget\(Target\)' -and $damagePU2 -gt 0 -and
+    $targetPU2.Invoke($null,[object[]]@($stakeAS3)) -and $targetPU2.Invoke($null,[object[]]@($duelistAS3)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -960,6 +960,51 @@ namespace Albetros.Game
             return packet;
         }
 
+        // Canyon GetDirection uses slopes 41 and 241 per hundred. Stop at the last legal tile.
+        internal static Point StarLanding(int x, int y, int tx, int ty, Func<int,int,bool> free)
+        {
+            int dx = tx - x, dy = ty - y;
+            if (dx == 0 && dy == 0) return new Point(tx, ty);
+            int sx = Math.Abs(dy) * 100 >= Math.Abs(dx) * 241 ? 0 : Math.Sign(dx);
+            int sy = Math.Abs(dy) * 100 <= Math.Abs(dx) * 41 ? 0 : Math.Sign(dy);
+            for (int i = 0; i < 4 && free(tx + sx, ty + sy); i++)
+            {
+                tx += sx;
+                ty += sy;
+            }
+            return new Point(tx, ty);
+        }
+
+        internal static bool StarTarget(Entity target)
+        {
+            return target is Player || target is Monster || target is SOB || target is AI;
+        }
+
+        private static void PushStarTarget(Entity user, Entity target)
+        {
+            var player = target as Player;
+            var monster = target as Monster;
+            if (player == null && monster == null) return;
+            if (monster != null && (monster.Boss || IsGuard(monster))) return;
+            DMapLoader.DMap map;
+            if (!Kernel.DmapHandler.Maps.TryGetValue((int)user.MapID, out map) || map == null) return;
+            var back = StarLanding(user.X, user.Y, target.X, target.Y, (x,y) =>
+                DashFree(user.MapID, x, y) &&
+                Math.Abs((int)map.GetHeight((ushort)x, (ushort)y) - map.GetHeight(user.X, user.Y)) < 26 &&
+                (monster == null || Calculations.Movement.MonsterCheck(monster.Map, new Point(x,y))));
+            if (back.X == target.X && back.Y == target.Y) return;
+            if (player != null)
+            {
+                if (player.UsesNative5987Game) player.TryTranslateNative(back);
+                else player.Map.Translate(player, back);
+            }
+            else
+            {
+                monster.Location = back;
+                monster.NextMove = DateTime.Now.AddMilliseconds(Kernel.RandomNext(700, 850));
+            }
+        }
+
         // Albetros counter frame and skill award, Canyon sort 29 uses the learned power.
         private static bool TryCounterKill(Entity defender, Entity attacker)
         {
@@ -1025,6 +1070,14 @@ namespace Albetros.Game
                         packet.PositionX = user.X;
                         packet.PositionY = user.Y;
                     }
+                }
+                Func<Entity, bool> starAim = null;
+                if (packet.MagicType == 10313)
+                {
+                    if (caller5987 == null) return;
+                    starAim = caller5987.StarArrowAim;
+                    caller5987.AttackPacket = null;
+                    if (!user.Alive || !user.Skills.ContainsKey(10313) || user.Map == null) return;
                 }
                 if (packet.MagicType == 10315)
                 {
@@ -1113,7 +1166,7 @@ namespace Albetros.Game
                         (user as Player).AttackPacket = null;
                     return;
                 }
-                if (spellID == 30000 || spellID == 10310 ||
+                if (spellID == 10313 || spellID == 30000 || spellID == 10310 ||
                     ((spellID == 11650 || spellID == 11660 || spellID == 10309 || spellID == 11590 || spellID == 11600) && Target != user))
                 {
                     packet.PositionX = Target.X;
@@ -1849,6 +1902,37 @@ namespace Albetros.Game
                     #endregion
                     #region Archer
                     case 10313:
+                        {
+                            var bow = caller5987.Equipment.WeaponR;
+                            var arrows = caller5987.Equipment.ActiveWeaponL;
+                            if (!StarTarget(Target) || Target.Map != user.Map ||
+                                !ValidTarget(user, Target) || bow == null || bow.StaticID / 1000 != 500 ||
+                                !Calculations.Damage.CanUseSkill(spell, user) || arrows == null ||
+                                !Calculations.Items.IsArrow(arrows.StaticID) || arrows.CurrentDura < spell.UseArrows)
+                            {
+                                global::Albetros.Game.Handler.PlayJournal.Write(caller5987, "skill_refused", "id=10313 reason=invalid target or requirements");
+                                return;
+                            }
+                            if (starAim == null)
+                            {
+                                // AttackThread re-enters through normal validation after the intone.
+                                var startMap = user.Map;
+                                var startX = user.X;
+                                var startY = user.Y;
+                                var ready = DateTime.Now.AddMilliseconds(spell.NativeIntone);
+                                caller5987.NextAttack = ready;
+                                caller5987.AttackPacket = packet;
+                                caller5987.StarArrowAim = victim => victim == Target && user.Map == startMap &&
+                                    user.X == startX && user.Y == startY && DateTime.Now >= ready;
+                                return;
+                            }
+                            if (!starAim(Target))
+                            {
+                                global::Albetros.Game.Handler.PlayJournal.Write(caller5987, "skill_refused", "id=10313 reason=aim interrupted");
+                                return;
+                            }
+                            goto case 8000;
+                        }
                     case 8000:
                     case 9991:
                     case 7012:
@@ -1856,9 +1940,20 @@ namespace Albetros.Game
                     case 7017:
                     case 1320:
                         {
-                            if (!Calculations.Damage.CanUseSkill(spell, user))
-                                return;
-                            Calculations.Damage.TakeCost(spell, user);
+                            if (spellID == 10313)
+                            {
+                                if (!Calculations.Damage.TakeCost(spell, user)) return;
+                                if (!Calculations.Damage.PercentSuccess(spell.Percent))
+                                {
+                                    SpellTargets.Add(new Targ(Target, 0, false));
+                                    break;
+                                }
+                            }
+                            else
+                            {
+                                if (!Calculations.Damage.CanUseSkill(spell, user)) return;
+                                Calculations.Damage.TakeCost(spell, user);
+                            }
                             int dmg = Calculations.Damage.ArcherDamage(spell, user, Target);
                             Targ T = new Targ(Target, dmg);
                             if (Calculations.Damage.PercentSuccess(user.CriticalChance))
@@ -2350,7 +2445,7 @@ namespace Albetros.Game
                             var elimination = p1.Event as Handlers.Events.EliminationMatch;
                             if (elimination != null && t.Who is Player)
                             {
-                                elimination.Hit(p1, (Player)t.Who);
+                                if (spellID != 10313 || t.Hit) elimination.Hit(p1, (Player)t.Who);
                                 ToSend.AddTarget(t.Who.UID, (uint)t.Dmg, true, t.ActivationType, t.ActivationValue);
                                 continue;
                             }
@@ -2362,6 +2457,12 @@ namespace Albetros.Game
                         {
                             if (!user.Alive) break;
                             continue;
+                        }
+                        if (spellID == 10313 && t.Hit)
+                        {
+                            PushStarTarget(user, t.Who);
+                            ToSend.TargetX = t.Who.X;
+                            ToSend.TargetY = t.Who.Y;
                         }
                         if (t.Hit && t.Dmg > 0 && t.Who is Monster)
                         {
@@ -2394,6 +2495,7 @@ namespace Albetros.Game
                     return;
                 }
                 user.SendToScreen(ToSend, true);
+                if (spellID == 10313 && Target is Player) ((Player)Target).UpdateBroadcastSet();
                 foreach (Targ t in SpellTargets.ToArray()) GuildWar.ShowHealth(t.Who); // the frame of the skill comes after its hits
                 if (user is Player)
                 {

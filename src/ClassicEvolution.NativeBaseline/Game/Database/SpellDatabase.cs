@@ -144,9 +144,10 @@ namespace Albetros.Game
         // Canyon cq_magictype rows 10310..10314, using the SQL loader's distance and sector rules.
         internal static void AddPureRanks()
         {
-            AddMissingPureRank(new SpellInformation { ID=10313, Sort=38, CanKill=true, Percent=90,
-                Range=11, Sector=220, Distance=14, NeedExperience=250000, NeedLevel=40,
-                WeaponSubtype=500, OnlyWithThisWeaponSubtype=500, UseStamina=50 },30100);
+            // Canyon 10313/10327-30, FullBackup use_item 50 and use_item_num 1.
+            int[] starPower = {30100,30104,30108,30113,30120};
+            ushort[] starDistance = {14,15,16,17,17}; // same distance adjustment as the reader
+            uint[] starExp = {250000,450000,650000,850000,0};
             // Canyon 10312,10335-38 and 10310,10314,10320-22. Albetros lacks status_data0/1.
             byte[] levels = {40,50,70,90,110};
             ushort[] mana = {80,123,169,280,405}, distance = {9,11,13,14,14};
@@ -163,6 +164,14 @@ namespace Albetros.Game
             uint[] waterExp = {950,1190,1442,1690,0}, fireExp = {28028389,56976183,136801964,298009073,0};
             for (byte i = 0; i < levels.Length; i++)
             {
+                AddMissingPureRank(new SpellInformation { ID=10313, Level=i, Sort=38, CanKill=true,
+                    Range=(ushort)(11+i), Sector=220+20*i, Distance=starDistance[i], NeedExperience=starExp[i],
+                    NeedLevel=levels[i], WeaponSubtype=500, OnlyWithThisWeaponSubtype=500 },starPower[i]);
+                var star = SpellInformations[10313][i];
+                star.NativeIntone = 500;
+                star.Percent = 90;
+                star.UseArrows = 1;
+                star.UseStamina = 50;
                 AddMissingPureRank(new SpellInformation { ID=10315, Level=i, Sort=40, CanKill=true, Multi=true,
                     Target=4, Percent=100, Range=radius[i], Distance=17, NeedExperience=whirlExp[i],
                     NeedLevel=levels[i] },whirlPower[i]);

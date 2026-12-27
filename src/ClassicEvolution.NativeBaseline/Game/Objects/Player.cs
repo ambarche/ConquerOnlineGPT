@@ -146,7 +146,19 @@ namespace Albetros.Game
         }
         public int TournyScore = 0;
         public string NpcInputBox = "";
-        public InteractPacket? AttackPacket = null;
+        private InteractPacket? attackPacket;
+        internal Func<Entity, bool> StarArrowAim;
+        public InteractPacket? AttackPacket
+        {
+            get { return attackPacket; }
+            set
+            {
+                if (!value.HasValue || value.Value.Action != Core.Enum.InteractAction.MagicAttack ||
+                    value.Value.MagicType != 10313 || !attackPacket.HasValue || attackPacket.Value.TargetId != value.Value.TargetId)
+                    StarArrowAim = null;
+                attackPacket = value;
+            }
+        }
 
 
         public uint LastServerJump = 0;

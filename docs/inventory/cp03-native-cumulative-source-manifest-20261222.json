@@ -167,7 +167,7 @@
       "group": "Game",
       "file": "Game/Handlers/Attack/Handler.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\T65-GuildWarAffiliation-20261221\\Handler.cs",
-      "sha256": "FBD6DC8417DD5D4992514A9A502DB073D7CD8DE92BE8AFFA2BF45355FA07DAA9"
+      "sha256": "A4F9D3458BE8567C08DCD460DB09E93B098025AA73485576BAC2823D33E26D59"
     },
     {
       "group": "Game",
@@ -695,7 +695,7 @@
       "group": "Game",
       "file": "Game/Objects/Player.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Player.cs",
-      "sha256": "B42B0F0BC567409F286182B839986A2D01A08531B1588A8439EB485BBED30588"
+      "sha256": "1C5A58F829951A13982094F92EE5B8BD95A31C32C19DD0BE3C115D292A3CF5D6"
     },
     {
       "group": "Game",
@@ -827,7 +827,7 @@
       "group": "Game",
       "file": "Game/Database/SpellDatabase.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\SPELLTABLE-01\\Source\\Database\\SpellDatabase.cs",
-      "sha256": "65B7E281245FC1F9CDB8DC9F2B1B844A89C6D597FDDDDC53661B7B8705739E48"
+      "sha256": "E0F06A6B23A172CD98EBA5B881E15A862020A2600C38DC53C4CF312A643E2B3D"
     },
     {
       "group": "Game",
