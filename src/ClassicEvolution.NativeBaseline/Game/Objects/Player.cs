@@ -314,7 +314,7 @@ namespace Albetros.Game
             return true;
         }
 
-        private void ShowVip()
+        internal void ShowVip()
         {
             byte level = VipLevel;
             Send(Packet.UpdatePacket.Create(UID, UpdateType.VIPLevel, (long)level));

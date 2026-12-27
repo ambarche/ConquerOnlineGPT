@@ -1014,6 +1014,12 @@ namespace Albetros.Game
             finally { System.Threading.Volatile.Write(ref nativeNpcDispatchThread, 0); }
         }
 
+        // 5987 VIP Rights sends 2031 for 12 even away from any NPC (27 Dec, maps 1000 and 1004).
+        internal static bool VipWindowOpen(uint uid, bool near)
+        {
+            return uid == 12 && !near;
+        }
+
         private void HandleNativeNpcOpen(byte[] frame)
         {
             lock (nativeNpcGate)
@@ -1027,6 +1033,11 @@ namespace Albetros.Game
                 var npc = user.Map.Search(uid);
                 bool near = NativeNpcNearby(npc);
                 Console.WriteLine("NATIVE_NPC open uid={0} map={1} near={2}", uid, user.MapID, near);
+                if (VipWindowOpen(uid, near) && NativeRegistered() && user.FinishedLogin && user.CanAcceptSessionInput())
+                {
+                    user.ShowVip();
+                    return;
+                }
                 if (!near) return;
                 DispatchNativeNpc(npc, 0, string.Empty);
             }

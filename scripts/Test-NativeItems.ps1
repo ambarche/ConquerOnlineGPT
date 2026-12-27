@@ -5859,5 +5859,10 @@ Check 'VW1 5987 city click requires VIP 2' ((@(foreach ($tierVW1 in 1,2,6) {
 }) -join ',') -eq '0,5,5')
 $clickVW1[31] = 1
 Check 'VW1 5987 rejects dirty travel padding' ($pointB2.Invoke($null,[object[]]@($clickVW1,[byte]6)) -eq 0)
+$openVW1 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('VipWindowOpen',$all)
+Check 'VW1 remote VIP Rights refresh preserves local dialogs and warehouse access checks' (
+    $openVW1.Invoke($null,[object[]]@([uint32]12,$false)) -and
+    -not $openVW1.Invoke($null,[object[]]@([uint32]12,$true)) -and
+    -not $openVW1.Invoke($null,[object[]]@([uint32]8,$false)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
