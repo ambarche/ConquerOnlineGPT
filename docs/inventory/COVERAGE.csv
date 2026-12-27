@@ -14705,3 +14705,4 @@ Bot,AS1,Build-Original Equipment.cs 507-522 vs native Equipment.cs 418-426 + bot
 Bot,HW2e,Build-Original Calculations/Items.cs 152-192 + bot-fail-20261226-234237 L3089-3131,3,Equip 613019 as Archer before Warrior offhand refusal. Check both UIDs and observer before and after refusal pending Relay,UNVERIFIED
 Bot,HW2f,Build-Original Calculations/Items.cs 152-175 + bot-fail-20261226-234237 L3091-3161,3,Compare all worn and bag rows across Warrior spare knife refusal after Archer equip,UNVERIFIED
 Bot,HW2g,Build-Original Calculations/Items.cs 152-175 + bot-fail-20261226-234237 L3089-3127,3,Require Archer 45 to Warrior 25 with unchanged knife UIDs and inventory before refusal,UNVERIFIED
+Bot,AS3,Build-Original Commands.cs 549-554 + bot-fail-20261226-234237 hits at 336 417,5,Verify living Twin City return after monster Spark before level and vitality restore. Relay pending,UNVERIFIED

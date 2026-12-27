@@ -5511,5 +5511,7 @@ Check 'HW2 the Archer must become a Warrior with the same knife and bag before r
     $changeHW2.Invoke($null,@($archerHW2,$warriorHW2,'4540','4541')) -and
     !$changeHW2.Invoke($null,@($archerHW2,$archerHW2,'4540','4541')) -and
     !$changeHW2.Invoke($null,@($archerHW2,$warriorHW2.Replace('4557 type','4558 type'),'4540','4541')))
+Check 'AS3 requires a living return from the pheasants before restoring level and vitality' (
+    $skillsAS3 -match '(?s)all\(" on a monster".*?string shelter=ask\("/map 300 278 1002"\);\s*if\(!note\(BotMapArrival\(shelter,"1002 x=300 y=278"\),[^\r\n]+return;\s*act\(0,label\+": original level".*?change=ask\("/vit "')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

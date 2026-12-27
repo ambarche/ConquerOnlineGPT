@@ -2172,6 +2172,9 @@ partial class Program
                     exitFailed=true;
             }
         });
+        // KineticSpark takes us back to the pheasants after the storm exit.
+        string shelter=ask("/map 300 278 1002");
+        if(!note(BotMapArrival(shelter,"1002 x=300 y=278"),label+": away from the pheasants before restoring stats",shelter)) return;
         act(0,label+": original level","^state .* level="+rank+" ",new[]{"/level "+rank});
         ask("/str "+body[0]); ask("/agi "+body[1]); ask("/spi "+body[3]); ask("/stat "+body[4]);
         string change=ask("/vit "+body[2]);
