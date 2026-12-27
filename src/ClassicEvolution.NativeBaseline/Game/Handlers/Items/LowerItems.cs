@@ -23,11 +23,13 @@ namespace Albetros.Game
             p.Recalculate();
             return success;
         }
+        internal static uint RebornItemType(uint id, ushort slot)
+        {
+            return id / 1000 * 1000 + Common.RebornItemLevels[slot] * 10 + id % 10;
+        }
         public static bool LowerItem(Structures.ItemInfo itm, Player p)
         {
-            uint parsedID = itm.StaticID / 1000;
-            parsedID *= 1000;
-            parsedID += Common.RebornItemLevels[itm.Location] * 10+ itm.StaticID % 10;
+            uint parsedID = RebornItemType(itm.StaticID, (ushort)itm.Location);
             bool success = itm.ChangeItemtype(parsedID);
             p.Equipment.SetSlot(itm, (ItemLocation)itm.Location);
             p.Send(Packet.ItemInfoPacket.Create(itm, 3));

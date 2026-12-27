@@ -65,4 +65,5 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - IC1 OPEN. Income0/100 have no loose files, packages unchecked. Both arrows exist. New icons start in mode 3. None of 17 direct calls to 75E526 pushes immediate 9. Check base art for the square.
 - GC1 UNVERIFIED. Check seven Super sets at 140 with /prof all 20 and full-bag refusal for /weapons [all].
 - GC2 UNVERIFIED. Check eleven GM commands including stale CTF drops and capture after drop.
+- GC3 UNVERIFIED. Compare worn IDs and steed RGB by UID after login, with unchanged rebirth count.
 Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do not transfer unverified 5517 packet layouts to Native5987.

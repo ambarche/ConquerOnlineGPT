@@ -6056,5 +6056,15 @@ try {
         $groundGC2.X -eq 90 -and $groundGC2.Y -eq 91 -and $groundGC2.Health -eq $groundGC2.MaxHealth -and
         !$carrierGC2.ContainsFlag2('CaryingFlag') -and $carrierGC2.CaptureFlagOwner -eq 'NONE' -and !$matchGC2.Red.Score)
 } finally { $activeEV.SetValue($null,$priorGC2) }
+$goodGC3 = '/loweritem 1','/loweritem 12','/reborn','/steed 255 128 0'
+$badGC3 = '/loweritem 0','/loweritem 13','/loweritem 21','/reborn 1','/steed 1 2','/steed 0 256 1','/steed x 1 2','/steed 0 0 -1'
+Check 'GC3 GM only and strict slots, arity and RGB' (
+    -not @($goodGC3 | Where-Object { (Ask-Gm $_) -ne 'Allowed' -or (Ask-Gm $_ 'PM') -ne 'Denied' }) -and
+    -not @($badGC3 | Where-Object { (Ask-Gm $_) -ne 'Usage' }))
+$lowerGC3 = $rules.GetMethod('RebornItemType',$all)
+Check 'GC3 original weapon and ring rebirth levels preserve quality and steed packs RGB' (
+    $lowerGC3.Invoke($null,@([uint32]410439,[uint16]4)) -eq 410029 -and
+    $lowerGC3.Invoke($null,@([uint32]150269,[uint16]6)) -eq 150019 -and
+    (New-Raw $playerType).GenerateSteedColor(255,128,1) -eq 0xff8001)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

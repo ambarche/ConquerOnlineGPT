@@ -4180,6 +4180,28 @@ namespace Albetros.Game
             }, () => currency);
         }
 
+        // LowerAllItems stops before Steed. As in ChangeItemtype, missing types leave that slot alone.
+        internal bool LowerNativeGmItems(ItemLocation? selected)
+        {
+            return CommitNativeInventoryWrites(() =>
+            {
+                var writes = new List<Database.InventoryWrite>();
+                for (var slot = selected ?? ItemLocation.Head; slot <= (selected ?? ItemLocation.Tower); slot++)
+                {
+                    var item = Equipment.GetItemBySlot(slot);
+                    if (item == null || item.Location != (ushort)slot) continue;
+                    uint next = global::Albetros.Game.Handler.RebornItemType(item.StaticID, (ushort)slot);
+                    Structures.Itemtype type;
+                    if (!Kernel.Itemtypes.TryGetValue(next, out type)) continue;
+                    if (next == item.StaticID && item.CurrentDura == type.Amount && item.MaximumDura == type.AmountLimit) continue;
+                    var change = new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
+                        type: next, dura: type.Amount, maxDura: type.AmountLimit);
+                    writes.Add(new Database.InventoryWrite(item, item.Amount, item.Amount, false, change, (ushort)slot));
+                }
+                return writes.ToArray();
+            });
+        }
+
         internal bool InsertNativeInventoryItem(Structures.ItemInfo item)
         {
             return InsertNativeInventoryKit(new[] { item });

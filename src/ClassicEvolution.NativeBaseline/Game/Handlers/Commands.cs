@@ -122,6 +122,7 @@ namespace Albetros.Game
             new[]{"/drop"}, new[]{"/statustest"}, new[]{"/chat","numeric chat type, e.g. 2000"},
             new[]{"/gear", "trojan|warrior|archer|ninja|water|fire|monk [plus] [bless] [HP]"},
             new[]{"/weapons", "[all] [plus] [bless] [HP]"},
+            new[]{"/loweritem","slot 1-12"}, new[]{"/reborn",""}, new[]{"/steed","R G B (0-255 each)"},
             new[]{"/pastjobs", "firstJob previousJob [online character name]"},
             new[]{"/vip", "0-6 [character name]"}, new[]{"/gift", "ItemID character name"},
             new[]{"/monsters", "[10-200]"}, new[]{"/duel", ""}, new[]{"/help", "[command]"}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
@@ -137,6 +138,7 @@ namespace Albetros.Game
             "Server: /dc, /bp, /rates, /systime, /report text, /chat 2000.   ",
             "Character: /expball 600, /effect 0-63 or off, /disguise garmentID or 0, /drop (CTF), /statustest.   ",
             "Super sets: /gear warrior 12 7 255, /weapons, /weapons all.   ",
+            "Equipment: /loweritem 4, /reborn (lowers worn gear only, no rebirth), /steed 255 128 0.   ",
             "Balance: /duel.   Places:  /map X Y MapID  and  /locate.   Life:  /heal  and  /revive.   ",
             "Character:  /vip 0-6 [name],  /level 1-140,  /job number,  /pastjobs first previous [name],  /str /agi /vit /spi /stat 0-65535,  /skill SkillID level,  /prof WeaponType 0-20 or /prof all 20,  /xp.   ",
             "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /items ItemID count,  /set Money amount,  /set CP amount,  ",
@@ -146,6 +148,9 @@ namespace Albetros.Game
 
         // What /help <command> shows: what it does and one that can be typed as it stands.
         internal static readonly Dictionary<string, string> NativeHelpFor = new Dictionary<string, string> {
+            {"loweritem", "/loweritem slot lowers one worn item to its rebirth level. Use slots 1-12. Example: /loweritem 4 for the right hand."},
+            {"reborn", "Use /reborn to lower worn items in slots 1-11 to rebirth levels. This does not give your character a rebirth."},
+            {"steed", "/steed R G B gives a steed in your bag. Each color ranges from 0 to 255. Example: /steed 255 128 0."},
             {"dc", "/dc saves your character and disconnects you."},
             {"bp", "/bp shows your battle power."},
             {"rates", "/rates shows drop percentages since restart."},
@@ -223,6 +228,11 @@ namespace Albetros.Game
             uint value, second; ushort x, y; bool good;
             switch (command)
             {
+                case "/loweritem":
+                    good = data.Length == 2 && NativeNumber(data[1], (uint)ItemLocation.Head, (uint)ItemLocation.Steed, out value); break;
+                case "/steed":
+                    good = data.Length == 4 && data.Skip(1).All(w => NativeNumber(w, 0, 255, out value)); break;
+                case "/reborn":
                 case "/dc": case "/bp": case "/rates": case "/systime": case "/drop": case "/statustest":
                     good = data.Length == 1; break;
                 case "/report":
@@ -849,6 +859,20 @@ namespace Albetros.Game
                     {
                         committed = user.SaveNativeGmChange(() => ApplyNativeGmCommand(user, command, data));
                         if (command == "/expball") { reply = "ExpBall: SUCCESSFUL"; mutationRefusal = "ExpBall: FAILED"; }
+                    }
+                    else if (command == "/loweritem" || command == "/reborn")
+                    {
+                        committed = user.LowerNativeGmItems(command == "/reborn" ? (ItemLocation?)null :
+                            (ItemLocation)ushort.Parse(data[1], CultureInfo.InvariantCulture));
+                        reply = command + ": worn gear updated. Rebirth count unchanged.";
+                        mutationRefusal = command + ": no worn item changed.";
+                    }
+                    else if (command == "/steed")
+                    {
+                        if (user.Inventory.Count >= 40) mutationRefusal = "/steed: need one free bag slot.";
+                        else if (Kernel.Itemtypes.ContainsKey(300000))
+                            committed = user.AddSteed(byte.Parse(data[1], CultureInfo.InvariantCulture),
+                                byte.Parse(data[2], CultureInfo.InvariantCulture), byte.Parse(data[3], CultureInfo.InvariantCulture), 0);
                     }
                     else if (command == "/gear" || command == "/weapons")
                         committed = GiveNativeKit(user, command, data, out mutationRefusal);
