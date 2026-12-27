@@ -1248,6 +1248,13 @@ function Read3([byte[]]$bytes) { try { [void]$list3.GetMethod('Read', $all).Invo
 $on3 = $null; $held3 = $null; $run3 = $null
 try {
     Put3 "$game3\ini\info.ini" 'old'; Put3 "$game3\ini\GameSetup.ini" 'of the player'; Put3 "$game3\screenshot\1.bmp" 'of the player'
+    # PM1: 5987 Log/0 defaults and a character with a changed PK binding and a deleted Party binding.
+    $keysPM1 = 1096,71,84,75,73,79,81,1108,77,72
+    $defaultsPM1 = (0..9 | ForEach-Object { "HotKey3$_=$($keysPM1[$_])" }) -join [Environment]::NewLine
+    $customPM1 = $defaultsPM1.Replace('HotKey30=1096','HotKey30=581').Replace('HotKey31=71','')
+    $pathsPM1 = 'Log\0\Setup.ini','Log\Realm\1000001\Setup.ini'
+    Put3 "$game3\$($pathsPM1[0])" $defaultsPM1
+    Put3 "$game3\$($pathsPM1[1])" $customPM1
     Put3 "$folder3\files\ini\info.ini" 'one'; Put3 "$folder3\files\data\new\b.txt" 'one'
     $first3 = Make3; $signed3 = [IO.File]::ReadAllBytes("$folder3\given\updates.txt"); $on3 = Give3; $port3 = Port3 $on3
     $wrong3 = Update3 $port3 $other3.Public
@@ -1328,6 +1335,7 @@ try {
     [IO.File]::Delete("$folder3\files\data\new\b.txt"); $less3 = Make3; Put3 "$folder3\files\data\new\b.txt" 'two'; Put3 "$folder3\files\x.dll" 'x'
     Check 'S3 the server program refuses a missing file and a program' ($less3 -like '*missing in the folder*' -and (Make3) -like 'x.dll cannot be in an update*')
     $refusal3 = $list3.GetMethod('Refusal', $all)
+    $keptPM1 = (Get3 $pathsPM1[0]) -ceq $defaultsPM1 -and (Get3 $pathsPM1[1]) -ceq $customPM1
     $bad3 = '..\x.txt', 'a\..\..\x.txt', 'C:\x.txt', '\x.txt', 'a/b.txt', 'a\\b.txt', 'a.txt:b', 'a. \b.txt', 'nul.txt', 'ini\GAMESE~1.INI', 'ini\GameSetup.ini', 'screenshot\1.bmp', 'Conquer.exe', 'Server.dat', 'version.dat', 'ini\x.update-new', 'update-before\1', 'update-state\installed.txt'
     Check 'S3 no path outside the game, no program and no file of the player' (@($bad3 | Where-Object { -not $refusal3.Invoke($null, [object[]]@([string]$_)) }).Count -eq 0 -and -not $refusal3.Invoke($null, [object[]]@('ini\itemtype.dat')))
     $open3 = $signer3.GetMethod('Open', $all); $public3 = $signer3.GetMethod('Public', $all); $own3 = "$root3\key"
@@ -5610,5 +5618,14 @@ Check 'RS1 Canyon plus steps and progress only at +12' ((CanDismount-RS1 12 0 3 
 $rangeRS1 = $table73.GetMethod('SpellDistance',$all)
 Check 'RS1 both fixed skills keep ten tiles and allow Market' ((SkillBlocked 1036 7002 0) -eq $false -and !(SkillBlocked 1036 7003 0) -and
     $rangeRS1.Invoke($null,[object[]]@([uint16]7002,[uint16]10)) -eq 10 -and $rangeRS1.Invoke($null,[object[]]@([uint16]7003,[uint16]10)) -eq 10)
+Check 'PM1 updates and repairs preserve R.Button overrides and deletions' ($keptPM1 -and
+    @($pathsPM1 | Where-Object { $refusal3.Invoke($null,[object[]]@([string]$_)) -ne 'it belongs to the player' }).Count -eq 0)
+# 5987 commands 401..410 in order: PK, Party, Trade, Skills, Items, Options, Quest, Team, Message, Chat.
+$callsPM1 = 0x625206,0x625285,0x625275,0x625265,0x62522A,0x6252A1,0x625304,0x6252F4,0x6252E4,0x6252D4
+Check 'PM1 native R.Button dispatch and shared HotKey%d%d save and reload format' (
+    (($callsPM1 | ForEach-Object { if ((Bytes-AS3 $_ 1) -eq 'E8') { (Call-AS3 $_).ToString('X') } }) -join ',') -eq '5298C6,4DB120,4DC591,53EEC2,4DC4D2,4DAF62,4DB91F,4DAFAE,4DAF0A,57F180' -and
+    (Call-AS3 0x60D304) -eq 0x66D2E5 -and (Call-AS3 0x619935) -eq 0x66E395 -and
+    (Bytes-AS3 0x66D301 5) -eq '68 D8 86 94 00' -and (Bytes-AS3 0x66E3AC 5) -eq '68 D8 86 94 00' -and
+    [Text.Encoding]::ASCII.GetString($imageAS,0x5472D8,10) -ceq 'HotKey%d%d')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
