@@ -247,7 +247,7 @@ internal static class ServerWindow
     // change the firewall; when Windows itself asks about it, the owner decides.
     static void AddUpdates(Form form)
     {
-        const string help="Updates are off. Put changed game files in the update folder, then press Make update.";
+        const string help="Updates are off. City gates stack to five. Open the update folder to review itemtype.dat, then press Make update.";
         var text=new Label { Text=help,Location=new Point(24,488),Size=new Size(592,48) };
         var folder=new Button { Text="Open update folder",Location=new Point(24,542),Size=new Size(140,34) };
         var make=new Button { Text="Make update",Location=new Point(174,542),Size=new Size(140,34) };
@@ -285,7 +285,7 @@ internal static class ServerWindow
             try
             {
                 string path=UpdateServer.Source(UpdateServer.Folder);
-                Directory.CreateDirectory(path);
+                UpdateServer.StageCityGates(UpdateServer.Folder,AppDomain.CurrentDomain.BaseDirectory);
                 string explorer=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
                 using(Process.Start(new ProcessStartInfo(explorer,"\""+path+"\"") { UseShellExecute=false })) { }
             }
@@ -299,6 +299,7 @@ internal static class ServerWindow
             {
                 long version=await Task.Run(()=>
                 {
+                    UpdateServer.StageCityGates(UpdateServer.Folder,AppDomain.CurrentDomain.BaseDirectory);
                     byte[] key=UpdateKey.Open(UpdateServer.Folder);
                     try { return UpdateServer.Make(UpdateServer.Folder,key); } finally { Array.Clear(key,0,key.Length); }
                 });

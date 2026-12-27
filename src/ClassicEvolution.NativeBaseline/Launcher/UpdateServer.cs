@@ -77,6 +77,24 @@ internal sealed class UpdateServer : IDisposable
         if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0) throw new InvalidOperationException("A link is not allowed: "+Path.GetFileName(path));
     }
 
+    // Seed the owner's folder only. Signing and serving still require the usual buttons.
+    internal static void StageCityGates(string folder,string runtime)
+    {
+        string source=Source(folder),ini=Path.Combine(source,"ini"),target=Path.Combine(ini,"itemtype.dat");
+        Directory.CreateDirectory(folder); Ordinary(folder);
+        Directory.CreateDirectory(source); Ordinary(source);
+        Directory.CreateDirectory(ini); Ordinary(ini);
+        if(File.Exists(target)) return; // preserve a table supplied by the owner
+        string temp=Path.Combine(folder,Guid.NewGuid().ToString("N")+".tmp");
+        try
+        {
+            File.Copy(Path.Combine(runtime,"Misc","CityGateItemtype.dat"),temp);
+            if(Hash(temp)!=GateUpdatePin.Hash) throw new InvalidDataException("The city gate update is damaged.");
+            File.Move(temp,target);
+        }
+        finally { if(File.Exists(temp)) File.Delete(temp); }
+    }
+
     // Copies and signs what is in the folder now. Returns the version, or 0 when nothing changed.
     internal static long Make(string folder,byte[] key)
     {

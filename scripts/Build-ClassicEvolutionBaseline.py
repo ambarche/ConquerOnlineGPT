@@ -289,13 +289,40 @@ if not native_maps.verified(out/'Native5987Maps',maps_hash):
     if made!=maps_hash:raise RuntimeError('Maps of the client gave '+made+', Kernel.cs expects '+maps_hash)
 print('CLIENT_MAPS=PASS '+str(sum(line.startswith('map/smap/') for line in (out/'Native5987Maps'/'maps.txt').read_text('ascii').splitlines())))
 # itemtype.dat: the cipher of the client, seed 9527 (docs/SOURCE_MAP.md), with a period of 128 bytes.
-def client_dat(name):
-    raw=client_ini(name);plain=bytearray(len(raw));seed=9527
+def transform_dat(raw,encode=False):
+    plain=bytearray(len(raw));seed=9527
     for i in range(128):
         seed=(seed*214013+2531011)&0xffffffff;k=((seed>>16)&0x7fff)%256;r=i%8
-        plain[i::128]=raw[i::128].translate(bytes((((c^k)<<(8-r))|((c^k)>>r))&255 for c in range(256)))
+        if encode:
+            table=bytes(( ((c<<r)|(c>>(8-r))) & 255 ) ^ k for c in range(256))
+        else:
+            table=bytes((((c^k)<<(8-r))|((c^k)>>r))&255 for c in range(256))
+        plain[i::128]=raw[i::128].translate(table)
     return plain
+def client_dat(name):
+    return transform_dat(client_ini(name))
 plain=client_dat('itemtype.dat')
+# TS1. Preserve the original encoding and line endings. ShopFile.AddClientTypes reads field 47.
+def gate_update(data):
+    gates={str(i).encode() for i in range(1060020,1060025)}
+    lines=data.split(b'\n')
+    seen=set()
+    for n,line in enumerate(lines):
+        gate=bytes(line.partition(b'@@')[0])
+        if gate not in gates:continue
+        fields=line.split(b'@@')
+        if gate in seen or len(fields)<58 or fields[47] not in (b'10',b'5',b'0'):
+            raise RuntimeError('Unexpected 5987 city gate row: '+gate.decode())
+        seen.add(gate)
+        fields[47]=b'5'
+        lines[n]=b'@@'.join(fields)
+    if seen!=gates:raise RuntimeError('Missing 5987 city gate')
+    patched=b'\n'.join(lines)
+    encoded=transform_dat(patched,True)
+    if transform_dat(encoded)!=patched:raise RuntimeError('City gate update did not round trip')
+    return encoded
+gate_file=out/'Misc'/'CityGateItemtype.dat'
+gate_file.write_bytes(gate_update(plain))
 kinds={138,139,144,145,148,511,611,612,613,617}
 wanted={i for v in more.values() for i in v}
 rows=[l for l in plain.decode('gbk','replace').splitlines() if l.split('@@',1)[0].isdigit() and
@@ -534,7 +561,8 @@ warn_bot_window=compile_program('BotWindow',bot_window_exe,player_sources,no_dat
 subprocess.run([str(bot_window_exe),'--check'],cwd=bot_window_out,timeout=60,check=True) # starts no game
 # The server program starts exactly these test players and no other file (Bot/BotStart.cs).
 bot_start=tree/'Bot'/'BotStart.cs';bot_pin=out/'BotTestPin.Generated.cs'
-bot_pin.write_text('internal static class BotTestPin { internal const string Bot="'+sha(bot_exe)+'",Window="'+sha(bot_window_exe)+'"; }\n',encoding='ascii')
+bot_pin.write_text('internal static class BotTestPin { internal const string Bot="'+sha(bot_exe)+'",Window="'+sha(bot_window_exe)+'"; }\n'
+                   'internal static class GateUpdatePin { internal const string Hash="'+sha(gate_file)+'"; }\n',encoding='ascii')
 warn_server=compile_program('Server',server_exe,server_shared,[(r'^/main:Launcher$','/main:ServerWindow')],['"'+str(pins)+'"','"'+str(server_window)+'"',
     '"'+str(update_list)+'"','"'+str(update_server)+'"','"'+str(passage)+'"','"'+str(server_door)+'"','"'+str(bot_start)+'"','"'+str(tree/'Bot'/'BotPlan.cs')+'"','"'+str(tree/'Bot'/'BotAccountRule.cs')+'"','"'+str(bot_pin)+'"',
     '/reference:"C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Security.dll"'])

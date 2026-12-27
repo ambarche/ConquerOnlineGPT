@@ -1826,6 +1826,17 @@ $mobGC4 = $previewGC4.Invoke($null,@($true,[uint32]500000,[uint32]100,[uint16]40
 Check 'GC4 native preview mesh, flag, monster identity and life' (
     [BitConverter]::ToUInt16($npcGC4,20) -eq 100 -and $npcGC4[22] -eq 2 -and
     [BitConverter]::ToUInt32($mobGC4,12) -eq 500000 -and [BitConverter]::ToUInt16($mobGC4,94) -eq 100)
+$folderTS1 = Join-Path ([IO.Path]::GetTempPath()) ('ce-gates-' + [Guid]::NewGuid().ToString('N'))
+try {
+    $stageTS1 = $giver3.GetMethod('StageCityGates',$all)
+    $argsTS1 = [object[]]@([string]$folderTS1,[IO.Path]::GetDirectoryName($server1.Location))
+    $stageTS1.Invoke($null,$argsTS1)
+    $datTS1 = Join-Path $folderTS1 'files\ini\itemtype.dat'
+    Check 'TS1 staged client table matches the generated gate update' ((Get-FileHash $datTS1).Hash -eq $server1.GetType('GateUpdatePin').GetField('Hash',$all).GetRawConstantValue())
+    [IO.File]::WriteAllText($datTS1,'owner')
+    $stageTS1.Invoke($null,$argsTS1)
+    Check 'TS1 keeps owner changes' ([IO.File]::ReadAllText($datTS1) -ceq 'owner')
+} finally { if (Test-Path -LiteralPath $folderTS1) { Remove-Item -LiteralPath $folderTS1 -Recurse -Force } }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
