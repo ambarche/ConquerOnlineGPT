@@ -1746,7 +1746,10 @@ namespace Albetros.Game
             return npcID >= 4452 && npcID <= 4462;
         }
 
-        // 1152.npc option 8 only checks level, despite the fee quoted on page 5.
+        internal static string LabyrinthPrice(uint balance)
+        {
+            return "Labyrinth entry costs 2,000 Virtue Points. You have " + balance.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + ".";
+        }
         internal static bool CanEnterLabyrinth(byte level) { return level >= 70; }
 
         internal static bool NativeTravelReadOnly(uint npc,uint option)
@@ -1880,12 +1883,12 @@ namespace Albetros.Game
                         {
                             if(!CanEnterLabyrinth(user.Level))
                             {
-                                NpcServices.Page(user,63,"Reach level 70 to enter the Labyrinth for free.","Thanks",255);
+                                NpcServices.Page(user,63,"Labyrinth entry requires level 70 and 2,000 Virtue Points.","Thanks",255);
                                 return;
                             }
                             if(linkBack==5)
                             {
-                                NpcServices.Page(user,63,"Labyrinth entry is free. You keep all your Virtue Points.",
+                                NpcServices.Page(user,63,LabyrinthPrice(user.VirtuePoints),
                                     "Enter the Labyrinth",8,"Maybe later",255);
                                 return;
                             }

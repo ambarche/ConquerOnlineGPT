@@ -1032,6 +1032,7 @@ namespace Albetros.Game
                             }
                             else
                             {
+                                if (service.VirtueAfter.HasValue) _virtuePoints = service.VirtueAfter.Value;
                                 PreviousMap = service.PreviousMap;
                                 if (!ChangeMapCore(service.X, service.Y, service.Map, true) ||
                                     Map == null || Map.ID != service.Map || X != service.X || Y != service.Y ||
@@ -3208,6 +3209,8 @@ namespace Albetros.Game
                     if(service.ClearDuelist && Duelist!=null &&
                         (!object.ReferenceEquals(Duelist.Dueler,this) || !object.ReferenceEquals(Duelist.Map,Map))) return RefuseNpc("Your duel has not ended yet.");
                     service=service.WithPreviousMap(global::Albetros.Game.Handlers.WayBack.Next(PreviousMap,Map.DynamicID==Map.ID?MapID:0,service.Map));
+                    if (npc == 1152 && !service.PrepareLabyrinth(Level, VirtuePoints))
+                        return RefuseNpc(Albetros.Game.Handler.LabyrinthPrice(VirtuePoints));
                     return CommitNativeCurrency(_money,_cp,service)==Database.ItemMoveResult.Committed ||
                         RefuseNpc("This could not be saved. Please try again.");
                 }

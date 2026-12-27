@@ -1265,6 +1265,14 @@ namespace Albetros.Game
         internal sealed class PaidNpcService
         {
             internal readonly uint Map, PreviousMap, Cost, TokenType, GrantType;
+            internal const uint LabyrinthFee = 2000;
+            internal uint? VirtueAfter { get; private set; }
+            internal bool PrepareLabyrinth(byte level, uint balance)
+            {
+                if (Map != 1351 || !Handler.CanEnterLabyrinth(level) || balance < LabyrinthFee) return false;
+                VirtueAfter = balance - LabyrinthFee;
+                return true;
+            }
             internal readonly ushort X, Y, Skill;
             private readonly bool allowExactBalance;
             internal readonly bool ClearDuelist;
@@ -1348,7 +1356,7 @@ namespace Albetros.Game
                 switch(npc)
                 {
                     case 950: return new PaidNpcService(1002,439,383,0,0,true);
-                    // 1152.npc advertises virtue but option 8 only tests level.
+                    // Simon charges virtue instead of silver (owner, 27 Dec).
                     case 1152: return new PaidNpcService(1351,15,127,0,0,true);
                     case 6701: return new PaidNpcService(1038,162,199,0,0,true);
                     case 6702: return new PaidNpcService(1038,209,177,0,0,true);
@@ -1564,6 +1572,13 @@ namespace Albetros.Game
                 BindItemParameter(c, "@previous", service.PreviousMap);
                 BindItemParameter(c, "@x", service.X);
                 BindItemParameter(c, "@y", service.Y);
+                if (service.VirtueAfter.HasValue)
+                {
+                    BindItemParameter(c, "@oldVirtue", service.VirtueAfter.Value + PaidNpcService.LabyrinthFee);
+                    BindItemParameter(c, "@newVirtue", service.VirtueAfter.Value);
+                    c.CommandText = "UPDATE Characters SET VirtuePoints=@newVirtue WHERE UID=@owner AND VirtuePoints=@oldVirtue";
+                    if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Labyrinth balance changed");
+                }
                 bool novice = service.GrantType == 727026;
                 bool claim = novice && claimMarkers;
                 c.CommandText = claim ?
@@ -1572,7 +1587,7 @@ namespace Albetros.Game
                 int affected = c.ExecuteNonQuery();
                 if (novice && affected != 1) throw new InvalidOperationException("Novice pack claim conflict");
                 c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Map=@map AND PreviousMap=@previous AND X=@x AND Y=@y" +
-                    (claim ? " AND NovicePackClaimed=1" : "");
+                    (claim ? " AND NovicePackClaimed=1" : "") + (service.VirtueAfter.HasValue ? " AND VirtuePoints=@newVirtue" : "");
                 if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Paid destination readback failed");
                 if (claim) WriteNoviceAccountClaim(c,owner);
             }

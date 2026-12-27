@@ -68,7 +68,7 @@ def vip_help(b):
             page += b' VIP avatars. Twin City Barber: VIP cut and dye (bring dye).'
         if tier == 6:
             page += b' Team Portal Teleport.'
-        page += b' Free Labyrinth entry from level 70.'
+        page += b' Labyrinth entry costs 2,000 Virtue Points from level 70.'
         for key in (11327 + tier, 11333 + tier):
             prefix = b'%d=Level %d VIP:' % (key, tier)
             b, n = re.subn(rb'(?m)^' + prefix + rb'[^\r\n]*', b'%d=' % key + page, b)
@@ -80,7 +80,7 @@ def labyrinth(b):
     for key in range(1, 8):
         prefix = b'STR_VIP_MINE_%d=' % key
         b, n = re.subn(rb'(?m)^' + prefix + rb'[^\r\n]*Labyrinth[^\r\n]*',
-                       prefix + b'Enter the Labyrinth for free at level 70 or above.', b)
+                       prefix + b'Labyrinth entry costs 2,000 Virtue Points from level 70.', b)
         if n != 1: raise SystemExit('Unexpected Cn_Res.ini Labyrinth tip %d' % key)
     return b
 

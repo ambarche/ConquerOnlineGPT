@@ -406,7 +406,10 @@ for name in ('OperateWeb.ini','Common.ini','Compatible.ini','flashLogin.ini',*vi
     if name in vip_files and current==updated.get(key) and current!=digest:
         raise RuntimeError('Signed update needs the current VIP help: '+name)
     previous=hashlib.sha256(clean).hexdigest().upper() if name=='Cn_Res.ini' else want
-    if current not in (want,digest,previous,updated.get(key)):
+    # Accept the exact previous B5 help only as input to the VP5 upgrade.
+    b5={'StrRes.ini':'249318DAFADA04D90E9ED2209C6BAD8046689D6FE9CE59E3088347B5A0AF0D00',
+        'Cn_Res.ini':'824FD300CD1D2280F552D376E3DBD82996514FADA91DB44FD219BABB41B8431A'}
+    if current not in (want,digest,previous,updated.get(key),b5.get(name)):
         raise RuntimeError('Client file differs from the manifest: '+name)
     page_files[name]=(data,digest)
     gui_lines[key]=digest

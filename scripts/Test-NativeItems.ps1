@@ -1797,7 +1797,7 @@ Check 'EM1 reselect equipment before Remove after either insert' ((Notice-EM1 $f
 Check 'EM1 report a shift only when socket 1 still holds a gem after removing its gem' ((Notice-EM1 $true 1 1) -match 'moved to socket 1' -and (Notice-EM1 $true 1 255) -eq 'Gem removed from socket 1.' -and (Notice-EM1 $true 2 11) -eq 'Gem removed from socket 2.')
 Check 'RL2 writer and reserve, CH1 one check and one release for each change' ((& "$PSScriptRoot\Test-RelayQuota.ps1") -eq 'RELAY_QUOTA=PASS')
 $entryB5 = $game.GetType('Albetros.Game.Handler',$true).GetMethod('CanEnterLabyrinth',$all)
-Check 'B5 1152 free entry starts at level 70' (
+Check 'B5 1152 entry starts at level 70' (
     !$entryB5.Invoke($null,@([byte]69)) -and $entryB5.Invoke($null,@([byte]70)) -and
     $entryB5.Invoke($null,@([byte]130)))
 $decodePM1 = $game.GetType('Albetros.Game.Packet.DataPacket',$true).GetMethod('TryDecodeNativeLogin',$all)
@@ -5298,13 +5298,13 @@ $roomB5.X = 200
 $roomB5.Y = 201
 $snapshotEX1.Invoke($null,$landingB5)
 Check 'B5 after leaving training saves follow the player again' (($landingB5[1..3] -join ' ') -eq '1010 200 201')
-Check 'B5 1152 option 5 offers free entry via 8 or exit via 255 after the level check' (
-    $npcFX12 -match 'npcID==1152 && \(linkBack==5 \|\| linkBack==8\)\)\s*\{\s*if\(!CanEnterLabyrinth\(user.Level\)\)\s*\{[^}]*return;\s*\}\s*if\(linkBack==5\)\s*\{\s*NpcServices.Page\(user,63,"Labyrinth entry is free\. You keep all your Virtue Points\.",\s*"Enter the Labyrinth",8,"Maybe later",255\);\s*return;')
+Check 'B5 1152 option 5 quotes entry cost via 8 or exit via 255 after the level check' (
+    $npcFX12 -match 'npcID==1152 && \(linkBack==5 \|\| linkBack==8\)\)\s*\{\s*if\(!CanEnterLabyrinth\(user.Level\)\)\s*\{[^}]*return;\s*\}\s*if\(linkBack==5\)\s*\{\s*NpcServices.Page\(user,63,LabyrinthPrice\(user.VirtuePoints\),\s*"Enter the Labyrinth",8,"Maybe later",255\);\s*return;')
 $buildB5 = Join-Path $PSScriptRoot "..\$relayOutput"
 $iniB5 = if ($relayOutput -eq 'build-next') { "$buildB5\Client\ini" } else { 'D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client\ini' }
 $pinsB5 = @{
-    'Cn_Res.ini' = '824FD300CD1D2280F552D376E3DBD82996514FADA91DB44FD219BABB41B8431A'
-    'StrRes.ini' = '249318DAFADA04D90E9ED2209C6BAD8046689D6FE9CE59E3088347B5A0AF0D00'
+    'Cn_Res.ini' = 'EC384088959C009E76D29EF0A4B1D4AEB00C784B98089276973422E1C3380F21'
+    'StrRes.ini' = 'A90576375973C3B8FA9F40C61A9E902D5C6EE078258281E78CE41A222E85A6BA'
 }
 foreach ($nameB5 in $pinsB5.Keys) {
     $fileB5 = Join-Path $iniB5 $nameB5
@@ -5317,12 +5317,12 @@ $citiesB5 = 'Twin City','Market','Desert City','Ape City','Bird Island','Phoenix
 foreach ($tierB5 in 1..6) {
     $warehousesB5 = 'Remote warehouses in ' + ($citiesB5[0..$tierB5] -join ', ') + '.'
     foreach ($keyB5 in @((11327+$tierB5),(11333+$tierB5))) {
-        $lineB5 = @(Select-String -LiteralPath "$iniB5\StrRes.ini" -Pattern "^$keyB5=Level $tierB5 VIP:.*Free Labyrinth entry from level 70\.$")
+        $lineB5 = @(Select-String -LiteralPath "$iniB5\StrRes.ini" -Pattern "^$keyB5=Level $tierB5 VIP:.*Labyrinth entry costs 2,000 Virtue Points from level 70\.$")
         Check "B5 warehouse cities and Labyrinth on page $keyB5" ($lineB5.Count -eq 1 -and $lineB5[0].Line.Contains($warehousesB5))
         Check "B5 VIP barber help $keyB5" ($lineB5.Count -eq 1 -and $lineB5[0].Line.Contains('VIP cut and dye') -eq ($tierB5 -ge 4))
     }
 }
-Check 'B5 seven free Labyrinth tips' (@(Select-String -LiteralPath "$iniB5\Cn_Res.ini" -Pattern '^STR_VIP_MINE_[1-7]=Enter the Labyrinth for free at level 70 or above\.$').Count -eq 7)
+Check 'B5 seven priced Labyrinth tips' (@(Select-String -LiteralPath "$iniB5\Cn_Res.ini" -Pattern '^STR_VIP_MINE_[1-7]=Labyrinth entry costs 2,000 Virtue Points from level 70\.$').Count -eq 7)
 $vipCutB5 = $barberVP2.GetMethod('ForVipBarber',$all)
 $vipDyeB5 = $barberVP2.GetMethod('VipBarberDye',$all)
 foreach ($linkB5 in 59..95) {
@@ -5835,5 +5835,19 @@ function Exchange-OH([uint32]$incoming,[uint32]$outgoing) {
         $gearOH.WeaponR.UniqueID -eq $incoming -and $gearOH.WeaponR.Location -eq 4 -and $null -eq $gearOH.WeaponL)
 }
 Check 'OH1 full bag trades distinct blade UIDs both ways' ((Exchange-OH 1596 1579) -and (Exchange-OH 1579 1596))
+function Enter-VP5([byte]$level, [uint32]$points, [bool]$failMap) {
+    $type = $game.GetType('Albetros.Game.Database+PaidNpcService',$true)
+    $trip = $type.GetMethod('FreeTravelFor',$all).Invoke($null,@([uint32]1152,[uint32]8))
+    if (!$type.GetMethod('PrepareLabyrinth',$all).Invoke($trip,@($level,$points))) { return "Refused/$points" }
+    $db = New-Object FakeDb
+    if ($failMap) { $db.RejectRead = 'AND Map=@map' }
+    $a = [object[]]@($db.PSObject.BaseObject,[uint32]10000043,[uint32]500,[uint32]1000,[uint32]500,[uint32]1000,[Func[bool]] { $true },$trip.PSObject.BaseObject,$null,$null,[uint32]0)
+    $result = $game.GetType('Albetros.Game.Database',$true).GetMethod('ExecuteCurrencyTransaction',$all).Invoke($null,$a)
+    if (!($db.Log -match 'UPDATE Characters SET VirtuePoints=@newVirtue WHERE UID=@owner AND VirtuePoints=@oldVirtue')) { return 'Missing debit' }
+    if ($db.RolledBack -and !$db.Done) { return "$result/$points" }
+    "$result/$($type.GetField('Map',$all).GetValue($trip))/$($type.GetProperty('VirtueAfter',$all).GetValue($trip,$null))"
+}
+Check 'VP5 Simon checks level and balance before charging' ((Enter-VP5 69 2000 $false) -eq 'Refused/2000' -and (Enter-VP5 70 1999 $false) -eq 'Refused/1999')
+Check 'VP5 Simon saves entry with debit or rolls both back' ((Enter-VP5 70 2000 $false) -eq 'Committed/1351/0' -and (Enter-VP5 70 2000 $true) -eq 'Rejected/2000')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
