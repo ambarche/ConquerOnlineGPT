@@ -5999,5 +5999,11 @@ try {
 } finally { if ($null -eq $oldJL4) { [void]$mapsFX12.Remove([uint32]6000) } else { $mapsFX12[[uint32]6000] = $oldJL4 } }
 Check 'GW2 cold start is off and Saturday opens and settles' (!$wasJL3 -and $startedGW2 -and $endedGW2)
 Check 'GW2 death on 1038 exits before loot and confiscation' ($playerP2 -match 'void DropItems\(Entity killer\)\s*\{\s*if \(MapID == 1038\) return;')
+$completionGW3 = [regex]::Match($loginFX1,'(?s)void HandleNativeCompletion\(.*?NATIVE_LOGIN_COMPLETION').Value
+Check 'GW3 authenticated 97 sends membership and title before acknowledgement' (
+    $completionGW3 -match '(?s)AdvanceNativeCompletion.*?DataAction\.GetSynAttr\)\s*\{[^{}]*user\.GuildAttribute\.SendInfoToClient\(\).*?SendGuildName\(user.GuildId\).*?GuildWar.Title\(user\).*?UpdateType.StatusEffect.*?user.Send\(status\).*?user.Send\(new DataPacket')
+Check 'GW3 first screen carries winner flags and sends the guild name to the viewer' (
+    $loginFX1 -match '(?s)user.ShowNameColour\(\);.{0,200}GuildWar.Title\(user\).{0,6000}user.UpdateBroadcastSet\(true\)' -and
+    $playerP2 -match 'other.ShowCountryTo\(this\);\s*SendGuildName\(other.GuildId\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

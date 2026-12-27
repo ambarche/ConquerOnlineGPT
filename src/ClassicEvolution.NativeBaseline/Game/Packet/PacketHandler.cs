@@ -96,6 +96,24 @@ namespace Albetros.Game
             if (!NativeRegistered() || !user.FinishedLogin || user.Map == null ||
                 !DataPacket.TryDecodeNativeCompletion(frame, user.UID, out action) ||
                 !AdvanceNativeCompletion(ref nativeCompletionStage, action)) return;
+            if (action == (ushort)DataAction.GetSynAttr)
+            {
+                // Native 97 returns before the legacy GetSynAttr case. Send the window
+                // response even for an empty membership after a character switch.
+                user.GuildAttribute.SendInfoToClient();
+                var guild = GuildManager.GetGuild(user.GuildId);
+                var master = guild == null ? null : guild.MasterGuild;
+                if (master != null)
+                {
+                    master.SendInfoToClient(user);
+                    user.SendGuildName(user.GuildId);
+                }
+                // The client ignores its own spawn. Replay even unchanged flags.
+                GuildWar.Title(user);
+                var status = UpdatePacket.Create(user.UID);
+                status.AddUpdate(UpdateType.StatusEffect, user.StatusEffect1, user.StatusEffect2, user.StatusEffect3);
+                user.Send(status);
+            }
             if (action != 132)
             {
                 // Acknowledge only this authenticated session's observed stage.
@@ -3244,19 +3262,7 @@ namespace Albetros.Game
                                         }
                                     case GuildAction.QuerySyndicateName:
                                         {
-                                            var guildId = received.Data;
-                                            var guild = GuildManager.GetGuild(guildId);
-                                            if (guild == null) return;
-
-                                            var masterGuild = guild.MasterGuild;
-                                            if (masterGuild == null) return;
-
-                                            var msg = StringPacket.Create(StringAction.Guild, masterGuild.StringInfo, guildId);
-                                            if (guild.Id != masterGuild.Id)
-                                            {
-                                                msg.Strings.AddString(guild.Name);
-                                            }
-                                            user.Send(msg);
+                                            user.SendGuildName(received.Data);
                                             break;
                                         }
                                     case GuildAction.SetAlly:
@@ -4583,7 +4589,11 @@ namespace Albetros.Game
                                                 return;
                                             }
                                             user.ShowNameColour();
-                                            if (user.UsesNative5987Game) user.ShowCountryTo(user);
+                                            if (user.UsesNative5987Game)
+                                            {
+                                                GuildWar.Title(user); // Include the winner in the first visible spawn.
+                                                user.ShowCountryTo(user);
+                                            }
                                             if (user.LoginLocationNotice != null)
                                             {
                                                 // SendMessage can discard a line within 500 ms of another message.

@@ -1631,6 +1631,18 @@ namespace Albetros.Game
         private int _attackMin, _attackMax, _mAtk, _mDef,_physicalDefense;
         private ushort _dodge;
         private double _mdefPct, _dragonPercent, _rainbowPercent, _phoenixPercent,_blessedPercent ,_tortisePercent, _violetPercent, _moonPercent;
+        internal void SendGuildName(uint guildId)
+        {
+            if (guildId == 0) return;
+            var guild = GuildManager.GetGuild(guildId);
+            if (guild == null) return;
+            var master = guild.MasterGuild;
+            if (master == null) return;
+            var msg = StringPacket.Create(StringAction.Guild, master.StringInfo, guildId);
+            if (guild.Id != master.Id) msg.Strings.AddString(guild.Name);
+            Send(msg);
+        }
+
         public void SendSpawn(Player target)
         {
             SpawnPlayerPacket spawn = SpawnPlayerPacket.Create(this);
@@ -6800,7 +6812,11 @@ namespace Albetros.Game
                     if (SendWire(packet))
                     {
                         Player other;
-                        if (Kernel.Clients.TryGetValue(seen, out other)) other.ShowCountryTo(this);
+                        if (Kernel.Clients.TryGetValue(seen, out other))
+                        {
+                            other.ShowCountryTo(this);
+                            SendGuildName(other.GuildId);
+                        }
                     }
                     Clans.Tag(this, seen); return;
                 }
