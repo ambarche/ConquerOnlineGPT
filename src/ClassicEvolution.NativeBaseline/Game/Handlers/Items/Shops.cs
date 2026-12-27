@@ -20,6 +20,13 @@ namespace Albetros.Game
             return true;
         }
 
+        internal static bool TryNativeShopCost(uint id, uint price, uint quantity, int slots, out uint cost)
+        {
+            // Keep the 40-unit request bound. Only the locked inventory plan knows
+            // how many slots a purchase needs after filling compatible gate stacks.
+            return TryShopCost(price, quantity, Structures.Itemtype.IsCityGate(id) && slots >= 0 && slots <= 40 ? 0 : slots, out cost);
+        }
+
         internal static bool TryShopSale(uint balance, uint maxBalance, uint unitPrice,
             ushort currentDura, ushort maxDura, out uint proceeds)
         {
@@ -92,7 +99,7 @@ namespace Albetros.Game
             uint price = cp ? type.EMoneyPrice : type.Price, cost;
             // The mall lists SpeedArrow (1050002) for 0 CP and every NPC buys it for silver.
             if (price == 0) return "This server does not sell that item.";
-            if (!TryShopCost(price, packet.Data2, user.Inventory.Count, out cost)) return "There is not enough room in your bag.";
+            if (!TryNativeShopCost(type.Id, price, packet.Data2, user.Inventory.Count, out cost)) return "There is not enough room in your bag.";
             if ((cp ? user.CP : user.Money) < cost) return cp ? "You do not have enough CPs." : "You do not have enough silver.";
             byte plus = cp && type.Id >= 730001 && type.Id <= 730008 ? (byte)(type.Id % 10) : (byte)0;
             return user.TryNativeShopBuy(type.Id, packet.Data2, cp, price, plus) ? null : "The purchase was not completed.";

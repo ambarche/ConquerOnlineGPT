@@ -83,7 +83,7 @@
       "group": "Game",
       "file": "Game/Database/Database.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Combat5517-GuildMagicDef\\Database.cs",
-      "sha256": "F8B7F92672DEE34662142D519994CBFE4066BD385DCDBE3B2829B765A5982A98"
+      "sha256": "1523247FDDCB34BA7289B4A3818E57127C793C8F3575DBAB0A11005351753FD9"
     },
     {
       "group": "Game",
@@ -227,7 +227,7 @@
       "group": "Game",
       "file": "Game/Handlers/Items/Shops.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Items\\Shops.cs",
-      "sha256": "EB0A9DC544A4F2CDA9390866B7E6E43A919F92BB162BCDFA61C5782A4D139048"
+      "sha256": "19242C293DC3FEA66F5053F60EA8745720A604F89EA44AEC37D66638E7202B11"
     },
     {
       "group": "Game",
@@ -695,7 +695,7 @@
       "group": "Game",
       "file": "Game/Objects/Player.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Player.cs",
-      "sha256": "4FE03E2781DD774A137C6ED811DCB0D90C2B5C4F1CE87939F630CEF01E599D4F"
+      "sha256": "433070C3E5CD288E23E2420F93C39CACCA824168FA261DDCCE200641A3B76520"
     },
     {
       "group": "Game",
@@ -839,13 +839,13 @@
       "group": "Game",
       "file": "Game/Structures/Items.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Structures\\Items.cs",
-      "sha256": "9A243623D00B5B74ED92010C016DDF44BF79CB4820ABC832922070AF70EBD483"
+      "sha256": "3266E1C0A507C750A92A7E53AD62AFBA68CFABCBE9C1110982BA9122AF34C039"
     },
     {
       "group": "Game",
       "file": "Game/Structures/Itemtype.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Structures\\Itemtype.cs",
-      "sha256": "00A2D764B7616D4E1F72F52536C59E857BA5D733C9483406F9A17850626F0B0B"
+      "sha256": "0FDC08C61C82205E9E8614C3D418E323511B2E0A314BDA52AFE14F4BE1266BE4"
     },
     {
       "group": "Game",

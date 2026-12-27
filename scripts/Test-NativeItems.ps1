@@ -6139,5 +6139,15 @@ Check 'GC6 rank goes to self info and leaves the second silver row intact' (
 Check 'GC7 IRC actions require GM Talk' (-not @('/irc status','/irc stop','/irc start' | Where-Object {
     (Ask-Gm $_) -ne 'Allowed' -or (Ask-Gm $_ Player) -ne 'Denied' -or (Ask-Gm $_ GM $false) -ne 'Unavailable' }))
 Check 'GC7 rejects unknown actions and extra words' (-not @('/irc','/irc join','/irc start host','/irc stop now' | Where-Object { (Ask-Gm $_) -ne 'Usage' }))
+$gateTS1 = [Activator]::CreateInstance($typeType)
+Check 'TS1 five per city gate and no override for hair dye' (-not @(foreach ($idTS1 in 1060020..1060024 + @(1060030)) {
+    $typeType.GetField('Id',$all).SetValue($gateTS1,[uint32]$idTS1)
+    if ($gateTS1.StackLimit -ne $(if ($idTS1 -eq 1060030) { 0 } else { 5 })) { $idTS1 }
+}))
+$oldTS1 = Item 5000002 1060020 0 $false $false $false
+$costTS1 = [object[]]@([uint32]1060020,[uint32]100,[uint32]5,[int]40,[uint32]0)
+Check 'TS1 old singleton counts and full bag reaches stack planning at full price' (
+    $itemType.GetProperty('StackUnits',$all).GetValue($oldTS1.PSObject.BaseObject,$null) -eq 1 -and
+    $game.GetType('Albetros.Game.Handler').GetMethod('TryNativeShopCost',$all).Invoke($null,$costTS1) -and $costTS1[4] -eq 500)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

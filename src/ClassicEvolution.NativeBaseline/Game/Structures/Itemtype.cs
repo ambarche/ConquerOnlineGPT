@@ -62,8 +62,17 @@ namespace Albetros.Game
             public byte TypeMask;
             public uint EMoneyPrice; // CP price
             public uint Unknown1, Unknown2, CriticalStrike, SkillCriticalStrike, Immunity,
-                        Penetration, Block, Breakthrough, Counteraction, StackLimit,
+                        Penetration, Block, Breakthrough, Counteraction,
                         ResistMetal, ResistWood, ResistWater, ResistFire, ResistEarth;
+
+            // TS1 owner override for UseItem's City Scrolls, regardless of import source.
+            internal static bool IsCityGate(uint id) { return id >= 1060020 && id <= 1060024; }
+            private uint importedStackLimit;
+            public uint StackLimit
+            {
+                get { return IsCityGate(Id) ? 5u : importedStackLimit; }
+                set { importedStackLimit = value; }
+            }
 
             public string TypeName;
             public string Description;

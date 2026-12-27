@@ -1216,9 +1216,10 @@ namespace Albetros.Game
                     }
                     else
                     {
-                        if(w.Next.Value==0 || w.Next.Value>limit || w.Next.Value<=w.Expected ||
-                            (w.Insert?w.Expected!=0:w.Item.Amount!=w.Expected || w.Expected==0))return false;
-                        amounts[reward.Type]+=(uint)(w.Next.Value-w.Expected);
+                        ushort before = w.Insert ? (ushort)0 : w.Item.StackUnits;
+                        if(w.Next.Value==0 || w.Next.Value>limit || w.Next.Value<=before ||
+                            (w.Insert?w.Expected!=0:w.Item.Amount!=w.Expected || before==0))return false;
+                        amounts[reward.Type]+=(uint)(w.Next.Value-before);
                     }
                 }
                 return rewards.All(r=>amounts[r.Type]==r.Count);

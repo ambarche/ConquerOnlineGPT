@@ -52,6 +52,11 @@ namespace Albetros.Game
            public uint INS;//not used
            public uint LockedTime;
            public ushort Amount;
+           // Keep the persisted zero for conditional writes until the first merge.
+           internal ushort StackUnits
+           {
+               get { return Amount == 0 && Itemtype.IsCityGate(StaticID) ? (ushort)1 : Amount; }
+           }
            internal ItemRefinery RefineryTop;
            public ItemRefinery RefineryData
            {

@@ -2384,9 +2384,16 @@ namespace Albetros.Game
         }
 
         // Only equivalent stackable items may share a purchased stack.
+        private static bool CanMergeGate(Structures.ItemInfo stack, Structures.ItemInfo incoming)
+        {
+            return !Structures.Itemtype.IsCityGate(incoming.StaticID) ||
+                (!incoming.Locked && !incoming.Suspicious && incoming.LockedTime == 0 &&
+                 SameNativeShopStack(stack, incoming, true));
+        }
+
         private static bool SameNativeShopStack(Structures.ItemInfo a, Structures.ItemInfo b, bool allowBound = false)
         {
-            return a.StaticID == b.StaticID && a.Location == 0 && a.Amount > 0 &&
+            return a.StaticID == b.StaticID && a.Location == 0 && a.StackUnits > 0 &&
                 a.Free == b.Free && (allowBound || !a.Free) && !a.Locked && !a.Suspicious && a.LockedTime == 0 &&
                 a.Plus == b.Plus && a.Bless == b.Bless && a.Enchant == b.Enchant &&
                 a.Gem1 == b.Gem1 && a.Gem2 == b.Gem2 && a.Color == b.Color &&
@@ -2430,9 +2437,9 @@ namespace Albetros.Game
                                 SameNativeShopStack(i,sample,true) && i.ItemtypeData.Value.StackLimit==type.StackLimit)
                                 .OrderBy(i=>i.Amount).ThenBy(i=>i.UniqueID))
                             {
-                                uint take=Math.Min(remaining,(uint)Math.Max(0,(int)limit-existing.Amount));
+                                uint take=Math.Min(remaining,(uint)Math.Max(0,(int)limit-existing.StackUnits));
                                 if(take==0)continue;
-                                writes.Add(new Database.InventoryWrite(existing,existing.Amount,(ushort)(existing.Amount+take)));
+                                writes.Add(new Database.InventoryWrite(existing,existing.Amount,(ushort)(existing.StackUnits+take)));
                                 remaining-=take;if(remaining==0)break;
                             }
                         }
@@ -2764,10 +2771,10 @@ namespace Albetros.Game
                         if (remaining > 0 && remaining < item.ItemtypeData.Value.StackLimit)
                         {
                             foreach (var stack in player.Inventory.Values.Where(i => i.StaticID == item.StaticID &&
-                                i.UniqueID != source.UniqueID).OrderBy(i => i.Amount))
+                                i.UniqueID != source.UniqueID && CanMergeGate(i,item)).OrderBy(i => i.Amount))
                             {
                                 var prior = writes.FirstOrDefault(w => w.Item == stack);
-                                ushort amount = prior == null ? stack.Amount : prior.Next.Value;
+                                ushort amount = prior == null ? stack.StackUnits : prior.Next.Value;
                                 int take = Math.Min((int)remaining, (int)stack.ItemtypeData.Value.StackLimit - amount);
                                 if (take <= 0) continue;
                                 if (prior != null) writes.Remove(prior);
@@ -2806,7 +2813,7 @@ namespace Albetros.Game
             {
                 uint cost;
                 if (!Alive || !nativeCurrencyLoaded || !Kernel.Itemtypes.ContainsKey(type) ||
-                    !global::Albetros.Game.Handler.TryShopCost(unitPrice, quantity, Inventory.Count, out cost) ||
+                    !global::Albetros.Game.Handler.TryNativeShopCost(type, unitPrice, quantity, Inventory.Count, out cost) ||
                     (cp ? _cp : _money) < cost) return null;
                 currency = new Database.CurrencyWrite(_money, _cp,
                     cp ? _money : _money - cost, cp ? _cp - cost : _cp);
@@ -2822,16 +2829,17 @@ namespace Albetros.Game
                     foreach (var existing in Inventory.Values.Where(i => SameNativeShopStack(i, sample))
                         .OrderBy(i => i.Amount).ThenBy(i => i.UniqueID))
                     {
-                        uint take = Math.Min(remaining, (uint)Math.Max(0, limit - existing.Amount));
+                        uint take = Math.Min(remaining, (uint)Math.Max(0, limit - existing.StackUnits));
                         if (take == 0) continue;
                         writes.Add(new Database.InventoryWrite(existing, existing.Amount,
-                            checked((ushort)(existing.Amount + take))));
+                            checked((ushort)(existing.StackUnits + take))));
                         remaining -= take;
                         if (remaining == 0) break;
                     }
                 }
                 while (remaining > 0)
                 {
+                    if (Inventory.Count + writes.Count(w => w.Insert) >= 40) return null;
                     var item = writes.Any(w => w.Insert) ? new Structures.ItemInfo(type) : sample;
                     item.Plus = plus; item.Bless = 0; item.Enchant = 0;
                     item.Gem1 = 0; item.Gem2 = 0; item.Free = false;
@@ -2857,6 +2865,13 @@ namespace Albetros.Game
                     !Kernel.Itemtypes.TryGetValue(item.StaticID, out type) ||
                     !global::Albetros.Game.Handler.TryShopSale(_money, (uint)Common.MAX_USERMONEY, type.Price,
                         item.CurrentDura, item.MaximumDura, out proceeds)) return null;
+                if (Structures.Itemtype.IsCityGate(item.StaticID) && item.Amount > 1)
+                {
+                    ulong total = (ulong)proceeds * item.Amount;
+                    if (total > (uint)Common.MAX_USERMONEY - _money) return null;
+                    currency = new Database.CurrencyWrite(_money, _cp, _money + (uint)total, _cp);
+                    return new[] { new Database.InventoryWrite(item, item.Amount, null) };
+                }
                 currency = new Database.CurrencyWrite(_money, _cp, _money + proceeds, _cp);
                 return new[] { new Database.InventoryWrite(item, item.Amount,
                     item.Amount > 1 ? (ushort?)(item.Amount - 1) : null) };
@@ -3506,7 +3521,7 @@ namespace Albetros.Game
                     .OrderBy(i => i.Amount).ThenBy(i => i.UniqueID).FirstOrDefault();
                 if (stack != null)
                 {
-                    writes.Add(new Database.InventoryWrite(stack, stack.Amount, checked((ushort)(stack.Amount + 1)),
+                    writes.Add(new Database.InventoryWrite(stack, stack.Amount, checked((ushort)(stack.StackUnits + 1)),
                         requireUnrestricted: true));
                     return true;
                 }
@@ -4224,16 +4239,16 @@ namespace Albetros.Game
                 ushort remaining = item.Amount;
                 if (remaining > 0 && remaining < item.ItemtypeData.Value.StackLimit)
                 {
-                    foreach (var existing in Inventory.Values.Where(i => i.StaticID == item.StaticID)
+                    foreach (var existing in Inventory.Values.Where(i => i.StaticID == item.StaticID && CanMergeGate(i,item))
                         .OrderBy(i => i.Amount).ToArray())
                     {
                         if (remaining == 0) break;
                         if (!existing.ItemtypeData.HasValue || existing.Location != 0) return null;
-                        int space = Math.Max(0, (int)existing.ItemtypeData.Value.StackLimit - existing.Amount);
+                        int space = Math.Max(0, (int)existing.ItemtypeData.Value.StackLimit - existing.StackUnits);
                         int take = Math.Min(space, (int)remaining);
                         if (take == 0) continue;
                         writes.Add(new Database.InventoryWrite(existing, existing.Amount,
-                            checked((ushort)(existing.Amount + take))));
+                            checked((ushort)(existing.StackUnits + take))));
                         remaining = (ushort)(remaining - take);
                     }
                 }
@@ -6134,7 +6149,7 @@ namespace Albetros.Game
                 Inventory.Add(item.UniqueID, item);
                 return true;
             }
-            var items = from I in Inventory.Values where I.StaticID == item.StaticID orderby I.Amount ascending select I;
+            var items = from I in Inventory.Values where I.StaticID == item.StaticID && CanMergeGate(I,item) orderby I.Amount ascending select I;
             int amount = item.Amount;
             var toAdd = item.Amount;
             if (items.Count() > 0)
@@ -6142,9 +6157,9 @@ namespace Albetros.Game
                 {
                     if (toAdd == 0)
                         return true;
-                    while (i.Amount < i.ItemtypeData.Value.StackLimit && toAdd > 0)
+                    while (i.StackUnits < i.ItemtypeData.Value.StackLimit && toAdd > 0)
                     {
-                        i.Amount++;
+                        i.Amount = (ushort)(i.StackUnits + 1);
                         toAdd--;
                     }
                     Database.ModifyItem(i.Amount, "Amount", i.UniqueID);
