@@ -94,6 +94,32 @@ namespace Albetros.Game.Capture_The_Flag
             }
         }
 
+        internal bool TryDrop(Player user)
+        {
+            // Finish also takes Settlement before the player's persistence lock.
+            lock (CTF.Settlement)
+            {
+                if (CTF.Ended || Kernel.CaptureTheFlag != CTF || CTF.Map == null ||
+                    user.Map != CTF.Map || user.MapID != 2060 || user.CtfTeam != this ||
+                    !Members.Contains(user) || !user.ContainsFlag2(Effect2.CaryingFlag)) return false;
+                var source = FlagSource(user);
+                if (source == null || source == this) return false;
+                var drop = source.GroundFlag;
+                if (CTF.Map.Objects.Contains(drop)) return false;
+                Func<bool> place = () =>
+                {
+                    drop.X = user.X;
+                    drop.Y = user.Y;
+                    drop.Health = drop.MaxHealth;
+                    if (!CTF.Map.Insert(drop)) return false;
+                    user.CaptureFlagOwner = TeamType.NONE;
+                    user.RemoveFlag2(Effect2.CaryingFlag);
+                    return true;
+                };
+                return user.UsesNative5987Game ? user.SaveNativeGmChange(place) : place();
+            }
+        }
+
         public void Capture(Player user)
         {
             lock (CTF.Settlement)

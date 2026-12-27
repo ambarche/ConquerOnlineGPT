@@ -827,9 +827,14 @@ namespace Albetros.Game
                     }
                     if (user.Alive==(command=="/revive") || user.Trade!=null || (user.Shop!=null && user.Shop.Vending)) return;
                     var protection = command == "/statustest" ? user.QueryStatus(StatusType.PkProtect) : null;
-                    if (command == "/drop" && (!user.ContainsFlag2(Effect2.CaryingFlag) ||
-                        user.MapID != 2060 || Kernel.CaptureTheFlag == null))
-                        mutationRefusal = user.ContainsFlag2(Effect2.CaryingFlag) ? "You are not in ctf!" : "You do not have the flag currently!";
+                    if (command == "/drop")
+                    {
+                        committed = Command_DropFlag(user, data);
+                        if (!committed && !user.ContainsFlag2(Effect2.CaryingFlag))
+                            mutationRefusal = "You do not have the flag currently!";
+                        else if (!committed && (user.MapID != 2060 || user.CtfTeam == null || Kernel.CaptureTheFlag == null))
+                            mutationRefusal = "You are not in ctf!";
+                    }
                     else if (protection != null)
                     {
                         Structures.StatusInfo info;
@@ -840,7 +845,7 @@ namespace Albetros.Game
                         }
                     }
                     else if (command == "/expball" || command == "/effect" || command == "/disguise" ||
-                        command == "/drop" || command == "/statustest")
+                        command == "/statustest")
                     {
                         committed = user.SaveNativeGmChange(() => ApplyNativeGmCommand(user, command, data));
                         if (command == "/expball") { reply = "ExpBall: SUCCESSFUL"; mutationRefusal = "ExpBall: FAILED"; }
@@ -941,7 +946,6 @@ namespace Albetros.Game
                     user.StatusEffect1 = 0;
                     return true;
                 case "/disguise": return Command_ShowGear(user, data);
-                case "/drop": return Command_DropFlag(user, data);
                 case "/statustest": return Command_StatusTest(user, data);
                 case "/gift":
                     uint giftType = uint.Parse(data[1]);
@@ -1575,58 +1579,11 @@ namespace Albetros.Game
         private static bool Command_DropFlag(Player user, string[] data)
         {
             if (user.Permission < PlayerPermission.Player) return false;
-
-            if (user.ContainsFlag2(Effect2.CaryingFlag))
-            {
-                user.RemoveFlag2(Effect2.CaryingFlag);
-                if (user.Map.ID == 2060 && Kernel.CaptureTheFlag != null)
-                {
-                    switch (user.CaptureFlagOwner)
-                    {
-                        case Capture_The_Flag.TeamType.Red:
-                            {
-                                SOB drop = Kernel.CaptureTheFlag.Red.GroundFlag;
-                                drop.X = user.X;
-                                drop.Y = user.Y;
-                                drop.Health = drop.MaxHealth;
-                                Kernel.CaptureTheFlag.Map.Insert(drop);
-                                //TODO DELAYED ACTION
-                                break;
-                            }
-                        case Capture_The_Flag.TeamType.Blue:
-                            {
-                                SOB drop = Kernel.CaptureTheFlag.Blue.GroundFlag;
-                                drop.X = user.X;
-                                drop.Y = user.Y;
-                                drop.Health = drop.MaxHealth;
-                                Kernel.CaptureTheFlag.Map.Insert(drop);
-                                break;
-                            }
-                        case Capture_The_Flag.TeamType.White:
-                            {
-                                SOB drop = Kernel.CaptureTheFlag.White.GroundFlag;
-                                drop.X = user.X;
-                                drop.Y = user.Y;
-                                drop.Health = drop.MaxHealth;
-                                Kernel.CaptureTheFlag.Map.Insert(drop);
-                                break;
-                            }
-                        case Capture_The_Flag.TeamType.Black:
-                            {
-                                SOB drop = Kernel.CaptureTheFlag.Black.GroundFlag;
-                                drop.X = user.X;
-                                drop.Y = user.Y;
-                                drop.Health = drop.MaxHealth;
-                                Kernel.CaptureTheFlag.Map.Insert(drop);
-                                break;
-                            }
-                    }
-                }
-                else
-                    user.SendSystemMsg("You are not in ctf!");
-            }
-            else
-                user.SendSystemMsg("You do not have the flag currently!");
+            var team = user.CtfTeam;
+            if (team != null && team.TryDrop(user)) return true;
+            if (user.UsesNative5987Game) return false;
+            user.SendSystemMsg(user.ContainsFlag2(Effect2.CaryingFlag)
+                ? "You are not in ctf!" : "You do not have the flag currently!");
             return true;
         }
         #endregion

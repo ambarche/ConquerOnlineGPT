@@ -6031,5 +6031,30 @@ try {
 } finally { if ($addGC2) { [void]$types.Remove([uint32]181625) } }
 if ($addGC2) { $gc2Bad += '/disguise 181625' }
 Check 'GC2 rejects invalid words before dispatch' (-not @($gc2Bad | Where-Object { (Ask-Gm $_) -ne 'Usage' }))
+$matchGC2 = [Activator]::CreateInstance($ctfTypeEV)
+$matchGC2.Map = [Activator]::CreateInstance($floorMap,[object[]]@([uint32]2060,[uint32]2060))
+$ctorGC2 = $teamType69.GetConstructors()[0]
+$sideGC2 = $ctorGC2.GetParameters()[0].ParameterType
+$matchGC2.Red = $ctorGC2.Invoke(@([Enum]::Parse($sideGC2,'Red'),$matchGC2.RedSpawns[0],[uint32]10001,$matchGC2.PSObject.BaseObject))
+$matchGC2.Blue = $ctorGC2.Invoke(@([Enum]::Parse($sideGC2,'Blue'),$matchGC2.BlueSpawns[0],[uint32]10002,$matchGC2.PSObject.BaseObject))
+$carrierGC2 = New-Raw $playerType
+$carrierGC2.ActiveStat2 = [Activator]::CreateInstance($guard5.ActiveStat2.GetType())
+$carrierGC2.Map = $matchGC2.Map; $carrierGC2.MapID = 2060; $carrierGC2.X = 90; $carrierGC2.Y = 91
+$carrierGC2.CtfTeam = $matchGC2.Red; $matchGC2.Red.Members.Add($carrierGC2)
+$carrierGC2.CaptureFlagOwner = 'Blue'; $carrierGC2.AddFlag2('CaryingFlag')
+$dropGC2 = $teamType69.GetMethod('TryDrop',$all)
+$groundGC2 = $matchGC2.Blue.GroundFlag
+$priorGC2 = $activeEV.GetValue($null)
+try {
+    $activeEV.SetValue($null,$null)
+    Check 'GC2 stale match cannot take the carried flag' (
+        !$dropGC2.Invoke($matchGC2.Red,@($carrierGC2.PSObject.BaseObject)) -and $carrierGC2.ContainsFlag2('CaryingFlag') -and !$matchGC2.Map.Objects.Contains($groundGC2))
+    $activeEV.SetValue($null,$matchGC2.PSObject.BaseObject)
+    $placedGC2 = $dropGC2.Invoke($matchGC2.Red,@($carrierGC2.PSObject.BaseObject))
+    $matchGC2.Red.Capture($carrierGC2)
+    Check 'GC2 dropped enemy flag cannot also score' ($placedGC2 -and $matchGC2.Map.Objects.Contains($groundGC2) -and
+        $groundGC2.X -eq 90 -and $groundGC2.Y -eq 91 -and $groundGC2.Health -eq $groundGC2.MaxHealth -and
+        !$carrierGC2.ContainsFlag2('CaryingFlag') -and $carrierGC2.CaptureFlagOwner -eq 'NONE' -and !$matchGC2.Red.Score)
+} finally { $activeEV.SetValue($null,$priorGC2) }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
