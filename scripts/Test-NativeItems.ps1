@@ -6205,5 +6205,20 @@ $nextNE1 = $resetNE1.Invoke($null,$argsNE1)
 $argsNE1[1] = [byte]69
 Check 'NE1 Water Taoist keeps all points at 70 and cannot pay at 69' (
     ($nextNE1.GetType().GetField('NextStats',$all).GetValue($nextNE1) -join ',') -eq '0,2,3,5,95' -and !$resetNE1.Invoke($null,$argsNE1))
+$missingNE4 = 700061
+function Read-CelestinePage([int]$option) {
+    $readNE1.Invoke($null,@([uint32]20005,$option,0,1,$false,[Func[uint32,bool]]{ param($item) $item -ne $missingNE4 }))
+}
+$pagesNE4 = foreach ($stepNE4 in 0..9) {
+    $pageNE4 = Read-CelestinePage $stepNE4
+    if (!$pageNE4.Text -or $pageNE4.Writes) { throw "Broken Celestine page $stepNE4" }
+    $pageNE4.Links | Where-Object { $_ -is [int] -and $_ -ne 255 }
+}
+Check 'NE4 missing gem walks the rebirth and water clues without payment' (($pagesNE4 -join ',') -eq '1,2,3,4,5,6,7,8,9')
+$missingNE4 = 721258
+$dryNE4 = Read-CelestinePage 0
+$missingNE4 = 0
+Check 'NE4 Celestine needs water and all seven normal gems for one stone' (!$dryNE4.Writes -and $dryNE4.Text -match 'without the CleanWater' -and
+    (Read-CelestinePage 0).Writes.Trim() -eq '502/700001 502/700011 502/700021 502/700031 502/700041 502/700051 502/700061 502/721258 501/721259')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

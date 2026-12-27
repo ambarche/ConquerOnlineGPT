@@ -3754,6 +3754,12 @@ namespace Albetros.Game
                         if (change == null || !AppendNativeMaterials(writes, 1088001, 1, 0) ||
                             !AppendNativeMaterials(writes, 1088002, 1, 0)) return null;
                         break;
+                    case 20005:
+                        for (uint gem = 700001; gem <= 700061; gem += 10)
+                            if (!AppendNativeMaterials(writes, gem, 1, 0)) return null;
+                        if (!AppendNativeMaterials(writes, 721258, 1, 0) ||
+                            !AppendNativeNpcReward(writes, Rebirth.Stone)) return null;
+                        break;
                     case 30104:
                         if (HasItem(721127) || !AppendNativeMaterials(writes, 721125, 1, 0) ||
                             !AppendNativeNpcReward(writes, 721127)) return null;
@@ -3761,7 +3767,7 @@ namespace Albetros.Game
                     default: return null;
                 }
                 return writes.ToArray();
-            }, characterPlan: npc == 30104 ? null : personal));
+            }, characterPlan: npc == 30104 || npc == 20005 ? null : personal));
         }
 
         // One DragonBall for the other size of the same sex.

@@ -171,6 +171,16 @@ namespace Albetros.Game
                }
                #endregion               
                #region Drop ItemTypes
+               // Albetros WaterLord action, Canyon 530140 (1/3) -> 530141 (dropitem).
+               if (BaseMonster.BornAction == 530140 && Kernel.Itemtypes.ContainsKey(721258) && Kernel.RandomNext(3) == 0)
+               {
+                   Point dropLoc = Calculations.Movement.FindItemLoc(this);
+                   if (Calculations.Movement.ItemCheck(Map, dropLoc))
+                   {
+                       var water = new GroundItem(new Structures.ItemInfo(721258), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, role.UID);
+                       SendToScreen(Packet.GroundItem.Create(water, 1), false);
+                   }
+               }
                if (BaseMonster.DropRules != null && BaseMonster.DropRules.Count > 0)
                {
                    if (!Boss || Level + 5 >= role.Level)

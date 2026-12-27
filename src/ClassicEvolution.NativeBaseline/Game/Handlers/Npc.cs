@@ -648,6 +648,8 @@ namespace Albetros.Game
             { 600055, new Route(600500,601600, 600501,601603, 600502,601606, 600503,601608,
                 600504,601611, 600505,601615, 600506,601617, 600507,601620, 600508,601624,
                 600509,601631, 600510,601635, 600511,601640, 600512,601650) },
+            { 20005, new Route(530000,530000, 530060,530060, 530070,530070, 530080,530080, 530090,530090,
+                530010,530010, 530110,530110, 530120,530120, 530130,530130, 530100,530100) },
             { 30104, new Route(402250,402250, 402256,402256) }
         };
         internal static bool Handles(uint npc) { return routes.ContainsKey(npc); }
@@ -664,6 +666,66 @@ namespace Albetros.Game
         // cq_action (id, next, fail, type, data, parameter), spaces normalized.
         private static readonly Dictionary<int, Step> actions = new Dictionary<int, Step>
         {
+            { 530000, new Step(530001, 530050, 503, 700001) },
+            { 530001, new Step(530002, 530050, 503, 700011) },
+            { 530002, new Step(530003, 530050, 503, 700021) },
+            { 530003, new Step(530004, 530050, 503, 700031) },
+            { 530004, new Step(530005, 530050, 503, 700041) },
+            { 530005, new Step(530006, 530050, 503, 700051) },
+            { 530006, new Step(530007, 530050, 503, 700061) },
+            { 530007, new Step(530030, 530008, 503, 721258) },
+            { 530008, new Step(530009, 0, 101, 0, "Although you get seven normal gems, I cannot refine the CelestialStone for you without the CleanWater. ") },
+            { 530009, new Step(610015, 0, 102, 0, "I will get it ready. 0") },
+            { 530010, new Step(530011, 0, 101, 0, "Only the seven gems can protect you during the rebirth.") },
+            { 530011, new Step(530012, 0, 102, 0, "I will collect them now. 530110") },
+            { 530012, new Step(610015, 0, 102, 0, "I changed my mind. 0") },
+            { 530020, new Step(530021, 0, 101, 0, "The Celestial Stone is ready. Please take it to Eternity for rebirth.") },
+            { 530021, new Step(610015, 0, 102, 0, "Ok, Thank you. 0") },
+            { 530030, new Step(530031, 530008, 502, 700001) },
+            { 530031, new Step(530032, 530008, 502, 700011) },
+            { 530032, new Step(530033, 530008, 502, 700021) },
+            { 530033, new Step(530034, 530008, 502, 700031) },
+            { 530034, new Step(530035, 530008, 502, 700041) },
+            { 530035, new Step(530036, 530008, 502, 700051) },
+            { 530036, new Step(530037, 530008, 502, 700061) },
+            { 530037, new Step(530038, 530008, 502, 721258) },
+            { 530038, new Step(530020, 0, 501, 721259) },
+            { 530050, new Step(530051, 0, 101, 0, "People are pursuing greater achievement during their lives, but none can make it due to the limit of human constitution.") },
+            { 530051, new Step(530052, 0, 102, 0, "What does it mean? 530060") },
+            { 530052, new Step(610015, 0, 102, 0, "I don`t believe it. 0") },
+            { 530060, new Step(530061, 0, 101, 0, "Mortals are mundane. Only getting rid of it can help them accomplish their aims. ") },
+            { 530061, new Step(530062, 0, 101, 0, "If you are high level enough, you can get reborn to learn more and stronger skills.") },
+            { 530062, new Step(530063, 0, 102, 0, "I am satisfied. 0") },
+            { 530063, new Step(610015, 0, 102, 0, "How to get reborn? 530070") },
+            { 530070, new Step(530071, 0, 101, 0, "It is difficult. First, you should reach certain level. Second, you need a Celestial Stone.") },
+            { 530071, new Step(530072, 0, 102, 0, "How to get CelestialStone? 530080") },
+            { 530072, new Step(610015, 0, 102, 0, "Forget it. 0") },
+            { 530080, new Step(530081, 0, 101, 0, "CelestialStone is made of 7 gems: VioletGem, KylinGem, RainbowGem, MoonGem, PhoenixGem, FuryGem, DragonGem, and CleanWater.") },
+            { 530081, new Step(530082, 0, 102, 0, "What is Clean Water? 530090") },
+            { 530082, new Step(610015, 0, 102, 0, "It is difficult. 0") },
+            { 530090, new Step(530091, 0, 101, 0, "It is used to get rid of your mundaneness, and then you won`t be affected by the environment. ") },
+            { 530091, new Step(530092, 0, 101, 0, "By the way, Clean Water comes from celestial rinsing.") },
+            { 530092, new Step(610015, 0, 102, 0, "What are gems used for? 530010") },
+            { 530100, new Step(530101, 530108, 503, 700001) },
+            { 530101, new Step(530102, 530108, 503, 700011) },
+            { 530102, new Step(530103, 530108, 503, 700021) },
+            { 530103, new Step(530104, 530108, 503, 700031) },
+            { 530104, new Step(530105, 530108, 503, 700041) },
+            { 530105, new Step(530106, 530108, 503, 700051) },
+            { 530106, new Step(530107, 530108, 503, 700061) },
+            { 530107, new Step(530030, 530008, 503, 721258) },
+            { 530108, new Step(530109, 0, 101, 0, "Come here to refine Celestial Stone when you get the seven gems and Clean Water.") },
+            { 530109, new Step(610015, 0, 102, 0, "That`s ok. 0") },
+            { 530110, new Step(530111, 0, 101, 0, "It is easy to get the gems. But CleanWater") },
+            { 530111, new Step(610015, 0, 102, 0, "But what? 530120") },
+            { 530120, new Step(530121, 0, 101, 0, "The Adventure island is the headstream of CleanWater. But it is occupied by WaterEvil and he uses spell to hide the stream.") },
+            { 530121, new Step(530122, 0, 102, 0, "What can I do? 530130") },
+            { 530122, new Step(610015, 0, 102, 0, "I will give up. 0") },
+            { 530130, new Step(530131, 0, 101, 0, "Look for WaterLord on Adventure Island near (537,748). If you defeat him, you may get CleanWater. ") },
+            { 530131, new Step(530132, 0, 101, 0, "But he is very hard to deal with.") },
+            { 530132, new Step(530133, 0, 102, 0, "I see. Thank you. 0") },
+            { 530133, new Step(610015, 0, 102, 0, "Anything else? 530100") },
+            { 610015, new Step(610011, 0, 104, 0, "10 10 15") },
             { 402250, new Step(402251, 402252, 503, 721127) },
             { 402251, new Step(402258, 0, 101, 0, "Ok, we will deal with it when we are free.") },
             { 402252, new Step(402253, 402254, 503, 721125) },
@@ -790,6 +852,7 @@ namespace Albetros.Game
             }
             if (page.Writes.Length != 0 && !(npc == 350050 && page.Writes == "1047/0 502/1088000 1085/0 " ||
                 npc == 600055 && page.Writes == "502/1088001 502/1088002 1024/0 " ||
+                npc == 20005 && page.Writes == "502/700001 502/700011 502/700021 502/700031 502/700041 502/700051 502/700061 502/721258 501/721259 " ||
                 npc == 30104 && page.Writes == "502/721125 501/721127 ")) return Refuse(npc, route.Starts[option]);
             return page;
         }

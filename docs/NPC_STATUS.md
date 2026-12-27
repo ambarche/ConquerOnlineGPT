@@ -5,3 +5,4 @@
 - 125 MineAssistant Phoenix (934,562) fire and water, retry or quit, correct at 40+ enters 1025. Canyon 5061410/17810, Test-NativeItems MN1 UNVERIFIED.
 - 126 MineAssistant Ape (523,889) fire and water, retry or quit, correct at 70+ enters 1026. Canyon 5061410/17830, Test-NativeItems MN1 UNVERIFIED.
 - 127 MineAssistant Desert (312,8) God helps those who help themselves, retry or quit, correct at 70+ enters 1027. Canyon 5061470/17860, Test-NativeItems MN1 UNVERIFIED.
+- 20005 Celestine Twin City (365,92) explains rebirth, gems and WaterLord, trades seven different normal gems and CleanWater for CelestialStone. Canyon 530000-530141, Test-NativeItems NE4 UNVERIFIED.

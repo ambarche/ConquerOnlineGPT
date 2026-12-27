@@ -14740,3 +14740,4 @@ Launcher,TS1,5987 itemtype.dat and ShopFile.AddClientTypes field 47 for Albetros
 Game,CW1,Albetros Warehouse.cs 44 to 5006 and Runtime-v3 44.npc plus owner CW1,2,7762 shares Market storage and keeps nearby NPC identity,UNVERIFIED
 Game,MN1,Runtime-v3 125-127 and 4293.npc plus Canyon 5061410 5061470 5061712-16 and 17810/30/60,2,Proverb retry and level gated mine travel with original Portals.ini exits,UNVERIFIED
 Game,NE1,Albetros Npc.cs fallback and Canyon cq_task 743000 600500 402250 plus GameAction and cq_point_allot,2,Task walk and transactional reset divorce and quest exchange,UNVERIFIED
+Game,NE4,Albetros Monster.DropItems and WaterLord 8500 action 530140 plus Canyon generator 1080 and actions 530000-530141,2,Celestine conversation and atomic seven gem CleanWater exchange,UNVERIFIED

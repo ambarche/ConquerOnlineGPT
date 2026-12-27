@@ -4302,6 +4302,7 @@ namespace Albetros.Game
             {
                 var command = new MySqlCommand(MySqlCommandType.SELECT);
                 command.Select("mobspawns"); var reader = new MySqlReader(command);
+                bool hasWaterLord = false;
                 while (reader.Read())
                 {
                     uint SpawnID = reader.ReadUInt32("SpawnMob");
@@ -4315,6 +4316,15 @@ namespace Albetros.Game
                     ushort spawnX = reader.ReadUInt16("X"), spawnY = reader.ReadUInt16("Y");
                     Handlers.NewTwinCity.PlaceSpawn(SpawnID, (uint)Map, ref spawnX, ref spawnY);
                     Monster.Generate(Type, amount, reader.ReadUInt16("Spread"), spawnX, spawnY, (uint)Map, reader.ReadInt32("Frequency"));
+                    if (SpawnID == 8500 && Map == 1212) hasWaterLord = true;
+                }
+                // Canyon generator 1080, one live WaterLord on a single tile, 600 seconds.
+                Structures.MonsterInfo waterLord;
+                if (!hasWaterLord && Kernel.BaseMonsters.TryGetValue(8500, out waterLord) &&
+                    waterLord.BornAction == 530140 && Kernel.DmapHandler.Maps.ContainsKey(1212))
+                {
+                    if (!Kernel.Maps.ContainsKey(1212)) Kernel.Maps.Add(1212, new Map(1212, 1212));
+                    Monster.Generate(waterLord, 1, 0, 537, 748, 1212, 600);
                 }
                 Kernel.WriteLine("Spawned a total of: " + Kernel.Monsters.Count() + " monsters into the world");
             }
