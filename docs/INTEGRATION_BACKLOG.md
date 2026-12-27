@@ -60,7 +60,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - FX14 UNVERIFIED. Revive both fighters in practice, keep Guild War and flag rules, check death recovery across cq_map.
 - T2 OPEN. TW1 UNVERIFIED. Verify free slots after removing starter coat and original gear after cleanup. Fresh plus HP, Fan/Tower, accuracy and Tortoise in 1040. Bot melee, heal, relog and observer checks, Tower hit without the necklace. Added level, breakage, bot Remote Repair with ten Meteors, gear swap and refinery rejection checks. EM1 UNVERIFIED. Check swaps, reselection and socket order.
 ## CP03 priority
-- PM1 OPEN. Message command 3309 and key share toggle. PK menu 10015 and key share sender. Await approved client for ordering. Confirm Message click, live persistence and other menus.
+- PM1 OPEN. Both layouts map Message click 4165 to command 3309 and the key's toggle. PK menu 10015 and key share sender. Await approved client for ordering. Check live persistence and other menus.
 - RS1 UNVERIFIED. Fixed rank 0, 10 tiles, zero EP (spellinfo 10302/3), 15/60 s cooldowns. Riding off refunds nothing. Verify mounted target click and client cost.
 - IC1 OPEN. Income0/100 have no loose files, packages unchecked. Both arrows exist. New icons start in mode 3. None of 17 direct calls to 75E526 pushes immediate 9. Check base art for the square.
 Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do not transfer unverified 5517 packet layouts to Native5987.

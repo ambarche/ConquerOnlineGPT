@@ -5723,5 +5723,14 @@ Check 'PM1 PK menu event 10015 forwards its selection and the key forwards its l
     [BitConverter]::ToInt32($imageAS,0x51B214) -eq 0x529854 -and (Bytes-AS3 0x529857 7) -eq '81 7D 08 1F 27 00 00' -and
     (Bytes-AS3 0x529861 6) -eq '75 08 FF 75 10 E8' -and (Bytes-AS3 0x529956 5) -eq 'FF 30 8B CB E8' -and
     (Call-AS3 0x529866) -eq (Call-AS3 0x52995A) -and (Bytes-AS3 0x529826 5) -eq '6A 01 FF 75 08' -and (Call-AS3 0x529832) -eq 0x694DBB)
+$layoutsPM1 = foreach ($iniPM1 in 'GUI.ini','GUI800X600.ini') {
+    if ([IO.File]::ReadAllText("$stageAS\ini\$iniPM1") -match '(?m)^\[579-4165\]\r?\ncomment=IDD_DIALOG_MINIMAPAREA_PANEL-IDC_MAP_BTN_LEAVEWORDS\r?$') { $iniPM1 }
+}
+$clickPM1 = [BitConverter]::ToInt32($imageAS,0x50F82C)
+Check 'PM1 both layouts map Message click 4165 to the same command 3309 checked against HotKey38' (
+    @($layoutsPM1).Count -eq 2 -and
+    (Bytes-AS3 0x910418 20) -eq '11 01 00 00 00 00 00 00 45 10 00 00 45 10 00 00 39 00 00 00' -and
+    (Bytes-AS3 $clickPM1 8) -eq '6A 00 68 ED 0C 00 00 E8' -and (Call-AS3 ($clickPM1+7)) -eq 0x667ACF -and
+    (Bytes-AS3 0x667AD8 16) -eq 'FF 74 24 08 FF 74 24 08 68 64 04 00 00 50 FF 15')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
