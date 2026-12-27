@@ -2531,7 +2531,10 @@ function State-FX12([bool]$alive, [bool]$trading, [bool]$vending, [bool]$near) {
 Check 'FX12 dead, trading, selling and far away each have their own line' ($null -eq (State-FX12 $true $false $false $true) -and
     @((State-FX12 $false $false $false $true), (State-FX12 $true $true $false $true), (State-FX12 $true $false $true $true), (State-FX12 $true $false $false $false) | Where-Object { $_ } | Select-Object -Unique).Count -eq 4)
 $npcFX12 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Npc.cs')
-Check 'FX12 the pages say the reason' ([regex]::Matches($npcFX12, 'user\.NpcRefusal').Count -eq 8 -and
+Check 'FX12 the pages say the reason' ($npcFX12.Contains('Page(user, 116, user.Money < 300 ? "Sorry, you do not have 300 silver." : user.NpcRefusal,') -and
+    $npcFX12 -match 'TryNativePaidNpcService\(LadyLuck, 1\)[^;]+Page\(user, face, user\.NpcRefusal,' -and
+    $npcFX12.Contains('freePage.AddTextLine(user.NpcRefusal);') -and
+    $npcFX12.Contains('servicePage.AddTextLine(done ? "Skill learned." : user.NpcRefusal);') -and
     $npcFX12 -match 'case Handlers\.WayBack\.Warden:[^:]+Page\(user, 9, user\.JailMessage,[^:]+!user\.TryNativePaidNpcService\(npc, option\)[^;]+Page\(user, 9, user\.NpcRefusal,' -and
     $npcFX12 -match 'case CpAdmin:[^:]+!user\.TryNativePaidNpcService\(npc, option\)[^;]+Page\(user, 20, user\.NpcRefusal,' -and
     $npcFX12 -match 'TryNativeBuyTeleporter\(npcID, linkBack\);[^}]*to place your teleporter now\." : user\.NpcRefusal\)')
@@ -3219,8 +3222,10 @@ try {
     foreach ($targetEV in $targetsEV) {
         $beforeEV = $targetEV.Health
         $attackV1.GetMethod('DealDamage',$all).Invoke($null,[object[]]@($hitEV,$targetsEV[0],$targetEV,[uint32]50))
-        Check "EV1 stopped objective $($targetEV.UID) takes no hit or training" ($beforeEV -eq $targetEV.Health -and
-            (Measure-FX8 1038 $targetEV.UID 900 321) -eq '0 0')
+        $poleEV = $targetEV.UID -eq 6700
+        Check "EV1 after stop only the pole is protected ($($targetEV.UID))" (
+            $targetEV.Health -eq $(if ($poleEV) { $beforeEV } else { $beforeEV - 50 }) -and
+            (Measure-FX8 1038 $targetEV.UID 900 321) -eq $(if ($poleEV) { '0 0' } else { '321 0' }))
     }
     Check 'EV1 restart once restores combat' ($changeWarEV.Invoke($null,@($true)) -and
         !$changeWarEV.Invoke($null,@($true)) -and (Measure-FX8 1038 6700 900 321) -eq '321 0')
@@ -3778,6 +3783,9 @@ $magicAS = Get-Content -Raw -LiteralPath (Join-Path $stageAS 'ini\MagicEffect.in
 Check 'AS NewGeneration PathOfShadow and SpiritFocus status IDs' (
     $magicAS -match '(?m)^\[116200\]\s+(?:[^\[\r\n]*\r?\n)*?Status=145\r?$' -and
     $magicAS -match '(?m)^\[116700\]\s+(?:[^\[\r\n]*\r?\n)*?Status=28\r?$')
+Check 'GW1 both gates silently ignore non-officers and refresh a stale choice' (
+    $npcFX12.Contains('if ((npcID == 6701 || npcID == 6702) && !GuildWar.CanMoveGate(user)) return;') -and
+    $npcFX12 -match 'if \(linkBack == 2 && \(user\.TryNativeGate\(npcID\) \|\| !user\.CanAcceptSessionInput\(\)\)\) return;\s*string option = user\.GateOption\(npcID\);\s*if \(option != null\)\s*NpcServices\.Page\([^;]+option, 2,')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 # Refresh between reservation and damage. Nest dispatches to force both completion orders.
 foreach ($newFirstAS2 in $false,$true) {
@@ -4681,8 +4689,9 @@ try {
         $sobsD7[0].Name -ceq 'SecondD7' -and (Titles-D7) -eq '10 00 00 00' -and ($savedD7 -join ',') -ceq 'holder=SecondD7')
     Check 'D7 new holder and its ally are barred, the old holder is free' ($barD7.Invoke($null, @([uint32]7002)) -and
         $barD7.Invoke($null, @([uint32]7003)) -and !$barD7.Invoke($null, @([uint32]7001)))
+    $priorGW1 = $scores68[$bD7]
     $attackV1.GetMethod('DealDamage', $all).Invoke($null, [object[]]@($hitEV, $leaderB, $sobsD7[1], [uint32]50))
-    Check 'D7 a hit of the holder on its gate does nothing' ($sobsD7[1].Health -eq 100)
+    Check 'GW1 the holder hits its gate without scoring' ($sobsD7[1].Health -eq 50 -and $scores68[$bD7] -eq $priorGW1)
     $faultD7.fail = $true
     Check 'D7 failed stop leaves the war running and titles unchanged' (!$changeWarEV.Invoke($null, @($false)) -and
         $war68.GetField('Running').GetValue($null) -and $winnerD7.GetValue($null) -eq $aD7 -and (Titles-D7) -eq '10 00 00 00')
@@ -4720,6 +4729,7 @@ try {
     [void]$changeWarEV.Invoke($null, @($true))
     $poleD7.SetValue($null, $bD7)
     Set-Field $leaderA 'effectGate' (New-Object object)
+    Set-Field $leaderB 'effectGate' (New-Object object)
     $leaderA.Map = $mapD7
     $gateGT1 = $sobsD7[1]; $gateGT1.Health = 40
     $xpGT1 = Find-Field $playerType '_xp'; $xpGT1.SetValue($leaderA, [byte]80)
@@ -4749,15 +4759,32 @@ try {
     for ($i = 0; $i -lt 18; $i++) { Hit-GT1 $leaderA }
     $nearGT1 = $leaderA.XP -eq 99 -and !$leaderA.ContainsFlag1('StartXp')
     Hit-GT1 $leaderA; $fullGT1 = $leaderA.XP -eq 100 -and $leaderA.ContainsFlag1('StartXp'); Hit-GT1 $leaderA
-    Check 'GT1 twenty hits are twenty points until the circle is full' ($nearGT1 -and $fullGT1 -and $leaderA.XP -eq 100 -and $leaderB.XP -eq 0)
-    Check 'GT1 a hit on the open gate gives nothing else and leaves it open' ($gateGT1.Mesh -eq 251 -and $gateGT1.Health -eq 5000000 -and
+    Check 'GT1 twenty hits are twenty points until the circle is full' ($nearGT1 -and $fullGT1 -and $leaderA.XP -eq 100 -and $leaderB.XP -eq 1)
+    Check 'GT1 a hit on the open gate gives nothing else and leaves it open' ($gateGT1.Mesh -eq 251 -and $gateGT1.Health -eq 100 -and
         $leaderA.KoCount -eq $koGT1 -and $leaderA.Money -eq $moneyGT1 -and $(if ($scores68.ContainsKey($aD7)) { $scores68[$aD7] } else { 0 }) -eq $scoreGT1)
     $leaderA.RemoveFlag1('StartXp'); $xpGT1.SetValue($leaderA, [byte]10)
     [void]$leaderA.AddFlag1('Cyclone'); Hit-GT1 $leaderA; $leaderA.RemoveFlag1('Cyclone')
     Check 'GT1 no point while the XP skill runs' ($leaderA.XP -eq 10)
     [void]$changeWarEV.Invoke($null, @($false)); Hit-GT1 $leaderA
-    Check 'GT1 the stop shuts the gate with full health and gives no point' ($gateGT1.Mesh -eq 241 -and $gateGT1.Health -eq 5000000 -and $leaderA.XP -eq 10 -and
-        !$attackV1.GetMethod('ValidTarget', $all).Invoke($null, [object[]]@($leaderA.PSObject.BaseObject, $gateGT1)))
+    Check 'GW1 the stop resets the gate and the next hit lands' ($gateGT1.Mesh -eq 241 -and $gateGT1.Health -eq 4999950 -and $leaderA.XP -eq 10 -and
+        $attackV1.GetMethod('ValidTarget', $all).Invoke($null, [object[]]@($leaderA.PSObject.BaseObject, $gateGT1)))
+    $revisionGW1 = Find-Field $gateGT1.GetType() 'GateRevision'
+    function Move-GW1($who, $stamp = $revisionGW1.GetValue($gateGT1)) {
+        $war68.GetMethod('AnswerGate',$all).Invoke($null,[object[]]@($who.PSObject.BaseObject,$gateGT1,$stamp))
+    }
+    $gateGT1.Health = 3000000
+    $oldGW1 = $revisionGW1.GetValue($gateGT1)
+    Check 'GW1 only holder officers move a gate and stale answers never reverse it' (
+        !(Move-GW1 $memberB) -and !(Move-GW1 $leaderA) -and (Move-GW1 $leaderB) -and
+        !(Move-GW1 $deputyB $oldGW1) -and $gateGT1.Mesh -eq 251 -and $gateGT1.Health -eq 3000000)
+    Hit-GT1 $leaderA
+    $damageGW1 = (Move-GW1 $deputyB) -and $gateGT1.Health -eq 2999950
+    $gateGT1.Health = 40
+    Hit-GT1 $leaderA
+    $closedGW1 = (Move-GW1 $deputyB) -and $gateGT1.Mesh -eq 241 -and $gateGT1.Health -eq 100
+    Hit-GT1 $leaderA; Hit-GT1 $leaderA
+    Check 'GW1 open damage stays and a deputy can shut a breach for another fight' (
+        $damageGW1 -and $closedGW1 -and $gateGT1.Mesh -eq 251 -and $gateGT1.Health -eq 100 -and !$scores68.Count)
     $leaderA.Map = $null; $winnerD7.SetValue($null, $null); $poleD7.SetValue($null, $null); $savedD7.Clear()
     $addressD7 = $war68.GetMethod('OtherPublicAddress', $all)
     function Earns-D7([string]$own, [string[]]$others) { $addressD7.Invoke($null, [object[]]@([Net.IPAddress]::Parse($own), [Net.IPAddress[]]@($others | ForEach-Object { [Net.IPAddress]::Parse($_) }))) }

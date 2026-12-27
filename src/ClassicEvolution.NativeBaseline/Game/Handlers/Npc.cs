@@ -1819,6 +1819,7 @@ namespace Albetros.Game
             try
             {
                 user.LastNPC = npcID;
+                if ((npcID == 6701 || npcID == 6702) && !GuildWar.CanMoveGate(user)) return;
                 // Practice still requires verified 31.npc option 1.
                 if (user.UsesNative5987Game && npcID == 31 && (linkBack == 0 || (linkBack >= 2 && linkBack <= 6)))
                 {
@@ -1896,19 +1897,14 @@ namespace Albetros.Game
                             NpcServices.Page(user, 79, guide, guideLinks);
                             return;
                         }
-                        if((npcID==6701 || npcID==6702) && linkBack==2)
+                        if ((npcID == 6701 || npcID == 6702) && (linkBack == 0 || linkBack == 2))
                         {
-                            if(user.TryNativeGate(npcID) || !user.CanAcceptSessionInput()) return;
-                            var gatePage=new NpcTalk(user,7);
-                            gatePage.AddTextLine(user.NpcRefusal);
-                            gatePage.AddOption("Thanks",255); gatePage.SendFinal(); return;
-                        }
-                        // Both scripts say nothing at all to anybody else.
-                        if((npcID==6701 || npcID==6702) && linkBack==0 && (user.Guild==null || user.Guild!=GuildWar.CurrentHolder))
-                        {
-                            var shutPage=new NpcTalk(user,7);
-                            shutPage.AddTextLine(Player.GateRefusal);
-                            shutPage.AddOption("Thanks",255); shutPage.SendFinal(); return;
+                            if (linkBack == 2 && (user.TryNativeGate(npcID) || !user.CanAcceptSessionInput())) return;
+                            string option = user.GateOption(npcID);
+                            if (option != null)
+                                NpcServices.Page(user, 7, "What would you like to do?", "Enter the Guild House", 1,
+                                    option, 2, "Just passing by", 255);
+                            return;
                         }
                         if(npcID==1152 && (linkBack==5 || linkBack==8))
                         {
@@ -3099,13 +3095,13 @@ namespace Albetros.Game
                     }));
                     scope.SetVariable("ToggleLeft", new Func<int>(delegate()
                     {
-                        if (!user.UsesNative5987Game && GuildWar.CurrentHolder != null && user.Guild == GuildWar.CurrentHolder && user.GuildRank > GuildRank.TulipSupervisor)
+                        if (!user.UsesNative5987Game && GuildWar.CanMoveGate(user))
                             GuildWar.ToggleLeftGate();
                          return 0;
                     }));
                     scope.SetVariable("ToggleRight", new Func<int>(delegate()
                     {
-                        if (!user.UsesNative5987Game && GuildWar.CurrentHolder != null && user.Guild == GuildWar.CurrentHolder && user.GuildRank > GuildRank.TulipSupervisor)
+                        if (!user.UsesNative5987Game && GuildWar.CanMoveGate(user))
                             GuildWar.ToggleRightGate();
                         return 0;
                     }));

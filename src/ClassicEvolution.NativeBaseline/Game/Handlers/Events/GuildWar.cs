@@ -189,11 +189,11 @@ namespace Albetros.Game
                     foreach (var player in Kernel.Clients.Values)
                     {
                         var attack = player.AttackPacket;
-                        if (attack.HasValue && IsObjective(player.MapID, attack.Value.TargetId))
+                        if (attack.HasValue && player.MapID == 1038 && attack.Value.TargetId == 6700)
                             player.AttackPacket = null;
                     }
-                    StartRound(); // whole pole and shut gates; the holder stays
                 }
+                StartRound(); // reset damage taken between wars too
                 Running = start;
                 return true;
             }
@@ -212,30 +212,36 @@ namespace Albetros.Game
         }
         // StartRound of the original gives a shut gate 5000000 of 5000000; its toggle wrote 10000000 as the most.
         internal const uint GateLife = 5000000;
-        public static uint LeftGateHp = GateLife;
-        public static uint RightGateHp = GateLife;
-        // The gate as it is loaded, so that the first move keeps its health.
         internal static void LoadGate(uint map, SOB gate)
         {
             if (map != 1038 || !(gate.UID == 6701 && gate.Mesh == 241 || gate.UID == 6702 && gate.Mesh == 271)) return;
             gate.MaxHP = GateLife;
             gate.Health = GateLife;
         }
-        // GT1 (owner, 26 Dec): an open gate stays a target. In zf5517 (cq_action 5030121, 5030160/61, 5030220/21) it changes only its look
-        // and keeps life above zero; here the client sees full life, and LeftGateHp and RightGateHp hold what the shut gate had.
         internal static bool IsOpenGate(Entity target)
         {
             var gate = target as SOB;
             return gate != null && gate.Map != null && gate.Map.ID == 1038 &&
                 (gate.UID == 6701 && gate.Mesh == 251 || gate.UID == 6702 && gate.Mesh == 287);
         }
-        private static void ShowOpen(SOB gate, ushort mesh)
+        // zf5517 cq_action 5030161/5030221 leave 100 life after a breach.
+        // Keep that reserve untouchable until closed, even if a sound gate also has 100 HP.
+        internal static void BreakGate(SOB gate)
         {
-            gate.Mesh = mesh;
+            gate.BrokenGate = true;
+            gate.Health = 100;
+            SetGatePosition(gate, true);
+        }
+
+        private static void SetGatePosition(SOB gate, bool open)
+        {
+            gate.GateRevision = new object();
+            gate.Mesh = (ushort)(gate.UID == 6701 ? (open ? 251 : 241) : (open ? 287 : 271));
             gate.MaxHP = GateLife;
-            gate.Health = GateLife;
+            if (!open) gate.BrokenGate = false;
             gate.SendToScreen(Packet.SpawnSob.Create(gate), true);
         }
+
         // The life of pole or gate for all who see it, as DynamicNpc of Canyon sends it after each hit.
         internal static void ShowHealth(Entity target)
         {
@@ -426,7 +432,7 @@ namespace Albetros.Game
             if (who.ContainsFlag1(title) == wanted) return;
             if (wanted) who.AddFlag1(title); else who.RemoveFlag1(title);
         }
-        // The holder, the guilds under the same master and its allies do not hit pole or gates.
+        // The holder, the guilds under the same master and its allies cannot hit the pole.
         internal static bool Barred(Entity who)
         {
             return CurrentHolder != null && who is Player && Barred(((Player)who).GuildId);
@@ -465,7 +471,6 @@ namespace Albetros.Game
         public static void StartRound()
         {
             if (nextRound != null) { nextRound.Dispose(); nextRound = null; }
-            LeftGateHp = RightGateHp = GateLife;
 
             var toUpdate = Kernel.Maps[1038].Search<SOB>(6700);//pole
             if (toUpdate != null)
@@ -478,22 +483,12 @@ namespace Albetros.Game
                 }
             }
 
-            toUpdate = Kernel.Maps[1038].Search<SOB>(6701);//LeftGate
-            if (toUpdate != null)
+            foreach (uint uid in new uint[] { 6701, 6702 })
             {
-                toUpdate.Mesh = 241;
-                toUpdate.Health = 5000000;
-                toUpdate.MaxHP = toUpdate.Health;
-                toUpdate.SendToScreen(Packet.SpawnSob.Create(toUpdate), true);
-            }
-
-            toUpdate = Kernel.Maps[1038].Search<SOB>(6702); //RightGate
-            if (toUpdate != null)
-            {
-                toUpdate.Mesh = 271;
-                toUpdate.Health = 5000000;
-                toUpdate.MaxHP = toUpdate.Health;
-                toUpdate.SendToScreen(Packet.SpawnSob.Create(toUpdate), true);
+                var gate = Kernel.Maps[1038].Search<SOB>(uid);
+                if (gate == null) continue;
+                gate.Health = GateLife;
+                SetGatePosition(gate, false);
             }
 
             lock (GuildScores) GuildScores.Clear();
@@ -539,56 +534,34 @@ namespace Albetros.Game
             DelayedActions.AddAction(DelayedActionType.UpdateGWScores, UpdateScoreTable, 10000);
             //send
         }
-        public static bool ToggleLeftGate()
+        internal static bool CanMoveGate(Player user)
         {
-            lock (RoundLock) return MoveLeftGate();
+            var holder = CurrentHolder;
+            return holder != null && !holder.DeleteFlag && user.Guild == holder &&
+                (user.GuildRank == GuildRank.GuildLeader || user.GuildRank == GuildRank.DeputyLeader);
         }
-        private static bool MoveLeftGate()
-        {
-            try
-            {
-                SOB leftGate = Kernel.Maps[1038].Search<SOB>(6701);
-                if (leftGate.Mesh == 241)
-                {
-                    LeftGateHp = leftGate.Health;
-                    ShowOpen(leftGate, 251);
-                }
-                else
-                {
-                    leftGate.MaxHP = GateLife;
-                    leftGate.Health = LeftGateHp;
-                    leftGate.Mesh = 241;
-                    leftGate.SendToScreen(Packet.SpawnSob.Create(leftGate), true);
-                }
-            }
-            catch (Exception P) { Console.WriteLine(P); return false; }
-            return true;
 
-        }
-        public static bool ToggleRightGate()
+        internal static bool AnswerGate(Player user, SOB gate, object revision)
         {
-            lock (RoundLock) return MoveRightGate();
-        }
-        private static bool MoveRightGate()
-        {
-            try
+            lock (RoundLock)
             {
-                SOB rightgate = Kernel.Maps[1038].Search<SOB>(6702);
-                if (rightgate.Mesh == 271)
-                {
-                    RightGateHp = rightgate.Health;
-                    ShowOpen(rightgate, 287);
-                }
-                else
-                {
-                    rightgate.MaxHP = GateLife;
-                    rightgate.Health = RightGateHp;
-                    rightgate.Mesh = 271;
-                    rightgate.SendToScreen(Packet.SpawnSob.Create(rightgate), true);
-                }
+                if (gate == null || gate.GateRevision != revision || !CanMoveGate(user)) return false;
+                SetGatePosition(gate, !IsOpenGate(gate));
+                return true;
             }
-            catch (Exception P) { Console.WriteLine(P); return false; }
-            return true;
+        }
+
+        public static bool ToggleLeftGate() { return ToggleGate(6701); }
+        public static bool ToggleRightGate() { return ToggleGate(6702); }
+        private static bool ToggleGate(uint uid)
+        {
+            lock (RoundLock)
+            {
+                var gate = Kernel.Maps[1038].Search<SOB>(uid);
+                if (gate == null) return false;
+                SetGatePosition(gate, !IsOpenGate(gate));
+                return true;
+            }
         }
     }
 }

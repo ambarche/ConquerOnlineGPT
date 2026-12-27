@@ -12,6 +12,8 @@ namespace Albetros.Game
     {
         public string Name = "None";
         public ushort Mesh, Flag;
+        internal bool BrokenGate;
+        internal object GateRevision = new object();
         private uint _maxhp, _hp;
         private byte _lvl = 0;
         public bool SendSpawn(Player to)

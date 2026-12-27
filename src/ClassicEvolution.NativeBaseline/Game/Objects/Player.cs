@@ -3064,15 +3064,28 @@ namespace Albetros.Game
                 role.Map!=null && role.Map.ID==1038 && role.Map.DynamicID==1038);
         }
 
+        private object offeredGateRevision;
+
+        internal string GateOption(uint npc)
+        {
+            lock (GuildWar.RoundLock)
+            {
+                var gate = Map == null ? null : Map.Search(npc) as SOB;
+                if (gate == null || !NativeDialogRole(gate) || !GuildWar.CanMoveGate(this)) return null;
+                offeredGateRevision = gate.GateRevision;
+                return GuildWar.IsOpenGate(gate) ? "Close the Gate" : "Open the Gate";
+            }
+        }
+
         internal bool TryNativeGate(uint npc)
         {
-            if(npc!=6701 && npc!=6702) return false;
+            if (npc != 6701 && npc != 6702) return false;
             return RunNativeNpcItemMutation(npc, () =>
             {
-                if(Map.ID!=1038 || Map.DynamicID!=1038 || Guild==null ||
-                    Guild!=GuildWar.CurrentHolder) return RefuseNpc(GateRefusal);
-                if(GuildRank<=GuildRank.TulipSupervisor) return RefuseNpc("Your rank in the guild is too low to move the gate.");
-                return (npc==6701 ? GuildWar.ToggleLeftGate() : GuildWar.ToggleRightGate()) || RefuseNpc("The gate cannot be moved now.");
+                var revision = offeredGateRevision;
+                offeredGateRevision = null;
+                return Map.ID == 1038 && Map.DynamicID == 1038 &&
+                    GuildWar.AnswerGate(this, Map.Search(npc) as SOB, revision);
             });
         }
 
@@ -3267,7 +3280,7 @@ namespace Albetros.Game
                         Map==null || MapID!=Map.ID || !object.ReferenceEquals(Map.Search(UID),this)) return false;
                     if(!Database.PaidNpcService.FreeTravelSource(npc,Map.ID,Map.DynamicID,UID)) return RefuseNpc("This way is not open from here.");
                     if(npc==1152 && !Albetros.Game.Handler.CanEnterLabyrinth(Level)) return RefuseNpc("You must reach level 70 first.");
-                    if((npc==6701 || npc==6702) && (Guild==null || Guild!=GuildWar.CurrentHolder)) return RefuseNpc(GateRefusal);
+                    if((npc==6701 || npc==6702) && !GuildWar.CanMoveGate(this)) return RefuseNpc(GateRefusal);
                     var service=npc==45 || npc==600075 ? Database.PaidNpcService.PreviousMapFor(npc,option,PreviousMap) :
                         Database.PaidNpcService.FreeTravelFor(npc,option);
                     if(service!=null && !MayTravel(service.Map)) return RefuseNpc(JailMessage);

@@ -254,7 +254,7 @@ namespace Albetros.Game
         {
             levelExp = 0;
             uint hit = Math.Min(life, damage);
-            if (GuildWar.IsObjective(map, uid)) return GuildWar.Running ? hit : 0;
+            if (GuildWar.IsObjective(map, uid)) return uid != 6700 || GuildWar.Running ? hit : 0;
             if (uid <= 10000 || (map == 2060 && ((uid >= 10001 && uid <= 10004) ||
                 (uid >= 10011 && uid <= 10014)))) return 0;
             levelExp = map == 1039 ? TrainingExp(hit) : hit;
@@ -2988,18 +2988,28 @@ namespace Albetros.Game
                 uint training = 0;
                 lock (GuildWar.RoundLock)
                 {
-                    if (!GuildWar.Running || GuildWar.Barred(attacker)) return 0;
                     open = GuildWar.IsOpenGate(attacked);
                     if (WarGate(attacked))
                     {
-                        if (damage == 0) return 0;
-                        // A cast that broke this gate cannot also charge the circle on a later target entry.
+                        if (damage == 0 || !attacked.Alive) return 0;
                         if (struck != null && !struck.Add(attacked.UID) && open) return 0;
                         uint levelAward;
                         if (!open) training = StructureHit(attacked, damage, out levelAward);
+                        var gate = (SOB)attacked;
+                        uint before = gate.Health;
+                        if (!gate.BrokenGate)
+                        {
+                            if (damage >= before) GuildWar.BreakGate(gate);
+                            else gate.Health -= damage;
+                        }
+                        global::Albetros.Game.Handler.PlayJournal.Hit(attacker, gate, damage, before, attack, critical, counter, false);
                     }
-                    if (attacked.UID == 6700 && attacker is Player) GuildWar.TellGuildless((Player)attacker, DateTime.Now);
-                    if (!open) ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
+                    else
+                    {
+                        if (!GuildWar.Running || GuildWar.Barred(attacker)) return 0;
+                        if (attacker is Player) GuildWar.TellGuildless((Player)attacker, DateTime.Now);
+                        ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
+                    }
                     GuildWar.ShowHealth(attacked);
                 }
                 if (open && damage > 0 && attacker is Player) GuildWar.FillCircle((Player)attacker);
@@ -3219,29 +3229,10 @@ namespace Albetros.Game
                             }
                             #endregion
                             #region GuildWar Sobs
-                            if (attacker.Map.ID == 1038 && GuildWar.Running)
+                            if (attacker.Map.ID == 1038 && GuildWar.Running && sobatk.UID == 6700)
                             {
-                                // Without a guild no points, but the pole and the gates fall all the same.
-                                var side = role.Guild;
-                                if (side != null) GuildWar.RecordDamage(side, sobatk.UID == 6700 ? damage : 0, true);
-
-                                switch (sobatk.UID)
-                                {
-                                    case 6700://pole
-                                        GuildWar.RoundEnd();
-                                        break;
-                                    case 6701://left gate
-                                        GuildWar.ToggleLeftGate();
-                                        break;
-                                    case 6702://right gate
-                                        GuildWar.ToggleRightGate();
-                                        break;
-                                }
-                                if (GuildWar.IsOpenGate(attacked))
-                                {
-                                    global::Albetros.Game.Handler.PlayJournal.Hit(attacker, attacked, damage, before, attack, critical, counter, false);
-                                    return;
-                                }
+                                if (role.Guild != null) GuildWar.RecordDamage(role.Guild, damage, true);
+                                GuildWar.RoundEnd();
                             }
                             #endregion
                         }
@@ -3395,7 +3386,7 @@ namespace Albetros.Game
             {
                 if (attacker.Map is NpcServices.MonthlyRoom || attacked.Map is NpcServices.MonthlyRoom)
                     return NpcServices.MonthlyTarget(attacker.Map as NpcServices.MonthlyRoom, attacker as Player, attacked as Player, false);
-                if (!GuildWar.Running && attacked is SOB && attacked.Map != null && GuildWar.IsObjective(attacked.Map.ID, attacked.UID))
+                if (!GuildWar.Running && attacked.UID == 6700 && attacked is SOB && attacked.Map != null && GuildWar.IsObjective(attacked.Map.ID, attacked.UID))
                     return false;
                 if (attacker.UID == attacked.UID)
                     return false;
@@ -3528,7 +3519,7 @@ namespace Albetros.Game
                     {
                         //Handle ctf and other sobs
                         var minor = attacked as SOB;
-                        return attacker.Map.ID != 1038 || !GuildWar.Barred(main);
+                        return attacker.Map.ID != 1038 || minor.UID != 6700 || !GuildWar.Barred(main);
                     }
                 }
                 else if (attacker is Monster)
