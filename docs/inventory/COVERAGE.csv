@@ -14718,6 +14718,7 @@ Game,FT1,Build-Original PlayerToSob + Canyon BattleSystem 629-630/744-745 and Ms
 Game,OH1,Build-Original PacketHandler 688-701 + Equipment.EquipItem + Canyon UserPackage 369-374 + 5987 log 02:14:33-34 UTC,3,Use slot 5 swaps right blades when class forbids left. Full bag UID round trip,UNVERIFIED
 Game,VP5,Albetros 1152.npc 5/8 + owner Dec 27 + 5987 StrRes and Cn_Res,8,Simon 70+ debit 2000 VP with map 1351 or roll back. VIP pages and tips updated,UNVERIFIED
 Game,VW1,Build-Original PacketHandler 2549 + Canyon MsgVipUserHandle and Character 2740 + 5987 file 348571 393184 393200 1D8078 3CEC0F,8,32-byte travel and prompt name at 16. VIP1 notice and warehouse log. Dec27 02:37:30 remote NPC 12 repeats /vip level and rights,UNVERIFIED
+Game,VT1,Albetros PacketHandler 2549 + Canyon MsgVipUserHandle + 5987 StrRes 11321 and VP3 VipLine,8,NPC 12 remaining time and local deadline plus login under three days,UNVERIFIED
 Game,FR1,Build-Original InteractAction enum only + Canyon MsgAction LoginComplete and MsgFlower.Encode + 5987 STR_SEND_FLOWER_TIP,8,1150 daily rose allowance and gift feedback,UNVERIFIED
 Game,HB1,Build-Original UseItem and login + Canyon Character seconds + English 5987 StatusTips 17 and 0x760CD6 Pacific conversion,8,Local tooltip on stone and login with real expiry clear,UNVERIFIED
 combat,CF2,5987 owner Dec27 ids 5-9 + Canyon MsgItem.cs:978-1003 + Albetros DataAction.cs:84,5,pending,UNVERIFIED One 1034 per detention per login and 1009 updates in place. Bag preview OPEN

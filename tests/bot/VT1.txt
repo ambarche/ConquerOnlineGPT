@@ -1,0 +1,3 @@
+# Isolated account, VIP 0 then /vip 6. Open remote NPC 12 each time. Expect silence then "VIP 6: no end date." Neither gets a countdown on login.
+# Reset VIP, use 723747 and open NPC 12 after one minute. Expect VIP 3, 29 days 23 hours and the saved end in server local time. Relog with 30 days left, no reminder.
+# While offline set the end 90 minutes ahead. Relog and open NPC 12. Expect one hours/minutes line per action with the same local end. After expiry reopen for no countdown.

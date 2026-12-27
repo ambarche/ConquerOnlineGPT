@@ -3444,6 +3444,24 @@ namespace Albetros.Game
             // 723745 to 723750 are 1-StarVIPPack to 6-StarVIPPack.
             internal static byte Star(uint type) { return type >= 723745 && type <= 723750 ? (byte)(type - 723744) : (byte)0; }
             internal byte Level(uint now) { return End != 0 && now >= End ? (byte)0 : Kept; }
+            internal string TimeLeft(uint now, bool login)
+            {
+                if (Level(now) == 0) return null;
+                string prefix = "VIP " + Kept + ": ";
+                if (End == 0) return login ? null : prefix + "no end date.";
+                var left = TimeSpan.FromSeconds(End - now);
+                if (login && left.Days >= 3) return null;
+                string duration = left.Days > 0
+                    ? Units(left.Days, "day") + " " + Units(left.Hours, "hour")
+                    : left.TotalMinutes < 1 ? "less than a minute"
+                    : Units(left.Hours, "hour") + " " + Units(left.Minutes, "minute");
+                var local = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(End).ToLocalTime();
+                return prefix + duration + " left, until " + local.ToString("d MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) + ".";
+            }
+            private static string Units(int value, string unit)
+            {
+                return value + " " + unit + (value == 1 ? "" : "s");
+            }
             // 1 in the last day, 2 in the last hour, 3 when it has ended.
             internal int Stage(uint now)
             {

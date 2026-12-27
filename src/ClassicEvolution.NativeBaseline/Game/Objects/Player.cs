@@ -350,13 +350,24 @@ namespace Albetros.Game
             if (level == 1) TellAlways("You have VIP level 1. Remote Repair and City Teleport require VIP level 2.");
         }
 
-        // At the login: the last day, the last hour, or an end that came while the player was away.
+        internal void TellVipTime()
+        {
+            var line = vip;
+            if (line == null) return;
+            string message = line.TimeLeft(Database.UnixNow(), false);
+            if (message != null) TellAlways(message);
+        }
+
+        // Warn once at login in the last three days or report an end while away.
         internal void TellVipAtLogin()
         {
             var line = vip;
             if (line == null) { SendSystemMsg("Your VIP level could not be read. Please log in again."); return; }
-            if (vipStage != 3 || line.End > VipSeen) TellVip(line, vipStage);
-            VipSeen = Database.UnixNow();
+            uint now = Database.UnixNow();
+            string message = line.TimeLeft(now, true);
+            if (message != null) TellAlways(message);
+            else if (vipStage == 3 && line.End > VipSeen) TellVip(line, vipStage);
+            VipSeen = now;
         }
 
         private void TellVip(Database.VipLine line, int stage)

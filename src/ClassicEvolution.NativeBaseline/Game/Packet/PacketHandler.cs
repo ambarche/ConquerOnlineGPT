@@ -1036,6 +1036,7 @@ namespace Albetros.Game
                 if (VipWindowOpen(uid, near) && NativeRegistered() && user.FinishedLogin && user.CanAcceptSessionInput())
                 {
                     user.ShowVip();
+                    user.TellVipTime();
                     return;
                 }
                 if (!near) return;

@@ -5896,5 +5896,18 @@ foreach ($loginCF2 in 1,2) {
 Check 'CF2 three reopens add nothing, new ids appear once per login and stale queries cannot reopen closed ids' (($seenCF2 -join ',') -eq '5,6,5,6')
 [void]$worldSK11.GetMethod('Apply',$all).Invoke($worldCF1,[object[]](,$paidCF1))
 Check 'CF2 bot catches a repeated 1034 for the same id after payment' ($worldSK11.GetField('DuplicateDetention',$all).GetValue($worldCF1))
+function Get-VipTimeVT1([int]$level,[uint32]$end,[bool]$login) {
+    $line = New-VipVP3 $level $end
+    $lineVP3.GetMethod('TimeLeft',$all).Invoke($line.PSObject.BaseObject,[object[]]@($nowVP3,$login))
+}
+$endVT1 = [uint32]($nowVP3 + $monthVP3 - 60)
+$dateVT1 = [DateTimeOffset]::FromUnixTimeSeconds($endVT1).LocalDateTime.ToString('d MMM yyyy HH:mm',[cultureinfo]::InvariantCulture)
+Check 'VT1 VIP Rights shows pack time in server local time or a permanent grant' (
+    (Get-VipTimeVT1 3 $endVT1 $false) -ceq "VIP 3: 29 days 23 hours left, until $dateVT1." -and
+    (Get-VipTimeVT1 6 0 $false) -ceq 'VIP 6: no end date.' -and !(Get-VipTimeVT1 0 0 $false) -and !(Get-VipTimeVT1 3 $nowVP3 $false))
+Check 'VT1 login only for active timed VIP below three days' (
+    !(Get-VipTimeVT1 6 0 $true) -and !(Get-VipTimeVT1 3 ($nowVP3+259200) $true) -and
+    (Get-VipTimeVT1 3 ($nowVP3+259199) $true) -like 'VIP 3: 2 days 23 hours left,*' -and
+    (Get-VipTimeVT1 3 ($nowVP3+3660) $true) -like 'VIP 3: 1 hour 1 minute left,*')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
