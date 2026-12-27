@@ -5588,5 +5588,12 @@ $argsEV2 = [object[]]@($memberEV2.PSObject.BaseObject,$tdmEV2.PSObject.BaseObjec
 $wonEV2 = $qualifyEV2.Invoke($null,$argsEV2)
 $memberEV2.EventTeam = $tdmEV2.White
 Check 'EV2 TDM timeout keeps first highest score and rejects stale winner' ($wonEV2 -and !$qualifyEV2.Invoke($null,$argsEV2))
+$steedRS1 = $attackV1.GetMethod('SteedCanDismount',$all)
+function CanDismount-RS1([byte]$a,[uint32]$ap,[byte]$b,[uint32]$bp) { $steedRS1.Invoke($null,[object[]]@($a,$ap,$b,$bp)) }
+Check 'RS1 Canyon plus steps and progress only at +12' ((CanDismount-RS1 12 0 3 10) -and !(CanDismount-RS1 3 10 12 0) -and
+    (CanDismount-RS1 3 0 3 10) -and (CanDismount-RS1 12 7 12 7) -and !(CanDismount-RS1 12 6 12 7))
+$rangeRS1 = $table73.GetMethod('SpellDistance',$all)
+Check 'RS1 both fixed skills keep ten tiles and allow Market' ((SkillBlocked 1036 7002 0) -eq $false -and !(SkillBlocked 1036 7003 0) -and
+    $rangeRS1.Invoke($null,[object[]]@([uint16]7002,[uint16]10)) -eq 10 -and $rangeRS1.Invoke($null,[object[]]@([uint16]7003,[uint16]10)) -eq 10)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

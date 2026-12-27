@@ -166,6 +166,7 @@ namespace Albetros.Game
         public uint CycloneEnded = 0;
 
         public DateTime NextAttack = DateTime.Now;
+        internal DateTime NextSpook, NextWarCry;
         public DateTime CanEnterGW = DateTime.Now;
         internal DateTime GuildWarNoticeAt;
         public Packet.NobilityRankingInfo NobilityInformation;

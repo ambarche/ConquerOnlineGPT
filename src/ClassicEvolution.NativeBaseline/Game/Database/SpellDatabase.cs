@@ -121,6 +121,13 @@ namespace Albetros.Game
     /// </summary>
     public class SpellTable
     {
+        internal static ushort SpellDistance(ushort id, ushort distance)
+        {
+            // Canyon compares the inclusive tile distance directly for both steed skills.
+            if (id == 7002 || id == 7003 || distance < 4) return distance;
+            return (ushort)(distance - 1);
+        }
+
         public static Core.Util.SafeDictionary<ushort, Core.Util.SafeDictionary<byte, SpellInformation>> SpellInformations = new Core.Util.SafeDictionary<ushort, Core.Util.SafeDictionary<byte, SpellInformation>>(100000);
         public static Core.Util.SafeDictionary<ushort, ushort> WeaponSpells = new Core.Util.SafeDictionary<ushort, ushort>(100);
         // 5987 magictype, columns named by Canyon cq_magictype. Keep SQL ranks authoritative.
@@ -379,8 +386,7 @@ namespace Albetros.Game
                 spell.Duration = reader.ReadInt32("step_secs");
                 spell.Range = reader.ReadUInt16("range");
                 spell.Sector = spell.Range * 20;
-                spell.Distance = reader.ReadUInt16("distance");
-                if (spell.Distance >= 4) spell.Distance--;
+                spell.Distance = SpellDistance(spell.ID, reader.ReadUInt16("distance"));
                 spell.Status = reader.ReadUInt64("status");
                 spell.NeedExperience = reader.ReadUInt32("need_exp");
                 spell.NeedLevel = reader.ReadByte("need_level");

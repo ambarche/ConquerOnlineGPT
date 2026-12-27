@@ -416,7 +416,9 @@ namespace Albetros.Game
         // of these skills. Healing is not one of them. Nothing is paid for a refused cast.
         internal static bool SkillBlocked(uint map, ushort skill, int shieldLeft)
         {
-            return map == 1036 || ((skill == 8002 || skill == 8003) && shieldLeft > 0);
+            // NewGeneration MagicEffect.ini [70010..70030] CanBeUsedInMarket=1.
+            return (map == 1036 && (skill < 7001 || skill > 7003)) ||
+                ((skill == 8002 || skill == 8003) && shieldLeft > 0);
         }
 
         // NewGeneration MagicEffect.ini: ChainBolt (representation 103) and
@@ -1032,6 +1034,77 @@ namespace Albetros.Game
             return true;
         }
 
+        // Canyon Item.AdditionPoints: every plus step is positive, only +12 adds progress.
+        internal static bool SteedCanDismount(byte plus, uint progress, byte otherPlus, uint otherProgress)
+        {
+            return plus > otherPlus || (plus == otherPlus && (plus < 12 || progress >= otherProgress));
+        }
+
+        private static void DismountRiders(Player caster, ushort id, uint targetId, uint delay)
+        {
+            caster.AttackPacket = null;
+            if (!caster.Alive || !caster.Skills.ContainsKey(id)) return;
+            var mount = caster.Equipment.Steed;
+            if (mount == null || !caster.ContainsFlag1(Effect1.Riding))
+            { caster.SendSystemMsg("Mount your steed first."); return; }
+            bool single = id == 7002;
+            var now = DateTime.Now;
+            if (now < (single ? caster.NextSpook : caster.NextWarCry))
+            { caster.SendSystemMsg("That steed skill is still cooling down."); return; }
+
+            // Fixed rank. Both rows have crime=0, so Canyon's PK map check does
+            // not bar these effects in Twin City. Keep team and guild protection.
+            if (single && (targetId == 0 || targetId == caster.UID))
+            { caster.SendSystemMsg("Select another mounted rider."); return; }
+            var spell = SpellTable.SpellInformations[id][0];
+            var riders = new List<Player>();
+            string refusal = single ? "Select another mounted rider." : "No eligible riders nearby.";
+            var team = caster.Team;
+            var own = caster.Guild;
+            var guild = own == null ? null : GuildManager.GetGuild(own.MasterGuildId);
+            IEnumerable<Player> candidates = single
+                ? new Player[] { caster.Map.Search<Entity>(targetId) as Player }
+                : caster.Map.QueryScreen(caster).OfType<Player>();
+            foreach (var rider in candidates)
+            {
+                if (rider == null || rider.UID == caster.UID || rider.Map != caster.Map ||
+                    !rider.FinishedLogin || !rider.Alive) continue;
+                if (Calculations.Movement.Distance(caster, rider) > spell.Distance)
+                { if (single) refusal = "The target is too far away."; continue; }
+                var other = rider.Equipment.Steed;
+                if (other == null || !rider.ContainsFlag1(Effect1.Riding))
+                { if (single) refusal = "The target is not riding."; continue; }
+                if ((team != null && team == rider.Team) ||
+                    (caster.EventTeam != null && caster.EventTeam == rider.EventTeam) ||
+                    (own != null && rider.Guild != null &&
+                     (own.MasterGuildId == rider.MasterGuildId || (guild != null && guild.IsAllied(rider.GuildId)))))
+                { if (single) refusal = "You cannot dismount an ally."; continue; }
+                if (!SteedCanDismount(mount.Plus, mount.Composition, other.Plus, other.Composition))
+                { if (single) refusal = "His steed is stronger than yours."; continue; }
+                riders.Add(rider);
+            }
+            if (riders.Count == 0) { caster.SendSystemMsg(refusal); return; }
+            if (!Calculations.Damage.CanUseSkill(spell, caster) || !Calculations.Damage.TakeCost(spell, caster))
+            { caster.SendSystemMsg("You cannot use that steed skill yet."); return; }
+
+            // MagicEffect.ini [70020] and [70030] give separate cooldowns.
+            if (single) caster.NextSpook = now.AddSeconds(15);
+            else caster.NextWarCry = now.AddSeconds(60);
+            caster.NextAttack = now.AddMilliseconds(delay);
+            caster.ConsumeFocus();
+            var center = single ? riders[0] : caster;
+            // UseSpell.AddTarget accepts at most 29 entries per frame.
+            for (int start = 0; start < riders.Count; start += 29)
+            {
+                var effect = new Packet.UseSpell { AttackerID = caster.UID, SpellID = id,
+                    SpellLevel = spell.Level, TargetX = center.X, TargetY = center.Y };
+                for (int i = start; i < riders.Count && i < start + 29; i++)
+                    effect.AddTarget(riders[i].UID, 0);
+                caster.SendToScreen(effect, true);
+            }
+            foreach (var rider in riders) rider.RemoveFlag1(Effect1.Riding);
+        }
+
         public static void ProcessMagicAttack(Packet.InteractPacket packet, Entity user, bool plainAttack = false, ushort procWeapon = 0)
         {
             try
@@ -1090,6 +1163,11 @@ namespace Albetros.Game
                 }
                 if (packet.MagicType == 1051) { ProcessDash(packet, caller5987); return; }
                 uint nextSpellDelay = 750;
+                if (packet.MagicType == 7002 || packet.MagicType == 7003)
+                {
+                    if (caller5987 != null) DismountRiders(caller5987, packet.MagicType, packet.TargetId, nextSpellDelay);
+                    return;
+                }
                 //We set up the total targets BEFORE continuing. This lets us simply assign targets within the spell handler and execute them all at the end.
                 //Makes it far easier to handle things such as exp right at the end. Saves us some legwork of re-writing code.
                 ThreadSafeList<Targ> SpellTargets = new ThreadSafeList<Targ>();
