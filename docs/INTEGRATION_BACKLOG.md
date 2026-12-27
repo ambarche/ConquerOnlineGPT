@@ -67,5 +67,5 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - GC2 UNVERIFIED. Check eleven GM commands including stale CTF drops and capture after drop.
 - GC3 UNVERIFIED. Compare worn IDs and steed RGB by UID after login, with unchanged rebirth count.
 - GC4 UNVERIFIED previews and /mob with unique IDs and one reward pass. OPEN /addnpc /deletenpc /addspawn with backup in Commands.cs.
-- GC5 UNVERIFIED CTF restart and early start. OPEN /table /tablestat /runpoker in Commands.cs pending 5987 packet evidence.
+- GC5 UNVERIFIED CTF restart and early start, empty /table 2172. OPEN /tablestat /runpoker in Commands.cs pending native seating and round layouts.
 Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do not transfer unverified 5517 packet layouts to Native5987.

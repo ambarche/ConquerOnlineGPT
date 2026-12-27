@@ -6113,5 +6113,15 @@ Check 'GC5 replacement ends old match and immediate short start consumes signup'
     $null -eq $openedGC5 -and !$oldGC5.Red -and $waitingGC5 -and !$freshGC5.WaitingPeriod -and
     $shortGC5 -like '*4 players*' -and !$activeEV.GetValue($null) -and !$signupEX1.GetValue($null) -and
     !$rules.GetField('closeSignup',$all).GetValue($null))
+Check 'GC5 trial table takes no arguments and requires GM' (
+    (Ask-Gm '/table') -eq 'Allowed' -and (Ask-Gm '/table extra') -eq 'Usage' -and (Ask-Gm '/table' Player) -eq 'Denied')
+$tableGC5 = [Activator]::CreateInstance($game.GetType('Albetros.Game.Table',$true))
+$tableGC5.BetType = 'NoLimit'
+$frameGC5 = $rules.GetMethod('TrialTableFrame',$all).Invoke($null,@($tableGC5.PSObject.BaseObject))
+Check 'GC5 empty TexasTableIndex10 matches 5987 CMsgTexasNpcInfo' (
+    $frameGC5.Length -eq 60 -and [BitConverter]::ToUInt16($frameGC5,0) -eq 52 -and
+    [BitConverter]::ToUInt16($frameGC5,2) -eq 2172 -and [BitConverter]::ToUInt32($frameGC5,4) -eq 101941 -and
+    [BitConverter]::ToUInt32($frameGC5,20) -eq 0x6e232f -and [BitConverter]::ToUInt32($frameGC5,26) -eq 9 -and
+    [BitConverter]::ToUInt32($frameGC5,38) -eq 10000 -and $frameGC5[51] -eq 0)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

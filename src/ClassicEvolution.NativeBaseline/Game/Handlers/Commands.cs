@@ -134,7 +134,7 @@ namespace Albetros.Game
             new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""}, new[]{"/items", "ItemID 1-40"},
             new[]{"/item", "name normal|refined|unique|elite|super [plus] [bless] [HP] [gem1] [gem2]"},
             new[]{"/tdm", ""}, new[]{"/freeze", ""}, new[]{"/infect", ""}, new[]{"/ctf", ""}, new[]{"/event", "[name start|stop]"},
-            new[]{"/createctf", ""}, new[]{"/startctf", ""},
+            new[]{"/createctf", ""}, new[]{"/startctf", ""}, new[]{"/table", ""},
             new[]{"/goto", "name"}, new[]{"/call", "name"}, new[]{"/broadcast", "text"}, new[]{"/addtitle", "11-22"} };
 
         internal static readonly string[] NativeHelp = {
@@ -149,7 +149,7 @@ namespace Albetros.Game
             "Items:  /finditem name,  /itemid ItemID plus bless enchant gem1 gem2,  /items ItemID count,  /set Money amount,  /set CP amount,  ",
             "/monsters [10-200], /set Virtue points,  /clearinventory (deletes everything in the bag).   /permission shows your rank.   ",
             "/item name super plus bless HP gem1 gem2.   Players:  /goto name,  /call name,  /broadcast text,  /addtitle 11-22.   Events: /event, /help event,  /tdm,  /freeze,  /infect,  /ctf, /createctf, /startctf.   ",
-            "More about one of them, with an example:  /help map,  /help itemid,  /help job,  /help skill." };
+            "Poker trial: /table.   More about one of them, with an example:  /help map,  /help itemid,  /help job,  /help skill." };
 
         // What /help <command> shows: what it does and one that can be typed as it stands.
         internal static readonly Dictionary<string, string> NativeHelpFor = new Dictionary<string, string> {
@@ -197,6 +197,7 @@ namespace Albetros.Game
             {"freeze", "/freeze asks all players at once to join the Freeze War. It starts after one minute with at least 2 players.  Example: /freeze"},
             {"infect", "/infect asks all players at once to join the Infection. It starts after one minute with at least 2 players.  Example: /infect"},
             {"ctf", "/ctf asks all players at once to join Capture the Flag. It starts after one minute with at least 4 players.  Example: /ctf"},
+            {"table", "/table shows the empty trial poker table at your feet to everyone nearby. Example: /table"},
             {"createctf", "/createctf ends the current Capture the Flag match without a winner and opens a fresh one-minute signup. Example: /createctf"},
             {"startctf", "/startctf starts Capture the Flag immediately. With fewer than 4 players, signup closes and everyone returns. Example: /startctf"},
             {"event", "/event lists times. Use /event flame start or /event flame stop. Names: flame, elitepk, monthlypk, guildwar, arena, ctf, tdm, freeze, infect. /event stop cancels signup or ends the only active match without a winner."},
@@ -898,6 +899,10 @@ namespace Albetros.Game
                     string refusal = data.Length == 2 ? StopNativeEvent() : startEvent ? StartNativeEvent("/" + eventName) : StopNamedMatch(eventName);
                     user.SendSystemMsg(refusal ?? (startEvent ? "Signup open for one minute." : "Event stopped."));
                     return refusal == null;
+                case "/table":
+                    bool tableShown = Command_Table(user, data);
+                    user.TellAlways(tableShown ? "Trial poker table 10 shown." : "Cannot place the trial table here or while it is occupied.");
+                    return tableShown;
                 case "/createctf": case "/startctf":
                     bool createFlags = command == "/createctf";
                     string flagError = ControlCtf(createFlags);
@@ -1834,25 +1839,28 @@ namespace Albetros.Game
             user.Send(tosend);
             return true;
         }
+        private static readonly object TrialTableGate = new object();
         private static bool Command_Table(Player user, string[] data)
         {
             if (user.Permission < PlayerPermission.GM) return false;
-
-            Kernel.Table = new Table
+            lock (TrialTableGate)
             {
-                Location = new Core.Space.Point(user.X, user.Y),
-                Map = user.Map,
-                Mesh = (uint)0x6e232f,
-                UID = 101941,
-                ID = 10,
-                BetType = PokerBetType.NoLimit,
-                CurrentPot = 0,
-                MinimumBet = 10000,
-                Users = new List<Player>(),
-            };
-            user.SendToScreen(SpawnTable.Create(Kernel.Table), true);
-           
-            return true;
+                var table = new Table { Location = new Core.Space.Point(user.X, user.Y),
+                    Map = user.Map, BetType = PokerBetType.NoLimit };
+                if (user.UsesNative5987Game && (table.Map == null || table.Map.Search(table.UID) != null ||
+                    (Kernel.Table != null && Kernel.Table.Users.Count != 0))) return false;
+                Kernel.Table = table;
+                user.SendToScreen(TrialTableFrame(table), true);
+                return true;
+            }
+        }
+
+        // 5987 CMsgTexasNpcInfo 0x7CB9DE checks 2172. 0x7CBA84 reads UID +4,
+        // XY +16/18, look/type +20/22, index +26 (adds one), bets +30/34/38,
+        // state +42, pot +43 and count +51. Only an empty table ends there.
+        internal static byte[] TrialTableFrame(Table table)
+        {
+            return SpawnTable.Create(table);
         }
         private static bool Command_Call(Player user, string[] data)
         {
