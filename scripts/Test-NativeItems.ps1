@@ -5882,5 +5882,19 @@ Check 'HB1 VIP4 lasts 93.6h and English 5987 shows Dec 31 01:14 on use and relog
     $displayHB.Invoke($null,@($startHB.AddDays(1),$endHB)) -eq 282960)
 Check 'HB1 Pacific daylight time in March before Europe changes clocks' (
     $displayHB.Invoke($null,@([datetime]::new(2026,3,15,0,0,0,[DateTimeKind]::Utc),[datetime]::new(2026,3,16,1,0,0))) -eq 115200)
+$sessionCF2 = $game.GetType('Albetros.Game.Confiscator+Session',$true)
+$sendCF2 = $sessionCF2.GetMethod('SendOnce',$all)
+$seenCF2 = New-Object 'System.Collections.Generic.List[int]'
+foreach ($loginCF2 in 1,2) {
+    $listCF2 = [Activator]::CreateInstance($sessionCF2,$true)
+    foreach ($idCF2 in 5,5,5,5,6) {
+        [void]$sendCF2.Invoke($listCF2,[object[]]@([uint32]$idCF2,[System.Action]{ $seenCF2.Add($idCF2) }))
+    }
+    $sessionCF2.GetMethod('Close',$all).Invoke($listCF2,[object[]]@([uint32]7))
+    [void]$sendCF2.Invoke($listCF2,[object[]]@([uint32]7,[System.Action]{ $seenCF2.Add(7) }))
+}
+Check 'CF2 three reopens add nothing, new ids appear once per login and stale queries cannot reopen closed ids' (($seenCF2 -join ',') -eq '5,6,5,6')
+[void]$worldSK11.GetMethod('Apply',$all).Invoke($worldCF1,[object[]](,$paidCF1))
+Check 'CF2 bot catches a repeated 1034 for the same id after payment' ($worldSK11.GetField('DuplicateDetention',$all).GetValue($worldCF1))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

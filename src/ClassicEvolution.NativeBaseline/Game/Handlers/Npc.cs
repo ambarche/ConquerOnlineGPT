@@ -524,12 +524,30 @@ namespace Albetros.Game
             if (item.RefineryTop != null) item.RefineryTop.StopTimer();
             if (item.ArtifactTop != null) item.ArtifactTop.StopTimer();
         }
-        private static void ShowOne(Player to, Database.Detention kept, Structures.ItemInfo item, bool hunter)
+        // 5987 appends every 1034, even for an existing id. Keep closed ids too:
+        // a concurrent login or NPC query may still hold a pre-settlement row.
+        internal sealed class Session
         {
-            to.Send(Frame(kept, item, hunter, Database.UnixNow()));
-            if (item != null && (item.RefineryData != null || item.ArtifactData != null)) to.Send(RefineryInfoPacket.Create(item));
+            private readonly HashSet<uint> sent = new HashSet<uint>();
+            internal bool SendOnce(uint id, Action send)
+            {
+                lock (sent)
+                {
+                    if (sent.Contains(id)) return false;
+                    send();
+                    sent.Add(id);
+                    return true;
+                }
+            }
+            internal void Close(uint id) { lock (sent) sent.Add(id); }
         }
-        // The list of one of the two windows, at login and again before the window opens. Answers how many entries it has.
+        private static bool ShowOne(Player to, Database.Detention kept, Structures.ItemInfo item, bool hunter)
+        {
+            if (!to.DetainedList.SendOnce(kept.Id, () => to.Send(Frame(kept, item, hunter, Database.UnixNow())))) return false;
+            if (item != null && (item.RefineryData != null || item.ArtifactData != null)) to.Send(RefineryInfoPacket.Create(item));
+            return true;
+        }
+        // Count all eligible rows so reopening a populated window still works.
         internal static int Show(Player user, bool hunter)
         {
             int shown = 0; uint now = Database.UnixNow();
@@ -552,19 +570,20 @@ namespace Albetros.Game
         {
             if (!Ready) return;
             if (Show(user, true) > 0) Say(user, "Thank you for helping detain equipment. Please find the Confiscator (208, 225) in the market to get rewards.");
-            if (Show(user, false) > 0) Say(user, "Some of your items have been detained. Please redeem them within 7 days. Otherwise, you cannot get them back.");
+            if (Show(user, false) > 0) Say(user, "Your bag only previews detained items. Visit the Confiscator in the market (208, 225) or jail to redeem them within 7 days.");
         }
         // Right after the kill: both see the entry and the sentence of Canyon (StrDropEquip, StrKillerEquip).
         internal static void Tell(Player loser, Player hunter, Database.Detention kept, Structures.ItemInfo item)
         {
             StopTimers(item);
             ShowOne(loser, kept, item, false); ShowOne(hunter, kept, item, true);
-            Say(loser, item.ItemtypeData.Value.Name + " items have been detained by " + hunter.Name + "`s help. Please find the Confiscator (208, 225) in the market to redeem within 7 days, or they will be awarded to that player.");
+            Say(loser, hunter.Name + " helped detain your " + item.ItemtypeData.Value.Name + ". Your bag only shows a preview. Redeem it at the Confiscator in the market (208, 225) or jail within 7 days, or the hunter can claim it.");
             Say(hunter, "You helped detain " + loser.Name + "`s items. If they are redeemed within 7 days, you will get what was paid as rewards. If not, you will get these items.");
         }
         internal static void Settled(Player user, Database.Detention kept, bool redeem, Structures.ItemInfo item)
         {
             // The client finds the entry by id at 8; its own uid at 12 closes it (file offsets 3515133 and 3515364).
+            user.DetainedList.Close(kept.Id);
             user.Send(new ItemPacket { Id = kept.Id, Data1 = user.UID, Action = (ItemAction)(redeem ? ItemPacket.RedeemDetained : ItemPacket.ClaimDetained) });
             Player hunter;
             if (redeem)
@@ -572,7 +591,9 @@ namespace Albetros.Game
                 if (Kernel.Clients.TryGetValue(kept.Hunter, out hunter) && hunter.FinishedLogin)
                 {
                     // Another uid at 12: the entry of the hunter turns into the CPs at 28.
-                    hunter.Send(new ItemPacket { Id = kept.Id, Data1 = kept.Loser, Data2 = kept.Price, Action = (ItemAction)ItemPacket.RedeemDetained });
+                    // If login hasn't sent the equipment yet, seed the paid entry directly.
+                    if (!ShowOne(hunter, kept, null, true))
+                        hunter.Send(new ItemPacket { Id = kept.Id, Data1 = kept.Loser, Data2 = kept.Price, Action = (ItemAction)ItemPacket.RedeemDetained });
                     Say(hunter, "Thank you for arresting " + kept.LoserName + ". Please find the Confiscator (208, 225) in the market to get rewards.");
                 }
                 SayAll(user.Name + " has redeemed the detained items. " + kept.Price + " CPs has been awarded to " + kept.HunterName + ".");

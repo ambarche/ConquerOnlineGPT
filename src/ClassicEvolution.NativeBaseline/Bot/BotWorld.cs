@@ -246,7 +246,9 @@ internal sealed class BotWorld
                 break;
             case 1009: ItemAnswer(p); break;
             case 1129: VipFlags = U32(p, 4); break;
-            case 1034: Kept[U32(p, 4)] = new uint[] { p[20], U32(p, 8), U32(p, 12), U32(p, 56), U32(p, 76), U32(p, 100), U32(p, 104), U32(p, 108) }; break;
+            case 1034:
+                if (Kept.ContainsKey(U32(p, 4))) DuplicateDetention = true;
+                Kept[U32(p, 4)] = new uint[] { p[20], U32(p, 8), U32(p, 12), U32(p, 56), U32(p, 76), U32(p, 100), U32(p, 104), U32(p, 108) }; break;
             case 1027:
                 BotItem embedded;
                 if (p.Length < 24 || !Items.TryGetValue(U32(p, 12), out embedded))
@@ -324,6 +326,7 @@ internal sealed class BotWorld
         uint who = U32(p, 8);
         int action = U16(p, 24), x = U16(p, 28), y = U16(p, 30);
         if (who == Uid) Answered.Add(action);
+        if (who == Uid && action == 126) LastDialog = U32(p, 12);
         switch (action)
         {
             case 74: // the native answer has the document of the map at 12 and the map itself at 32
@@ -362,6 +365,8 @@ internal sealed class BotWorld
     }
 
     // CF1: the list of the Confiscator, by his number: mode, thing, type, loser, hunter, CPs to claim, price, days that are over.
+    internal uint LastDialog;
+    internal bool DuplicateDetention;
     readonly SortedDictionary<uint, uint[]> Kept = new SortedDictionary<uint, uint[]>();
     internal string Detained()
     {

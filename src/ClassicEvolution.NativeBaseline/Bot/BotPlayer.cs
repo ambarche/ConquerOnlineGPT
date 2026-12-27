@@ -845,11 +845,11 @@ internal sealed class BotPlayer : IDisposable
             case "detained":
             {
                 if (words.Length == 1) { good = Settle(); break; }
-                // The Confiscator answers with equipment and a window, without a second dialogue page.
-                int previous;
-                lock (World.Sync) World.Seen.TryGetValue(1034, out previous);
-                wire.Send(Choose((int)Number(words, 1, 0), ""));
-                good = World.Wait(() => World.Seen.ContainsKey(1034) && World.Seen[1034] > previous, 5000);
+                // Reopening must produce the requested window without duplicating equipment.
+                int choice = (int)Number(words, 1, 0);
+                lock (World.Sync) World.LastDialog = 0;
+                wire.Send(Choose(choice, ""));
+                good = World.Wait(() => World.LastDialog == (choice == 1 ? 336u : 337u) && !World.DuplicateDetention, 5000);
                 break;
             }
             case "traps": good = Settle(); break;

@@ -6147,6 +6147,8 @@ namespace Albetros.Game
         }
         // The answer to the buttons of the two windows, 1009 action 32 (redeem) and 33 (claim). The thing, the row of the Confiscator and the CPs
         // change in one transaction.
+        internal readonly Confiscator.Session DetainedList = new Confiscator.Session();
+
         internal void UseConfiscator(uint id, bool redeem)
         {
             string why = "The Confiscator cannot do that now. Please try again in a moment.";
