@@ -1265,12 +1265,33 @@ try {
     # A second character, three saved states. Reopen the INI after each launcher update pass.
     $filePM1 = "$game3\Log\Realm\1000002\Setup.ini"
     $readPM1 = $launcher3.GetMethod('GetPrivateProfileIntW',$all)
-    $reloadPM1 = foreach ($valuePM1 in 'HotKey30=581','HotKey30=1096','') {
-        Put3 $filePM1 ($defaultsPM1.Replace('HotKey30=1096',$valuePM1))
+    # Each process reads the last save before making its own change. 5987 passes NULL for -1.
+    $profilePM1 = "$root3\ProfilePM1.exe"
+    Add-Type -OutputAssembly $profilePM1 -OutputType ConsoleApplication -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+class ProfilePM1 {
+    [DllImport("kernel32.dll", ExactSpelling=true)]
+    static extern bool WritePrivateProfileStringA(string section,string key,string value,string path);
+    [DllImport("kernel32.dll", ExactSpelling=true)]
+    static extern int GetPrivateProfileIntA(string section,string key,int missing,string path);
+    static int Main(string[] args) {
+        for(int i=0;i<10;i++) Console.WriteLine(GetPrivateProfileIntA("Record","HotKey3"+i,-1,args[0]));
+        if(args.Length==1) return 0;
+        return WritePrivateProfileStringA("Record","HotKey30",args[1]=="delete"?null:args[1],args[0]) ? 0 : 1;
+    }
+}
+'@
+    Put3 $filePM1 $defaultsPM1
+    $roundsPM1 = @()
+    $reloadPM1 = foreach ($valuePM1 in '581','1096','delete') {
+        $roundsPM1 += (& $profilePM1 $filePM1 $valuePM1) -join ','
+        if ($LASTEXITCODE) { throw 'PM1 profile save failed' }
         if ((Update3 $port3) -ne '') { 'failed' }
         $readPM1.Invoke($null,[object[]]@('Record','HotKey30',-1,$filePM1))
         $readPM1.Invoke($null,[object[]]@('Record','HotKey31',-1,$filePM1))
     }
+    $roundsPM1 += (& $profilePM1 $filePM1) -join ','
     Put3 "$game3\ini\info.ini" 'broken'
     Check 'S3 a damaged file of the update is repaired' ((Update3 $port3) -like '*was installed*' -and (Get3 'ini\info.ini') -eq 'one')
     # A repair has the same list as before. It stops at the second file, then the PC goes off in the middle of one.
@@ -5648,5 +5669,10 @@ $orderPM1 = foreach ($iPM1 in 0..4) {
 Check 'PM1 stock key increments list index and sends through the same routine as direct selection' (
     ($orderPM1 -join ',') -eq '0,1,2,3,4' -and (Bytes-AS3 0x52993E 9) -eq '8B 45 FC 40 3B 45 F8 7C 07' -and
     (Call-AS3 0x529951) -eq 0x529880 -and (Call-AS3 0x52995A) -eq 0x5297DB -and (Call-AS3 0x529866) -eq 0x5297DB)
+$peersPM1 = $keysPM1[1..9] -join ','
+Check 'PM1 Win32 Change Restore Delete survive process exit and update with all nine other bindings intact' (
+    (Bytes-AS3 0x66D35C 6) -eq 'FF 15 34 62 8E 00' -and
+    [Text.Encoding]::ASCII.GetString($imageAS,([BitConverter]::ToInt32($imageAS,0x4E4E34)-0x1400+2),26) -ceq 'WritePrivateProfileStringA' -and
+    ($roundsPM1 -join '|') -eq "1096,$peersPM1|581,$peersPM1|1096,$peersPM1|-1,$peersPM1")
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

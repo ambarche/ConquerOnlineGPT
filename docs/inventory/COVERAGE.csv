@@ -14713,4 +14713,4 @@ Game,JL2,Albetros Runtime-Local 1000.npc and 1001.npc + Fox zf.sql 17500-17519 +
 Game,EV2,Build-Original TDM Handler.cs Timeout and GainExpBall + EV1 and MZ1,14,Per-event signup times and highest score with live winner checks,UNVERIFIED
 Game,RS1,Build-Original Handler 7001 + Import-Albetros 10302/3 + Canyon MagicDataProcessing 2399 and Item 3015 + 5987 MagicEffect 70020/30,7,Spook and WarCry dismount eligible riders before remount,UNVERIFIED
 Game,PM1,Build-Original SetPkMode + Canyon Character 2215 + 5987 529AFD-529BBE and 694DBB,7,Action 96 modes 0-5 and wrap 6-9 to PK with map sync,UNVERIFIED
-Launcher,PM1,5987 60D304 save + 619935 reload + 66E1F2 default 1096 + Log/0/Setup.ini + 529B01 list and 52993E increment,2,R.Button 401-410 dispatch and Record/HotKey30 reopen after updates plus stock Capture to Revenge trace,UNVERIFIED
+Launcher,PM1,5987 60D304 save via 66D35C WritePrivateProfileStringA + 619935 reload + 66E1F2 default 1096 + 52993E increment,2,R.Button 401-410 dispatch and HotKey30-39 process restart fixture across updates,UNVERIFIED
