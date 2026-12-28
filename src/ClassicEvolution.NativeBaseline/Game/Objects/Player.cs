@@ -3940,8 +3940,17 @@ namespace Albetros.Game
             }));
         }
 
-        internal bool TryNativeNpcUpgrade(uint npc, uint option)
+        private string marketOffer;
+
+        internal static string MarketPrice(string name, int level, int cost, bool balls)
         {
+            return name + " (level " + level + ") costs " + cost + (balls ? " DragonBall" : " Meteor") + (cost == 1 ? "." : "s.");
+        }
+
+        internal bool TryNativeNpcUpgrade(uint npc, uint option, bool preview, out string message)
+        {
+            string offer = null;
+            message = "Choose a worn item first.";
             uint slot, material;
             bool quality = false;
             if (npc == 7050 && option >= 21 && option <= 28)
@@ -3952,47 +3961,76 @@ namespace Albetros.Game
             { slot = option - 10; material = 1088001; }
             else return false;
             if (slot < 1 || slot > 8 || slot == 7) return false;
-            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            bool done = RunNativeNpcItemMutation(npc, () =>
             {
-                var item = Equipment.GetItemBySlot((ItemLocation)slot);
-                if (item == null || item.Location != slot || !item.ItemtypeData.HasValue ||
-                    item.Suspicious || item.Plus > 9 ||
-                    object.ReferenceEquals(item, _disguiseGarment)) return null;
-                uint next = item.StaticID;
-                int cost;
-                if (quality)
+                string previous = marketOffer;
+                marketOffer = null;
+                Func<Database.InventoryWrite[]> plan = () =>
                 {
-                    if (next % 10 == 9) return null;
-                    cost = Calculations.Items.DBCost(next);
-                    if (next % 10 < 5) next += 5 - next % 10;
-                    next++;
-                }
-                else
-                {
-                    cost = npc == 7050 ? 1 : Calculations.Items.MetCost(next);
-                    if (next > uint.MaxValue - 110) return null;
-                    next += 10;
-                    for (int n = 0; n < 10 && !Kernel.Itemtypes.ContainsKey(next); n++)
+                    var item = Equipment.GetItemBySlot((ItemLocation)slot);
+                    if (item == null || item.Location != slot)
+                    { NpcRefusal = "Wear an item in the " + (ItemLocation)slot + " slot first."; return null; }
+                    if (!item.ItemtypeData.HasValue || item.Suspicious || item.Plus > 9 || object.ReferenceEquals(item, _disguiseGarment))
+                    { NpcRefusal = "I cannot upgrade this item. Check its status and plus level (maximum +9)."; return null; }
+                    NpcRefusal = quality ? "No higher quality is available." : "No higher level is available.";
+                    uint next = item.StaticID;
+                    int cost;
+                    if (quality)
                     {
-                        next += 10;
-                        if (Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID)) return null;
+                        if (next % 10 == 9) return null;
+                        cost = Calculations.Items.DBCost(next);
+                        if (next % 10 < 5) next += 5 - next % 10;
+                        next++;
                     }
-                }
-                Structures.Itemtype type;
-                if (cost <= 0 || !Kernel.Itemtypes.TryGetValue(next, out type) ||
-                    type.Requirements.Level > Level || (!quality && npc == 10062 && type.Requirements.Level > 120) ||
-                    Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID) ||
-                    Calculations.Items.ItemPosition(next) != Calculations.Items.ItemPosition(item.StaticID) ||
-                    (quality && Calculations.Items.LevelOfItem(next) != Calculations.Items.LevelOfItem(item.StaticID))) return null;
-                var candidate = new Structures.ItemInfo { StaticID = next, ItemtypeData = type };
-                if (!Calculations.Items.CanEquip(this, candidate)) return null;
-                var writes = new List<Database.InventoryWrite>();
-                if (!AppendNativeMaterials(writes, material, cost, item.UniqueID)) return null;
-                var change = new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
-                    type: next, dura: type.Amount, maxDura: type.AmountLimit);
-                writes.Add(new Database.InventoryWrite(item, item.Amount, item.Amount, false, change, (ushort)slot));
-                return writes.ToArray();
-            }));
+                    else
+                    {
+                        cost = npc == 7050 ? 1 : Calculations.Items.MetCost(next);
+                        if (next > uint.MaxValue - 110) return null;
+                        next += 10;
+                        for (int n = 0; n < 10 && !Kernel.Itemtypes.ContainsKey(next); n++)
+                        {
+                            next += 10;
+                            if (Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID)) return null;
+                        }
+                    }
+                    Structures.Itemtype type;
+                    if (cost <= 0 || !Kernel.Itemtypes.TryGetValue(next, out type) ||
+                        Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID) ||
+                        Calculations.Items.ItemPosition(next) != Calculations.Items.ItemPosition(item.StaticID) ||
+                        (quality && Calculations.Items.LevelOfItem(next) != Calculations.Items.LevelOfItem(item.StaticID))) return null;
+                    var candidate = new Structures.ItemInfo { StaticID = next, ItemtypeData = type };
+                    string price = MarketPrice(type.Name, type.Requirements.Level, cost, material == 1088000);
+                    if (!quality && npc == 10062 && type.Requirements.Level > 120)
+                    { NpcRefusal = type.Name + " is above level 120. Ask WeaponMaster."; return null; }
+                    if (type.Requirements.Level > Level)
+                    { NpcRefusal = price + " Your level is too low."; return null; }
+                    string reason;
+                    if (!Calculations.Items.CanEquipWithReason(this, candidate, out reason))
+                    { NpcRefusal = price + " " + reason; return null; }
+                    var writes = new List<Database.InventoryWrite>();
+                    if (!AppendNativeMaterials(writes, material, cost, item.UniqueID))
+                    { NpcRefusal = price + " You need that many usable materials in your bag."; return null; }
+                    string key = npc + "/" + option + "/" + item.UniqueID + "/" + item.StaticID + "/" + next + "/" + cost;
+                    if (preview)
+                    {
+                        marketOffer = key;
+                        offer = price + " Upgrade your " + item.ItemtypeData.Value.Name + "?";
+                        return null;
+                    }
+                    if (previous != key)
+                    { NpcRefusal = "Choose the worn item again to confirm its current price."; return null; }
+                    NpcRefusal = "The upgrade could not be saved. Please try again.";
+                    var change = new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
+                        type: next, dura: type.Amount, maxDura: type.AmountLimit);
+                    writes.Add(new Database.InventoryWrite(item, item.Amount, item.Amount, false, change, (ushort)slot));
+                    return writes.ToArray();
+                };
+                if (!preview) return CommitNativeInventoryWrites(plan);
+                lock (persistenceGate) plan();
+                return offer != null;
+            });
+            message = done ? (preview ? offer : "Your equipment has been upgraded.") : NpcRefusal;
+            return done;
         }
 
         // Domain candidates: no native packet decoder/route is enabled here.

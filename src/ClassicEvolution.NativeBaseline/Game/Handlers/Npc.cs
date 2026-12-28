@@ -2289,6 +2289,15 @@ namespace Albetros.Game
             return (npc == 8588 || npc == EventInvitation) && map == 1616 && x == 54 && y == 65;
         }
 
+        private static void MarketUpgrade(Player user, uint npc, uint option, bool preview)
+        {
+            string message;
+            bool ok = user.TryNativeNpcUpgrade(npc, option, preview, out message);
+            byte face = npc == 7050 ? (byte)28 : (byte)6;
+            if (preview && ok) NpcServices.Page(user, face, message, "Yes!", option, "No Thanks", 255);
+            else NpcServices.Page(user, face, message, "Thanks", 255);
+        }
+
         public static void Npc(Player user, uint npcID, uint linkBack)
         {
             try
@@ -2675,6 +2684,11 @@ namespace Albetros.Game
                     {   
                         #region [7050] Market Upgrade(>120)
                         case 7050:
+                            if (user.UsesNative5987Game && linkBack >= 11 && linkBack <= 18)
+                            {
+                                MarketUpgrade(user, npcID, linkBack + 10, true);
+                                break;
+                            }
                             switch (linkBack)
                             {
                                 case 0://welcome text
@@ -2682,12 +2696,12 @@ namespace Albetros.Game
                                         var npcPage = new NpcTalk(user, 28);
                                         npcPage.AddTextLine("MagicArtisan is very trustworthy, he can always upgrade the level and the quality of your equipment without failure.");
                                         npcPage.AddTextLine(" However, he is helpless in upgrading the high-level equipment.");
-                                        npcPage.AddTextLine(" I charge one DragonBall per upgrade. Please make sure you are willing to pay this price before continuing.");
-                                        npcPage.AddOption("Head Gear", 21);
-                                        npcPage.AddOption("Necklace", 22);
-                                        npcPage.AddOption("Armor", 23);
-                                        npcPage.AddOption("Main Weapon", 24);
-                                        npcPage.AddOption("Secondary Weapon", 25);
+                                        npcPage.AddTextLine(" I charge one DragonBall per upgrade. Choose an item you are wearing.");
+                                        npcPage.AddOption("Head Gear", user.UsesNative5987Game ? (byte)11 : (byte)21);
+                                        npcPage.AddOption("Necklace", user.UsesNative5987Game ? (byte)12 : (byte)22);
+                                        npcPage.AddOption("Armor", user.UsesNative5987Game ? (byte)13 : (byte)23);
+                                        npcPage.AddOption("Main Weapon", user.UsesNative5987Game ? (byte)14 : (byte)24);
+                                        npcPage.AddOption("Secondary Weapon", user.UsesNative5987Game ? (byte)15 : (byte)25);
                                         npcPage.AddOption("More Options", 1);
                                             npcPage.SendFinal();
                                             break;
@@ -2696,9 +2710,9 @@ namespace Albetros.Game
                                     {
                                         var npcPage = new NpcTalk(user, 28);
                                         npcPage.AddTextLine("MagicArtisan is very trustworthy, he can always upgrade the level and the quality of your equipment without failure.");
-                                        npcPage.AddTextLine(" However, he is helpless in upgrading the high-level equipment. I can do what he can`t do. What are you going to upgrade?");
-                                        npcPage.AddOption("Ring", 26);
-                                        npcPage.AddOption("Boots", 28);
+                                        npcPage.AddTextLine(" Choose a worn item. Each step costs one DragonBall.");
+                                        npcPage.AddOption("Ring", user.UsesNative5987Game ? (byte)16 : (byte)26);
+                                        npcPage.AddOption("Boots", user.UsesNative5987Game ? (byte)18 : (byte)28);
                                         npcPage.AddOption("Previous Options", 0);
                                         npcPage.SendFinal();
                                         break;
@@ -2714,9 +2728,8 @@ namespace Albetros.Game
                                         var npcPage = new NpcTalk(user, 28);
                                         if (user.UsesNative5987Game)
                                         {
-                                            npcPage.AddTextLine(user.TryNativeNpcUpgrade(npcID, linkBack) ?
-                                                "Your equipment has been upgraded." : "This upgrade could not be completed.");
-                                            npcPage.AddOption("Thanks", 255); npcPage.SendFinal(); break;
+                                            MarketUpgrade(user, npcID, linkBack, false);
+                                            break;
                                         }
                                         var pos = linkBack % 20;
                                         var itm = user.Equipment.GetItemBySlot((ItemLocation)pos);
@@ -2941,7 +2954,7 @@ namespace Albetros.Game
                                 case 1://Upgrade Level Options
                                     {
                                         var npcPage = new NpcTalk(user, 6);
-                                        npcPage.AddTextLine("What item type would you like to upgrade?");
+                                        npcPage.AddTextLine("Choose a worn item to see the Meteor cost.");
                                         npcPage.AddOption("Head Gear", 21);
                                         npcPage.AddOption("Necklace", 22);
                                         npcPage.AddOption("Armor", 23);
@@ -2954,7 +2967,7 @@ namespace Albetros.Game
                                 case 2://Upgrade Level Options (Continued)
                                     {
                                         var npcPage = new NpcTalk(user, 6);
-                                        npcPage.AddTextLine("What item type would you like to upgrade?");
+                                        npcPage.AddTextLine("Choose a worn item to see the Meteor cost.");
                                         npcPage.AddOption("Ring", 26);
                                         npcPage.AddOption("Boots", 28);
                                         npcPage.AddOption("Previous Options", 1);
@@ -2966,7 +2979,7 @@ namespace Albetros.Game
                                 case 3://Upgrade Quality Options
                                     {
                                         var npcPage = new NpcTalk(user, 6);
-                                        npcPage.AddTextLine("What item type would you like to upgrade?");
+                                        npcPage.AddTextLine("Choose a worn item to see the DragonBall cost.");
                                         npcPage.AddOption("Head Gear", 31);
                                         npcPage.AddOption("Necklace", 32);
                                         npcPage.AddOption("Armor", 33);
@@ -2979,7 +2992,7 @@ namespace Albetros.Game
                                 case 4://Upgrade Quality Options (Continued)
                                     {
                                         var npcPage = new NpcTalk(user, 6);
-                                        npcPage.AddTextLine("What item type would you like to upgrade?");
+                                        npcPage.AddTextLine("Choose a worn item to see the DragonBall cost.");
                                         npcPage.AddOption("Ring", 36);
                                         npcPage.AddOption("Boots", 38);
                                         npcPage.AddOption("Previous Options", 3);
@@ -2997,6 +3010,11 @@ namespace Albetros.Game
                                 case 36:
                                 case 38:
                                     {
+                                        if (user.UsesNative5987Game)
+                                        {
+                                            MarketUpgrade(user, npcID, linkBack + 10, true);
+                                            break;
+                                        }
                                         var npcPage = new NpcTalk(user, 6);
                                         var item = user.Equipment.GetItemBySlot((ItemLocation)(linkBack % 30));
                                         if (item == null)
@@ -3028,9 +3046,8 @@ namespace Albetros.Game
                                         var npcPage = new NpcTalk(user, 6);
                                         if (user.UsesNative5987Game)
                                         {
-                                            npcPage.AddTextLine(user.TryNativeNpcUpgrade(npcID, linkBack) ?
-                                                "Your equipment has been upgraded." : "This upgrade could not be completed.");
-                                            npcPage.AddOption("Thanks", 255); npcPage.SendFinal(); break;
+                                            MarketUpgrade(user, npcID, linkBack, false);
+                                            break;
                                         }
                                         var item = user.Equipment.GetItemBySlot((ItemLocation)(linkBack % 40));
                                         if (item == null)
@@ -3086,6 +3103,11 @@ namespace Albetros.Game
                                 case 26:
                                 case 28:
                                     {
+                                        if (user.UsesNative5987Game)
+                                        {
+                                            MarketUpgrade(user, npcID, linkBack - 10, true);
+                                            break;
+                                        }
                                         var npcPage = new NpcTalk(user, 6);
                                         var item = user.Equipment.GetItemBySlot((ItemLocation)(linkBack % 20));
                                         if (item == null)
@@ -3117,9 +3139,8 @@ namespace Albetros.Game
                                         var npcPage = new NpcTalk(user, 6);
                                         if (user.UsesNative5987Game)
                                         {
-                                            npcPage.AddTextLine(user.TryNativeNpcUpgrade(npcID, linkBack) ?
-                                                "Your equipment has been upgraded." : "This upgrade could not be completed.");
-                                            npcPage.AddOption("Thanks", 255); npcPage.SendFinal(); break;
+                                            MarketUpgrade(user, npcID, linkBack, false);
+                                            break;
                                         }
                                         var item = user.Equipment.GetItemBySlot((ItemLocation)(linkBack % 10));
                                         if (item == null)

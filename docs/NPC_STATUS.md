@@ -27,3 +27,5 @@
 - 102063 GuildConductor4 map 2054 (383,454) or placed tile, Guild Arena for 500 or free for holder. Albetros 102063.npc FX7 UNVERIFIED.
 - 7538 RefineryStabilizer Market (299,212) Yup opens Forging with available stone points. Albetros 7538.npc and Canyon 9075920 UNVERIFIED.
 - 7763 PurificationStabilizer Market (199,212) Forging for purification with Dragon Soul costs or stabilization with stone points. Albetros 7763.npc and Canyon 9171860-61 UNVERIFIED.
+- 7050 WeaponMaster Market (180,194) previews worn level upgrades for one DragonBall and confirms the same item. Albetros Npc.cs 113 UNVERIFIED.
+- 10062 MagicArtisan Market previews worn level (Meteors) or quality (DragonBalls) and explains refusals. Albetros Npc.cs 348 and Items.cs UNVERIFIED.

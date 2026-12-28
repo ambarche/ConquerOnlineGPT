@@ -184,12 +184,19 @@ namespace Albetros.Game.Calculations
         }
         public static bool CanEquip(Player user, Structures.ItemInfo item)
         {
+            string reason;
+            return CanEquipWithReason(user, item, out reason);
+        }
+
+        internal static bool CanEquipWithReason(Player user, Structures.ItemInfo item, out string reason)
+        {
+            reason = "This equipment is restricted.";
             bool pass = false;
             if (Structures.ClosedClasses.Item(item.StaticID) && !Structures.ClosedClasses.Open(user)) return false;
             if (item.StaticID == 137010 && user.Permission < PlayerPermission.PM)
                 return false;
             if (!EquipPassSexReq(user, item))
-                return false;
+            { reason = "This item is for the other sex."; return false; }
             if (EquipPassRbReq(user, item))
                 pass = true;
             else
@@ -198,7 +205,7 @@ namespace Albetros.Game.Calculations
                 else if (PassJobReq(user, item))
                     pass = true;
             if (!pass)
-                return false;
+            { reason = "Your class cannot wear this item."; return false; }
             Structures.ProficiencySpellStructure prof;
             if (user.Reborn > 0 && item.ItemtypeData.Value.Requirements.Level <= 70)
                 return pass;
@@ -209,6 +216,7 @@ namespace Albetros.Game.Calculations
                     pass = false;
                     if (prof.Level >= item.ItemtypeData.Value.Requirements.WeaponSkill)
                         pass = true;
+                    else reason = "You need weapon proficiency level " + item.ItemtypeData.Value.Requirements.WeaponSkill + ".";
                 }
             }
             return pass;
