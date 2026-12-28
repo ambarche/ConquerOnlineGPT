@@ -6220,5 +6220,57 @@ $dryNE4 = Read-CelestinePage 0
 $missingNE4 = 0
 Check 'NE4 Celestine needs water and all seven normal gems for one stone' (!$dryNE4.Writes -and $dryNE4.Text -match 'without the CleanWater' -and
     (Read-CelestinePage 0).Writes.Trim() -eq '502/700001 502/700011 502/700021 502/700031 502/700041 502/700051 502/700061 502/721258 501/721259')
+# RS1. Enter Handle with a real native frame and a connected loopback session.
+$listenRS1 = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback),0
+$peerRS1 = New-Object Net.Sockets.TcpClient
+$socketRS1 = $null
+if (!$clientsEX1.IsEmpty) { throw 'RS1 needs an empty fixture registry' }
+try {
+    $listenRS1.Start()
+    $peerRS1.Connect([Net.IPAddress]::Loopback,$listenRS1.LocalEndpoint.Port)
+    $socketRS1 = $listenRS1.AcceptSocket()
+    $mapRS1 = [Activator]::CreateInstance($floorMap,[object[]]@([uint32]1002,[uint32]1002))
+    $casterRS1 = New-Raw $playerType
+    $targetRS1 = New-Raw $playerType
+    $casterRS1.UID = 1000001; $targetRS1.UID = 1000002
+    Set-Field $casterRS1 '<Client>k__BackingField' $socketRS1
+    Set-Field $targetRS1 '<Client>k__BackingField' $peerRS1.Client
+    foreach ($pRS1 in $casterRS1,$targetRS1) {
+        foreach ($gateRS1 in 'nativeSendGate','effectGate','persistenceGate') { Set-Field $pRS1 $gateRS1 (New-Object object) }
+        Set-Field $pRS1 nativeCryptographer ($playerType.GetMethod('CreateNative5987Cryptographer',$all).Invoke($null,$null))
+        Set-Field $pRS1 _health ([uint32]100)
+        Set-Field $pRS1 ActiveStat1 ([Activator]::CreateInstance($dictAS2))
+        foreach ($fieldRS1 in '_statusList','_skills') {
+            Set-Field $pRS1 $fieldRS1 ([Activator]::CreateInstance((Find-Field $playerType $fieldRS1).FieldType))
+        }
+        $pRS1.GuildAttribute = New-Raw $attrD7
+        $pRS1.Equipment = New-Raw (Find-Field $playerType Equipment).FieldType
+        $pRS1.Equipment.Steed = New-Raw (Find-Field $pRS1.Equipment.GetType() Steed).FieldType
+        $pRS1.Map = $mapRS1; $pRS1.MapID = 1002; $pRS1.X = 300; $pRS1.Y = 278
+        $pRS1.Exchanging = $false; $pRS1.FinishedLogin = $true
+        [void]$mapRS1.Objects.Add($pRS1)
+        if (!$clientsEX1.TryAdd($pRS1.UID,$pRS1)) { throw 'RS1 registration failed' }
+    }
+    $casterRS1.X = 299
+    $dispatchRS1 = [Activator]::CreateInstance($game.GetType('Albetros.Game.PacketHandler'),[object[]]@($casterRS1.PSObject.BaseObject))
+    $casterRS1.AddFlag1('Riding')
+    foreach ($idRS1 in [uint16]7002,[uint16]7003) {
+        $rowRS1 = New-Raw $cross73.GetType()
+        $rowRS1.ID = $idRS1; $rowRS1.Distance = 10
+        $ranksRS1 = [Activator]::CreateInstance($r73[[uint16]11980].GetType())
+        [void]$ranksRS1.Add([byte]0,$rowRS1)
+        if (!$r73.Add($idRS1,$ranksRS1)) { throw 'RS1 needs an unused spell slot' }
+        $casterRS1.Skills.Add($idRS1,[Activator]::CreateInstance($progress,[object[]]@($idRS1,[uint16]0,[uint32]0)))
+        $casterRS1.NextAttack = [datetime]::MinValue
+        $targetRS1.AddFlag1('Riding')
+        $dispatchRS1.Handle([Client1022]::Magic($casterRS1.UID,$targetRS1.UID,300,278,$idRS1,0))
+        Check "RS1 native 1022 skill $idRS1 dismounts only the target" ($casterRS1.ContainsFlag1('Riding') -and !$targetRS1.ContainsFlag1('Riding'))
+        $r73.Remove($idRS1)
+    }
+} finally {
+    $clientsEX1.Clear()
+    if ($socketRS1) { $socketRS1.Close() }
+    $peerRS1.Close(); $listenRS1.Stop()
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

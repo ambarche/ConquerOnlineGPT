@@ -2546,10 +2546,11 @@ namespace Albetros.Game
                                 CombatDiagnostic.Mark("DECODE", "before_original_parser");
                                 if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))
                                     user.DetachStatus(StatusType.ReviveProtection);
-                                if (user.ContainsFlag1(Effect1.Riding))
-                                    user.RemoveFlag1(Effect1.Riding);
                                 user.Action = ConquerAction.None;
                                 InteractPacket receive = ptr;
+                                // Magic uses the session UID to decode the skill below.
+                                if (receive.Action != InteractAction.MagicAttack && user.ContainsFlag1(Effect1.Riding))
+                                    user.RemoveFlag1(Effect1.Riding);
                                 CombatDiagnostic.Mark("DECODE", "original_parser_returned");
                                 switch (receive.Action)
                                 {
@@ -2628,6 +2629,9 @@ namespace Albetros.Game
                                                 SkillId ^= (ushort)user.UID;
                                                 SkillId = (ushort)(SkillId << 0x3 | SkillId >> 0xd);
                                                 SkillId -= 0xeb42;
+                                                // Canyon MagicDataProcessing 2417, 2478 requires a mounted caster.
+                                                if (SkillId != 7002 && SkillId != 7003 && user.ContainsFlag1(Effect1.Riding))
+                                                    user.RemoveFlag1(Effect1.Riding);
 
                                                 uint Target = ((uint)packet[12] & 0xFF) | (((uint)packet[13] & 0xFF) << 8) | (((uint)packet[14] & 0xFF) << 16) | (((uint)packet[15] & 0xFF) << 24);
                                                 Target = ((((Target & 0xffffe000) >> 13) | ((Target & 0x1fff) << 19)) ^ 0x5F2D2463 ^ user.UID) - 0x746F4AE6;

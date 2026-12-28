@@ -61,7 +61,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - T2 OPEN. FT1 UNVERIFIED. Compare equipped and bare 1040, stake, monster and PvP hits with +12 double gems and Bless. TW1 UNVERIFIED. Verify free slots after removing starter coat and original gear after cleanup. Fresh plus HP, Fan/Tower, accuracy and Tortoise in 1040. Bot melee, heal, relog and observer checks, Tower hit without the necklace. Added level, breakage, bot Remote Repair with ten Meteors, gear swap and refinery rejection checks. EM1 UNVERIFIED. Check swaps, reselection and socket order.
 ## CP03 priority
 - PM1 OPEN. Message 4165 sends 3309. PK menu 10015 and key share sender. Ten-menu rebind and repair fixture added. Check other menu actions and live persistence. Await approved client for ordering.
-- RS1 UNVERIFIED. Fixed rank 0, 10 tiles, zero EP (spellinfo 10302/3), 15/60 s cooldowns. Riding off refunds nothing. Verify mounted target click and client cost.
+- RS1 UNVERIFIED. Rank 0, 10 tiles, zero EP (10302/3), 15/60 s, no refund. Deliberate Canyon deviation protects team, event team, guild and allies. Verify click and cost.
 - IC1 OPEN. Income0/100 have no loose files, packages unchecked. Both arrows exist. New icons start in mode 3. None of 17 direct calls to 75E526 pushes immediate 9. Check base art for the square.
 - GC1 UNVERIFIED. Check seven Super sets at 140 with /prof all 20 and full-bag refusal for /weapons [all].
 - GC2 UNVERIFIED. Check eleven GM commands including stale CTF drops and capture after drop.
