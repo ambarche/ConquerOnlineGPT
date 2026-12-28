@@ -969,7 +969,7 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 425 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return npc == 5593 || StableDisplay(npc) != null || (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 425 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
         internal const uint WarWarden = 140, CpAdmin = 1000, PrizeOfficer = 1001;
@@ -1179,6 +1179,70 @@ namespace Albetros.Game
             page.SendFinal();
         }
 
+
+        // Albetros map 1006 meshes use 5987 npc.ini names. Mesh 7650 is the
+        // seller here even though Canyon calls UID 5593 DiamondSteed.
+        internal static string StableDisplay(uint npc)
+        {
+            switch (npc)
+            {
+                case 5518: return "Blazehoof";
+                case 5519: return "Zebra (black and white stripes)";
+                case 5520: return "AgateSteed";
+                case 5591: return "Nightmare";
+                case 5592: return "RedSteed (red)";
+                case 5594: return "TawnySteed (tawny brown)";
+                default: return null;
+            }
+        }
+
+        // emoneyShopV2.ini 255-263 and original UseItem, grouped by tier.
+        private static readonly uint[] SteedPacks = { 723855, 723856, 723859, 723860, 723861, 723862, 723863, 723864, 723865 };
+        internal static uint StablePack(uint option)
+        {
+            return option >= 10 && option < 19 ? SteedPacks[option - 10] : 0;
+        }
+
+        private static void TalkStable(Player user, uint npc, uint option)
+        {
+            if (user.MapID != 1006) { Page(user, 0, "Visit the stable to see the steeds.", "OK.", 255); return; }
+            if (npc != 5593)
+            {
+                Page(user, 0, "This is " + StableDisplay(npc) + ". For a mount of your own, visit the Steed Seller at (32,22). He sells maroon, white and black steeds.", "Thanks.", 255);
+                return;
+            }
+            if (option == 0)
+            {
+                Page(user, 0, "Choose a steed pack. You can check the colour and CP price before buying.", "+1 steeds", 1, "+3 steeds", 2, "+6 steeds", 3, "Leave.", 255);
+                return;
+            }
+            if (option <= 3)
+            {
+                int first = 10 + 3 * ((int)option - 1);
+                Page(user, 0, "Which colour would you like?", "Maroon", first, "White", first + 1, "Black", first + 2, "Cancel.", 255);
+                return;
+            }
+            bool buy = option >= 20;
+            uint pack = StablePack(buy ? option - 10 : option);
+            Structures.Itemtype item;
+            if (pack == 0 || !Kernel.Itemtypes.TryGetValue(pack, out item) || item.EMoneyPrice == 0 || !Kernel.Itemtypes.ContainsKey(300000))
+            {
+                Page(user, 0, "That steed pack is unavailable today.", "OK.", 255);
+                return;
+            }
+            uint price = item.EMoneyPrice;
+            if (!buy)
+            {
+                Page(user, 0, "Buy one " + item.Name + " for " + price + " CPs?", "Buy it.", option + 10, "Cancel.", 255);
+                return;
+            }
+            string result = !user.Alive ? "Revive before buying a steed." :
+                user.Inventory.Count >= 40 ? "Please leave one free space in your bag." :
+                user.CP < price ? "You need " + price + " CPs for this pack." :
+                user.TryNativeShopBuy(pack, 1, true, price, 0) ? "Right-click the pack in your bag to receive your steed." :
+                "I could not complete the sale. Please try again later.";
+            if (user.CanAcceptSessionInput()) Page(user, 0, result, "OK.", 255);
+        }
 
         // Albetros 10004-10009 and 10055 keep their opening pages. Canyon tasks
         // 10140-10234, 5018030/5018070 and 10402 supply the missing replies.
@@ -1722,6 +1786,7 @@ namespace Albetros.Game
         {
             if (option >= 255) return;
             if ((npc >= 10004 && npc <= 10009) || npc == 10055) { TalkVillage(user, npc, option); return; }
+            if (npc == 5593 || StableDisplay(npc) != null) { TalkStable(user, npc, option); return; }
             if (npc == 425) { TalkYang(user, option); return; }
             if (npc == 3215) { TalkSolarSaint(user, option); return; }
             if (CanyonTasks.Handles(npc)) { CanyonTasks.Talk(user, npc, option); return; }

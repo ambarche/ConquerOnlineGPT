@@ -6437,5 +6437,10 @@ $pairsNE9 = foreach ($rollNE9 in 0..3) {
 }
 Check 'NE9 Yang Canyon skill and weapon pairs' (($pairsNE9 -join ',') -eq '1250/510005,5050/530005,1300/540005,5020/580005')
 Check 'NE9 Yang accepts novice Warriors but excludes Archers and promoted Trojans' ($yangNE9.Invoke($null,@([byte]20,0)) -and !$yangNE9.Invoke($null,@([byte]40,0)) -and !$yangNE9.Invoke($null,@([byte]11,0)))
+$stableST1 = $game.GetType('Albetros.Game.NpcServices',$true)
+$packsST1 = foreach ($iST1 in 9..19) { $stableST1.GetMethod('StablePack',$all).Invoke($null,@([uint32]$iST1)) }
+Check 'ST1 mall packs by tier and colour with invalid choices excluded' (($packsST1 -join ',') -eq '0,723855,723856,723859,723860,723861,723862,723863,723864,723865,0')
+$namesST1 = foreach ($idST1 in 5518,5519,5520,5591,5592,5593,5594) { [string]$stableST1.GetMethod('StableDisplay',$all).Invoke($null,@([uint32]$idST1)) }
+Check 'ST1 six displays and seller at mesh 7650' (($namesST1 -join ',') -like 'Blazehoof,Zebra*,AgateSteed,Nightmare,RedSteed*,,TawnySteed*')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
