@@ -6498,5 +6498,9 @@ $silverWT1 = $services.GetMethod('WindSilver',$all)
 Check 'WT1 first hand-in pays once and fails closed' ($silverWT1.Invoke($null,@(86,0)) -eq 2000 -and $silverWT1.Invoke($null,@(106,1)) -eq 0 -and $silverWT1.Invoke($null,@(90,-1)) -eq 0 -and $silverWT1.Invoke($null,@(107,0)) -eq 0)
 $itemsWT1 = [IO.File]::ReadAllLines("$misc\Client5987Itemtypes.txt")
 Check 'WT1 client paper and quest amulet' (($itemsWT1 -match '^711444@@RicePaper@@') -and ($itemsWT1 -match '^720985@@TransformationAmulet@@') -and $services.GetField('WindAmulet',$all).GetRawConstantValue() -eq 720985)
+$entrySP1 = $services.GetMethod('SkyEntryError',$all)
+Check 'SP1 Daniel allows retries until completion and refuses unknown progress' ($services.GetMethod('Handles',$all).Invoke($null,@([uint32]30055)) -and $null -eq $entrySP1.Invoke($null,@(0)) -and $entrySP1.Invoke($null,@(1)) -match 'tomorrow' -and $entrySP1.Invoke($null,@(-1)) -match 'cannot')
+$floorSP1 = $services.GetMethod('SkyFloor',$all)
+Check 'SP1 five opponents per landing only' (((2999..3025 | ForEach-Object { $floorSP1.Invoke($null,@([uint32]$_)) }) -join '') -eq '011111222223333344444555550')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

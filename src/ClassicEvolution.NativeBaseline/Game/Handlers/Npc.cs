@@ -1942,9 +1942,80 @@ namespace Albetros.Game
                 (paper ? "" : " The Storekeeper (722,544) sells Rice Paper.");
         }
 
+        // Albetros keeps five NPCs on each landing. Canyon cq_npc supplies
+        // their meshes, 5987 npc.ini calls type 700 SwiftMonster.
+        private static readonly string[] SkyNames = { "SwiftMonster", "GreenSnake", "EvilHawk", "MonsterGeneral", "TerminalGuard" };
+        private static readonly ushort[] SkyMeshes = { 7000, 7020, 7030, 7040, 7050 };
+        internal static int SkyFloor(uint npc)
+        {
+            return npc >= 3000 && npc <= 3024 ? (int)(npc - 3000) / 5 + 1 : 0;
+        }
+
+        internal static void DressSkyOpponent(Npc npc)
+        {
+            int floor = SkyFloor(npc.UID);
+            if (npc.MapID != 1040 || floor == 0) return;
+            npc.Name = SkyNames[floor - 1];
+            npc.Mesh = SkyMeshes[floor - 1];
+        }
+
+        // Canyon 3591741 checks completion, so returning after a failed
+        // attempt does not spend the day's reward.
+        internal const string SkyClaim = "sky6350: ";
+        internal static string SkyEntryError(int claims)
+        {
+            return claims < 0 ? "I cannot check your progress right now. Try again later." :
+                claims > 0 ? "You have completed Sky Pass today. Come back tomorrow." : null;
+        }
+
+        private static void TalkDaniel(Player user, uint option)
+        {
+            if (user.Map.ID != 1012 || !user.Alive) return;
+            if (user.HasItem(721109))
+            {
+                Page(user, 8, "You already have the Sky Prize Token. Keep it for God Cloud at (83,184) in Sky Pass.", "Thanks.", 255);
+                return;
+            }
+            switch (option)
+            {
+                case 0:
+                    Page(user, 8, "Are you here to challenge Sky Pass?", "Please show me the way.", 1, "Just passing by.", 255);
+                    break;
+                case 1:
+                    Page(user, 8, "My master, God Cloud, set five trials in Sky Pass. Everyone can try. You can claim a prize once a day.", "How do I pass?", 2, "Goodbye.", 255);
+                    break;
+                case 2:
+                    Page(user, 8, "Choose a guardian on each of the first four floors. Luck may let you pass. Otherwise, defeat the monster and bring its Pass Token to the Stage Guard to try again.", "And the last floor?", 3);
+                    break;
+                case 3:
+                    Page(user, 8, "On the fifth floor you must fight. Take the Sky Prize Token from the Stage Guard to God Cloud at (83,184).", "Enter Sky Pass.", 4, "Maybe later.", 255);
+                    break;
+                case 4:
+                    string error = SkyEntryError(Database.JournalCount(user.UID, SkyClaim, Lottery.Today()));
+                    if (error != null) Page(user, 8, error, "Goodbye.", 255);
+                    else if (!user.ChangeMap(595, 383, 1040)) // 3592183
+                        Page(user, 8, "The entrance is unavailable. Please try again later.", "Goodbye.", 255);
+                    break;
+            }
+        }
+
+        private static void TalkSkyOpponent(Player user, int floor, uint option)
+        {
+            if (user.Map.ID != 1040 || !user.Alive) return;
+            if (option == 0)
+                Page(user, 9, "Sky Pass, floor " + floor + ". " + (floor == 5 ?
+                    "You must win a Pass Token in battle here. The Stage Guard may send you back for another challenge." :
+                    "The stages get harder from left to right. Bring a Pass Token to the Stage Guard to return to this landing."),
+                    "Return to Twin City.", 1, "I'll stay.", 255);
+            else if (option == 1)
+                Page(user, 9, "Are you sure you want to return to Twin City?", "Yes, please.", 2, "I'll stay.", 255);
+            else if (option == 2 && !user.ChangeMap(300, 280, 1002)) // 3591284/1293/1303/1314/1324
+                Page(user, 9, "I cannot send you back right now. Please try again.", "Stay.", 255);
+        }
+
         internal static bool FieldNpc(uint npc)
         {
-            return npc == WindTaoist || npc == 3610 || npc == 6281 || npc == 6285 || npc == 8396 || npc == 600002 ||
+            return npc == 30055 || SkyFloor(npc) != 0 || npc == WindTaoist || npc == 3610 || npc == 6281 || npc == 6285 || npc == 8396 || npc == 600002 ||
                 npc == 4569 || npc == 4579 || (npc >= 4575 && npc <= 4577);
         }
 
@@ -1956,6 +2027,9 @@ namespace Albetros.Game
 
         private static void TalkField(Player user, uint npc, uint option)
         {
+            if (npc == 30055) { TalkDaniel(user, option); return; }
+            int floor = SkyFloor(npc);
+            if (floor != 0) { TalkSkyOpponent(user, floor, option); return; }
             if (npc == WindTaoist)
             {
                 int claims = Database.JournalCount(user.UID, WindClaim, 0);

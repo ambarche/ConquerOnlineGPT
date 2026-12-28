@@ -3893,6 +3893,7 @@ namespace Albetros.Game
                 var npc = new Npc(npcX, npcY, reader.ReadUInt16("Map"), reader.ReadUInt32("UID"), reader.ReadUInt32("ID"), reader.ReadByte("Flag"), reader.ReadUInt16("Mesh"));
                 if (reader.ReadString("name") != "NONE")
                     npc.Name = reader.ReadString("name");
+                if (Handlers.NewTwinCity.Active) NpcServices.DressSkyOpponent(npc);
                 npc.Map.Insert(npc);
                 GuildTeleporter.Loaded(npc, reader.ReadUInt16("Map"), reader.ReadUInt16("X"), reader.ReadUInt16("Y"));
                 if (npc.UID == NpcServices.Tinter) tinter = true;
