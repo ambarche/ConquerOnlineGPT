@@ -383,6 +383,9 @@ partial class Program
             players[0].Ask("answer 1",clock,stop);
             act(0,"JL1 free back in "+city,home,new[]{"state"});
         }
+        // The last return leaves us beside the Bird Island guards. A black name can die
+        // before its first command there. Log in at the safe square used by CF1 instead.
+        if(!act(0,"JL1 safe square before changing PK","^state .* map=1002 x=300 y=278 .* life=[1-9]",new[]{"/map 300 278 1002"})) return;
         act(0,"JL1 bag",null,new[]{"/clearinventory"});
         act(0,"JL1 silver",null,new[]{"/set Money 5000"});
         act(0,"JL1 VIP",null,new[]{"/vip 6"});
@@ -1531,10 +1534,18 @@ partial class Program
             same(label+" right",type,0);
             string replaced=look(0);
             note(next!=null && BotAnswer.Thing(replaced,type,4)==next,label+" replacement UID",replaced);
-            use(label+" second",type,5,job==25?"Only Trojans, Monks and Ninjas can wield this weapon in the left hand.":null);
+            // OH1 redirects a second ordinary blade for a Warrior to the right hand.
+            // Identical types must actually exchange UIDs. The illegal knife test below still has to refuse.
+            string second=BotAnswer.NewBagItem(state.Items,replaced,type);
+            useUid(label+" second",second,5,null);
             same(label+" left",type,job==25?0u:type);
             if(job==25)
             {
+                string swapped=look(0);
+                note(BotGood(swapped) && !String.IsNullOrEmpty(next) && !String.IsNullOrEmpty(second) &&
+                    next!=second && BotAnswer.Thing(swapped,type,4)==second &&
+                    Regex.IsMatch(swapped,"^item "+next+" type="+type+" place=0 ",RegexOptions.Multiline) &&
+                    held(swapped,5)==0,label+" OH1 right swap and displaced UID",swapped);
                 // Albetros PassJobReq applies even after rebirth below level 70.
                 act(0,label+" equip as Archer","^state .* class=45 ",new[]{"/job 45"});
                 string firstKnife=BotAnswer.NewBagItem(state.Items,look(0),knife);
@@ -2780,6 +2791,9 @@ partial class Program
                         act(1,"P1 waiting room portal to Twin City",square,new[]{"portal"});
                     act(1,"testbot2 goes to testbot1",@"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
                     act(0,"testbot1 sees testbot2","^player \\d+ TestBot2 ",new[]{"state"});
+                    // Recovery at login can leave a player with 1 HP. Test the spell, not a death on arrival.
+                    for(int i=0;i<2;i++)
+                        act(i,"Chain Bolt full life "+i,@"^state .* map=1002 .* life=([1-9]\d*)/\1 ",new[]{"/heal"});
                     act(0,"Chain Bolt lesson",null,new[]{"/skill 10309 4"});
                     act(0,"Chain Bolt XP",null,new[]{"/xp"});
                     act(0,"Chain Bolt in the square",null,new[]{"skill 10309"});
