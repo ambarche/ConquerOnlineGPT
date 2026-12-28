@@ -1,6 +1,6 @@
 from pathlib import Path
 import subprocess,sys
-repo=Path(r'D:\CQ GPT\ConquerOnlineGPT-CP03')
+repo=Path(__file__).resolve().parent.parent
 import os
 output_root=repo/('build-next' if os.environ.get('CE_RELAY_STAGE')=='1' else 'build')
 script=repo/'scripts'/'Build-ClassicEvolutionBaseline.py'

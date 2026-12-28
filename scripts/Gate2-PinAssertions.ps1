@@ -2,7 +2,7 @@
 param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
-$root='D:\CQ GPT\ConquerOnlineGPT-CP03'
+$root=Split-Path -Parent $PSScriptRoot
 $relayOutput = if ($env:CE_RELAY_STAGE -eq '1') { 'build-next' } else { 'build' }
 $build=Join-Path $root "$relayOutput\ClassicEvolution.Native"
 $stage='D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client'

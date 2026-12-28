@@ -11,7 +11,7 @@
 # Relay never waits for Duet: a task is brought in only when it is ready, at most one per unit of Relay, and claims run out.
 $script:duetShared = 'docs/STATUS.md','docs/INTEGRATION_BACKLOG.md','docs/inventory/COVERAGE.csv'
 # Files Duet never changes: the rules, the driver, the review and release code, its own key and bridge, git and the state.
-$script:duetForbidden = '^(AGENTS\.md|CLAUDE\.md|TRACKER\.md|Relay\.cmd|scripts/(Relay[^/]*|Work|Quota|TrackerState|Undo-DuetReviews|Test-RelayDuet[^/]*)\.(ps1|mjs|py)|scripts/duet-public-key\.xml|\.git(/|$)|\.gitignore$|\.worker-state(/|$)|build(-next)?/)'
+$script:duetForbidden = '^(scripts/DuetLocal\.ps1|AGENTS\.md|CLAUDE\.md|TRACKER\.md|Relay\.cmd|scripts/(Relay[^/]*|Work|Quota|TrackerState|Undo-DuetReviews|Test-RelayDuet[^/]*)\.(ps1|mjs|py)|scripts/duet-public-key\.xml|\.git(/|$)|\.gitignore$|\.worker-state(/|$)|build(-next)?/)'
 function Get-DuetWorkPaths($root) {
     $base = [IO.Path]::Combine($root,'.worker-state','duet','dev')
     $paths = @{ Base=$base }
@@ -71,7 +71,15 @@ function Get-DuetAccepted($wp,$id) {
     if ([IO.File]::Exists($file)) { Read-DuetJson $file }
 }
 # The files of every accepted claim that has not run out. Empty when Duet's work is off.
+function Get-DirectDuetFiles($root) {
+    $path=[IO.Path]::Combine($root,'.worker-state','direct','active.json')
+    if([IO.File]::Exists($path)){
+        $c=[IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop
+        if([long]$c.Until -gt [DateTime]::UtcNow.Ticks){$c.Files}
+    }
+}
 function Get-DuetClaimedFiles($root) {
+    Get-DirectDuetFiles $root
     try {
         $config = Get-DuetConfig $root
         if ($config.State -ne 'on' -or !$config.Developer) { return @() }
@@ -113,7 +121,7 @@ function Sync-DuetClaims($root,$config,$wp) {
             elseif ($lines -notcontains "$($accepted.Line)") { 'its line is no longer in units.txt' }
         if ($why) { Write-DuetResult $wp $id expired $why; Move-DuetWorkArchive $wp $id expired; $said += "task $id ended: $why" }
     }
-    $taken = @(foreach ($dir in [IO.Directory]::GetDirectories($wp.work)) { @((Read-DuetJson ([IO.Path]::Combine($dir,'accepted.json'))).Files) })
+    $taken = @(Get-DirectDuetFiles $root) + @(foreach ($dir in [IO.Directory]::GetDirectories($wp.work)) { @((Read-DuetJson ([IO.Path]::Combine($dir,'accepted.json'))).Files) })
     $active = @([IO.Directory]::GetDirectories($wp.work)).Count
     # Use queue order on every filesystem. A second task must not preempt an earlier one.
     $rank = @{}

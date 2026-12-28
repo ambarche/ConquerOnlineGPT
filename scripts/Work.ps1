@@ -218,6 +218,12 @@ switch ($Action) {
         if (-not $Writer -or -not $Review) { Stop-Work 'Say who wrote it and who checked it: -Writer codex -Review claude (or -Review pending).' }
         if ($Review -eq $Writer) { Stop-Work "$Writer wrote it, so another agent has to check it." }
         if ($Writer -eq 'duet' -and $Review -notin 'codex','pending') { Stop-Work 'Duet wrote it, so Codex has to check it (or -Review pending).' }
+        if (Test-Path -LiteralPath "$state\direct\active.json") {
+            . "$PSScriptRoot\RelayDuetWork.ps1"
+            $busyFiles = @(Get-DirectDuetFiles $repo)
+            $overlap = @(Get-ChangedPaths | Where-Object { $busyFiles -contains $_ })
+            if ($overlap) { Stop-Work "Duet is editing $overlap. Keep separate and continue another unit." }
+        }
         # Relay already built and ran the full checks in build-next. Never rebuild over a playing owner.
         if ($RelayTested) {
             $tested = "$state\release-tested"

@@ -1,7 +1,7 @@
 from pathlib import Path
 import hashlib,json,re,shutil,subprocess,os,sys,datetime
 
-repo=Path(r'D:\CQ GPT\ConquerOnlineGPT-CP03')
+repo=Path(__file__).resolve().parent.parent
 output_root=repo/('build-next' if os.environ.get('CE_RELAY_STAGE')=='1' else 'build')
 cp=Path(r'D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03')
 base=Path(r'D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source')

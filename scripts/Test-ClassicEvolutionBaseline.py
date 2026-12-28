@@ -1,7 +1,7 @@
 from pathlib import Path
 import json,hashlib,re,sys,subprocess
 
-repo=Path(r'D:\CQ GPT\ConquerOnlineGPT-CP03')
+repo=Path(__file__).resolve().parent.parent
 import os
 output_root=repo/('build-next' if os.environ.get('CE_RELAY_STAGE')=='1' else 'build')
 src=repo/'src'/'ClassicEvolution.NativeBaseline'
