@@ -14745,7 +14745,7 @@ Game,NE4,Albetros npcs 30102-30103 and items 721125-721129 plus Canyon tasks and
 Game,NE2/FX7,Albetros npcs and itemtype plus Canyon 1211122-1212688 5029422-5029955 5017500-5017672 5020000-5020865 and zf5517 150110-150363,2,Captain referrals and SolarSaint dresses and pole fares plus Dis City entry Albetros cq_map 4021 Canyon 5020020-39 and 8003650-58,UNVERIFIED
 Game,NE3,Albetros 7538.npc and 7763.npc plus Canyon 9075920 and 9171860-61,7,Market Forging and material hints using F61 stone values and DragonSoulReq,UNVERIFIED
 Game,NE3,Albetros Npc.cs 7050 and 10062 plus Items.CanEquip,7,Worn item upgrade quotes and refusal reasons with rechecked payment,UNVERIFIED
-Game,NP2,Albetros npcs 9999 and StringAction 17/18 plus Canyon MsgDice and 5987 7682B2/7685B4/7CF716,7,5987 GUI 1413-14 and co.99.com/facebook/guides/gamble.shtml even money with Albetros MAX_USERMONEY,UNVERIFIED
+Game,NP2,Albetros npcs 9999 and StringAction 17/18 plus Canyon MsgDice and 5987 7682B2/7685B4/7CF716,7,Owner 28 Dec 2026 option 1 Small 4-10 Big 11-17 all triples lose both stakes. Test-NativeItems 216 rolls x 6 stake pairs passed. Review pending,UNVERIFIED
 Game,NP4,Albetros ItemRefinery.Level and itemtype 723694/5 plus 5987 ItemSolidify.ini and Canyon MsgSolidify,7,Npc.cs and Player.cs confirmed stack payment via F61 WriteRefine,UNVERIFIED
 Game,NE9,Albetros 425.npc and Canyon 8003710 8003759 8003766-8003798 9588270,2,Yang one-time skill and weapon plus Archer advice,UNVERIFIED
 Game,ST1,Albetros npcs and itemtype plus UseItem and 5987 npc.ini and emoneyShopV2 255-263,2,Six displays and nine CP packs at 5593 plus 5482 confirmed breeding via Build-Original Composition.cs mode 3,UNVERIFIED

@@ -6453,11 +6453,40 @@ $betNP2[4]=0; $betNP2[5]=1; $betNP2[12]=1
 $acceptNP2 = $chipNP2.Invoke($null,(,$betNP2)); $betNP2[16]++
 Check 'NP2 accepts Big chip and rejects altered value' ($acceptNP2 -and !$chipNP2.Invoke($null,(,$betNP2)))
 $balanceNP2 = $diceNP2.GetMethod('DiceBalance',$all)
-Check 'NP2 net both sides at 10/11 and enforce funds and payout room' (
-    $balanceNP2.Invoke($null,@([uint32]1100,[uint32]1000,[uint32]100,10)) -eq 2000 -and
-    $balanceNP2.Invoke($null,@([uint32]1100,[uint32]1000,[uint32]100,11)) -eq 200 -and
-    $balanceNP2.Invoke($null,@([uint32]1000,[uint32]1000,[uint32]100,10)) -eq -1 -and
-    $balanceNP2.Invoke($null,@([uint32]1000000000,[uint32]100,[uint32]0,10)) -eq -1)
+Check 'NP2 sums 10 and 11, insufficient funds, cap and invalid faces' (
+    $balanceNP2.Invoke($null,@([uint32]1100,[uint32]1000,[uint32]100,1,3,6)) -eq 2000 -and
+    $balanceNP2.Invoke($null,@([uint32]1100,[uint32]1000,[uint32]100,1,4,6)) -eq 200 -and
+    $balanceNP2.Invoke($null,@([uint32]1000,[uint32]1000,[uint32]100,1,3,6)) -eq -1 -and
+    $balanceNP2.Invoke($null,@([uint32]1000000000,[uint32]100,[uint32]0,1,3,6)) -eq -1 -and
+    $balanceNP2.Invoke($null,@([uint32]200,[uint32]100,[uint32]100,2,2,2)) -eq 0 -and
+    $balanceNP2.Invoke($null,@([uint32]199,[uint32]100,[uint32]100,2,2,2)) -eq -1 -and
+    $balanceNP2.Invoke($null,@([uint32]200,[uint32]100,[uint32]0,0,4,6)) -eq -1 -and
+    $balanceNP2.Invoke($null,@([uint32]200,[uint32]100,[uint32]0,1,7,2)) -eq -1 -and
+    $balanceNP2.Invoke($null,@([uint32]200,[uint32]100,[uint32]0,1,2,7)) -eq -1)
+& {
+    $bad = 0
+    $smallWins = 0
+    $bigWins = 0
+    $triples = 0
+    foreach ($a in 1..6) { foreach ($b in 1..6) { foreach ($c in 1..6) {
+        $sum = $a + $b + $c
+        $triple = $a -eq $b -and $b -eq $c
+        $small = !$triple -and $sum -ge 4 -and $sum -le 10
+        $big = !$triple -and $sum -ge 11 -and $sum -le 17
+        if ($triple) { $triples++ }
+        if ($small) { $smallWins++ }
+        if ($big) { $bigWins++ }
+        foreach ($pair in @(@(100,0),@(0,100),@(100,100),@(1000,100),@(100,1000),@(0,0))) {
+            $expected = 2000 - $pair[0] - $pair[1]
+            if ($small) { $expected += 2 * $pair[0] }
+            if ($big) { $expected += 2 * $pair[1] }
+            $got = $balanceNP2.Invoke($null,@([uint32]2000,[uint32]$pair[0],[uint32]$pair[1],$a,$b,$c))
+            if ($got -ne $expected) { $bad++ }
+        }
+    } } }
+    Check 'NP2 216 rolls and six stake pairs including equal bets on triples' (
+        $bad -eq 0 -and $smallWins -eq 105 -and $bigWins -eq 105 -and $triples -eq 6)
+}
 $yangNE9 = $game.GetType('Albetros.Game.NpcServices',$true).GetMethod('YangReward',$all)
 $pairsNE9 = foreach ($rollNE9 in 0..3) {
     $pickNE9 = $yangNE9.Invoke($null,@([byte]10,$rollNE9))

@@ -1349,11 +1349,19 @@ namespace Albetros.Game
             return (long)small + big <= money && money + Math.Abs((long)small - big) <= Common.MAX_USERMONEY;
         }
 
-        internal static long DiceBalance(uint money, uint small, uint big, int sum)
+        // NP2 owner rule, 28 Dec 2026. A triple loses both stakes, including equal bets.
+        private static long DiceNet(uint small, uint big, int first, int second, int third)
         {
-            if (sum < 3 || sum > 18 || !DiceFunds(money, small, big)) return -1;
+            if (first == second && second == third) return -((long)small + big);
             long difference = (long)small - big;
-            return money + (sum <= 10 ? difference : -difference);
+            return first + second + third <= 10 ? difference : -difference;
+        }
+
+        internal static long DiceBalance(uint money, uint small, uint big, int first, int second, int third)
+        {
+            if (first < 1 || first > 6 || second < 1 || second > 6 || third < 1 || third > 6 ||
+                !DiceFunds(money, small, big)) return -1;
+            return money + DiceNet(small, big, first, second, third);
         }
 
         // MsgDice constructor 7D023E, place 768F66, retract 768C84 (5987 VAs).
@@ -1427,7 +1435,8 @@ namespace Albetros.Game
                 diceBets.Clear();
                 settlingDice = true;
             }
-            int sum = roll[16] + roll[17] + roll[18];
+            int first = roll[16], second = roll[17], third = roll[18];
+            int sum = first + second + third;
             var paid = new HashSet<PacketHandler>();
             try
             {
@@ -1435,8 +1444,8 @@ namespace Albetros.Game
                 {
                     var seat = entry.Key;
                     var b = entry.Value;
-                    if (b[0] == b[1]) continue;
-                    if (seat.NativeRegistered() && seat.NearDiceKing() && seat.user.SettleDice(b[0], b[1], sum)) paid.Add(seat);
+                    if (DiceNet(b[0], b[1], first, second, third) == 0) continue;
+                    if (seat.NativeRegistered() && seat.NearDiceKing() && seat.user.SettleDice(b[0], b[1], first, second, third)) paid.Add(seat);
                 }
             }
             finally
@@ -1452,12 +1461,12 @@ namespace Albetros.Game
             {
                 var seat = entry.Key;
                 if (!seat.NativeRegistered()) continue;
-                long net = (long)entry.Value[0] - entry.Value[1];
-                if (sum > 10) net = -net;
+                long net = DiceNet(entry.Value[0], entry.Value[1], first, second, third);
                 if (paid.Contains(seat)) seat.user.PublishDiceMoney();
                 else if (net != 0) { seat.DiceNotice("DiceKing could not confirm settlement. Check your balance."); continue; }
                 if (entry.Value[0] + entry.Value[1] != 0)
-                    seat.DiceNotice("DiceKing rolled " + sum + ". Silver change: " + net + ".");
+                    seat.DiceNotice("DiceKing rolled " + first + "-" + second + "-" + third +
+                        " (" + sum + "). Silver change: " + net + ".");
             }
         }
 
@@ -1477,7 +1486,7 @@ namespace Albetros.Game
                 }
                 if (watchingUntil != DateTime.MinValue) return;
                 user.Send(StringPacket.Create(StringAction.AddDicePlayer, user.Name, DiceKing));
-                DiceNotice("Small 3-10 or Big 11-18 pays even money. Keep your silver and stay at the table until the roll. Leaving early cancels bets.");
+                DiceNotice("Small 4-10, Big 11-17. Triples lose both bets. Wins pay 1:1. Keep your silver and stay at the table. Leaving cancels bets.");
                 ShowDiceRound();
             }
         }

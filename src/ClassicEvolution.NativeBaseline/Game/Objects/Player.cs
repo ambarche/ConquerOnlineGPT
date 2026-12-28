@@ -1063,11 +1063,11 @@ namespace Albetros.Game
             }
             foreach(ushort id in classChange.Skills) Send(Packet.SendSpell.Create(Skills[id]));
         }
-        internal bool SettleDice(uint small, uint big, int sum)
+        internal bool SettleDice(uint small, uint big, int first, int second, int third)
         {
             lock (persistenceGate)
             {
-                long balance = PacketHandler.DiceBalance(_money, small, big, sum);
+                long balance = PacketHandler.DiceBalance(_money, small, big, first, second, third);
                 return balance >= 0 && Trade == null && (Shop == null || !Shop.Vending) &&
                     CommitNativeCurrency((uint)balance, _cp, deferMoney: true) == Database.ItemMoveResult.Committed;
             }
