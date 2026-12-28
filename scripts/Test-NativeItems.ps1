@@ -6282,6 +6282,32 @@ $dryNE4 = Read-CelestinePage 0
 $missingNE4 = 0
 Check 'NE4 Celestine needs water and all seven normal gems for one stone' (!$dryNE4.Writes -and $dryNE4.Text -match 'without the CleanWater' -and
     (Read-CelestinePage 0).Writes.Trim() -eq '502/700001 502/700011 502/700021 502/700031 502/700041 502/700051 502/700061 502/721258 501/721259')
+& {
+    $stoneFX = $playerType.GetMethod('PlanStoneMaterials',$all)
+    $fitFX = $playerType.GetMethod('QuestRewardFits',$all)
+    $silverFX = $playerType.GetMethod('QuestSilverFits',$all)
+    $callsFX = New-Object 'System.Collections.Generic.List[uint32]'
+    $planFX = [Func[uint32,bool]]{ param($id) $callsFX.Add($id); return $id -ne $missingFX }
+    $missingFX = 721258
+    $textFX = $stoneFX.Invoke($null,@($planFX))
+    Check 'FX-NE1 missing CleanWater rejects the seven-gem plan before commitment' (
+        $textFX -match 'without the CleanWater' -and ($callsFX -join ',') -eq '700001,700011,700021,700031,700041,700051,700061,721258')
+    $callsFX.Clear()
+    $missingFX = 700011
+    $gemFX = $stoneFX.Invoke($null,@($planFX))
+    Check 'FX-NE1 missing gem stops before water' ($gemFX -match 'seven normal gems' -and $callsFX.Count -eq 2)
+    $missingFX = 0
+    Check 'FX-NE1 complete materials pass planning' (!$stoneFX.Invoke($null,@($planFX)))
+    Check 'FX-NE1 count released slots and stacked rewards before declaring a full bag' (
+        !$fitFX.Invoke($null,@(40,0,1)) -and $fitFX.Invoke($null,@(40,1,1)) -and
+        $fitFX.Invoke($null,@(40,0,0)) -and $fitFX.Invoke($null,@(39,0,1)))
+    foreach ($amountFX in 1000,5000) {
+        $capFX = 1000000000 - $amountFX
+        Check "FX-NE1 $amountFX silver cap inclusive" (
+            $silverFX.Invoke($null,@([uint32]$capFX,[uint32]$amountFX)) -and
+            !$silverFX.Invoke($null,@([uint32]($capFX+1),[uint32]$amountFX)))
+    }
+}
 # RS1. Enter Handle with a real native frame and a connected loopback session.
 $listenRS1 = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback),0
 $peerRS1 = New-Object Net.Sockets.TcpClient

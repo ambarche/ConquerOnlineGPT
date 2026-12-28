@@ -14760,3 +14760,4 @@ Game,CO1,Albetros ChangeAction and IsTwoHand plus Canyon CharacterEmote and 5987
 Game,LK1,5987 ChatTips 343 npc.ini 144 + Canyon 3953 + zf 924 task 5090700 + Albetros 2065 and 1338,2,Lottery Center gem exchange and rules and exit,UNVERIFIED
 Client,CT1 plain dialogs,5987 Cn_Res.ini and Conquer.exe text calls 47B41C/484332/53DB8D/5550C5/4F4ACC/46FD1A/439AD6,4,20 strings via bulletin.py preserving rich item tips,UNVERIFIED
 Relay,DU31,Owner 28 Dec 2026 + DU3.1 ff4cf8aa + PowerShell 5.1 isolated suites,CP03,21 review and 15 developer scenarios plus Quota Release Tracker passed in isolation. Disabled pending review and pairing,UNVERIFIED
+Game,FX-NE1,Duet proposal revised against ValidInventoryWrites and owner request,7,NPC 20005 30102 30103 material and capacity checks plus silver limits. NativeItems 3137/3137 passed. Review pending,UNVERIFIED

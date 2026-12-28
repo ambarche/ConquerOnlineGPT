@@ -3908,13 +3908,53 @@ namespace Albetros.Game
             }));
         }
 
+        // Canyon names (CleanWater 721258, CelestialStone 721259), otherwise the live itemtype.
+        private static string QuestItemName(uint type)
+        {
+            return Kernel.Itemtypes.ContainsKey(type) ? Kernel.Itemtypes[type].Name : "the quest item";
+        }
+
+        // The delegate only queues material writes. A refusal discards the entire plan.
+        internal static string PlanStoneMaterials(Func<uint, bool> queue)
+        {
+            for (uint gem = 700001; gem <= 700061; gem += 10)
+                if (!queue(gem)) return "I need one of each of the seven normal gems before I can refine the CelestialStone.";
+            if (!queue(721258)) return "I cannot refine the CelestialStone without the CleanWater.";
+            return null;
+        }
+
+        internal static bool QuestRewardFits(int occupied, int removed, int added)
+        {
+            return occupied - removed + added <= 40;
+        }
+
+        private bool PlanQuestReward(List<Database.InventoryWrite> writes, uint type, out string refusal)
+        {
+            string name = QuestItemName(type);
+            refusal = "I could not prepare " + name + ". Please try again.";
+            if (!AppendNativeNpcReward(writes, type)) return false;
+            // Match ValidInventoryWrites. Consumed stacks free slots. Adding to a stack costs none.
+            if (!QuestRewardFits(Inventory.Count, writes.Count(w => !w.Next.HasValue), writes.Count(w => w.Insert)))
+            {
+                refusal = "Make room in your bag for " + name + ".";
+                return false;
+            }
+            refusal = "I could not confirm the exchange. Check your items before trying again.";
+            return true;
+        }
+
+        internal static bool QuestSilverFits(uint money, uint reward)
+        {
+            return (ulong)money + reward <= (uint)Common.MAX_USERMONEY;
+        }
+
         internal bool TryCanyonExchange(uint npc, string plan)
         {
             Database.ClassNpcChange change = null;
             Func<Database.ClassNpcChange> personal = () => change;
             uint silver = npc != 30102 ? 0u : plan == "502/721127 money += 1000 " ? 1000u :
                 plan == "502/721129 money += 5000 " ? 5000u : 0u;
-            Func<Database.CurrencyWrite> payment = () => (ulong)_money + silver > (uint)Common.MAX_USERMONEY
+            Func<Database.CurrencyWrite> payment = () => !QuestSilverFits(_money, silver)
                 ? null : new Database.CurrencyWrite(_money, _cp, _money + silver, _cp);
             string refusal = null;
             bool done = RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
@@ -3951,34 +3991,45 @@ namespace Albetros.Game
                         refusal = "I could not confirm your marriage and your spouse's record. Please try again.";
                         break;
                     case 20005:
-                        for (uint gem = 700001; gem <= 700061; gem += 10)
-                            if (!AppendNativeMaterials(writes, gem, 1, 0)) return null;
-                        if (!AppendNativeMaterials(writes, 721258, 1, 0) ||
-                            !AppendNativeNpcReward(writes, Rebirth.Stone)) return null;
+                        refusal = PlanStoneMaterials(type => AppendNativeMaterials(writes, type, 1, 0));
+                        if (refusal != null || !PlanQuestReward(writes, Rebirth.Stone, out refusal)) return null;
                         break;
                     case 30102:
                         if (plan == "501/721126 ")
                         {
-                            if (Level < 70 || HasItem(721125) || HasItem(721126) || HasItem(721127) ||
-                                HasItem(721129) || !AppendNativeNpcReward(writes, 721126)) return null;
+                            if (Level < 70) { refusal = "Come back when you reach level 70."; return null; }
+                            if (HasItem(721125) || HasItem(721126) || HasItem(721127) || HasItem(721129))
+                            { refusal = "You already carry an item for this task."; return null; }
+                            if (!PlanQuestReward(writes, 721126, out refusal)) return null;
                         }
                         else if (silver == 1000)
                         {
+                            refusal = "You no longer have " + QuestItemName(721127) + ".";
                             if (!AppendNativeMaterials(writes, 721127, 1, 0)) return null;
+                            refusal = !QuestSilverFits(_money, silver)
+                                ? "Your silver is at its limit. Spend some and come back for the reward."
+                                : "I could not confirm the reward. Check your silver and items.";
                         }
                         else
                         {
-                            if (HasItem(721127) || !AppendNativeMaterials(writes, 721129, 1, 0)) return null;
+                            if (HasItem(721127)) { refusal = "Finish the task with " + QuestItemName(721127) + " first."; return null; }
+                            refusal = "You no longer have " + QuestItemName(721129) + ".";
+                            if (!AppendNativeMaterials(writes, 721129, 1, 0)) return null;
                             if (plan == "502/721129 501/150116 ")
                             {
-                                if (!AppendNativeNpcReward(writes, 150116)) return null;
+                                if (!PlanQuestReward(writes, 150116, out refusal)) return null;
                             }
-                            else if (silver != 5000 && plan != "502/721129 ") return null;
+                            else if (silver != 5000 && plan != "502/721129 ") { refusal = null; return null; }
+                            else refusal = silver != 0 && !QuestSilverFits(_money, silver)
+                                ? "Your silver is at its limit. Spend some and come back for the reward."
+                                : "I could not confirm the exchange. Check your items.";
                         }
                         break;
                     case 30103:
-                        if (HasItem(721129) || !AppendNativeMaterials(writes, 721126, 1, 0) ||
-                            !AppendNativeMaterials(writes, 721128, 1, 0) || !AppendNativeNpcReward(writes, 721129)) return null;
+                        if (HasItem(721129)) { refusal = "You already have " + QuestItemName(721129) + "."; return null; }
+                        refusal = "Bring " + QuestItemName(721126) + " and " + QuestItemName(721128) + ".";
+                        if (!AppendNativeMaterials(writes, 721126, 1, 0) || !AppendNativeMaterials(writes, 721128, 1, 0)) return null;
+                        if (!PlanQuestReward(writes, 721129, out refusal)) return null;
                         break;
                     case 30104:
                         if (HasItem(721127)) { refusal = "Ok, we will deal with it when we are free."; return null; }
