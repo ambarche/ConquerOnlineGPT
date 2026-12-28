@@ -6285,5 +6285,34 @@ $manFX2.Mana = 65400
 $attackV1.GetMethod('RestoreMana',$all).Invoke($null,[object[]]@($manFX2.PSObject.BaseObject,[uint32]310))
 Check 'AT1 Meditation caps 65400 plus 310 without wrapping' ($manFX2.Mana -eq 65535)
 
+# OH1. Exercise the move gate. FinishedLogin stays false to stop before SQL.
+Set-Field $heroOH nativeCryptographer (New-Raw (Find-Field $playerType nativeCryptographer).FieldType)
+Set-Field $heroOH persistenceGate (New-Object object)
+$heroOH.Profs = [Activator]::CreateInstance($playerType.GetField('Profs').FieldType)
+$bladeOH = $heroOH.Inventory[[uint32]1596]
+$bladeOH.CurrentDura = 0
+$rowOH = [Activator]::CreateInstance($baseTW)
+$reqOH = $rowOH.Requirements
+$reqOH.Level = 70
+$reqOH.WeaponSkill = 2
+$rowOH.Requirements = $reqOH
+$dataTW.SetValue($bladeOH,$rowOH)
+$moveOH = $equipType.GetMethod('MoveNativeEquipment',$all)
+$whyOH = $equipType.GetField('MoveRefusal',$all)
+$argsOH = [object[]]@($bladeOH.PSObject.BaseObject,[Enum]::Parse($slotType,'WeaponR'),$true,$false,$false)
+$gateOH = $kernel.GetField('worldGate',$all).GetValue($null)
+$gateOH.EnterWriteLock()
+try {
+    $whyOH.SetValue($gearOH,'not evaluated')
+    [void]$moveOH.Invoke($gearOH,$argsOH)
+    Check 'OH1 absent proficiency passes even below level at zero durability' (
+        $null -eq $whyOH.GetValue($gearOH) -and $canWearTW.Invoke($null,[object[]]@($heroOH,$bladeOH)))
+    $skillOH = [Activator]::CreateInstance($game.GetType('Albetros.Game.Structures+ProficiencySpellStructure',$true))
+    $skillOH.Level = 1
+    $heroOH.Profs.Add([uint16]410,$skillOH)
+    [void]$moveOH.Invoke($gearOH,$argsOH)
+    Check 'OH1 known low proficiency refuses the blade' ($whyOH.GetValue($gearOH) -eq 'This weapon requires proficiency level 2.')
+} finally { $gateOH.ExitWriteLock() }
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

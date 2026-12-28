@@ -395,15 +395,16 @@ namespace Albetros.Game
                             MoveRefusal = OffhandClassRefusal(item.StaticID, Owner.ProfessionSort, Owner.ProfessionLevel);
                         else MoveRefusal = null;
                         if (MoveRefusal != null) return;
-                        if (item.CurrentDura == 0) MoveRefusal = "Repair this weapon before equipping it.";
-                        else if (Owner.Level < req.Level) MoveRefusal = "This weapon requires level " + req.Level + ".";
-                        else if (!(Owner.Reborn > 0 && req.Level <= 70) && req.WeaponSkill > 0 &&
-                            (!Owner.Profs.TryGetValue((ushort)Calculations.Items.TypeOfItem(item.StaticID), out skill) ||
-                             skill.Level < req.WeaponSkill))
-                            MoveRefusal = "This weapon requires proficiency level " + req.WeaponSkill + ".";
-                        else if (!Calculations.Items.CanEquip(Owner, item))
-                            MoveRefusal = "Your character does not meet this weapon's class or equipment requirements.";
-                        if (MoveRefusal != null) return;
+                        if (!Calculations.Items.CanEquip(Owner, item))
+                        {
+                            // CanEquip allows an absent proficiency. Only select the reason here.
+                            MoveRefusal = !(Owner.Reborn > 0 && req.Level <= 70) && req.WeaponSkill > 0 &&
+                                Owner.Profs.TryGetValue((ushort)Calculations.Items.TypeOfItem(item.StaticID), out skill) &&
+                                skill.Level < req.WeaponSkill
+                                ? "This weapon requires proficiency level " + req.WeaponSkill + "."
+                                : "Your character does not meet this weapon's class or equipment requirements.";
+                            return;
+                        }
                     }
                     ushort storage = 0;
                     ItemInfo previous = null, left = null; // left: comes off because it does not go with the new right-hand weapon
