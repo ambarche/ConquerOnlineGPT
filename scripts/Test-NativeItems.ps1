@@ -6371,5 +6371,8 @@ $bridgesNE2 = foreach ($iNE2 in 0..7) {
 }
 Check 'NE2 Canyon 8003651-58 land on DisCity1 with Ape City return' (($bridgesNE2 -join ' ') -eq '4021/320/501/1020 4021/370/440/1020 4021/420/392/1020 4021/470/343/1020 4021/269/503/1020 4021/216/450/1020 4021/166/400/1020 4021/116/350/1020')
 
+$monkNE1 = $resetNE1.Invoke($null,@([byte]65,[byte]70,[byte]1,[uint16[]](10,20,30,40,5)))
+Check 'NE1 Monk resets to Canyon profession 6 and keeps all points' (
+    ($monkNE1.GetType().GetField('NextStats',$all).GetValue($monkNE1) -join ',') -eq '3,1,4,2,95')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -3794,7 +3794,8 @@ namespace Albetros.Game
                 plan == "502/721129 money += 5000 " ? 5000u : 0u;
             Func<Database.CurrencyWrite> payment = () => (ulong)_money + silver > (uint)Common.MAX_USERMONEY
                 ? null : new Database.CurrencyWrite(_money, _cp, _money + silver, _cp);
-            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            string refusal = null;
+            bool done = RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
             {
                 var writes = new List<Database.InventoryWrite>();
                 switch (npc)
@@ -3802,12 +3803,30 @@ namespace Albetros.Game
                     case 350050:
                         change = Database.ClassNpcChange.ForReallot(Profession, Level, Reborn,
                             new[] { Strength, Agility, Vitality, Spirit, _statpt });
-                        if (change == null || Transformation != 0 || !AppendNativeMaterials(writes, 1088000, 1, 0)) return null;
+                        if (change == null)
+                        {
+                            refusal = Reborn == 0 || Level < 70
+                                ? "You cannot reallot your ability points unless you are reborn and above level 70."
+                                : "I cannot reset the points for your current profession and attributes.";
+                            return null;
+                        }
+                        if (Transformation != 0) { refusal = "Return to your normal form before resetting your points."; return null; }
+                        if (!AppendNativeMaterials(writes, 1088000, 1, 0))
+                        {
+                            refusal = "Sorry, you do not have a dragonball.";
+                            return null;
+                        }
+                        refusal = "I could not confirm your attributes and DragonBall. Please try again.";
                         break;
                     case 600055:
                         change = Database.ClassNpcChange.ForDivorce(Profession, Level, Name, Spouse);
-                        if (change == null || !AppendNativeMaterials(writes, 1088001, 1, 0) ||
-                            !AppendNativeMaterials(writes, 1088002, 1, 0)) return null;
+                        if (change == null) { refusal = "I cannot find a valid marriage for you."; return null; }
+                        if (!AppendNativeMaterials(writes, 1088001, 1, 0) || !AppendNativeMaterials(writes, 1088002, 1, 0))
+                        {
+                            refusal = "Sorry, you do not have a meteor and meteor tear.";
+                            return null;
+                        }
+                        refusal = "I could not confirm your marriage and your spouse's record. Please try again.";
                         break;
                     case 20005:
                         for (uint gem = 700001; gem <= 700061; gem += 10)
@@ -3840,13 +3859,21 @@ namespace Albetros.Game
                             !AppendNativeMaterials(writes, 721128, 1, 0) || !AppendNativeNpcReward(writes, 721129)) return null;
                         break;
                     case 30104:
-                        if (HasItem(721127) || !AppendNativeMaterials(writes, 721125, 1, 0) ||
-                            !AppendNativeNpcReward(writes, 721127)) return null;
+                        if (HasItem(721127)) { refusal = "Ok, we will deal with it when we are free."; return null; }
+                        if (!AppendNativeMaterials(writes, 721125, 1, 0))
+                        {
+                            refusal = "You no longer have the item from the Village Head.";
+                            return null;
+                        }
+                        refusal = "I cannot give you the quest item. Check your inventory and try again.";
+                        if (!AppendNativeNpcReward(writes, 721127)) return null;
                         break;
                     default: return null;
                 }
                 return writes.ToArray();
             }, silver == 0 ? null : payment, characterPlan: npc == 350050 || npc == 600055 ? personal : null));
+            if (!done && refusal != null) return RefuseNpc(refusal);
+            return done;
         }
 
         // One DragonBall for the other size of the same sex.

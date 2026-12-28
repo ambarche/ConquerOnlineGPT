@@ -1898,6 +1898,7 @@ namespace Albetros.Game
                     case 1: case 2: next = new ushort[] {5,2,3,0,(ushort)free}; break;
                     case 4: next = new ushort[] {2,7,1,0,(ushort)free}; break;
                     case 5: next = new ushort[] {1,8,1,0,(ushort)free}; break;
+                    case 6: next = new ushort[] {3,1,4,2,(ushort)free}; break;
                     case 10: case 13: case 14: next = new ushort[] {0,2,3,5,(ushort)free}; break;
                     default: return null;
                 }
