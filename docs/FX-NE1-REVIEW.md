@@ -1,0 +1,12 @@
+# FX-NE1 technical review, 29 Dec 2026
+
+Reviewed commits 08dfe2858c9649288825a9a1f4f69a73712fea2c and 6b769592d5a7965c6e702e926c88bbc53d0ca519. Both have Team writer codex with Duet contributions. This technical check records evidence only. Neither contributor can independently approve these commits. Leave both pending. Do not rewrite authorship or change the release queue.
+
+## Findings
+- 08dfe285 improved material, level, duplicate and silver refusals. Its generic missing-definition text loses precision. The v2 implementation supersedes it. The initial capacity shortcut counted every null Next as a removal. The three current NPCs consume bag materials only. Do not reuse that shortcut for equipped items or attribute edits.
+- 6b769592 separates planning and publication. NativeBagCountAfter now matches the row changes in Database.ValidInventoryWrites for valid writes, including stack updates and removal before reward. The database still validates identity, expected quantity, positions, attributes and bounds independently. TryCanyonExchange derives silver from the server-side plan, rechecks the limit with wide addition and uses the existing transaction for currency and items.
+- Open UI gap in v2. Player.CommitNativeInventoryWrites sets itemPositionUncertain on an indeterminate result. RunNativeNpcItemMutation disconnects when CanAcceptSessionInput is false. TryCanyonExchange assigns CanyonUncertain after that call. The page in Handlers/Npc.cs is guarded by CanAcceptSessionInput, so the uncertain message is not shown in this failure path. Keep the quarantine and disconnect. If notification is required, test a safe next-login notice after reconciliation. Do not allow another exchange in that session or tell a player to retry an uncertain write immediately.
+- PlanCanyonExchange tests are planning tests. They do not prove a live commit or failure after a database write. Add an isolated transaction/publication fault fixture with a reconnect and assert exactly-once inventory and silver, no retry on uncertain state and appropriate UI feedback.
+
+## Verification
+Checked recorded release receipts and program pins, then reran the corresponding FX blocks from git show against each archived Game assembly on 32-bit Windows PowerShell 5.1. 08dfe285 passed 6/6. 6b769592 passed 15/15 including nine v2 fixtures. The full cumulative suite passed 3146/3146 on the developer workflow checkpoint. This is separate from owner gameplay testing.

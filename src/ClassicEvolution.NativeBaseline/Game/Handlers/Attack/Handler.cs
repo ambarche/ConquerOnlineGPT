@@ -2445,6 +2445,9 @@ namespace Albetros.Game
               from I in user.Map.QueryScreen(user)
               where (I is Entity && (I as Entity).Health > 0)
               select I;
+                            // One pass only. Count living candidates and retain at most 12 decision samples.
+                            int waveSeen=0, waveOutside=0, waveInvalid=0, waveFlying=0, waveAccepted=0;
+                            var waveTrace=wave ? new System.Text.StringBuilder(192) : null;
                             if (!wave && possibleTargets.Count() < 1)
                                 return;
                             foreach (ILocatableObject _obj in possibleTargets)
@@ -2452,12 +2455,20 @@ namespace Albetros.Game
                                 Entity role = _obj as Entity;
                                 if (role == null)
                                     continue;
-                                if (wave ? !WaveHit(dx, dy, role.X - user.X, role.Y - user.Y, spell.Distance + 2)
-                                         : !sector.Inside(role.X, role.Y))
-                                    continue;
-                                if (!ValidTarget(user, role))
-                                    continue;
-                                if (role.ContainsFlag1(Effect1.Fly))
+                                if (wave)
+                                {
+                                    waveSeen++;
+                                    string reason;
+                                    if (!WaveHit(dx, dy, role.X - user.X, role.Y - user.Y, spell.Distance + 2))
+                                    { waveOutside++; reason="WaveHit"; }
+                                    else if (!ValidTarget(user, role)) { waveInvalid++; reason="ValidTarget"; }
+                                    else if (role.ContainsFlag1(Effect1.Fly)) { waveFlying++; reason="Fly"; }
+                                    else { waveAccepted++; reason="accepted"; }
+                                    if (waveSeen <= 12 || role.UID == packet.TargetId)
+                                        waveTrace.Append(' ').Append(role.UID).Append('=').Append(reason);
+                                    if (reason != "accepted") continue;
+                                }
+                                else if (!sector.Inside(role.X, role.Y) || !ValidTarget(user, role) || role.ContainsFlag1(Effect1.Fly))
                                     continue;
                                 int dmg = Calculations.Damage.MeleeDamage(user, role, spell);
                                 Targ T = new Targ(role, dmg);
@@ -2480,6 +2491,11 @@ namespace Albetros.Game
                                 }
                                 SpellTargets.Add(T);
                             }
+                            if (wave)
+                                global::Albetros.Game.Handler.PlayJournal.Write(caller5987, "blistering_wave",
+                                    "id=11650 target="+packet.TargetId+" aim="+packet.PositionX+","+packet.PositionY+
+                                    " possibleTargets="+waveSeen+" WaveHit="+waveOutside+" ValidTarget="+waveInvalid+
+                                    " Fly="+waveFlying+" accepted="+waveAccepted+" samples:"+waveTrace);
                             break;
                         }
                     #endregion

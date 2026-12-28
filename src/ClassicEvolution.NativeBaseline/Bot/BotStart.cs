@@ -404,11 +404,24 @@ partial class Program
         if(act(0,"JL1 into the jail",jail,new[]{"/map 29 72 6000"}))
         {
             closed("in the jail",jail);
-            if(act(0,"JL1 CPAdmin page","^option 1 ",new[]{"npc 1000"}))
+            // Npc.cs CpAdmin and Player.TryNativePaidNpcService: level 20 and 1,000 silver. Refusal first, then a scoped level 20
+            // that goes back to the level of the run; the offline Restore puts back the saved level and experience as well.
+            var jl1Level=Regex.Match(players[0].Ask("state",clock,stop),@"^state .* level=(\d+) ",RegexOptions.Multiline);
+            int jl1Rank=jl1Level.Success?Int32.Parse(jl1Level.Groups[1].Value):0;
+            note(jl1Rank>0,"JL1 level read before CPAdmin",null);
+            if(jl1Rank>0 && jl1Rank<20)
+            {
+                if(act(0,"JL1 CPAdmin page under level 20","^option 1 ",new[]{"npc 1000"}))
+                    act(0,"JL1 CPAdmin refuses under level 20","^page .*level 20",new[]{"answer 1"});
+                act(0,"JL1 refused: still in the jail with all silver","^state .* map=6000 .* money=5000 ",new[]{"state"});
+                act(0,"JL1 level 20 for the Training Ground","^state .* level=20 ",new[]{"/level 20"});
+            }
+            if(jl1Rank>0 && act(0,"JL1 CPAdmin page","^option 1 ",new[]{"npc 1000"}))
             {
                 players[0].Ask("answer 1",clock,stop);
                 if(act(0,"JL1 CPAdmin sends to the Training Ground",ground,new[]{"state"}))
                 {
+                    act(0,"JL1 CPAdmin took 1000 silver once","^state .* money=4000 ",new[]{"state"});
                     closed("as a prisoner",ground);
                     if(act(0,"JL1 BoxerHuang page","^option 1 ",new[]{"npc 600075"}))
                     {
@@ -417,6 +430,7 @@ partial class Program
                     }
                 }
             }
+            if(jl1Rank>0 && jl1Rank<20) act(0,"JL1 original level","^state .* level="+jl1Rank+" ",new[]{"/level "+jl1Rank});
             // From the jail a GM is a prisoner in the Training Ground as well; the login must lead back.
             if(act(0,"JL1 prisoner before logout",jail,new[]{"/map 29 72 6000"}) && act(0,"JL1 prisoner in the Training Ground",ground,new[]{"/map 217 215 1039"}))
             {
@@ -944,12 +958,13 @@ partial class Program
         };
         bool worn=false;
         // Keep both names away from the five-minute PK decay boundary. Only edit the marked bot while offline.
-        Func<int,string,bool> setName=(target,step)=>
+        // free: JL4 holds a jailed name of 30 points or more, so the red round starts again on the DR1 tile, written while offline.
+        Func<int,string,bool,bool> setName=(target,step,free)=>
         {
             if(!relogin(0,step,()=>
             {
                 using(var c=new MySqlConnection(Conn(User,password)))
-                using(var q=new MySqlCommand("UPDATE characters c JOIN accounts a ON a.UID=c.UID SET c.Pk=@pk WHERE a.username=@name AND BINARY a.email=BINARY @mark",c))
+                using(var q=new MySqlCommand("UPDATE characters c JOIN accounts a ON a.UID=c.UID SET c.Pk=@pk"+(free?",c.Map=1004,c.X=51,c.Y=70,c.PreviousMap=1004":"")+" WHERE a.username=@name AND BINARY a.email=BINARY @mark",c))
                 {
                     c.Open(); Tls(c);
                     q.Parameters.AddWithValue("@pk",target);
@@ -964,7 +979,7 @@ partial class Program
         // Before changing clothes the blade is still worn and nothing in the bag can fall.
         if(confiscator && note(points>=100 && rows(start).Values.All(r=>r[2]!="0"),"CF1 guard: black name and empty bag",start))
         {
-            if(!setName(150,"CF1 black name")) return points;
+            if(!setName(150,"CF1 black name",false)) return points;
             Func<bool> clear=()=>{ string result=players[0].Ask("detained",clock,stop); return BotGood(result) && !Regex.IsMatch(result,"^detained ",RegexOptions.Multiline); };
             note(clear(),"CF1 guard: no earlier detention",null);
             // NewTwinCity.PlaceSpawn: the two guards at the Bird Island portal.
@@ -1020,12 +1035,18 @@ partial class Program
                 players[0].Ask("gone",clock,stop); // empties the list
                 var lying=ground(1);
                 string hit="",fallen="";
-                for(int i=0;i<60 && BotAnswer.Life(fallen)!=0;i++) // a hit can miss
+                // JL4 (owner 27 Dec, Player.Kill then SendToJail): a black name killed by a player loses its things first,
+                // then lands alive in the jail. Only the red round stays dead on the tile.
+                bool toJail=confiscator && rounds==0,inJail=false;
+                Func<bool> jailed=()=>Regex.IsMatch(players[0].Ask("state",clock,stop),@"^state .* map=6000 .* life=[1-9]",RegexOptions.Multiline);
+                for(int i=0;i<60 && BotAnswer.Life(fallen)!=0 && !inJail;i++) // a hit can miss
                 {
                     hit=players[1].Ask("attack "+own,clock,stop);
                     fallen=players[0].Ask("pk",clock,stop);
+                    if(toJail && BotAnswer.Life(fallen)!=0) inJail=jailed();
                 }
-                if(!note(BotAnswer.Life(fallen)==0,label+": testbot1 is dead",hit+"\n"+fallen)) break;
+                for(int i=0;i<5 && toJail && !inJail;i++) { players[0].Ask("wait 1000",clock,stop); inJail=jailed(); }
+                if(!note(toJail?inJail:BotAnswer.Life(fallen)==0,label+(toJail?": testbot1 is killed and lands alive in the jail":": testbot1 is dead"),hit+"\n"+fallen)) break;
                 string frames=players[0].Ask("gone",clock,stop),after=look(0),stored=saved(BotAnswer.Things(after));
                 Dictionary<string,string[]> had=rows(before),has=rows(after);
                 var lost=had.Values.Where(row=>!has.ContainsKey(row[0])).ToArray();
@@ -1045,7 +1066,10 @@ partial class Program
                     note(told,label+": the window loses each fallen thing, taken off and then removed","before\n"+before+"\nmessages\n"+frames+"\nafter\n"+after);
                     note(stored==BotAnswer.Things(after),label+": the saved things are those of the window","seen\n"+after+"\nsaved\n"+stored);
                     note(hand(4)!="0" || hand(5)=="0",label+": no left weapon without a right one",after);
+                    // After a black death the victim has left the PvP map. Observe both hands in the jail.
+                    if(inJail) act(1,label+": observer follows to jail","^state .* map=6000 ",new[]{"/map 29 72 6000"});
                     act(1,label+": testbot2 sees the hands of the dead one","^sees "+own+" right="+hand(4)+" left="+hand(5)+@"\r?$",new[]{"hands"});
+                    if(inJail) goTo(1,label+": observer back for drops",at.Groups[1].Value,at.Groups[2].Value);
                 }
                 var held=confiscator?lost.Where(row=>row[2]!="0").ToArray():new string[0][];
                 if(confiscator && rounds==0) note(held.Length==1,label+": guaranteed detention",after);
@@ -1064,10 +1088,11 @@ partial class Program
                     note(lost.All(row=>got.ContainsKey(row[0]) && got[row[0]][2]=="0"),label+": the killer has each fallen thing once",
                         "fallen "+String.Join(" ",lost.Select(row=>row[0]).ToArray())+"\n"+loot);
                 }
-                if(!act(0,label+": revive","^state .* life=[1-9]",new[]{"/revive"})) break;
+                if(!inJail && !act(0,label+": revive","^state .* life=[1-9]",new[]{"/revive"})) break;
                 foreach(var row in lost.Where(row=>mine.Contains(row[0])))
                 {
-                    if(!goTo(1,label+": back to testbot1",at.Groups[1].Value,at.Groups[2].Value)) break;
+                    if(!(inJail?act(1,label+": back to testbot1 in the jail","^state .* map=6000 ",new[]{"/map 29 72 6000"}):
+                        goTo(1,label+": back to testbot1",at.Groups[1].Value,at.Groups[2].Value))) break;
                     lying=ground(0);
                     if(!act(1,label+": give back "+row[1],null,new[]{"item 37 "+row[0]})) break; // original ItemAction.Drop
                     take(0,label+": testbot1",lying,new[]{row});
@@ -1083,9 +1108,9 @@ partial class Program
                 if(held.Length!=0)
                 {
                     // A thing of its own always comes back to testbot1.
-                    BotConfiscator(players,act,look,note,clock,stop,held[0],rounds==0 || mine.Contains(held[0][0]),saved,password,(who,step)=>relogin(who,step,null));
+                    BotConfiscator(players,act,look,note,clock,stop,held[0],rounds==0 || mine.Contains(held[0][0]),saved,password,(who,step)=>relogin(who,step,null),inJail);
                     rounds++;
-                    if(rounds==1 && !setName(60,"CF1 red name")) break;
+                    if(rounds==1 && !setName(60,"CF1 red name",inJail)) break;
                     if(!act(0,label+": back from the market","^state .* map=1004 ",new[]{"/map 51 70 1004","/map 50 68 1004","/map 48 66 1004"}) ||
                         !act(1,label+": testbot2 back from the market","^state .* map=1004 ",new[]{"/map 50 68 1004","/map 51 70 1004"})) break;
                     if(rows(look(1)).ContainsKey(held[0][0])) act(1,label+": testbot2 puts down the claimed thing",null,new[]{"item 37 "+held[0][0]});
@@ -1150,8 +1175,9 @@ partial class Program
 
     // CF1: testbot1 has lost this thing (number, type, place) to testbot2. Either testbot1 redeems it and testbot2 takes the CPs,
     // or both log in again, the seven days pass and testbot2 takes the thing.
-    static void BotConfiscator(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,string[] thing,bool redeem,Func<string,string> saved,string password,Func<int,string,bool> relogin)
+    static void BotConfiscator(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,string[] thing,bool redeem,Func<string,string> saved,string password,Func<int,string,bool> relogin,bool jailed)
     {
+        // jailed: JL4 keeps testbot1 in the jail after a black death, so it uses the jail Confiscator 4542 (same Confiscator.Talk).
         string label=redeem?"CF1 redeem":"CF1 claim";
         Func<int,string> list=who=>players[who].Ask("detained",clock,stop);
         Func<int,long> cps=who=>{ string all=BotPossessions(look(who)); return all==null?-1:Int64.Parse(all.Split(' ')[4]); };
@@ -1172,8 +1198,12 @@ partial class Program
             }
         }
         string[] near={"/map 213 216 1036","/map 211 212 1036","/map 215 214 1036"};
-        for(int i=0;i<2;i++) if(!act(i,label+": to the Confiscator "+i,"^state .* map=1036 ",near)) return;
-        for(int i=0;i<2;i++) act(i,label+": page of the Confiscator "+i,"^option "+(i+1)+" ",new[]{"npc 4450"});
+        for(int i=0;i<2;i++)
+        {
+            bool cell=i==0 && jailed;
+            if(!act(i,label+": to the Confiscator "+i,cell?"^state .* map=6000 ":"^state .* map=1036 ",cell?new[]{"state"}:near)) return;
+        }
+        for(int i=0;i<2;i++) act(i,label+": page of the Confiscator "+i,"^option "+(i+1)+" ",new[]{i==0 && jailed?"npc 4542":"npc 4450"});
         long first=cps(0),second=cps(1);
         if(!note(first>=0 && second>=0,label+": CPs before",first+" "+second)) return;
         if(redeem)
@@ -2762,6 +2792,9 @@ partial class Program
                 BotAttributes(players,act,look,note,clock,stop);
                 BotWayBack(players,act,clock,stop);
                 BotMonkZhen(players,act,clock,stop);
+                // Capture the true pre-JL1 XP before /level temporarily changes it.
+                if(!note(knifeState.RememberLevel(players[0].Ask("stats",clock,stop))>0,"JL1 original XP recorded",null))
+                    throw new InvalidOperationException("Missing level snapshot");
                 BotJail(players,act,look,note,jailPoints=>
                 {
                     if(!leave(0,"JL1 logout")) return false;
@@ -3007,7 +3040,13 @@ partial class Program
                     BotKnifeSkills(databasePassword,ids[0],knifeSkills,knifeState);
                     note(true,"AS1 to AS3 testbot1 skills, class, rebirths, attributes and items restored",null);
                 }
-                catch(Exception error) { note(false,"AS1 to AS3 testbot1 restore",StopDiagnostic(error)); }
+                catch(Exception error)
+                {
+                    // Only fixed fixture diagnostics may leave the exception, never provider text.
+                    bool known=error is InvalidOperationException && Regex.IsMatch(error.Message,
+                        @"\A(Server still running|Unexpected bot database or owner|Unexpected testbot1 account|AS1 blade binding mismatch|Archer attributes restore failed|Rebirth restore failed|Peer vitality restore failed|Archer equipment or inventory restore failed|Skill restore failed for [0-9]+)\z");
+                    note(false,"AS1 to AS3 testbot1 restore",StopDiagnostic(error)+(known?" reason="+error.Message:""));
+                }
             }
             if(mine) BotTest=false;
             string end="BOT_TEST "+(failed==0 && passed!=0?"PASS ":"FAIL ")+passed+"/"+(passed+failed);
