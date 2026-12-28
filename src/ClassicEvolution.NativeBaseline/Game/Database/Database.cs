@@ -1267,6 +1267,21 @@ namespace Albetros.Game
         {
             internal readonly uint Map, PreviousMap, Cost, TokenType, GrantType;
             internal const uint LabyrinthFee = 2000;
+            // Canyon 8003650-58. Albetros cq_map 4021 returns to Ape City (566,565).
+            private static readonly ushort[,] hellBridge = {
+                {320,501}, {370,440}, {420,392}, {470,343}, {269,503}, {216,450}, {166,400}, {116,350} };
+            internal static PaidNpcService DisCity(int entrance)
+            {
+                return new PaidNpcService(4021, hellBridge[entrance,0], hellBridge[entrance,1], 1020, 0, true);
+            }
+            internal bool DisCityCleanup(InventoryWrite[] writes)
+            {
+                return Map == 4021 && PreviousMap == 1020 && Cost == 0 && Skill == 0 && TokenType == 0 && GrantType == 0 &&
+                    Enumerable.Range(0, 8).Any(i => X == hellBridge[i,0] && Y == hellBridge[i,1]) &&
+                    writes.All(w => w != null && w.Item != null && !w.Insert && w.Position == 0 && !w.Next.HasValue &&
+                        w.Attributes == null && w.Refine == null && w.More == null && !w.Item.Locked && !w.Item.Suspicious &&
+                        (w.Item.StaticID == 723085 || w.Item.StaticID == 790001));
+            }
             internal uint? VirtueAfter { get; private set; }
             internal bool PrepareLabyrinth(byte level, uint balance)
             {
@@ -2717,7 +2732,7 @@ namespace Albetros.Game
             if(opening!=null && (ground!=null || destination!=null || expectedRows==null ||
                 !opening.Matches(writes,expectedRows.Count))) return ItemMoveResult.Rejected;
             if (character != null && (ground != null || destination != null || opening != null)) return ItemMoveResult.Rejected;
-            if (destination != null && (currency != null || ground != null || (!ValidTokenTravel(destination, writes) && !ValidNovicePackTravel(destination, writes))))
+            if (destination != null && (currency != null || ground != null || (!ValidTokenTravel(destination, writes) && !ValidNovicePackTravel(destination, writes) && !destination.DisCityCleanup(writes))))
                 return ItemMoveResult.Rejected;
             if (ground != null && (currency != null || writes.Length != 1 || writes[0] == null ||
                 writes[0].Item == null || !writes[0].Insert || writes[0].Item.UniqueID != ground.Uid ||

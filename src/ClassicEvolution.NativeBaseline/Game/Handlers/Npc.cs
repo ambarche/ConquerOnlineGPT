@@ -1518,6 +1518,12 @@ namespace Albetros.Game
         {
             return option == 1 ? 137020u : option == 2 ? 137030u : option == 3 ? 137040u : 0u;
         }
+        // Canyon 5020020-24 checks server weekday and minute, inclusive.
+        internal static bool DisCityOpen(DateTime now, int level)
+        {
+            return level >= 110 && now.Hour == 20 && now.Minute <= 5 &&
+                (now.DayOfWeek == DayOfWeek.Monday || now.DayOfWeek == DayOfWeek.Wednesday || now.DayOfWeek == DayOfWeek.Friday);
+        }
         private static void TalkSolarSaint(Player user, uint option)
         {
             if (option == 0 && user.HasItem(723088))
@@ -1537,13 +1543,24 @@ namespace Albetros.Game
             {
                 case 0:
                     Page(user, 67, "Our ancestors exerted their utmost efforts and defeated the demons. Since then the world has been kept in peace for hundreds of years. Now the demons have come back and the world is getting into turbulence again.",
-                        "Could you tell me more?", 4, "How do we fight them?", 7, "I'd better leave.", 255); return;
+                        "Could you tell me more?", 4, "I am here to drive away the evils!", 12, "How do we fight them?", 7, "I'd better leave.", 255); return;
+                case 12:
+                    if (!DisCityOpen(DateTime.Now, user.Level))
+                        Page(user, 67, "Heroes of level 110 or higher can enter Dis City on Monday, Wednesday and Friday from 20:00 through 20:05 server time.", "Tell me how to fight.", 7, "I see.", 255);
+                    else
+                        Page(user, 67, "It is high time to attack! Entering Dis City removes all SoulStones and DarkHorns from your inventory. Are you ready?", "Yes.", 13, "Wait a moment.", 255);
+                    return;
+                case 13:
+                    if (user.TryEnterDisCity())
+                        user.SendSystemMsg("Gather five SoulStones from demons and go northeast across HellBridge to HellGate.");
+                    else if (user.CanAcceptSessionInput()) Page(user, 67, user.NpcRefusal, "I see.", 255);
+                    return;
                 case 4:
                     Page(user, 67, "The battle lasted seven days and nights. Countless heroes gave their lives to win us hundreds of years of peace.", "And then?", 5, "I see.", 255); return;
                 case 5:
                     Page(user, 67, "UltimatePluto swore revenge before he fled. Yesterday I found signs of his return.", "What should we do?", 6, "I see.", 255); return;
                 case 6:
-                    Page(user, 67, "He still relies on his BattleFormation. We must destroy it before he grows stronger.", "Tell me how.", 7, "I see.", 255); return;
+                    Page(user, 67, "He still relies on his BattleFormation. We must destroy it before he grows stronger.", "I'll join you.", 12, "Tell me how.", 7, "I see.", 255); return;
                 case 7:
                     Page(user, 67, "Fight through HellGate, HellHall and HellCloister. Bring me UltimatePluto's DarkHorn so I can disable the BattleFormation.",
                         "HellGate", 8, "HellHall", 9, "HellCloister", 10, "BattleFormation", 11, "Thanks.", 255); return;

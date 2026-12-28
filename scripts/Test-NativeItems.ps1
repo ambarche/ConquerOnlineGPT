@@ -2702,7 +2702,9 @@ foreach ($cityJL1 in 1002, 1011, 1020, 1000, 1015) {
         ((Out-JL1 1039 $cityJL1) -split ' ')[0] -eq "$cityJL1" -and (May-JL1 1039 $cityJL1 1036))
 }
 Check 'JL1 every way asks the one rule before it costs anything' (
-    [regex]::Matches($playerFX1, '!MayTravel\(').Count -eq 4 -and $playerFX1 -match 'npc != global::Albetros\.Game\.Handlers\.WayBack\.Warden && !MayTravel\(map\)' -and
+    [regex]::Matches($playerFX1, '!MayTravel\(').Count -eq 5 -and
+    $playerFX1 -match '(?s)internal bool TryEnterDisCity\(\)[^;]*!MayTravel\(4021\)[^;]*return false;' -and
+    $playerFX1 -match 'npc != global::Albetros\.Game\.Handlers\.WayBack\.Warden && !MayTravel\(map\)' -and
     $playerFX1 -match '\|\| player\.RefuseJailed\(\)\) return false;\s+uint previous =' -and $playerFX1 -match 'UsesNative5987Game && RefuseJailed\(\)\) return false;' -and
     $loginFX1 -match 'if \(user\.RefuseJailed\(\)\) return;\s+int mode' -and $loginFX1 -match 'user\.MapID == 1616 \|\| user\.JailEvent \|\|\s+!Handlers\.WayBack\.Jail\(user\.MapID\) && user\.RefuseJailed\(\)\) return;')
 $exitP1 = $handlerFX14.GetMethod('WaitingRoomExit', $all)
@@ -6349,6 +6351,18 @@ try {
     Check 'FX7 pole changes free riders before the winner changes, return costs 500' ($freeD7.Invoke($null,@($bD7)) -and
         !$freeD7.Invoke($null,@($aD7)) -and (Find-Field $service 'Cost').GetValue($returnFX7) -eq 500)
 } finally { $winnerD7.SetValue($null,$null); $poleD7.SetValue($null,$null) }
+
+$gateNE2 = $game.GetType('Albetros.Game.NpcServices',$true).GetMethod('DisCityOpen',$all)
+$monNE2 = [datetime]::new(2026,12,28,20,0,0)
+$daysNE2 = 0..6 | Where-Object { $gateNE2.Invoke($null,@($monNE2.AddDays($_),110)) }
+Check 'NE2 Dis City server days, level and inclusive last minute' (($daysNE2 -join ',') -eq '0,2,4' -and
+    !$gateNE2.Invoke($null,@($monNE2,109)) -and !$gateNE2.Invoke($null,@($monNE2.AddSeconds(-1),110)) -and
+    $gateNE2.Invoke($null,@($monNE2.AddSeconds(359),110)) -and !$gateNE2.Invoke($null,@($monNE2.AddMinutes(6),110)))
+$bridgesNE2 = foreach ($iNE2 in 0..7) {
+    $tripNE2 = $service.GetMethod('DisCity',$all).Invoke($null,@([int]$iNE2))
+    (('Map','X','Y','PreviousMap' | ForEach-Object { (Find-Field $service $_).GetValue($tripNE2) }) -join '/')
+}
+Check 'NE2 Canyon 8003651-58 land on DisCity1 with Ape City return' (($bridgesNE2 -join ' ') -eq '4021/320/501/1020 4021/370/440/1020 4021/420/392/1020 4021/470/343/1020 4021/269/503/1020 4021/216/450/1020 4021/166/400/1020 4021/116/350/1020')
 
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

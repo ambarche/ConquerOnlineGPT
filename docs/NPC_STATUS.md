@@ -16,7 +16,7 @@
 - 2006 MCCaptain Mystic Castle (80,318) free level referral. Canyon 1212622 NE2 UNVERIFIED, hunts OPEN.
 - 6144 FrozenGrottoGeneral Desert (469,645) refers to captains or Envoy. Canyon 5029422 NE2 UNVERIFIED, hunts OPEN.
 - 6135 FrozenGrottoEnvoy Desert (472,645) first two floors via existing Albetros 6135.npc routes 1762 and 1999. NE2 UNVERIFIED.
-- 3215 SolarSaint Ape City (532,480) demon strategy or StarSword for Phoenix, Elegant or Celestial dress. Canyon 5020000 and 5017500-5017672 NE2 UNVERIFIED, Dis City entry OPEN.
+- 3215 SolarSaint Ape City (532,480) strategy, StarSword dress trade and level 110 Dis City entry Mon/Wed/Fri 20:00-20:05. Canyon 5017500-5017672, 5020000-5020865, 8003650-58 NE2 UNVERIFIED.
 - 101611 GuildConductor4 Arena (348,320) outbound 1000 or free for holder, winning leader buys teleporters. Albetros and zf5517 150135-363 FX7 UNVERIFIED.
 - 101613 GuildConductor3 Arena (348,329) outbound 1000 or free for holder, winning leader buys teleporters. Albetros and zf5517 150135-363 FX7 UNVERIFIED.
 - 101615 GuildConductor2 Arena (339,338) outbound 1000 or free for holder, winning leader buys teleporters. Albetros and zf5517 150135-363 FX7 UNVERIFIED.

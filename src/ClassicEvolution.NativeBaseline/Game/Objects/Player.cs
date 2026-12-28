@@ -3736,6 +3736,39 @@ namespace Albetros.Game
             }));
         }
 
+        internal bool TryEnterDisCity()
+        {
+            return RunNativeNpcItemMutation(3215, () =>
+            {
+                lock (persistenceGate)
+                {
+                    if (!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld ||
+                        MapID != 1020 || Map.ID != MapID || Map.DynamicID != MapID || !MayTravel(4021) ||
+                        !object.ReferenceEquals(Map.Search(UID), this)) return false;
+                    if (!NpcServices.DisCityOpen(DateTime.Now, Level))
+                        return RefuseNpc("Entry requires level 110 and an open HellGate. Ask me again for the schedule.");
+                    DMapLoader.DMap terrain;
+                    if (!Kernel.CQMAP.ContainsKey(4021) || !Kernel.DmapHandler.Maps.TryGetValue(4021, out terrain) || terrain == null)
+                        return RefuseNpc("The way to Dis City is unavailable.");
+                    int start = Kernel.RandomNext(0, 8);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var trip = Database.PaidNpcService.DisCity((start + i) % 8);
+                        if (trip.X >= terrain.Width || trip.Y >= terrain.Height || !terrain.Check(trip.X, trip.Y)) continue;
+                        // 5020030-36 clears both quest items on entry, including stacks.
+                        var old = Inventory.Values.Where(item => item.StaticID == 723085 || item.StaticID == 790001).ToArray();
+                        if (old.Length == 0)
+                            return CommitNativeCurrency(_money, _cp, trip) == Database.ItemMoveResult.Committed;
+                        if (old.Any(item => item.Locked || item.Suspicious))
+                            return RefuseNpc("I cannot remove a locked or suspicious SoulStone or DarkHorn.");
+                        return CommitNativeInventoryWrites(() => old.Select(item =>
+                            new Database.InventoryWrite(item, item.Amount, null, requireUnrestricted: !item.Free)).ToArray(), destination: trip);
+                    }
+                    return RefuseNpc("The way to Dis City is unavailable.");
+                }
+            });
+        }
+
         internal bool TrySolarDress(uint option)
         {
             uint dress = NpcServices.SolarDress(option);
