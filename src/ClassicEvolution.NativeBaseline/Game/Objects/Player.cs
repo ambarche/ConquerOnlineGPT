@@ -4285,6 +4285,87 @@ namespace Albetros.Game
                 StabilizerQuote(artifact, quote.Item.ItemtypeData.Value.Name, quote.Cost, points);
         }
 
+        // NPC payment is explicitly quoted by quantity. Packet 1038 still spends one per distinct UID.
+        internal static int BigStonesFor(int cost, int small, int big)
+        {
+            int use = Math.Min(big, cost / 100);
+            if (cost - use * 100 > small * 10) use++;
+            return use <= big ? use : -1;
+        }
+
+        private sealed class StoneOffer
+        {
+            internal uint Npc, Uid, Row;
+            internal int Cost, Small, Big;
+            internal DateTime Until;
+        }
+        private StoneOffer stoneOffer;
+        internal void CancelStoneOffer() { stoneOffer = null; }
+
+        internal string QuoteStonePayment(uint npc, bool next, out bool payable)
+        {
+            payable = false;
+            uint after = next && stoneOffer != null && stoneOffer.Npc == npc ? stoneOffer.Uid : 0;
+            stoneOffer = null;
+            bool artifact = npc == 7763;
+            var item = Inventory.Values.Concat(Enumerable.Range(1, (int)ItemLocation.Steed)
+                    .Select(slot => Equipment.GetItemBySlot((ItemLocation)slot)))
+                .Where(i => i != null && object.ReferenceEquals(i, NativeForgeItem(i.UniqueID)) &&
+                    StabilizerCost(artifact, artifact ? i.ArtifactData : i.RefineryData) > 0)
+                .OrderBy(i => i.UniqueID <= after).ThenBy(i => i.UniqueID).FirstOrDefault();
+            if (item == null) return "Bring equipment with an active temporary " + (artifact ? "purification." : "refinery.");
+            var bonus = artifact ? item.ArtifactData : item.RefineryData;
+            int cost = StabilizerCost(artifact, bonus);
+            if (cost <= 0) return "Please select the equipment again.";
+            var bag = Inventory.Values.Where(NativeMaterialEligible).ToArray();
+            int small = bag.Where(i => i.StaticID == 723694).Sum(i => Math.Max(1, (int)i.Amount));
+            int big = bag.Where(i => i.StaticID == 723695).Sum(i => Math.Max(1, (int)i.Amount));
+            int use = BigStonesFor(cost, small, big);
+            var offer = new StoneOffer { Npc = npc, Uid = item.UniqueID, Row = bonus.RowId, Cost = cost,
+                Big = use, Small = Math.Max(0, cost - use * 100) / 10, Until = DateTime.UtcNow.AddMinutes(1) };
+            stoneOffer = offer;
+            payable = use >= 0;
+            string target = item.ItemtypeData.Value.Name + " #" + item.UniqueID + " (" +
+                (item.Location == 0 ? "bag" : "worn") + "), level " + bonus.Level + " " +
+                (artifact ? "purification" : "refinery") + " needs " + cost + " points. ";
+            if (!payable) return target + "Bring " + (cost - small * 10 - big * 100) + " more unlocked stone points.";
+            return target + "Spend " + offer.Small + " Permanent Stones and " + use +
+                " Big Permanent Stones to make it permanent? Bound stones may be used. Excess points are lost.";
+        }
+
+        internal bool PayStoneOffer(uint npc)
+        {
+            var offer = stoneOffer;
+            stoneOffer = null;
+            if (offer == null || offer.Npc != npc || offer.Big < 0) return RefuseNpc("Please request a new quote.");
+            bool artifact = npc == 7763;
+            Structures.ItemInfo item = null;
+            Database.RefineWrite change = null;
+            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            {
+                NpcRefusal = "The quote expired or your equipment or stones changed. Please request a new quote.";
+                item = NativeForgeItem(offer.Uid);
+                if (item == null || DateTime.UtcNow > offer.Until) return null;
+                var bonus = artifact ? item.ArtifactData : item.RefineryData;
+                if (StabilizerCost(artifact, bonus) != offer.Cost || bonus.RowId != offer.Row) return null;
+                var writes = new List<Database.InventoryWrite>();
+                if (offer.Small > 0 && !AppendNativeMaterials(writes, 723694, offer.Small, offer.Uid)) return null;
+                if (offer.Big > 0 && !AppendNativeMaterials(writes, 723695, offer.Big, offer.Uid)) return null;
+                writes[0].Refine = change = new Database.RefineWrite { Item = offer.Uid, Artifact = artifact,
+                    SourceId = bonus.RowId, Type = bonus.Type, Level = bonus.Level, Effect = bonus.Effect };
+                return writes.ToArray();
+            }, announce: () => AnnounceSolidify(item, change)));
+        }
+
+        private void AnnounceSolidify(Structures.ItemInfo item, Database.RefineWrite change)
+        {
+            Database.LoadEffect(item, change.Row);
+            Send(RefineryInfoPacket.Create(item));
+            Send(RefineryInfoPacket.Create(change.Item, (RefineryInfoAction)(change.Artifact ? 9 : 4), change.Type, change.Level, change.Effect, 0));
+            if (item.Location != 0) Recalculate();
+            SendSystemMsg(change.Artifact ? "Your purification is now permanent." : "Your refinery is now permanent.");
+        }
+
         internal string NativeSolidify(uint uid, bool artifact, uint[] stones)
         {
             string error = "Cannot make this bonus permanent.";
@@ -4321,14 +4402,7 @@ namespace Albetros.Game
                 writes[0].Refine = change = new Database.RefineWrite { Item = uid, Artifact = artifact,
                     SourceId = bonus.RowId, Type = bonus.Type, Level = bonus.Level, Effect = bonus.Effect };
                 return writes;
-            }, announce: () =>
-            {
-                Database.LoadEffect(item, change.Row);
-                Send(RefineryInfoPacket.Create(item));
-                Send(RefineryInfoPacket.Create(uid, (RefineryInfoAction)(artifact ? 9 : 4), change.Type, change.Level, change.Effect, 0));
-                if (item.Location != 0) Recalculate();
-                SendSystemMsg(artifact ? "Your purification is now permanent." : "Your refinery is now permanent.");
-            }));
+            }, announce: () => AnnounceSolidify(item, change)));
             return done ? null : error;
         }
 

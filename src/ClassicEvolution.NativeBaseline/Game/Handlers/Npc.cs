@@ -2129,14 +2129,32 @@ namespace Albetros.Game
 
         private static void TalkStabilizer(Player user, uint npc, uint option)
         {
+            byte face = (byte)(npc == 7538 ? 51 : 91);
+            if (option == 3 || option == 4)
+            {
+                bool payable;
+                string quote = user.QuoteStonePayment(npc, option == 4, out payable);
+                if (payable) NpcServices.Page(user, face, quote, "Pay and stabilize.", 5, "Next item.", 4, "Cancel.", 255);
+                else NpcServices.Page(user, face, quote, "Next item.", 4, "Cancel.", 255);
+                return;
+            }
+            if (option == 5)
+            {
+                bool paid = false;
+                Handler.PlayJournal.Item(user, "npc-solidify", () => paid = user.PayStoneOffer(npc));
+                if (user.CanAcceptSessionInput())
+                    NpcServices.Page(user, face, paid ? "The bonus is now permanent." : user.NpcRefusal, "Thanks.", 255);
+                return;
+            }
+            user.CancelStoneOffer();
             if (option == 0)
             {
                 if (npc == 7538)
                     NpcServices.Page(user, 51, "Hey there! I can channel the power of Permanent Stones and stabilize the Refinery, which means making the temporary Refinery permanent. Permanent Stones have 10 Stabilization Points, and Big Permanent Stones have 100. Different Refinery levels require different amounts of points. I can only perform the stabilization with enough of them. Are we clear? Good. Do you want to stabilize the Refinery now?",
-                        "Yup.", 1, "Nope.", 255);
+                        "Yup.", 1, "Stabilize here with stones.", 3, "Nope.", 255);
                 else
                     NpcServices.Page(user, 91, "Hello there! Have you heard of the Artifacts? I can fuse the power of mysterious Dragon Souls into equipment and endow it with powerful bonus effects. I can help you purify your equipment, if you like. I can also make a temporary purification permanent with Permanent Stones.",
-                        "Purify my equipment.", 1, "Stabilize my equipment.", 2, "Not now. Thanks anyway.", 255);
+                        "Purify my equipment.", 1, "Stabilize my equipment.", 2, "Stabilize here with stones.", 3, "Not now. Thanks anyway.", 255);
                 return;
             }
             uint window = StabilizerWindow(npc, option);

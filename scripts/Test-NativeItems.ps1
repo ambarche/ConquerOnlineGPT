@@ -6383,5 +6383,10 @@ Check 'NP4 refinery shows the balance after permanent credit' (
     $quoteNP4.Invoke($null,@($false,'Ring',(Get-SolidifyCost $false 4 2),110)) -like '*Refine > Stabilize*Ring needs 120 points*10 more.*')
 Check 'NP4 purification asks for temporary gear when none qualifies' (
     $quoteNP4.Invoke($null,@($true,$null,0,0)) -like '*Soul > Stabilize*temporary purification*Permanent Stones*')
+$bigNP4 = $playerType.GetMethod('BigStonesFor',$all)
+Check 'NP4 refinery uses a big stone and five small before overpaying' (
+    $bigNP4.Invoke($null,@((Get-SolidifyCost $false 4),5,2)) -eq 1 -and $bigNP4.Invoke($null,@(150,4,2)) -eq 2)
+Check 'NP4 soul needs all six small stones when no big stone is available' (
+    $bigNP4.Invoke($null,@((Get-SolidifyCost $true 3),6,0)) -eq 0 -and $bigNP4.Invoke($null,@(60,5,0)) -eq -1)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
