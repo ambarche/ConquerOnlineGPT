@@ -6502,5 +6502,9 @@ $entrySP1 = $services.GetMethod('SkyEntryError',$all)
 Check 'SP1 Daniel allows retries until completion and refuses unknown progress' ($services.GetMethod('Handles',$all).Invoke($null,@([uint32]30055)) -and $null -eq $entrySP1.Invoke($null,@(0)) -and $entrySP1.Invoke($null,@(1)) -match 'tomorrow' -and $entrySP1.Invoke($null,@(-1)) -match 'cannot')
 $floorSP1 = $services.GetMethod('SkyFloor',$all)
 Check 'SP1 five opponents per landing only' (((2999..3025 | ForEach-Object { $floorSP1.Invoke($null,@([uint32]$_)) }) -join '') -eq '011111222223333344444555550')
+$battleSP1 = $services.GetMethod('SkyBattle',$all)
+Check 'SP1 level gates and reversed positions' ($battleSP1.Invoke($null,@([uint32]3002,105)) -eq 3 -and $battleSP1.Invoke($null,@([uint32]3004,110)) -eq -1 -and $battleSP1.Invoke($null,@([uint32]3024,70)) -eq 20)
+$guardSP1 = $services.GetMethod('SkyGuardToken',$all)
+Check 'SP1 25 guards and five final tokens' (@(30005..30051 | Where-Object { $guardSP1.Invoke($null,@([uint32]$_)) }).Count -eq 25 -and ((30046..30050 | ForEach-Object { $guardSP1.Invoke($null,@([uint32]$_)) }) -join ',') -eq '721104,721105,721106,721107,721108')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

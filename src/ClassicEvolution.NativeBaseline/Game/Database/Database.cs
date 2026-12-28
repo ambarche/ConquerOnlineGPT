@@ -3932,6 +3932,20 @@ namespace Albetros.Game
                 var npc = new Npc(25, 70, 6001, NpcServices.WarWarden, NpcServices.WarWarden, 2, 1160) { Name = "Warden" };
                 npc.Map.Insert(npc); count++;
             }
+            if (Handlers.NewTwinCity.Active && Kernel.CQMAP.ContainsKey(1040))
+            {
+                // Canyon cq_npc 30006..10 through 30046..50.
+                for (int floor = 0; floor < 5; floor++)
+                    for (int tier = 0; tier < 5; tier++)
+                    {
+                        uint id = (uint)(30006 + floor * 10 + tier);
+                        var guard = new Npc((ushort)(467 - 48 * floor - 24 * tier),
+                            (ushort)(484 - 48 * floor + 24 * tier), 1040, id, id, 2, 7011) { Name = "StageGuard" };
+                        if (guard.Map.Search(id) == null) { guard.Map.Insert(guard); count++; }
+                    }
+                var cloud = new Npc(83, 184, 1040, 30054, 30054, 2, 7100) { Name = "GodCloud" };
+                if (cloud.Map.Search(30054) == null) { cloud.Map.Insert(cloud); count++; }
+            }
             GuildTeleporter.RestoreFigures();
             Kernel.WriteLine("loaded: " + count + " npcs from database");
         }
@@ -4397,6 +4411,7 @@ namespace Albetros.Game
                 var command = new MySqlCommand(MySqlCommandType.SELECT);
                 command.Select("mobspawns"); var reader = new MySqlReader(command);
                 bool hasWaterLord = false;
+                var skySpawns = new HashSet<uint>();
                 while (reader.Read())
                 {
                     uint SpawnID = reader.ReadUInt32("SpawnMob");
@@ -4410,7 +4425,22 @@ namespace Albetros.Game
                     ushort spawnX = reader.ReadUInt16("X"), spawnY = reader.ReadUInt16("Y");
                     Handlers.NewTwinCity.PlaceSpawn(SpawnID, (uint)Map, ref spawnX, ref spawnY);
                     Monster.Generate(Type, amount, reader.ReadUInt16("Spread"), spawnX, spawnY, (uint)Map, reader.ReadInt32("Frequency"));
+                    if (Map == 1040) skySpawns.Add(SpawnID);
                     if (SpawnID == 8500 && Map == 1212) hasWaterLord = true;
+                }
+                // Canyon generators 500..524. Convert 4x4 top-left bounds to Albetros center +/- 2.
+                if (Handlers.NewTwinCity.Active && Kernel.DmapHandler.Maps.ContainsKey(1040))
+                {
+                    if (!Kernel.Maps.ContainsKey(1040)) Kernel.Maps.Add(1040, new Map(1040, 1040));
+                    for (int floor = 0; floor < 5; floor++)
+                        for (int tier = 0; tier < 5; tier++)
+                        {
+                            uint type = (uint)(3000 + floor * 5 + (floor == 0 || floor == 4 ? 4 - tier : tier));
+                            Structures.MonsterInfo info;
+                            if (skySpawns.Contains(type) || !Kernel.BaseMonsters.TryGetValue(type, out info)) continue;
+                            Monster.Generate(info, 2, 2, (ushort)(463 - floor * 48 - tier * 24),
+                                (ushort)(491 - floor * 48 + tier * 24), 1040, 10);
+                        }
                 }
                 // Canyon generator 1080, one live WaterLord on a single tile, 600 seconds.
                 Structures.MonsterInfo waterLord;

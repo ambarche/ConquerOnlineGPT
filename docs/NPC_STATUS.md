@@ -48,5 +48,7 @@
 - 4576 SeasonDoor Bird Island (placed on land) locate Ye Sheng. Canyon 9568100 NE7 UNVERIFIED.
 - 4577 DreamDoor Bird Island (placed on land) locate Ye Sheng. Canyon 9568200 NE7 UNVERIFIED.
 - 8519 WindTaoist Bird Island 734,624 checks bag and trades materials once for 720985 and 2000 silver. 5987 Questinfo 1595 and itemtype.dat UNVERIFIED. OPEN EXP and hunt.
-- 30055 Daniel Dreamland 155,165 explains Sky Pass and sends players to 1040 (595,383). Canyon 3591741/3592183 SP1 UNVERIFIED.
-- 3000-3024 SwiftMonster/GreenSnake/EvilHawk/MonsterGeneral/TerminalGuard 1040 floors 1-5 explain trials and confirm Twin City return. 5987 npc.ini and Canyon 3591284/1293/1303/1314/1324 SP1 UNVERIFIED.
+- 30055 Daniel Dreamland 155,165 offers entry or prize return. Canyon 3592183/3592191 SP1 UNVERIFIED.
+- 3000-3024 Sky Pass opponents 1040 floors 1-5 offer level-gated battles, lucky passage on 1-4 and exit. Canyon 3591280-3591329 SP1 UNVERIFIED.
+- 30006-10/16-20/26-30/36-40/46-50 StageGuard 1040 arenas exchange Pass Tokens for retries or a final prize chance and offer exit. Canyon 400011/401010-30/400422-405 SP1 UNVERIFIED.
+- 30054 GodCloud 1040 83,184 offers confirmed Twin City exit using Canyon 3591224. SP1 UNVERIFIED rewards OPEN.

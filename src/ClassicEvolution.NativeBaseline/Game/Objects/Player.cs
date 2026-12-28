@@ -3872,6 +3872,18 @@ namespace Albetros.Game
             }, () => currency, characterPlan: () => progress));
         }
 
+        internal bool TrySkyToken(uint npc, bool prize)
+        {
+            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            {
+                uint token = NpcServices.SkyGuardToken(npc);
+                var writes = new List<Database.InventoryWrite>();
+                if (Map.ID != 1040 || token == 0 || !AppendNativeMaterials(writes, token, 1, 0)) return null;
+                if (prize && (token < 721104 || HasItem(721109) || !AppendNativeNpcReward(writes, 721109))) return null;
+                return writes.ToArray();
+            }));
+        }
+
         internal bool TryFieldExchange(uint npc)
         {
             return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>

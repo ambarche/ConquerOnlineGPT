@@ -1973,7 +1973,11 @@ namespace Albetros.Game
             if (user.Map.ID != 1012 || !user.Alive) return;
             if (user.HasItem(721109))
             {
-                Page(user, 8, "You already have the Sky Prize Token. Keep it for God Cloud at (83,184) in Sky Pass.", "Thanks.", 255);
+                if (option == 5)
+                {
+                    if (!user.ChangeMap(86, 186, 1040)) Page(user, 8, "I cannot send you there right now.", "Wait.", 255);
+                }
+                else Page(user, 8, "You have the Sky Prize Token. Shall I take you to God Cloud?", "Yes, please.", 5, "Wait.", 255);
                 return;
             }
             switch (option)
@@ -1999,23 +2003,105 @@ namespace Albetros.Game
             }
         }
 
-        private static void TalkSkyOpponent(Player user, int floor, uint option)
+        // Canyon tasks 400005..9, 400100..4, 400200..4, 400300..4 and 400400..4.
+        // Match by position. Albetros 3002 and 3003 are reversed.
+        private static readonly int[] SkyTiers = {
+            0,1,3,2,4, 0,1,2,3,4, 3,4,2,1,0, 4,1,0,2,3, 4,3,2,1,0
+        };
+        private static readonly int[] SkyOdds = { 7,5,10,5,2 };
+        private static readonly int[] SkyWins = { 1,1,3,2,1 };
+        private static readonly ushort[] SkyX = { 595,544,492,436,394,86 };
+        private static readonly ushort[] SkyY = { 383,331,281,224,181,186 };
+        // Action 1003 destinations ordered by floor, then increasing level.
+        private static readonly ushort[] BattleX = {
+            469,445,421,397,373, 421,397,373,349,325, 373,349,325,301,277,
+            324,300,276,252,229, 277,252,228,204,180
+        };
+        private static readonly ushort[] BattleY = {
+            488,512,536,560,584, 440,464,488,512,536, 392,416,440,464,488,
+            343,367,391,415,440, 296,319,343,367,391
+        };
+
+        internal static int SkyBattle(uint npc, int level)
         {
-            if (user.Map.ID != 1040 || !user.Alive) return;
-            if (option == 0)
-                Page(user, 9, "Sky Pass, floor " + floor + ". " + (floor == 5 ?
-                    "You must win a Pass Token in battle here. The Stage Guard may send you back for another challenge." :
-                    "The stages get harder from left to right. Bring a Pass Token to the Stage Guard to return to this landing."),
-                    "Return to Twin City.", 1, "I'll stay.", 255);
-            else if (option == 1)
+            int floor = SkyFloor(npc);
+            if (floor == 0) return -1;
+            int tier = SkyTiers[npc - 3000];
+            bool allowed = tier == 0 ? level <= 70 : tier == 1 ? level >= 70 && level <= 90 :
+                tier == 2 ? level >= 90 && level <= 100 : tier == 3 ? level >= 100 && level <= 110 :
+                level >= (floor == 1 ? 111 : 110);
+            return allowed ? (floor - 1) * 5 + tier : -1;
+        }
+
+        internal static uint SkyGuardToken(uint npc)
+        {
+            if (npc < 30006 || npc > 30050) return 0;
+            uint slot = npc - 30006;
+            if (slot % 10 >= 5) return 0;
+            return 721100u + slot / 10 + (slot >= 40 ? slot % 10 : 0u);
+        }
+
+        private static void SkyExit(Player user, uint option)
+        {
+            if (option == 1)
                 Page(user, 9, "Are you sure you want to return to Twin City?", "Yes, please.", 2, "I'll stay.", 255);
             else if (option == 2 && !user.ChangeMap(300, 280, 1002)) // 3591284/1293/1303/1314/1324
                 Page(user, 9, "I cannot send you back right now. Please try again.", "Stay.", 255);
         }
 
+        private static void TalkSkyGuard(Player user, uint npc, uint option)
+        {
+            if (user.Map.ID != 1040 || !user.Alive) return;
+            if (option == 1 || option == 2) { SkyExit(user, option); return; }
+            uint token = SkyGuardToken(npc);
+            int landing = (int)(npc - 30006) / 10;
+            if (!user.HasItem(token))
+                Page(user, 7, "Defeat the monsters here and bring me their Pass Token.", "Return to Twin City.", 1, "I'll stay.", 255);
+            else if (option == 0)
+                Page(user, 7, landing == 4 ? "Trade your Pass Token for a chance at the Sky Prize Token. If you lose, try this floor again." :
+                    "Give me your Pass Token to try this floor again.", "Use my token.", 3, "Return to Twin City.", 1, "Wait.", 255);
+            else if (option == 3)
+            {
+                // Canyon 401018/15/13/11/02, from 1 in 6 to 1 in 2.
+                bool prize = landing == 4 && Kernel.RandomNext((int)(30052 - npc)) == 0;
+                if (prize) landing = 5;
+                ushort x = SkyX[landing], y = SkyY[landing];
+                if (!Kernel.DmapHandler.Maps[1040].Check(x, y) || !user.TrySkyToken(npc, prize))
+                    Page(user, 7, "I cannot exchange your token now. Check your bag and try again.", "Wait.", 255);
+                else if (!user.ChangeMap(x, y, 1040))
+                    Page(user, 7, "The transfer failed. Please contact support.", "Close.", 255);
+            }
+        }
+
+        private static void TalkSkyOpponent(Player user, uint npc, int floor, uint option)
+        {
+            if (user.Map.ID != 1040 || !user.Alive) return;
+            if (option == 1 || option == 2) { SkyExit(user, option); return; }
+            int battle = SkyBattle(npc, user.Level);
+            if (battle < 0)
+                Page(user, 9, "This stage is outside your level range. Try another guardian on floor " + floor + ".", "Return to Twin City.", 1, "I'll stay.", 255);
+            else if (option == 0)
+                Page(user, 9, "Sky Pass, floor " + floor + ". " + (floor == 5 ?
+                    "You must fight here. Bring a Pass Token to the Stage Guard for a chance at the prize." :
+                    "Luck may take you straight through. Otherwise fight for a Pass Token and take it to the Stage Guard."),
+                    "Challenge this stage.", 3, "Return to Twin City.", 1, "I'll stay.", 255);
+            else if (option == 3 || (floor == 5 && option == 4))
+            {
+                if (floor == 5 && option == 3)
+                {
+                    Page(user, 9, "The Stage Guard may send you back for another battle. Are you ready?", "Go ahead.", 4, "Wait.", 255);
+                    return;
+                }
+                int tier = battle % 5;
+                bool pass = floor < 5 && Kernel.RandomNext(SkyOdds[tier]) < SkyWins[tier];
+                if (!user.ChangeMap(pass ? SkyX[floor] : BattleX[battle], pass ? SkyY[floor] : BattleY[battle], 1040))
+                    Page(user, 9, "This stage is unavailable. Try again later.", "Close.", 255);
+            }
+        }
+
         internal static bool FieldNpc(uint npc)
         {
-            return npc == 30055 || SkyFloor(npc) != 0 || npc == WindTaoist || npc == 3610 || npc == 6281 || npc == 6285 || npc == 8396 || npc == 600002 ||
+            return npc == 30054 || npc == 30055 || SkyGuardToken(npc) != 0 || SkyFloor(npc) != 0 || npc == WindTaoist || npc == 3610 || npc == 6281 || npc == 6285 || npc == 8396 || npc == 600002 ||
                 npc == 4569 || npc == 4579 || (npc >= 4575 && npc <= 4577);
         }
 
@@ -2028,8 +2114,18 @@ namespace Albetros.Game
         private static void TalkField(Player user, uint npc, uint option)
         {
             if (npc == 30055) { TalkDaniel(user, option); return; }
+            if (npc == 30054)
+            {
+                if (user.Map.ID != 1040 || !user.Alive) return;
+                if (option == 0)
+                    Page(user, 6, "Keep your Sky Prize Token until you claim your reward. Daniel can bring you back here with it.",
+                        "Return to Twin City.", 1, "Stay.", 255);
+                else SkyExit(user, option);
+                return;
+            }
             int floor = SkyFloor(npc);
-            if (floor != 0) { TalkSkyOpponent(user, floor, option); return; }
+            if (SkyGuardToken(npc) != 0) { TalkSkyGuard(user, npc, option); return; }
+            if (floor != 0) { TalkSkyOpponent(user, npc, floor, option); return; }
             if (npc == WindTaoist)
             {
                 int claims = Database.JournalCount(user.UID, WindClaim, 0);
