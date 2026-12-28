@@ -1815,6 +1815,11 @@ namespace Albetros.Game
                     { HistoryName = name, PastJobs = new[] { first, previous } };
             }
             internal JournalEntry Journal { get; private set; }
+            internal static ClassNpcChange ForYang(byte job, byte level, string name, NpcServices.YangLesson lesson, bool known)
+            {
+                return new ClassNpcChange(job, job, level, known ? new ushort[0] : new[] { lesson.Skill }, 0, null)
+                    { Journal = new JournalEntry(name, NpcServices.YangClaim, lesson.Weapon.ToString(), 1, 0) };
+            }
             internal VipChange Vip { get; private set; }
             internal readonly Structures.ProficiencySpellStructure? PriorProgress, NextProgress;
             internal readonly bool IsProficiency;
@@ -2158,7 +2163,11 @@ namespace Albetros.Game
                 change.MonthlyPrize, owner) != 1) throw new InvalidOperationException("Monthly prize already claimed");
             if (change.Rebirth != null) { WriteRebirth(c, owner, change.Rebirth); return; }
             if (change.Vip != null) { change.Vip.Saved = WriteVip(c, owner, change.Vip.Prior, change.Vip.Next); return; }
-            if (change.Journal != null) { WriteJournal(c, change.Journal.Recipient == 0 ? owner : change.Journal.Recipient, change.Journal); return; }
+            if (change.Journal != null)
+            {
+                WriteJournal(c, change.Journal.Recipient == 0 ? owner : change.Journal.Recipient, change.Journal);
+                if (change.Skills.Length == 0) return;
+            }
             c.Parameters.Clear();
             BindItemParameter(c,"@owner",owner);
             BindItemParameter(c,"@oldJob",change.OldProfession);

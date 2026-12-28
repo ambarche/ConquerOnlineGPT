@@ -35,4 +35,5 @@
 - 10007 Armorer 1010 finding and choosing armor. Canyon 10210-10211 UNVERIFIED.
 - 10008 Pharmacist 1010 life and mana potions. Canyon 10220-10221 UNVERIFIED.
 - 10009 Mr.Nosy 1010 class tips. Canyon 10230-10234 and 5018070 UNVERIFIED.
+- 425 OldGeneralYang 1010 youth story and one random skill with weapon for jobs 10/20, Archer bow advice, Recruit Master directions. Canyon 8003710-8003799 and 9588270 UNVERIFIED.
 - 10055 TaoistStar 1010 free missing Thunder and Cure for job 100. Canyon 10401-10402 UNVERIFIED.

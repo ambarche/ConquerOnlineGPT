@@ -969,7 +969,7 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 425 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
         internal const uint WarWarden = 140, CpAdmin = 1000, PrizeOfficer = 1001;
@@ -1199,6 +1199,53 @@ namespace Albetros.Game
                     return manager ? "Taoists can follow the path of Water or Fire."
                         : "Taoists can wield backswords and cast powerful spells after training at level 40!";
                 default: return "Ask the Recruit Master about your path.";
+            }
+        }
+
+        // Canyon 8003759 lists each branch twice. 8003766-8003798 pair skills and weapons.
+        internal const string YangClaim = "yang425:";
+        internal sealed class YangLesson
+        {
+            internal readonly ushort Skill;
+            internal readonly uint Weapon;
+            internal readonly string Description;
+            internal YangLesson(ushort skill, uint weapon, string description)
+            { Skill = skill; Weapon = weapon; Description = description; }
+        }
+        private static readonly YangLesson[] YangLessons = {
+            new YangLesson(1250, 510005, "WideStrike with a glaive"),
+            new YangLesson(5050, 530005, "Boreas with a poleaxe"),
+            new YangLesson(1300, 540005, "Halt with a long hammer"),
+            new YangLesson(5020, 580005, "StrandedMonster with a hammer")
+        };
+        internal static YangLesson YangReward(byte job, int roll)
+        {
+            return (job == 10 || job == 20) && roll >= 0 && roll < YangLessons.Length ? YangLessons[roll] : null;
+        }
+
+        private static void TalkYang(Player user, uint option)
+        {
+            const string welcome = "Welcome! The Recruit Master is waiting for you! Go speak to him, and find out more about this new world!";
+            if (user.Profession / 10 == 4)
+            {
+                if (option == 0) Page(user, 91, "An Archer uses a bow and arrows to strike quickly from afar and attack groups of enemies.", "How do I equip my bow?", 1);
+                else Page(user, 91, "Right-click your bow and arrows in your inventory. If you cannot equip them yet, keep training. Active skills use mana or stamina. Passive skills trigger automatically. Speak to the Village Gateman to leave.", "Thanks.", 255);
+                return;
+            }
+            if (user.MapID != 1010 || (user.Profession != 10 && user.Profession != 20))
+            { Page(user, 91, welcome, "Thanks.", 255); return; }
+            int used = Database.JournalCount(user.UID, YangClaim, 0);
+            if (used != 0)
+                Page(user, 91, used < 0 ? "Come back in a moment." : "I already taught you a weapon skill. " + welcome, "Thanks.", 255);
+            else if (option == 0)
+                Page(user, 91, "I remember my youth... I was strong, fast, smart. Now I'm just a geriatric old fool!... Are you listening?", "Yes, I'm listening.", 1, "I have to leave.", 255);
+            else if (option == 1)
+                Page(user, 91, "Good! It's about time someone listened to me! I'll teach you one weapon skill and give you the weapon. Watch and learn...", "Teach me!", 2, "Maybe later.", 255);
+            else if (option == 2)
+            {
+                var lesson = user.TryYangLesson(Kernel.RandomNext(YangLessons.Length));
+                Page(user, 91, lesson == null ? user.NpcRefusal : "You can now use " + lesson.Description +
+                    ". I put the weapon in your inventory. Equip it when you meet its requirements. The skill activates automatically as you fight.", "Thanks.", 255);
             }
         }
 
@@ -1675,6 +1722,7 @@ namespace Albetros.Game
         {
             if (option >= 255) return;
             if ((npc >= 10004 && npc <= 10009) || npc == 10055) { TalkVillage(user, npc, option); return; }
+            if (npc == 425) { TalkYang(user, option); return; }
             if (npc == 3215) { TalkSolarSaint(user, option); return; }
             if (CanyonTasks.Handles(npc)) { CanyonTasks.Talk(user, npc, option); return; }
             if (Database.PaidNpcService.MineLevel(npc) != 0) { TalkMine(user, npc, option); return; }

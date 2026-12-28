@@ -964,7 +964,7 @@ namespace Albetros.Game
         private void PublishClassChange(Database.ClassNpcChange classChange)
         {
             if (classChange.Rebirth != null) { PublishRebirth(classChange.Rebirth); return; }
-            if (classChange.Journal != null || classChange.Vip != null) return;
+            if ((classChange.Journal != null && classChange.Skills.Length == 0) || classChange.Vip != null) return;
             if (classChange.PastJobs != null)
             {
                 FirstProfession = classChange.PastJobs[0];
@@ -3705,6 +3705,23 @@ namespace Albetros.Game
             {
                 if (change.ExperienceReward != null) PublishItemExperience(change.ExperienceReward, false, 0);
             }, characterPlan: () => change));
+        }
+
+        internal NpcServices.YangLesson TryYangLesson(int roll)
+        {
+            NpcServices.YangLesson lesson = null;
+            Database.ClassNpcChange change = null;
+            return RunNativeNpcItemMutation(425, () => CommitNativeInventoryWrites(() =>
+            {
+                lesson = NpcServices.YangReward(Profession, roll);
+                if (lesson == null || MapID != 1010 || !SpellTable.SpellInformations.ContainsKey(lesson.Skill) ||
+                    !SpellTable.SpellInformations[lesson.Skill].ContainsKey(0)) return null;
+                if (Inventory.Count >= 40) { NpcRefusal = "Make room for one weapon and come back."; return null; }
+                var writes = new List<Database.InventoryWrite>();
+                if (!AppendNativeNpcReward(writes, lesson.Weapon)) return null;
+                change = Database.ClassNpcChange.ForYang(Profession, Level, Name, lesson, Skills.ContainsKey(lesson.Skill));
+                return writes.ToArray();
+            }, characterPlan: () => change)) ? lesson : null;
         }
 
         internal bool ClaimGift(long line, uint type)

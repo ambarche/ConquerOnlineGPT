@@ -6430,5 +6430,12 @@ Check 'NP2 net both sides at 10/11 and enforce funds and payout room' (
     $balanceNP2.Invoke($null,@([uint32]1100,[uint32]1000,[uint32]100,11)) -eq 200 -and
     $balanceNP2.Invoke($null,@([uint32]1000,[uint32]1000,[uint32]100,10)) -eq -1 -and
     $balanceNP2.Invoke($null,@([uint32]1000000000,[uint32]100,[uint32]0,10)) -eq -1)
+$yangNE9 = $game.GetType('Albetros.Game.NpcServices',$true).GetMethod('YangReward',$all)
+$pairsNE9 = foreach ($rollNE9 in 0..3) {
+    $pickNE9 = $yangNE9.Invoke($null,@([byte]10,$rollNE9))
+    "$($pickNE9.GetType().GetField('Skill',$all).GetValue($pickNE9))/$($pickNE9.GetType().GetField('Weapon',$all).GetValue($pickNE9))"
+}
+Check 'NE9 Yang Canyon skill and weapon pairs' (($pairsNE9 -join ',') -eq '1250/510005,5050/530005,1300/540005,5020/580005')
+Check 'NE9 Yang accepts novice Warriors but excludes Archers and promoted Trojans' ($yangNE9.Invoke($null,@([byte]20,0)) -and !$yangNE9.Invoke($null,@([byte]40,0)) -and !$yangNE9.Invoke($null,@([byte]11,0)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
