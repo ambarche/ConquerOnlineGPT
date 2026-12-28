@@ -2118,10 +2118,38 @@ namespace Albetros.Game
             }
             return null;
         }
+        // Albetros 7538/7763, plus Canyon 9171855 -> 9171860 for permanent purification.
+        internal static uint StabilizerWindow(uint npc, uint option)
+        {
+            if (npc == 7538 && option == 1) return 448;
+            if (npc == 7763 && option == 1) return 455;
+            if (npc == 7763 && option == 2) return 459;
+            return 0;
+        }
+
+        private static void TalkStabilizer(Player user, uint npc, uint option)
+        {
+            if (option == 0)
+            {
+                if (npc == 7538)
+                    NpcServices.Page(user, 51, "Hey there! I can channel the power of Permanent Stones and stabilize the Refinery, which means making the temporary Refinery permanent. Permanent Stones have 10 Stabilization Points, and Big Permanent Stones have 100. Different Refinery levels require different amounts of points. I can only perform the stabilization with enough of them. Are we clear? Good. Do you want to stabilize the Refinery now?",
+                        "Yup.", 1, "Nope.", 255);
+                else
+                    NpcServices.Page(user, 91, "Hello there! Have you heard of the Artifacts? I can fuse the power of mysterious Dragon Souls into equipment and endow it with powerful bonus effects. I can help you purify your equipment, if you like. I can also make a temporary purification permanent with Permanent Stones.",
+                        "Purify my equipment.", 1, "Stabilize my equipment.", 2, "Not now. Thanks anyway.", 255);
+                return;
+            }
+            uint window = StabilizerWindow(npc, option);
+            if (window == 0) return;
+            OpenNativeForging(user, window);
+            user.SendSystemMsg(user.StabilizerHint(window));
+        }
+
         private static int OpenNativeForging(Player user, uint window)
         {
             user.Send(new Packet.DataPacket { Action = Core.Enum.DataAction.OpenDialog, Id = user.UID, Data1 = 634, Data2Low = user.X, Data2High = user.Y });
-            user.SendSystemMsg("Forging: choose the tab for " + NativeForgingTab(window) + " at the top.");
+            if (NativeForgingTab(window) != null)
+                user.SendSystemMsg("Forging: choose the tab for " + NativeForgingTab(window) + " at the top.");
             return 0;
         }
         internal static string NativeRecipeScriptHash(uint npc)
@@ -2301,6 +2329,11 @@ namespace Albetros.Game
                         unavailable.AddTextLine("This service is not currently available.");
                         unavailable.AddOption("Thanks",255);unavailable.SendFinal();
                     }
+                    return;
+                }
+                if (user.UsesNative5987Game && (npcID == 7538 || npcID == 7763))
+                {
+                    TalkStabilizer(user, npcID, linkBack);
                     return;
                 }
                 if (user.UsesNative5987Game && Database.PaidNpcService.Captain(npcID))

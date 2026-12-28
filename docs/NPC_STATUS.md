@@ -25,3 +25,5 @@
 - 102093 GuildConductor1 Bird Island (743,627) or placed tile, Guild Arena for 500 or free for holder. Albetros 102093.npc FX7 UNVERIFIED.
 - 102097 GuildConductor3 Ape City (567,584) or placed tile, Guild Arena for 500 or free for holder. Albetros 102097.npc FX7 UNVERIFIED.
 - 102063 GuildConductor4 map 2054 (383,454) or placed tile, Guild Arena for 500 or free for holder. Albetros 102063.npc FX7 UNVERIFIED.
+- 7538 RefineryStabilizer Market (299,212) Yup opens Forging with available stone points. Albetros 7538.npc and Canyon 9075920 UNVERIFIED.
+- 7763 PurificationStabilizer Market (199,212) Forging for purification with Dragon Soul costs or stabilization with stone points. Albetros 7763.npc and Canyon 9171860-61 UNVERIFIED.

@@ -4162,18 +4162,41 @@ namespace Albetros.Game
             return Math.Max(10, points[level] - points[old]);
         }
 
+        private static int PermanentStonePoints(uint type)
+        {
+            return type == 723694 ? 10 : type == 723695 ? 100 : 0;
+        }
+
         internal static int StonesNeeded(int cost, uint[] types, out int missing)
         {
             missing = 0;
             for (int i = 0; i < types.Length; i++)
             {
-                if (types[i] == 723694) cost -= 10;
-                else if (types[i] == 723695) cost -= 100;
-                else return -1;
+                int points = PermanentStonePoints(types[i]);
+                if (points == 0) return -1;
+                cost -= points;
                 if (cost <= 0) return i + 1;
             }
             missing = cost;
             return 0;
+        }
+
+        internal string StabilizerHint(uint window)
+        {
+            var materials = Inventory.Values.Where(NativeMaterialEligible).ToArray();
+            if (window == 455)
+            {
+                var soul = materials.Where(i => i.StaticID >= 800000 && i.StaticID <= 899999 &&
+                    i.ItemtypeData.Value.DragonSoulPhase > 0).OrderBy(i => i.UniqueID).FirstOrDefault();
+                if (soul == null) return "Bring an unlocked Dragon Soul and take off the equipment you want to purify.";
+                var data = soul.ItemtypeData.Value;
+                return "For " + data.Name + ", place compatible unequipped gear in Forging. Meteors required: " + data.DragonSoulReq + ".";
+            }
+            int points = materials.Sum(i => PermanentStonePoints(i.StaticID));
+            string bonus = window == 459 ? "purification" : "refinery";
+            return "Select gear with an active temporary " + bonus + " bonus to stabilize it. " +
+                (points == 0 ? "Bring unlocked Permanent Stones (10 points) or Big Permanent Stones (100)." :
+                "Available Permanent Stone points: " + points + " (one stone per stack).");
         }
 
         internal string NativeSolidify(uint uid, bool artifact, uint[] stones)

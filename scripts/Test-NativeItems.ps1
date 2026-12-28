@@ -1837,6 +1837,13 @@ try {
     $stageTS1.Invoke($null,$argsTS1)
     Check 'TS1 keeps owner changes' ([IO.File]::ReadAllText($datTS1) -ceq 'owner')
 } finally { if (Test-Path -LiteralPath $folderTS1) { Remove-Item -LiteralPath $folderTS1 -Recurse -Force } }
+$windowNE3 = $rules.GetMethod('StabilizerWindow',$all)
+Check 'NE3 Albetros 7538 and 7763 plus Canyon 9171860' (
+    $windowNE3.Invoke($null,@([uint32]7538,[uint32]1)) -eq 448 -and
+    $windowNE3.Invoke($null,@([uint32]7763,[uint32]1)) -eq 455 -and
+    $windowNE3.Invoke($null,@([uint32]7763,[uint32]2)) -eq 459 -and
+    !$windowNE3.Invoke($null,@([uint32]7538,[uint32]2)) -and !$windowNE3.Invoke($null,@([uint32]7763,[uint32]255)))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
