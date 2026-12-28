@@ -75,6 +75,18 @@ def vip_help(b):
             if n != 1: raise SystemExit('Unexpected StrRes.ini VIP page %d' % key)
     return b
 
+# CT1: GUI.ini [425-2735] is the plain socket tips box. Keep rich text elsewhere.
+SOCKET_TIPS = (
+    b'STR_WEAPON_OPEN_HOLE_TIP_NORMAL', b'STR_EQUIP_HAVE_TWO_HOLE',
+    b'STR_OPEN_HOLE_SUC', b'STR_OPEN_HOLE_FAIL', b'STR_OPEN_HOLE_USE_DIM_FAIL',
+    b'STR_WEAPON_USE_ONE_DRONG', b'STR_WEAPON_USE_FIVE_DRONG',
+    b'STR_EQU_USE_12_DRONG', b'STR_EQU_USE_7_DIM', b'STR_EQU_USE_1_GORDEN',
+)
+
+def socket_tips(b):
+    pattern = rb'(?m)^(?:' + b'|'.join(SOCKET_TIPS) + rb')=[^\r\n]*'
+    return re.sub(pattern, lambda m: re.sub(rb'<color=0x[0-9a-fA-F]{8}>|</color>', b'', m[0]), b)
+
 def labyrinth(b):
     b = clean_links(b)
     for key in range(1, 8):
@@ -82,7 +94,7 @@ def labyrinth(b):
         b, n = re.subn(rb'(?m)^' + prefix + rb'[^\r\n]*Labyrinth[^\r\n]*',
                        prefix + b'Labyrinth entry costs 2,000 Virtue Points from level 70.', b)
         if n != 1: raise SystemExit('Unexpected Cn_Res.ini Labyrinth tip %d' % key)
-    return b
+    return socket_tips(b)
 
 if __name__ == '__main__':
     for name, change in (('Activity.ini', activity), ('info.ini', info),

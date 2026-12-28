@@ -5445,7 +5445,7 @@ Check 'B5 1152 option 5 quotes entry cost via 8 or exit via 255 after the level 
 $buildB5 = Join-Path $PSScriptRoot "..\$relayOutput"
 $iniB5 = if ($relayOutput -eq 'build-next') { "$buildB5\Client\ini" } else { 'D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client\ini' }
 $pinsB5 = @{
-    'Cn_Res.ini' = 'EC384088959C009E76D29EF0A4B1D4AEB00C784B98089276973422E1C3380F21'
+    'Cn_Res.ini' = '78A02E1F0C0AE70A4FD5C9579B8254CA2D517063779783ED134E3955ED5B01AC'
     'StrRes.ini' = 'A90576375973C3B8FA9F40C61A9E902D5C6EE078258281E78CE41A222E85A6BA'
 }
 foreach ($nameB5 in $pinsB5.Keys) {
@@ -6531,5 +6531,7 @@ Check 'NE8 public 2054 to captain city landing' ($services.GetMethod('Handles',$
 $timeNE8 = $services.GetMethod('BossTime',$all)
 $nowNE8 = [DateTime]::Now
 Check 'NE8 live status and remaining revive time rounded up' ($timeNE8.Invoke($null,@($true,$nowNE8,$nowNE8)) -eq 'alive' -and $timeNE8.Invoke($null,@($false,$nowNE8.AddMilliseconds(1200),$nowNE8)) -eq 'back in 2s')
+$socketCT1 = @(Select-String -LiteralPath "$iniB5\Cn_Res.ini" -Pattern '^STR_(WEAPON_OPEN_HOLE_TIP_NORMAL|EQUIP_HAVE_TWO_HOLE|OPEN_HOLE_(SUC|FAIL|USE_DIM_FAIL)|WEAPON_USE_(ONE|FIVE)_DRONG|EQU_USE_(12_DRONG|7_DIM|1_GORDEN))=')
+Check 'CT1 Socket tips and results are plain text' ($socketCT1.Count -eq 10 -and !($socketCT1.Line -match '</?color') -and $socketCT1.Line -contains 'STR_OPEN_HOLE_SUC=Successfully made a socket!')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -437,7 +437,9 @@ for name in ('OperateWeb.ini','Common.ini','Compatible.ini','flashLogin.ini',*vi
     # Accept the exact previous B5 help only as input to the VP5 upgrade.
     b5={'StrRes.ini':'249318DAFADA04D90E9ED2209C6BAD8046689D6FE9CE59E3088347B5A0AF0D00',
         'Cn_Res.ini':'824FD300CD1D2280F552D376E3DBD82996514FADA91DB44FD219BABB41B8431A'}
-    if current not in (want,digest,previous,updated.get(key),b5.get(name)):
+    # CT1 can also upgrade the exact pre-socket B5 output.
+    before_socket = 'EC384088959C009E76D29EF0A4B1D4AEB00C784B98089276973422E1C3380F21' if name=='Cn_Res.ini' else want
+    if current not in (want,digest,previous,updated.get(key),b5.get(name),before_socket):
         raise RuntimeError('Client file differs from the manifest: '+name)
     page_files[name]=(data,digest)
     gui_lines[key]=digest
