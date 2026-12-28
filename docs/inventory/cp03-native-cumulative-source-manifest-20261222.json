@@ -215,7 +215,7 @@
       "group": "Game",
       "file": "Game/Handlers/Npc.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Npc.cs",
-      "sha256": "65CCD4C3E318CF702E91784622AFCE9FB2D4280C4666EEA4F2E03187C6B12881"
+      "sha256": "99C0BF6EE07133DE59E20A7445FEB0EAE0D102B560503105B88D529AD0415F69"
     },
     {
       "group": "Game",
@@ -245,7 +245,7 @@
       "group": "Game",
       "file": "Game/Handlers/Items/UseItem.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Items\\UseItem.cs",
-      "sha256": "F09745F9BFC6D3401FC745C4A2C4C368DE1E80288B71404B656AB80969A625F9"
+      "sha256": "3DAF6DC39CDFB77DD3C3838221D40D74C168CE1FE29B9FBF8E77964D4080F4EE"
     },
     {
       "group": "Game",
@@ -629,7 +629,7 @@
       "group": "Game",
       "file": "Game/Objects/Monster.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Monster.cs",
-      "sha256": "E45C4C14CA13F77E664CE38F42DDC8F4BD48016D3AD04C9FA59F5B0AA54EC5E0"
+      "sha256": "B8B8F7E3AF52637C6AAE73189168708E4686836B23D92FF9F310EABF1E64DC45"
     },
     {
       "group": "Game",
@@ -695,7 +695,7 @@
       "group": "Game",
       "file": "Game/Objects/Player.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Player.cs",
-      "sha256": "D4367BF5508E2E860C568AFF2CBBC0F375F4729AD941D2E4514122FFA02B90B5"
+      "sha256": "E431D1DF50C60ADEAAE8498CEE29A7E6402B25AADF100B056FD7D2CE7DA140A6"
     },
     {
       "group": "Game",

@@ -19,6 +19,14 @@ namespace Albetros.Game
             if (!user.Inventory.ContainsKey(itemPacket.Id))
                 return false;
             Structures.ItemInfo item = user.Inventory[itemPacket.Id];
+            if (user.UsesNative5987Game && Player.FlowerForStalk(item.StaticID) != 0)
+            {
+                bool made = user.TryMakeFlower(item);
+                if (user.CanAcceptSessionInput())
+                    user.SendSystemMsg(made ? "You made a flower. Take a red and a white flower to Carl in Ape City." :
+                        "Check your bag for six petals, a pistil and a stalk of the same color.");
+                return made;
+            }
             // D-071 applies to both client families: never issue non-event Plus Stones.
             if(Database.NovicePackOpening.ConflictsWithD071(item.StaticID)) return false;
             if(user.UsesNative5987Game && Database.NovicePackOpening.IsPack(item.StaticID))

@@ -80,6 +80,14 @@ namespace Albetros.Game
        {
            return 730001u + (uint)increments;
        }
+       // Canyon 5035501/21/41/61 repeat each petal twice in the eight choices.
+       private static readonly uint[] FlowerParts = { 722733, 722733, 722734, 722735, 722737, 722737, 722738, 722739 };
+       internal static uint FlowerDrop(uint action, int roll)
+       {
+           if (action != 5035500 && action != 5035520 && action != 5035540 && action != 5035560) return 0;
+           return roll >= 0 && roll < FlowerParts.Length ? FlowerParts[roll] : 0;
+       }
+
        void DropItems(Entity killer)
        {
            if (killer is Player)
@@ -171,6 +179,17 @@ namespace Albetros.Game
                }
                #endregion               
                #region Drop ItemTypes
+               // One chance in ten per kill, independent of the ordinary loot.
+               if (FlowerDrop(BaseMonster.BornAction, 0) != 0 && Kernel.RandomNext(10) == 0)
+               {
+                   uint part = FlowerDrop(BaseMonster.BornAction, Kernel.RandomNext(FlowerParts.Length));
+                   Point dropLoc = Calculations.Movement.FindItemLoc(this);
+                   if (Kernel.Itemtypes.ContainsKey(part) && Calculations.Movement.ItemCheck(Map, dropLoc))
+                   {
+                       var flower = new GroundItem(new Structures.ItemInfo(part), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, role.UID);
+                       SendToScreen(Packet.GroundItem.Create(flower, 1), false);
+                   }
+               }
                // Albetros WaterLord action, Canyon 530140 (1/3) -> 530141 (dropitem).
                if (BaseMonster.BornAction == 530140 && Kernel.Itemtypes.ContainsKey(721258) && Kernel.RandomNext(3) == 0)
                {

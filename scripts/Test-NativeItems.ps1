@@ -6481,5 +6481,14 @@ $badFX13 = @(foreach ($idFX13 in 10031..10041 + @(10043)) {
         [Math]::Max([Math]::Abs([int]$landFX13[1]-$shopFX13[1]),[Math]::Abs([int]$landFX13[2]-$shopFX13[2])) -gt 2) { $idFX13 }
 })
 Check "FX13 twelve scrolls land beside their sellers ($badFX13)" (!$badFX13.Count)
+$flowerDropNE6 = $game.GetType('Albetros.Game.Monster',$true).GetMethod('FlowerDrop',$all)
+$badFlowerNE6 = @(foreach ($actionNE6 in 5035500,5035520,5035540,5035560) {
+    $partsNE6 = foreach ($rollNE6 in 0..7) { $flowerDropNE6.Invoke($null,@([uint32]$actionNE6,$rollNE6)) }
+    if (($partsNE6 -join ',') -ne '722733,722733,722734,722735,722737,722737,722738,722739') { $actionNE6 }
+})
+Check 'NE6 four monster actions weight both petals twice' (!$badFlowerNE6.Count -and !$flowerDropNE6.Invoke($null,@([uint32]530140,0)))
+$stalkNE6 = $playerType.GetMethod('FlowerForStalk',$all)
+Check 'NE6 Carl and matching stalk colors' ($services.GetMethod('Handles',$all).Invoke($null,@([uint32]3610)) -and
+    $stalkNE6.Invoke($null,@([uint32]722735)) -eq 722732 -and $stalkNE6.Invoke($null,@([uint32]722739)) -eq 722736 -and !$stalkNE6.Invoke($null,@([uint32]722734)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -1917,7 +1917,7 @@ namespace Albetros.Game
 
         internal static bool FieldNpc(uint npc)
         {
-            return npc == 6281 || npc == 6285 || npc == 8396 || npc == 600002 ||
+            return npc == 3610 || npc == 6281 || npc == 6285 || npc == 8396 || npc == 600002 ||
                 npc == 4569 || npc == 4579 || (npc >= 4575 && npc <= 4577);
         }
 
@@ -1941,6 +1941,27 @@ namespace Albetros.Game
                     bool picked = user.TryFieldExchange(npc);
                     if (user.CanAcceptSessionInput()) Page(user, 0, picked ? "You picked a Beauty Herb." :
                         "Could not gather the herb. Check your inventory and move closer.", "Okay.", 255);
+                }
+                return;
+            }
+            if (npc == 3610)
+            {
+                if (option == 0)
+                    Page(user, 62, "I need a Red Flower and a White Flower. Hunt Vale Demons or Mud Demons in Evil Abyss. Right-click each stalk with six petals and a pistil of the same color.",
+                        "I have both flowers.", 1, "Goodbye.", 255);
+                else if (option == 1)
+                {
+                    bool red = user.HasItem(722732), white = user.HasItem(722736);
+                    if (red && white)
+                        Page(user, 62, "Will you trade both flowers for my Hateful Token?", "Yes, thank you.", 2, "Keep the flowers.", 255);
+                    else Page(user, 62, red ? "I still need a White Flower." : white ? "I still need a Red Flower." :
+                        "Bring me both a Red Flower and a White Flower.", "I see.", 255);
+                }
+                else if (option == 2)
+                {
+                    bool done = user.TryFieldExchange(npc);
+                    if (user.CanAcceptSessionInput()) Page(user, 62, done ? "Thank you! Keep this Hateful Token safe." :
+                        "I couldn't trade. Check both flowers and your bag space.", "Okay.", 255);
                 }
                 return;
             }

@@ -37,6 +37,7 @@
 - 10009 Mr.Nosy 1010 class tips. Canyon 10230-10234 and 5018070 UNVERIFIED.
 - 425 OldGeneralYang 1010 youth story and one random skill with weapon for jobs 10/20, Archer bow advice, Recruit Master directions. Canyon 8003710-8003799 and 9588270 UNVERIFIED.
 - 10055 TaoistStar 1010 free missing Thunder and Cure for job 100. Canyon 10401-10402 UNVERIFIED.
+- 3610 Carl Ape City (369,309) explains stalk crafting and confirms both flowers for HatefulToken. Canyon 5032110-5032201 NE6 UNVERIFIED.
 - 6281 BeautyHerb Phoenix (316,252) pick one up to 12 at level 70+. Albetros 711042 and 5517 Georgia NE5 UNVERIFIED.
 - 6285 BeautyHerb Phoenix (299,268) same bag limit and level. Albetros 711042 and 5517 Georgia NE5 UNVERIFIED.
 - 8396 BoldBoy Dreamland (520,526 before placement) directs to Daniel and God Cloud. 5987 Questinfo 6350 NE6 UNVERIFIED.

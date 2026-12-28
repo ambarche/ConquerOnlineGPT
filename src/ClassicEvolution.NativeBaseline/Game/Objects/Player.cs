@@ -3828,12 +3828,42 @@ namespace Albetros.Game
         }
 
         // Recheck each paid branch inside the same boundary as the item debits.
+        // Albetros stalk actions 5032130 and 5032110. Consume the actual clicked stalk.
+        internal static uint FlowerForStalk(uint type)
+        {
+            return type == 722735 ? 722732u : type == 722739 ? 722736u : 0u;
+        }
+
+        internal bool TryMakeFlower(Structures.ItemInfo stalk)
+        {
+            return CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo current;
+                if (!Kernel.ExclusiveItemWorldBoundaryHeld || !Alive || Trade != null || (Shop != null && Shop.Vending) ||
+                    !Inventory.TryGetValue(stalk.UniqueID, out current) || !object.ReferenceEquals(current, stalk) ||
+                    !NativeMaterialEligible(stalk)) return null;
+                uint flower = FlowerForStalk(stalk.StaticID);
+                if (flower == 0) return null;
+                var writes = new List<Database.InventoryWrite>();
+                writes.Add(new Database.InventoryWrite(stalk, stalk.Amount,
+                    stalk.Amount > 1 ? (ushort?)(stalk.Amount - 1) : null, requireUnrestricted: !stalk.Free));
+                if (!AppendNativeMaterials(writes, flower + 1, 6, 0) || !AppendNativeMaterials(writes, flower + 2, 1, 0) ||
+                    !AppendNativeNpcReward(writes, flower)) return null;
+                return writes.ToArray();
+            });
+        }
+
         internal bool TryFieldExchange(uint npc)
         {
             return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
             {
                 var writes = new List<Database.InventoryWrite>();
-                if (npc == 600002)
+                if (npc == 3610)
+                {
+                    if (!AppendNativeMaterials(writes, 722732, 1, 0) || !AppendNativeMaterials(writes, 722736, 1, 0) ||
+                        !AppendNativeNpcReward(writes, 722740)) return null;
+                }
+                else if (npc == 600002)
                 {
                     if (HasItem(1088002) || HasItem(721002) || !HasItem(1000030) ||
                         !AppendNativeMaterials(writes, 721001, 1, 0) || !AppendNativeMaterials(writes, 1088001, 1, 0) ||
