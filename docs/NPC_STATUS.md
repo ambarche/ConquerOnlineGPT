@@ -37,3 +37,12 @@
 - 10009 Mr.Nosy 1010 class tips. Canyon 10230-10234 and 5018070 UNVERIFIED.
 - 425 OldGeneralYang 1010 youth story and one random skill with weapon for jobs 10/20, Archer bow advice, Recruit Master directions. Canyon 8003710-8003799 and 9588270 UNVERIFIED.
 - 10055 TaoistStar 1010 free missing Thunder and Cure for job 100. Canyon 10401-10402 UNVERIFIED.
+- 6281 BeautyHerb Phoenix (316,252) pick one up to 12 at level 70+. Albetros 711042 and 5517 Georgia NE5 UNVERIFIED.
+- 6285 BeautyHerb Phoenix (299,268) same bag limit and level. Albetros 711042 and 5517 Georgia NE5 UNVERIFIED.
+- 8396 BoldBoy Dreamland (520,526 before placement) directs to Daniel and God Cloud. 5987 Questinfo 6350 NE6 UNVERIFIED.
+- 600002 Joe Desert (77,326) show Amrita, discuss Minner or leave, exchange Guardian Star and Meteor for Sad Meteor. Canyon 600021-30/3587110 NE6 UNVERIFIED.
+- 4569 YeSheng Bird Island (placed on land) Iron Poise introduction. Canyon 9567760 NE7 UNVERIFIED.
+- 4579 NetPeddler Bird Island (placed on land) Ruan brothers introduction. Canyon 9567510 NE7 UNVERIFIED.
+- 4575 TimeDoor Bird Island (placed on land) locate Ye Sheng. Canyon 9568000 NE7 UNVERIFIED.
+- 4576 SeasonDoor Bird Island (placed on land) locate Ye Sheng. Canyon 9568100 NE7 UNVERIFIED.
+- 4577 DreamDoor Bird Island (placed on land) locate Ye Sheng. Canyon 9568200 NE7 UNVERIFIED.

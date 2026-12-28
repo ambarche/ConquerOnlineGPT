@@ -1020,7 +1020,7 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return SpaceMark.Seller(npc) != null || npc == 5482 || npc == 5593 || StableDisplay(npc) != null || (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 425 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return FieldNpc(npc) || SpaceMark.Seller(npc) != null || npc == 5482 || npc == 5593 || StableDisplay(npc) != null || (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 425 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
         internal const uint WarWarden = 140, CpAdmin = 1000, PrizeOfficer = 1001;
@@ -1915,9 +1915,96 @@ namespace Albetros.Game
                 "You are in the right place to hunt monsters for your level.", "I see.", 255);
         }
 
+        internal static bool FieldNpc(uint npc)
+        {
+            return npc == 6281 || npc == 6285 || npc == 8396 || npc == 600002 ||
+                npc == 4569 || npc == 4579 || (npc >= 4575 && npc <= 4577);
+        }
+
+        // 5517 Questinfo Georgia's Request. 5987 reuses mission 6021 for Power Arena.
+        internal static bool CanGatherHerb(uint npc, int level, bool hasTwelve)
+        {
+            return (npc == 6281 || npc == 6285) && level >= 70 && level <= 200 && !hasTwelve;
+        }
+
+        private static void TalkField(Player user, uint npc, uint option)
+        {
+            if (npc == 6281 || npc == 6285)
+            {
+                if (!CanGatherHerb(npc, user.Level, user.HasItem(711042, 12)))
+                    Page(user, 0, user.HasItem(711042, 12) ? "You have all 12 Beauty Herbs for Georgia's Fancy Spice." :
+                        "You must be level 70 to gather Beauty Herbs.", "I see.", 255);
+                else if (option == 0)
+                    Page(user, 0, "Georgia needs 12 Beauty Herbs to make Fancy Spice.", "Pick a Beauty Herb.", 1, "Leave it.", 255);
+                else if (option == 1)
+                {
+                    bool picked = user.TryFieldExchange(npc);
+                    if (user.CanAcceptSessionInput()) Page(user, 0, picked ? "You picked a Beauty Herb." :
+                        "Could not gather the herb. Check your inventory and move closer.", "Okay.", 255);
+                }
+                return;
+            }
+            if (npc == 600002) { TalkJoe(user, option); return; }
+            if (npc == 8396)
+            {
+                var daniel = user.Map.Search(30055) as Npc;
+                Page(user, 0, "Find Daniel in Dreamland" + AtNpc(daniel) +
+                    " to enter Sky Pass. Survive five challenges and take your Sky Prize Token to God Cloud (83,184).", "Thanks.", 255);
+                return;
+            }
+            // Canyon 9567510 and 9567760 outside quest 522. PlaceNpc moves the doors and Ye Sheng off water.
+            if (npc == 4579)
+                Page(user, 115, "The Ruan brothers have a hut under those stone doors. Selling fishing supplies is a decent trade, and safer, too!", "As long as you're happy.", 255);
+            else if (npc == 4569)
+                Page(user, 77, "There are quite a number of mysteries down here. You can tell a lot from this single Iron Poise.", "That is fake, maybe.", 255);
+            else
+                Page(user, 11, "These stone doors are cursed. Only the Iron Poise from Ye Sheng" +
+                    AtNpc(user.Map.Search(4569) as Npc) + " can break the spell.", "Alright.", 255);
+        }
+
+        private static string AtNpc(Npc npc)
+        {
+            return npc == null ? "" : " (" + npc.Location.X + "," + npc.Location.Y + ")";
+        }
+
+        // Canyon tasks 600021-600030 and 3587100/3587110. Amrita is shown, never spent.
+        private static void TalkJoe(Player user, uint option)
+        {
+            if (user.HasItem(1088002)) { Page(user, 10, "I'm delighted Minner understands me. I'll always love and miss her.", "Farewell.", 255); return; }
+            if (user.HasItem(721002)) { Page(user, 10, "Please give this Sad Meteor to Minner. I hope she understands why I left.", "I will.", 255); return; }
+            if (option == 0)
+            {
+                Page(user, 10, "It is so hot. Can you spare a bottle of wine?", "I have Amrita.", 1, "Sorry.", 255);
+                return;
+            }
+            if (!user.HasItem(1000030) || !user.HasItem(721001))
+            {
+                Page(user, 10, "Keep your Amrita. You may need it in the desert. Have you seen Minner's Guardian Star?", "Goodbye.", 255);
+                return;
+            }
+            switch (option)
+            {
+                case 1: Page(user, 10, "Where did you get this Guardian Star?", "From Minner.", 2, "On the road.", 3); break;
+                case 2: Page(user, 10, "So she asked you to look for me? We haven't spoken in years.", "Why did you leave?", 4); break;
+                case 3: Page(user, 10, "She used to carry this bag everywhere. I hope she can forget me and be happy.", "Goodbye.", 255); break;
+                case 4: Page(user, 10, "I love her, but I dream of traveling the world. I cannot give her a warm home.", "I understand.", 5); break;
+                case 5: Page(user, 10, "I promised Minner a Meteor. Can you help?", "Okay!", 6, "No.", 255); break;
+                case 6:
+                    if (!user.HasItem(1088001)) Page(user, 10, "Please bring me a Meteor.", "Okay.", 255);
+                    else Page(user, 10, "Give me the Guardian Star and one Meteor. I'll engrave a Sad Meteor for Minner.", "I'll take it to her.", 7, "Keep my Meteor.", 255);
+                    break;
+                case 7:
+                    bool done = user.TryFieldExchange(600002);
+                    if (user.CanAcceptSessionInput()) Page(user, 10, done ? "Take the Sad Meteor to Minner." :
+                        "Check your Guardian Star, Meteor and inventory space.", "Okay.", 255);
+                    break;
+            }
+        }
+
         internal static void Talk(Player user, uint npc, uint option)
         {
             if (option >= 255) return;
+            if (FieldNpc(npc)) { TalkField(user, npc, option); return; }
             if ((npc >= 10004 && npc <= 10009) || npc == 10055) { TalkVillage(user, npc, option); return; }
             var mark = SpaceMark.Seller(npc);
             if (mark != null) { mark.Talk(user, option); return; }

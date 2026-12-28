@@ -3828,6 +3828,23 @@ namespace Albetros.Game
         }
 
         // Recheck each paid branch inside the same boundary as the item debits.
+        internal bool TryFieldExchange(uint npc)
+        {
+            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            {
+                var writes = new List<Database.InventoryWrite>();
+                if (npc == 600002)
+                {
+                    if (HasItem(1088002) || HasItem(721002) || !HasItem(1000030) ||
+                        !AppendNativeMaterials(writes, 721001, 1, 0) || !AppendNativeMaterials(writes, 1088001, 1, 0) ||
+                        !AppendNativeNpcReward(writes, 721002)) return null;
+                }
+                else if (!NpcServices.CanGatherHerb(npc, Level, HasItem(711042, 12)) ||
+                    !AppendNativeNpcReward(writes, 711042)) return null;
+                return writes.ToArray();
+            }));
+        }
+
         internal bool TryCanyonExchange(uint npc, string plan)
         {
             Database.ClassNpcChange change = null;

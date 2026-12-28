@@ -1868,6 +1868,10 @@ $knownNE9.Add([uint16]1000,[Activator]::CreateInstance($spellNE9))
 $cureNE9 = Get-VillageLessonNE9 100
 $knownNE9.Add([uint16]1005,[Activator]::CreateInstance($spellNE9))
 Check 'NE9 TaoistStar teaches only missing spells to new Taoists' ($bothNE9 -eq '1000,1005' -and $cureNE9 -eq '1005' -and !(Get-VillageLessonNE9 100) -and !$wrongNE9)
+$gatherNE5 = $services.GetMethod('CanGatherHerb',$all)
+Check 'NE5 both plants share the level and twelve-herb limits' ($gatherNE5.Invoke($null,@([uint32]6281,70,$false)) -and
+    $gatherNE5.Invoke($null,@([uint32]6285,70,$false)) -and !$gatherNE5.Invoke($null,@([uint32]6281,69,$false)) -and !$gatherNE5.Invoke($null,@([uint32]6285,70,$true)))
+Check 'NE6/NE7 Joe, BoldBoy, Ye Sheng, peddler and three doors route to native dialogs' (@(600002,8396,4569,4579,4575,4576,4577 | Where-Object { !$services.GetMethod('Handles',$all).Invoke($null,@([uint32]$_)) }).Count -eq 0)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
