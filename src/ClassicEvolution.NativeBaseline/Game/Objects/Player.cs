@@ -3552,7 +3552,7 @@ namespace Albetros.Game
 
         internal static bool IsNativeNpcRecipeOption(uint npc, uint option)
         {
-            return ((npc == 2065 || npc == 2071) && (option == 1 || option == 2)) ||
+            return ((npc == 2065 || npc == Lottery.JewelerSun || npc == 2071) && (option == 1 || option == 2)) ||
                 (npc == 5004 && option >= 2 && option <= 5);
         }
 
@@ -3597,7 +3597,7 @@ namespace Albetros.Game
                         !AppendNativeMaterials(writes, material, 1, 0)) return null;
                     currency = new Database.CurrencyWrite(_money, _cp, _money, _cp + credit);
                 }
-                else if (npc == 2065)
+                else if (npc == 2065 || npc == Lottery.JewelerSun)
                 {
                     // Owner's decision P13: the number and the price of the Forging window instead of 10 gems for nothing.
                     uint gem = NativeGemFor(option), price;
@@ -3623,7 +3623,7 @@ namespace Albetros.Game
                     }
                 }
                 return writes.Count == 0 ? null : writes.ToArray();
-            }, npc == 2071 || npc == 2065 ? (Func<Database.CurrencyWrite>)(() => currency) : null));
+            }, npc == 2071 || npc == 2065 || npc == Lottery.JewelerSun ? (Func<Database.CurrencyWrite>)(() => currency) : null));
         }
 
         // Window 489 asks with action 3 how often the name was changed and how often it still may be; 0 left closes the way (0x44C09A).

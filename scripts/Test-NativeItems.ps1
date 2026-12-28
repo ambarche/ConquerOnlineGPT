@@ -2197,7 +2197,7 @@ Check 'P13 GemComposer refuses 10 and 14 gems' ((Compose-P13 700011 10 5000000) 
 Check 'P13 GemComposer takes 15 of 16 gems and the price of the window' ((Compose-P13 700011 16 10000) -eq '15>700012 left 0' -and (Compose-P13 700012 15 800001) -eq '15>700013 left 1' -and (Compose-P13 700072 15 1000000) -eq '15>700073 left 0')
 Check 'P13 GemComposer refuses without the silver' ((Compose-P13 700011 15 9999) -eq 'no silver' -and (Compose-P13 700012 15 799999) -eq 'no silver' -and (Compose-P13 700072 15 999999) -eq 'no silver')
 $npcP13 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Game/Handlers/Npc.cs')
-Check 'P13 NPC text names the shared number' ($npcP13 -match 'npcID == 2065 && linkBack == 0\)[\s\S]{0,700}It costs " \+ Player\.NativeGemCount \+ " equal gems')
+Check 'P13 NPC text names the shared number' ($npcP13 -match 'scriptId == 2065 && linkBack == 0\)[\s\S]{0,700}It costs " \+ Player\.NativeGemCount \+ " equal gems')
 # V1: the aim of FastBlade and ScentSword, Golem, Dash and Roar.
 $attackV1 = $game.GetType('Albetros.Game.AttackProcessor', $true)
 $aimV1 = $attackV1.GetMethod('AimAllowed', $all)
@@ -6536,5 +6536,9 @@ Check 'CT1 Socket tips and results are plain text' ($socketCT1.Count -eq 10 -and
 $dialogsCT1 = @(Select-String -LiteralPath "$iniB5\Cn_Res.ini" -Pattern '^STR_(DLG(EQUIP|QUALITY)UPGRADE_TIPS_CHANGE|REDUCEDMG_PROMPT_PUT_GEM(_NOT_GIFT)?|MOUNTAPPEND_EXP_(ORG|AFTER_APPEND)|EMONEY_SHOP_(NO_)?REMAIN_SPACE|AUTO_(HANGUP_DESC|PICKUP_CONDITION))=')
 Check 'CT1 plain dialogs keep format arguments' ($dialogsCT1.Count -eq 10 -and !($dialogsCT1.Line -match '</?color') -and $dialogsCT1.Line -contains 'STR_MOUNTAPPEND_EXP_AFTER_APPEND=%d(+%d)/%d' -and $dialogsCT1.Line -contains 'STR_EMONEY_SHOP_REMAIN_SPACE=Inventory Space: %d')
 Check 'CT1 rich attack tooltip keeps colour' (Select-String -Quiet -LiteralPath "$iniB5\Cn_Res.ini" -Pattern '^STR_ITEM_TIP_LOW_LEVEL_GOD_EQUIP_ATTACK=.*<color=.*</color>')
+$lk1 = $game.GetType('Albetros.Game.Lottery',$true)
+$sunLK1,$ladyLK1 = $lk1.GetMethod('Attendants',$all).Invoke($null,@())
+Check 'LK1 Lottery Center attendants off the entrance' ($sunLK1.UID -eq 3953 -and $sunLK1.MapID -eq 700 -and $sunLK1.X -eq 34 -and $sunLK1.Y -eq 47 -and $sunLK1.Mesh -eq 1440 -and $ladyLK1.UID -eq 924 -and $ladyLK1.MapID -eq 700 -and $ladyLK1.X -eq 40 -and $ladyLK1.Y -eq 50 -and $ladyLK1.Mesh -eq 9236)
+Check 'LK1 gem exchange and remaining boxes' ($playerType.GetMethod('IsNativeNpcRecipeOption',$all).Invoke($null,[object[]]@([uint32]3953,[uint32]1)) -and $lk1.GetMethod('Rules',$all).Invoke($null,[object[]]@(7,10)) -match '27 CPs.*3 tries left today')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

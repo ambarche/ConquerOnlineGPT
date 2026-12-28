@@ -186,7 +186,31 @@ namespace Albetros.Game
     // test: he decides the list later, and it is changed here and nowhere else.
     internal static class Lottery
     {
-        internal const uint Map = 700, Price = 27;
+        internal const ushort Map = 700;
+        internal const uint Price = 27;
+        internal const uint JewelerSun = 3953, InsideLady = 924;
+        internal static Npc[] Attendants()
+        {
+            return new[] {
+                new Npc(34, 47, Map, JewelerSun, JewelerSun, 2, 1440) { Name = "JewelerSun" },
+                new Npc(40, 50, Map, InsideLady, InsideLady, 2, 9236) { Name = "LadyLuck" }
+            };
+        }
+        internal static string Rules(int used, int limit)
+        {
+            string left = used < 0 ? "I cannot check your tries right now." : limit == int.MaxValue ?
+                "You have unlimited tries." : "You have " + Math.Max(0, limit - used) + " tries left today.";
+            var names = Prizes.Select(p => p[0]).Where(id => Kernel.Itemtypes.ContainsKey(id))
+                .Select(PrizeName).Distinct();
+            return "Each LuckyBox costs " + Price + " CPs. " + left + " Keep one space free for one random prize: " +
+                string.Join(", ", names.ToArray()) + ".";
+        }
+        internal static string PrizeName(uint id)
+        {
+            string name = Kernel.Itemtypes[id].Name;
+            return id >= 700000 && id < 730000 ?
+                (id % 10 == 3 ? "Super " : id % 10 == 2 ? "Refined " : "Normal ") + name : name;
+        }
         internal const int Daily = 10;
         internal const string Kind = "lottery: ";
         internal static bool IsBox(uint npc) { return npc >= 5669 && npc <= 5671 || npc >= 5675 && npc <= 5679; }
@@ -1020,7 +1044,7 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return npc == 7764 || FieldNpc(npc) || SpaceMark.Seller(npc) != null || npc == 5482 || npc == 5593 || StableDisplay(npc) != null || (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 425 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return npc == 7764 || FieldNpc(npc) || SpaceMark.Seller(npc) != null || npc == 5482 || npc == 5593 || StableDisplay(npc) != null || (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 425 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == Lottery.InsideLady || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
         internal const uint WarWarden = 140, CpAdmin = 1000, PrizeOfficer = 1001;
@@ -2343,6 +2367,7 @@ namespace Albetros.Game
                 case ExpBalls: TalkExpBalls(user, option); return; // 5050400
                 case DyeShop: TalkDyeShop(user, option); return; // 7104050
                 case Tinter: TalkTinter(user, option); return; // 19040
+                case Lottery.InsideLady: TalkInsideLady(user, option); return;
                 case LadyLuck: TalkLadyLuck(user, option); return; // 6035900
                 case CloudSaint: DemonQuest.Talk(user, option, Page); return; // 1210000 to 1214207
                 case ClanMan: TalkClan(user, option); return; // 5021700 and 5022310 to 5022760
@@ -2490,6 +2515,19 @@ namespace Albetros.Game
             }
         }
 
+        private static void TalkInsideLady(Player user, uint option)
+        {
+            if (user.MapID != Lottery.Map) return;
+            if (option == 0)
+                Page(user, 123, "Look! Here is the LuckyBox, a kind of magical box which makes your dream come true.",
+                    "I wanna leave here.", 1, "Tell me more about it please.", 2, "Really? I don`t believe it.", 255);
+            else if (option == 2)
+                Page(user, 123, Lottery.Rules(Database.JournalCount(user.UID, Lottery.Kind, Lottery.Today()), Lottery.Limit(user)),
+                    "I wanna leave here.", 1, "Thanks a lot.", 255);
+            else if (option == 1 && !user.ChangeMap(205, 196, 1036))
+                Page(user, 123, "I cannot send you back to the Market right now.", "OK.", 255);
+        }
+
         private static void TalkLadyLuck(Player user, uint option)
         {
             const byte face = 123;
@@ -2515,7 +2553,7 @@ namespace Albetros.Game
                 uint prize = no == null ? user.TryNativeLottery(npc, Kernel.RandomNext(0, Lottery.Total)) : 0;
                 if (!user.CanAcceptSessionInput()) return;
                 if (prize == 0) { Page(user, face, no ?? "The box does not open now. Nothing was taken.", "I see.", 255); return; }
-                string name = Kernel.Itemtypes[prize].Name; if (prize < 730000 && prize >= 700000) name = (prize % 10 == 3 ? "Super " : prize % 10 == 2 ? "Refined " : "Normal ") + name;
+                string name = Lottery.PrizeName(prize);
                 Page(user, face, "Congratulations! You have got " + name + ". " + (limit == int.MaxValue ? "" : "You can open " + (limit - used - 1) + " more today."), "Once more.", 1, "Thanks.", 255);
                 if (Lottery.Rare(prize)) Kernel.SendToServer(user.Name + " was so lucky to win " + name + " in the lottery!");
             }
@@ -3066,22 +3104,24 @@ namespace Albetros.Game
                 }
                 if (user.UsesNative5987Game && NpcServices.Handles(npcID)) { NpcServices.Talk(user, npcID, linkBack); return; }
                 string code = "";
-                string fileP = Application.StartupPath + @"\NPCs\" + npcID + ".npc";
+                // Both jewelers use the verified Market script. Keep the actual UID for proximity and payment.
+                uint scriptId = npcID == Lottery.JewelerSun && user.UsesNative5987Game ? 2065u : npcID;
+                string fileP = Application.StartupPath + @"\NPCs\" + scriptId + ".npc";
                 if (user.UsesNative5987Game && linkBack == 0 && !File.Exists(fileP) && user.Map != null)
                 {
                     var smith = user.Map.Search(npcID) as Npc;
                     if (smith != null && (smith.Flag == 6 || smith.Flag == 7)) { OpenNativeForging(user, smith.Flag == 7 ? 7u : 33u); return; }
                 }
                 if (user.Lang != Language.enUS && user.Lang != Language.xxx)
-                    fileP = Application.StartupPath + @"\NPCs\" + user.Lang + npcID.ToString() + ".npc";
+                    fileP = Application.StartupPath + @"\NPCs\" + user.Lang + scriptId.ToString() + ".npc";
                 if (npcID == 7762)
                     fileP = Application.StartupPath + @"\NPCs\" + Structures.Warehouse.StorageNpc(npcID) + ".npc";
                 // Prevent the old nontransactional grant from bypassing the durable native claim.
                 if (npcID == 10010 && !user.UsesNative5987Game && linkBack != 0) return;
-                if (user.UsesNative5987Game && NativeRecipeScriptHash(npcID) != null)
+                if (user.UsesNative5987Game && NativeRecipeScriptHash(scriptId) != null)
                 {
                     byte[] script = File.Exists(fileP) && new FileInfo(fileP).Length <= 65536 ? File.ReadAllBytes(fileP) : null;
-                    if (!NativeRecipeScriptMatches(npcID, script))
+                    if (!NativeRecipeScriptMatches(scriptId, script))
                     {
                         var denied = new NpcTalk(user, 7);
                         denied.AddTextLine("This exchange is not currently available.");
@@ -3345,7 +3385,7 @@ namespace Albetros.Game
                         servicePage.AddTextLine(done ? "Skill learned." : user.NpcRefusal);
                         servicePage.AddOption("Thanks", 255); servicePage.SendFinal(); return;
                     }
-                    if (npcID == 2065 && linkBack == 0)
+                    if (scriptId == 2065 && linkBack == 0)
                     {
                         // The page of 2065.npc with the rule of the Forging window (TryPlanNativeGems).
                         var gems = new NpcTalk(user, 43);
@@ -3359,9 +3399,9 @@ namespace Albetros.Game
                     {
                         bool done = user.TryNativeNpcRecipe(npcID, linkBack);
                         if (!user.CanAcceptSessionInput()) return;
-                        var page = new NpcTalk(user, npcID == 2065 ? (byte)43 : (byte)7);
+                        var page = new NpcTalk(user, scriptId == 2065 ? (byte)43 : (byte)7);
                         page.AddTextLine(done ? (npcID == 2071 ? "Please enjoy your new CPs!" : "Exchange completed.") :
-                            npcID == 2065 ? "This exchange could not be completed. You need " + Player.NativeGemCount + " equal gems and the silver." :
+                            scriptId == 2065 ? "This exchange could not be completed. You need " + Player.NativeGemCount + " equal gems and the silver." :
                             "This exchange could not be completed. Check your materials and inventory.");
                         page.AddOption("Thanks", 255); page.SendFinal(); return;
                     }

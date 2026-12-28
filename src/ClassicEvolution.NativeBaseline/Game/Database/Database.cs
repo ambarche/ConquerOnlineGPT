@@ -3905,6 +3905,7 @@ namespace Albetros.Game
             MySqlReader reader = new MySqlReader(command);
             int count = 0; bool tinter = false, worldFlag = false, warWarden = false, windTaoist = false;
             var loadedMarks = new HashSet<uint>();
+            var attendantIds = new HashSet<uint>();
             while(reader.Read())
             {
                 ushort npcX = reader.ReadUInt16("X"), npcY = reader.ReadUInt16("Y");
@@ -3927,7 +3928,23 @@ namespace Albetros.Game
                 if (npc.UID == NpcServices.WorldFlag) worldFlag = true;
                 if (npc.UID == NpcServices.WarWarden) warWarden = true;
                 if (npc.UID == NpcServices.WindTaoist) windTaoist = true;
+                if (npc.UID == Lottery.JewelerSun || npc.UID == Lottery.InsideLady) attendantIds.Add(npc.UID);
                 count++;
+            }
+            if (Handlers.NewTwinCity.Active && Kernel.Maps.ContainsKey(Lottery.Map))
+            {
+                var center = Kernel.Maps[Lottery.Map];
+                foreach (var attendant in Lottery.Attendants())
+                {
+                    if (attendantIds.Contains(attendant.UID)) continue;
+                    if (!center.ValidLocation(attendant.Location) ||
+                        center.Objects.OfType<Npc>().Any(n => n.X == attendant.X && n.Y == attendant.Y))
+                    {
+                        Console.WriteLine("Lottery Center placement unavailable for {0}", attendant.Name);
+                        continue;
+                    }
+                    if (center.Insert(attendant)) count++;
+                }
             }
             if (Handlers.NewTwinCity.Active && !windTaoist && Kernel.CQMAP.ContainsKey(1015))
             {

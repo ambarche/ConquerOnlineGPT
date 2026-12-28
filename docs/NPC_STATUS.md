@@ -25,6 +25,8 @@
 - 102093 GuildConductor1 Bird Island (743,627) or placed tile, Guild Arena for 500 or free for holder. Albetros 102093.npc FX7 UNVERIFIED.
 - 102097 GuildConductor3 Ape City (567,584) or placed tile, Guild Arena for 500 or free for holder. Albetros 102097.npc FX7 UNVERIFIED.
 - 102063 GuildConductor4 map 2054 (383,454) or placed tile, Guild Arena for 500 or free for holder. Albetros 102063.npc FX7 UNVERIFIED.
+- 3953 JewelerSun Lottery Center (34,47) composes 15 normal or refined gems like 2065. ChatTips 343 and Canyon 3953 UNVERIFIED, FG2 open.
+- 924 LadyLuck Lottery Center (40,50) Market exit or price, tries and prizes. zf 5090700 and Albetros 1338 UNVERIFIED.
 - 7538 RefineryStabilizer Market (299,212) Yup opens Forging with available stone points. Albetros 7538.npc and Canyon 9075920 UNVERIFIED.
 - 7763 PurificationStabilizer Market (199,212) Forging for purification with Dragon Soul costs or stabilization with stone points. Albetros 7763.npc and Canyon 9171860-61 UNVERIFIED.
 - 7050 WeaponMaster Market (180,194) previews worn level upgrades for one DragonBall and confirms the same item. Albetros Npc.cs 113 UNVERIFIED.
