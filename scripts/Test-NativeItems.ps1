@@ -6457,5 +6457,25 @@ $matchST1 = $previewST1.GetMethod('Matches',$all)
 $freshST1 = $matchST1.Invoke($quoteST1,$pairST1[0..1])
 $minorST1.Plus = 3
 Check 'ST1 changed spare invalidates keeper confirmation' ($freshST1 -and !$matchST1.Invoke($quoteST1,$pairST1[0..1]))
+$marksFX13 = $game.GetType('Albetros.Game.SpaceMark',$true)
+$buyFX13 = $marksFX13.GetMethod('CanBuy',$all)
+Check 'FX13 only Water 132 through 135 can buy' ((@(100,130,131,132,133,134,135,140 | Where-Object { $buyFX13.Invoke($null,@([uint32]$_)) }) -join ',') -eq '132,133,134,135')
+$mapsFX13 = $kernel.GetField('DmapHandler',$all).GetValue($null).Maps
+if (!$mapsFX13.ContainsKey(1001)) {
+    $fileFX13 = [IO.File]::OpenRead((Join-Path (Split-Path $game.Location) 'Map\Map\smap\1001.smap'))
+    try { $mapsFX13[1001] = $mapsFX13.GetType().GetGenericArguments()[1].GetMethod('Read',$all).Invoke($null,@($fileFX13.PSObject.BaseObject,[int]1001)) } finally { $fileFX13.Dispose() }
+}
+$locateFX13 = $marksFX13.GetMethod('Locate',$all)
+$badFX13 = @(foreach ($idFX13 in 10031..10041 + @(10043)) {
+    $spellFX13 = @(25,26,27,28,29,38,31,32,33,34,35,0,37)[$idFX13-10031] + 1060000
+    $markFX13 = $marksFX13.GetMethod('Seller',$all).Invoke($null,@([uint32]$idFX13))
+    $landFX13 = [object[]]@($false,$null,$null)
+    $shopFX13 = [object[]]@($true,$null,$null)
+    if ($markFX13 -ne $marksFX13.GetMethod('Destination',$all).Invoke($null,@([uint32]$spellFX13)) -or
+        !$locateFX13.Invoke($markFX13,$landFX13) -or !$locateFX13.Invoke($markFX13,$shopFX13) -or
+        ($idFX13 -eq 10033 -and ($landFX13[1] -ne 776 -or $landFX13[2] -ne 483)) -or
+        [Math]::Max([Math]::Abs([int]$landFX13[1]-$shopFX13[1]),[Math]::Abs([int]$landFX13[2]-$shopFX13[2])) -gt 2) { $idFX13 }
+})
+Check "FX13 twelve scrolls land beside their sellers ($badFX13)" (!$badFX13.Count)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

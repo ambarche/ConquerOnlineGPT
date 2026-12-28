@@ -960,6 +960,57 @@ namespace Albetros.Game
         }
     }
 
+    // Canyon cq_npc (mesh 270) and Albetros itemtype descriptions. The castle
+    // seller stands two steps east of the landing. Canyon uses these same
+    // three plain coordinates on the new map.
+    internal sealed class SpaceMark
+    {
+        internal readonly uint NpcId, Spell;
+        internal readonly ushort Map, X, Y;
+        private SpaceMark(uint npc, uint spell, ushort map, ushort x, ushort y)
+        { NpcId = npc; Spell = spell; Map = map; X = x; Y = y; }
+
+        internal static readonly SpaceMark[] All = {
+            new SpaceMark(10031,1060025,1002,411,704), new SpaceMark(10032,1060026,1002,96,323),
+            new SpaceMark(10033,1060027,1002,795,465), new SpaceMark(10034,1060028,1011,538,772),
+            new SpaceMark(10035,1060029,1011,734,452), new SpaceMark(10036,1060038,1011,67,423),
+            new SpaceMark(10037,1060031,1020,824,601), new SpaceMark(10038,1060032,1020,491,731),
+            new SpaceMark(10039,1060033,1020,106,394), new SpaceMark(10040,1060034,1000,225,205),
+            new SpaceMark(10041,1060035,1000,793,549), new SpaceMark(10043,1060037,1001,470,366)
+        };
+        internal static SpaceMark Seller(uint npc) { return Array.Find(All, m => m.NpcId == npc); }
+        internal static SpaceMark Destination(uint spell) { return Array.Find(All, m => m.Spell == spell); }
+
+        internal bool Locate(bool seller, out ushort x, out ushort y)
+        {
+            x = seller && NpcId == 10043 ? (ushort)472 : X;
+            y = Y;
+            if (!Kernel.DmapHandler.Maps.ContainsKey(Map)) return false;
+            // On 5987 the closest open tile to mark 10033 is (776,483), 19 steps away.
+            Handlers.NewTwinCity.Nearest(Map, ref x, ref y, 19);
+            return Handlers.NewTwinCity.Free(Map, x, y);
+        }
+
+        // Canyon actions 11031-11043. Recheck the profession on every reply.
+        internal static bool CanBuy(uint job) { return job >= 132 && job <= 135; }
+        internal void Talk(Player user, uint option)
+        {
+            if (!CanBuy(user.Profession))
+                NpcServices.Page(user, 0, "Only Water class can buy this teleport scroll.", "OK.", 255);
+            else if (option == 0)
+                NpcServices.Page(user, 0, "A WindSpell brings you back here. Each costs 100 silver.",
+                    "Buy one for 100 silver.", 1, "Buy five for 500 silver.", 5, "No thanks.", 255);
+            else if (option == 1 || option == 5)
+            {
+                string result = !user.Alive ? "Revive before buying a WindSpell." :
+                    user.Money < 100 * option ? "You need " + (100 * option) + " silver." :
+                    user.TryNativeShopBuy(Spell, option, false, 100, 0) ? "Use your WindSpell to return here." :
+                    "I could not complete the sale. Check the space in your bag.";
+                if (user.CanAcceptSessionInput()) NpcServices.Page(user, 0, result, "OK.", 255);
+            }
+        }
+    }
+
     internal static class NpcServices
     {
         internal const uint Alex = 3600, Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923, GuildDirector = 10003, ClanMan = 5533, CloudSaint = 2000;
@@ -969,7 +1020,7 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return npc == 5482 || npc == 5593 || StableDisplay(npc) != null || (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 425 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return SpaceMark.Seller(npc) != null || npc == 5482 || npc == 5593 || StableDisplay(npc) != null || (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 425 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
         internal const uint WarWarden = 140, CpAdmin = 1000, PrizeOfficer = 1001;
@@ -1868,6 +1919,8 @@ namespace Albetros.Game
         {
             if (option >= 255) return;
             if ((npc >= 10004 && npc <= 10009) || npc == 10055) { TalkVillage(user, npc, option); return; }
+            var mark = SpaceMark.Seller(npc);
+            if (mark != null) { mark.Talk(user, option); return; }
             if (npc == 5482 || npc == 5593 || StableDisplay(npc) != null) { TalkStable(user, npc, option); return; }
             if (npc == 425) { TalkYang(user, option); return; }
             if (npc == 3215) { TalkSolarSaint(user, option); return; }

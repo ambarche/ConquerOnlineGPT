@@ -117,6 +117,12 @@ namespace Albetros.Game
                 user.Money += reward;
                 return true;
             }
+            var mark = SpaceMark.Destination(item.StaticID);
+            if (mark != null)
+            {
+                ushort x, y;
+                return mark.Locate(false, out x, out y) && rewards.Travel(item.StaticID, x, y, mark.Map);
+            }
             bool remove = true;//All handled items that do NOT specify are removed from inventory.
             switch (item.StaticID)
             {

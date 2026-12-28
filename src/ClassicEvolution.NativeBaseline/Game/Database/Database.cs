@@ -3877,10 +3877,19 @@ namespace Albetros.Game
             command.Select("npcs");
             MySqlReader reader = new MySqlReader(command);
             int count = 0; bool tinter = false, worldFlag = false, warWarden = false;
+            var loadedMarks = new HashSet<uint>();
             while(reader.Read())
             {
                 ushort npcX = reader.ReadUInt16("X"), npcY = reader.ReadUInt16("Y");
                 Handlers.NewTwinCity.PlaceNpc(reader.ReadUInt32("UID"), reader.ReadUInt16("Map"), ref npcX, ref npcY);
+                var mark = SpaceMark.Seller(reader.ReadUInt32("UID"));
+                if (mark != null)
+                {
+                    loadedMarks.Add(mark.NpcId);
+                    ushort x, y;
+                    if (Handlers.NewTwinCity.Active && mark.Map == reader.ReadUInt16("Map") && mark.Locate(true, out x, out y))
+                    { npcX = x; npcY = y; }
+                }
                 var npc = new Npc(npcX, npcY, reader.ReadUInt16("Map"), reader.ReadUInt32("UID"), reader.ReadUInt32("ID"), reader.ReadByte("Flag"), reader.ReadUInt16("Mesh"));
                 if (reader.ReadString("name") != "NONE")
                     npc.Name = reader.ReadString("name");
@@ -3891,6 +3900,14 @@ namespace Albetros.Game
                 if (npc.UID == NpcServices.WarWarden) warWarden = true;
                 count++;
             }
+            if (Handlers.NewTwinCity.Active)
+                foreach (var mark in SpaceMark.All)
+                {
+                    ushort x, y;
+                    if (loadedMarks.Contains(mark.NpcId) || !Kernel.CQMAP.ContainsKey(mark.Map) || !mark.Locate(true, out x, out y)) continue;
+                    var npc = new Npc(x, y, mark.Map, mark.NpcId, mark.NpcId, 2, 270);
+                    npc.Map.Insert(npc); count++;
+                }
             // The original database has the dye shop and its two exits, but not the man inside. His place and look are those of cq_npc.
             if (Handlers.NewTwinCity.Active && !tinter && Kernel.CQMAP.ContainsKey(1008))
             {
