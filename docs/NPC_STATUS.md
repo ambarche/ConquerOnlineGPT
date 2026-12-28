@@ -29,3 +29,10 @@
 - 7763 PurificationStabilizer Market (199,212) Forging for purification with Dragon Soul costs or stabilization with stone points. Albetros 7763.npc and Canyon 9171860-61 UNVERIFIED.
 - 7050 WeaponMaster Market (180,194) previews worn level upgrades for one DragonBall and confirms the same item. Albetros Npc.cs 113 UNVERIFIED.
 - 10062 MagicArtisan Market previews worn level (Meteors) or quality (DragonBalls) and explains refusals. Albetros Npc.cs 348 and Items.cs UNVERIFIED.
+- 10004 BirthManager 1010 class and equipment advice. Canyon 10140 UNVERIFIED.
+- 10005 Blacksmith 1010 requirements, selling, repairs and quality. Canyon 10190-10193 UNVERIFIED.
+- 10006 Warehouseman 1010 deposits and withdrawals. Canyon 10200-10201 UNVERIFIED.
+- 10007 Armorer 1010 finding and choosing armor. Canyon 10210-10211 UNVERIFIED.
+- 10008 Pharmacist 1010 life and mana potions. Canyon 10220-10221 UNVERIFIED.
+- 10009 Mr.Nosy 1010 class tips. Canyon 10230-10234 and 5018070 UNVERIFIED.
+- 10055 TaoistStar 1010 free missing Thunder and Cure for job 100. Canyon 10401-10402 UNVERIFIED.

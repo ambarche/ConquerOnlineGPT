@@ -14747,3 +14747,4 @@ Game,NE3,Albetros 7538.npc and 7763.npc plus Canyon 9075920 and 9171860-61,7,Mar
 Game,NE3,Albetros Npc.cs 7050 and 10062 plus Items.CanEquip,7,Worn item upgrade quotes and refusal reasons with rechecked payment,UNVERIFIED
 Game,NP2,Albetros npcs 9999 and StringAction 17/18 plus Canyon MsgDice and 5987 7682B2/7685B4/7CF716,7,5987 GUI 1413-14 and co.99.com/facebook/guides/gamble.shtml even money with Albetros MAX_USERMONEY,UNVERIFIED
 Game,NP4,Albetros ItemRefinery.Level and itemtype 723694/5 plus 5987 ItemSolidify.ini and Canyon MsgSolidify,7,Npc.cs and Player.cs confirmed stack payment via F61 WriteRefine,UNVERIFIED
+Game,NE9,Albetros 10004-10009 and 10055.npc plus Canyon 10140-10234 5018030 5018070 10402,2,Village lessons and missing Thunder and Cure,UNVERIFIED

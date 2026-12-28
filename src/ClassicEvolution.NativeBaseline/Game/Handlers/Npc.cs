@@ -969,7 +969,7 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
         internal const uint WarWarden = 140, CpAdmin = 1000, PrizeOfficer = 1001;
@@ -1177,6 +1177,77 @@ namespace Albetros.Game
             for (int at = 0; at < text.Length; at += 200) page.AddTextLine(text.Substring(at, Math.Min(200, text.Length - at)));
             for (int i = 0; i < links.Length; i += 2) page.AddOption((string)links[i], Convert.ToByte(links[i + 1]));
             page.SendFinal();
+        }
+
+
+        // Albetros 10004-10009 and 10055 keep their opening pages. Canyon tasks
+        // 10140-10234, 5018030/5018070 and 10402 supply the missing replies.
+        internal static string VillageAdvice(uint npc, byte job)
+        {
+            bool manager = npc == 10004;
+            switch (job / 10)
+            {
+                case 1: return manager ? "A Trojan can wield a weapon in each hand or carry a two-handed weapon."
+                    : "After level 40, Trojans can fight with two weapons. They can use big weapons, too!";
+                case 2: return manager ? "I was a Warrior myself. You need armor, a shield and a weapon."
+                    : "Warriors can wear heavy armor and use shields to fight monsters!";
+                case 4: return manager ? "An Archer needs a bow and arrows. Learn to fly and shoot from above!"
+                    : "Archers can shoot from afar. Keep jumping to stay out of reach!";
+                case 5: return manager ? "A Ninja specializes in swift, powerful melee attacks."
+                    : "A Ninja needs good weapons for close combat.";
+                case 10: case 13: case 14:
+                    return manager ? "Taoists can follow the path of Water or Fire."
+                        : "Taoists can wield backswords and cast powerful spells after training at level 40!";
+                default: return "Ask the Recruit Master about your path.";
+            }
+        }
+
+        private static void TalkVillage(Player user, uint npc, uint option)
+        {
+            if (user.MapID != 1010) return;
+            switch (npc)
+            {
+                case 10004:
+                    if (option == 0) Page(user, 6, "Well, if you want to talk to any of the traders or people in town, just walk up and click them! Easy, huh?", "About my class...", 1, "Ah, forget about it.", 255);
+                    else if (option == 1) Page(user, 6, VillageAdvice(npc, user.Profession) + " Talk to the merchants in Twin City for equipment.", "I see. Thanks.", 255);
+                    break;
+                case 10005:
+                    if (option == 0) Page(user, 9, "We blacksmiths can be found from north to south, east to west. We promise a fine selection of weapons for you to purchase!", "Hmmmm, tell me more.", 1, "Consult others.", 255);
+                    else if (option == 1) Page(user, 9, "Point at a weapon to check its requirements. Red text means you cannot use it yet. Right-click it in your bag to equip it. Drag an item to the shop to sell it.", "What about repairs?", 2, "Consult others.", 255);
+                    else if (option == 2) Page(user, 9, "Double-click the item in your status window to take it off. At the shop, click Repair and then click the item.", "Any other tips?", 3, "Consult others.", 255);
+                    else if (option == 3) Page(user, 9, "The five grades are Normal, Refined, Unique, Elite and Super. Visit the Market to look for high-quality gear.", "Thanks.", 255);
+                    break;
+                case 10006:
+                    if (option == 0) Page(user, 10, "Welcome! I run a warehouse in every city. You can store your money and items in my warehouses, and retrieve them for free.", "Cool. How do I use them?", 1, "Consult others.", 255);
+                    else if (option == 1) Page(user, 10, "Click a city Warehouseman. Enter an amount and click Deposit or Withdraw. All warehouses share your silver balance. Drag items into storage and click them to take them out.", "I see. Thanks.", 255);
+                    break;
+                case 10007:
+                    if (option == 0) Page(user, 7, "Armorers swear only to provide the very best in defense. Whether it`s robes or helmets, we stock it all.", "I see. Where can I find an armorer?", 1, "Consult others.", 255);
+                    else if (option == 1) Page(user, 7, "Look for an armorer in each city. The helmets and armor for sale vary by town. Red requirements mean you cannot wear that piece yet.", "I see. Thanks.", 255);
+                    break;
+                case 10008:
+                    if (option == 0) Page(user, 1, "Hi! I am selling all kinds of potions and City Gate Scrolls in the cities. I also sell fireworks and skill books in the market.", "What potions?", 1, "Consult others.", 255);
+                    else if (option == 1) Page(user, 1, "Healing potions restore your life. Mana potions replenish the mana you need to cast spells.", "I see. Thanks.", 255);
+                    break;
+                case 10009:
+                    if (option == 0) Page(user, 6, "Hello, there! Welcome! It is so nice to see that another young person has chosen to follow the path of Light!", "Thank you.", 1, "Not a chance. Leave me be!", 255);
+                    else if (option == 1) Page(user, 6, VillageAdvice(npc, user.Profession), "Thanks.", 255);
+                    break;
+                case 10055:
+                    const string welcome = "Welcome! The Recruit Master is waiting for you! Go speak to him, and find out more about this new world!";
+                    if (user.Profession != 100) Page(user, 6, welcome + " Only new Taoists can learn my spells.", "Thanks.", 255);
+                    else if (user.Skills.ContainsKey(1000) && user.Skills.ContainsKey(1005))
+                        Page(user, 6, "You already know Thunder and Cure. Speak to the Village Gateman to leave.", "Thanks.", 255);
+                    else if (option == 0) Page(user, 6, welcome + " I can teach you Thunder and Cure for free.", "I want to learn.", 1, "Thanks.", 255);
+                    else if (option == 1)
+                    {
+                        string reply;
+                        if (user.TryNativeClassNpcChange(npc, option, out reply))
+                            Page(user, 6, "You now know Thunder and Cure. Speak to the Village Gateman to leave.", "Thanks.", 255);
+                        else if (user.CanAcceptSessionInput()) Page(user, 6, "I cannot teach you right now.", "I see.", 255);
+                    }
+                    break;
+            }
         }
 
         // 5987 Questinfo.ini Monthly PK War and DailyActivity.ini [5], server local time.
@@ -1603,6 +1674,7 @@ namespace Albetros.Game
         internal static void Talk(Player user, uint npc, uint option)
         {
             if (option >= 255) return;
+            if ((npc >= 10004 && npc <= 10009) || npc == 10055) { TalkVillage(user, npc, option); return; }
             if (npc == 3215) { TalkSolarSaint(user, option); return; }
             if (CanyonTasks.Handles(npc)) { CanyonTasks.Talk(user, npc, option); return; }
             if (Database.PaidNpcService.MineLevel(npc) != 0) { TalkMine(user, npc, option); return; }

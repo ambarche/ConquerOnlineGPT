@@ -1987,6 +1987,14 @@ namespace Albetros.Game
             internal static ClassNpcChange For(uint npc, uint option, byte job, byte level,
                 IDictionary<ushort, Structures.ProficiencySpellStructure> known)
             {
+                // TaoistStar 10402: learn only missing spells in one class transaction.
+                if (npc == 10055 && option == 1 && job == 100 && known != null)
+                {
+                    var missing = new List<ushort>();
+                    if (!known.ContainsKey(1000)) missing.Add(1000);
+                    if (!known.ContainsKey(1005)) missing.Add(1005);
+                    return missing.Count == 0 ? null : new ClassNpcChange(job,job,level,missing.ToArray(),0,null);
+                }
                 if (!Eligible(npc,job) || known==null) return null;
                 if (option==1 || (npc==10000 && (option==2 || option==3)))
                 {

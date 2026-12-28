@@ -1848,6 +1848,26 @@ $priceNE3 = $playerType.GetMethod('MarketPrice',$all)
 Check 'NE3 Market preview names the next item, required level and exact material count' (
     $priceNE3.Invoke($null,@('Blade',125,1,$true)) -eq 'Blade (level 125) costs 1 DragonBall.' -and
     $priceNE3.Invoke($null,@('Ring',90,3,$false)) -eq 'Ring (level 90) costs 3 Meteors.')
+$villageNE9 = $game.GetType('Albetros.Game.NpcServices',$true)
+$adviceNE9 = $villageNE9.GetMethod('VillageAdvice',$all)
+Check 'NE9 village guides distinguish five classes' (@(10,20,40,50,100 | ForEach-Object { $jobNE9 = $_
+    $adviceNE9.Invoke($null,@([uint32]10004,[byte]$jobNE9))
+    $adviceNE9.Invoke($null,@([uint32]10009,[byte]$jobNE9))
+} | Sort-Object -Unique).Count -eq 10)
+$planNE9 = $game.GetType('Albetros.Game.Database+ClassNpcChange',$true)
+$forNE9 = $planNE9.GetMethod('For',$all)
+$spellNE9 = $game.GetType('Albetros.Game.Structures+ProficiencySpellStructure',$true)
+$knownNE9 = [Activator]::CreateInstance([Collections.Generic.Dictionary[int,int]].GetGenericTypeDefinition().MakeGenericType([type[]]@([uint16],$spellNE9)))
+function Get-VillageLessonNE9([byte]$job) {
+    $lesson = $forNE9.Invoke($null,[object[]]@([uint32]10055,[uint32]1,$job,[byte]1,$knownNE9.PSObject.BaseObject))
+    if ($lesson) { $planNE9.GetField('Skills',$all).GetValue($lesson) -join ',' }
+}
+$wrongNE9 = Get-VillageLessonNE9 10
+$bothNE9 = Get-VillageLessonNE9 100
+$knownNE9.Add([uint16]1000,[Activator]::CreateInstance($spellNE9))
+$cureNE9 = Get-VillageLessonNE9 100
+$knownNE9.Add([uint16]1005,[Activator]::CreateInstance($spellNE9))
+Check 'NE9 TaoistStar teaches only missing spells to new Taoists' ($bothNE9 -eq '1000,1005' -and $cureNE9 -eq '1005' -and !(Get-VillageLessonNE9 100) -and !$wrongNE9)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
