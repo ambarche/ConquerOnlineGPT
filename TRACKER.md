@@ -1,0 +1,53 @@
+# Classic Evolution | Owner QA
+28 Dec 2026, NewGeneration 5987. See docs/OWNER-QA-20261228.md for the original results and retest gates. Only owner confirmations count as TESTED OK. FIXED-UNTESTED means code exists, check the installation record before retesting.
+- GW2 1038 kill without blue name TESTED OK
+- GW2 /event guildwar stop announces winner 333Test TESTED OK
+- GW2 pole immune immediately after manual stop TESTED OK
+- GW2 winner leader buys Guild Teleporter TESTED OK
+- GW2 bought teleporter moves TESTED OK
+- GW2 exact 100000 guild fund deduction PLANNED
+- GW2 announcement received by all players PLANNED
+- GW1 gate hits outside event, any guild and rank, skill and weapon XP, scores only in war FIXED-UNTESTED
+- GW1 open, closed and fallen gate HP, repeat closure and collision IN WORK
+- GW1 leader and deputy controls outside war, correct dialog and stale click IN WORK
+- GW1 no unnecessary non-owner popup FIXED-UNTESTED
+- GW2 no inventory drop on 1038 FIXED-UNTESTED
+- GW2 after restart no surprise war or pole capture FIXED-UNTESTED
+- GW3 guild name and rank at login, including LoLz FIXED-UNTESTED
+- GW3 winner title on login FIXED-UNTESTED
+- GW3 after restart verify pole name, ownership and title PLANNED
+- TDM mutual visibility on entry and while idle TESTED OK
+- TDM team garment appears, original returns on exit TESTED OK
+- TDM relog with garment and ordinary team outside event PLANNED
+- Friends add and mutual listing TESTED OK
+- Friends VIP0 50 and VIP6 100 boundaries PLANNED
+- JL1 CPAdmin Training Ground entry TESTED OK
+- JL1 BoxerHuang returns prisoners to 6000, other origins preserved FIXED-UNTESTED
+- JL2 PrizeOfficer 1001 pending gifts FIXED-UNTESTED
+- CF2 Confiscator duplicates, redeem, claim and stale rows IN WORK
+- JL4 jail 6000 black name, exits and events FIXED-UNTESTED
+- JL5 jail 6001 event return and Warden FIXED-UNTESTED
+- PU1 second rebirth trainer refusal, including StormMaster 400 FIXED-UNTESTED
+- PU2 Water Azure Shield combat PLANNED
+- PU2 Fire Heaven Blade combat PLANNED
+- PU2 Trojan DragonWhirl combat PLANNED
+- PU2 Ninja Counter-Kill combat PLANNED
+- PU2 Warrior Perseverance combat PLANNED
+- PU2 Archer StarArrow combat PLANNED
+- AT1 Status attribute clicks and healing FIXED-UNTESTED
+- FT1 Fan and Tower immediate Status FIXED-UNTESTED
+- OH1 one-hand swap by right click FIXED-UNTESTED
+- VP5 Labyrinth 2000 Virtue Points FIXED-UNTESTED
+- VW1 VIP buttons IN WORK
+- FR1 free daily roses FIXED-UNTESTED
+- HB1 Heaven Blessing end time FIXED-UNTESTED
+- VT1 VIP Rights remaining time FIXED-UNTESTED
+- MZ1 MonkZhen events, How to Play, schedule, rewards and Back FIXED-UNTESTED
+- LK1 Lottery VIP0 allow ten, refuse eleven PLANNED
+- Four Guild Conductresses on 1038, remaining routes and charges PLANNED
+- GuildGateKeeper PLANNED
+- FlameStone sequence IN WORK
+- Labyrinth 1351-1354 Blacksmith shops PLANNED
+- NP2 DiceKing Small 4-10, Big 11-17, triples lose both FIXED-UNTESTED
+- FX-NE1 NPC refusals 20005, 30102, 30103 pending release FIXED-UNTESTED
+- FX-NE1-QA indeterminate write and reconnect PLANNED
