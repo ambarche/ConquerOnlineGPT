@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\Quota.ps1"
 . "$PSScriptRoot\RelayRelease.ps1"
 . "$PSScriptRoot\RelayReview.ps1"
+. "$PSScriptRoot\RelayDuet.ps1"
 . "$PSScriptRoot\Bot.ps1"
 # Load only the review functions, without starting the driver or its watcher.
 $tree = [Management.Automation.Language.Parser]::ParseFile("$PSScriptRoot\Relay.ps1",[ref]$null,[ref]$null)

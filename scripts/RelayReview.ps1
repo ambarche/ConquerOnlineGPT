@@ -2,16 +2,17 @@
 #   Approved  the agent that checked it, never its writer      Fault  why it was refused
 #   Fix       the younger change that mends it or takes it out  Fixes  the change that this one mends or takes out
 #   Judged    the checker found the fault gone at Fix           Tries  failed repairs, counted at the first change of the chain
+#   FaultBy   who refused it (missing before DU2)                Approved and FaultBy say who decided, so a rollback can find them
 # Every change keeps its own tested build in release-<commit>, so an older one can be released while younger ones wait.
 # Needs RelayRelease.ps1. Everything that writes is called under the release lock.
 function New-ReviewItem($commit,$writer,$pins) {
-    [pscustomobject]@{ Commit=$commit; Writer=$writer; Pins=$pins; Approved=$null; Fault=$null; Fix=$null; Fixes=$null; Judged=$false; Tries=0; Note=$null }
+    [pscustomobject]@{ Commit=$commit; Writer=$writer; Pins=$pins; Approved=$null; Fault=$null; FaultBy=$null; Fix=$null; Fixes=$null; Judged=$false; Tries=0; Note=$null }
 }
 # Who wrote and who checked a commit, as Work.ps1 finish recorded it there. Nothing: not recorded.
 function Get-SavedTeam($root,$commit) {
     $ErrorActionPreference = 'Continue' # git writes to stderr when it does not know the commit
     $text = (& git.exe -C $root log -1 --format=%B $commit 2>$null) -join "`n"
-    if ($text -cmatch '(?m)^Team: driver=\w+ write=(codex|claude) review=(codex|claude|pending)\s*$') {
+    if ($text -cmatch '(?m)^Team: driver=\w+ write=(codex|claude|duet) review=(codex|claude|pending)\s*$') {
         $by = if ($Matches[2] -ne 'pending' -and $Matches[2] -ne $Matches[1]) { $Matches[2] }
         [pscustomobject]@{ Writer=$Matches[1]; Approved=$by }
     }
@@ -24,10 +25,14 @@ function Get-PendingRelease($root) {
     $old = $saved.Old
     $items = @()
     foreach ($one in $saved.Items) {
-        if ($one.Commit -notmatch '^[a-f0-9]{40}$' -or $one.Writer -notin 'codex','claude') { throw 'Invalid pending review' }
-        if ($one.Approved -and ($one.Approved -notin 'codex','claude' -or $one.Approved -eq $one.Writer)) { throw 'A writer cannot approve its own change' }
+        if ($one.Commit -notmatch '^[a-f0-9]{40}$' -or $one.Writer -notin 'codex','claude','duet') { throw 'Invalid pending review' }
+        if ($one.Approved -and ($one.Approved -notin 'codex','claude','duet' -or $one.Approved -eq $one.Writer)) { throw 'A writer cannot approve its own change' }
+        # Claude Duet is the same model as Claude Code, so it checks only what Codex wrote (RelayDuet.ps1).
+        if ($one.Approved -eq 'duet' -and $one.Writer -ne 'codex') { throw 'Duet checks only changes that Codex wrote' }
+        # A change of Duet is checked by Codex only: Claude Code is the same model.
+        if ($one.Approved -and $one.Writer -eq 'duet' -and $one.Approved -ne 'codex') { throw 'Only Codex checks a change of Duet' }
         $item = New-ReviewItem $one.Commit $one.Writer $one.Pins
-        foreach ($name in 'Approved','Fault','Fix','Fixes','Note') { $item.$name = $one.$name }
+        foreach ($name in 'Approved','Fault','FaultBy','Fix','Fixes','Note') { $item.$name = $one.$name }
         $item.Judged = [bool]$one.Judged
         $item.Tries = [int]$one.Tries
         # Until 26 December a refusal was about the whole pile. It goes as a note to the check of each change.
@@ -37,7 +42,7 @@ function Get-PendingRelease($root) {
         $team = if ($twin -or !$one.PSObject.Properties['Approved']) { Get-SavedTeam $root $item.Commit }
         if ($twin) {
             # A repair without a check stood there a second time, under its own writer. One change is one item.
-            foreach ($name in 'Pins','Approved','Fault','Fix','Fixes','Judged','Tries','Note') { if (!$twin.$name) { $twin.$name = $item.$name } }
+            foreach ($name in 'Pins','Approved','Fault','FaultBy','Fix','Fixes','Judged','Tries','Note') { if (!$twin.$name) { $twin.$name = $item.$name } }
             $twin.Writer = $item.Writer
             $item = $twin
         } else { $items += $item }
@@ -46,6 +51,7 @@ function Get-PendingRelease($root) {
             if (!$item.Approved -or $item.Approved -eq $item.Writer) { $item.Approved = $team.Approved }
         }
         if ($item.Fault -or $item.Approved -eq $item.Writer) { $item.Approved = $null }
+        if (!$item.Fault) { $item.FaultBy = $null }
     }
     # Before, a checked change on top of the pile was only its newest commit. Its commit says who wrote and who checked it.
     if ($items.Commit -notcontains $saved.Commit) {
@@ -123,6 +129,7 @@ function Publish-Settled($root) {
 function Save-TestedUnit($root,[ValidatePattern('^[a-f0-9]{40}$')]$commit,$writer,$review,$pins,$repair='none') {
     $ErrorActionPreference = 'Stop'
     if ($review -eq $writer) { throw 'A writer cannot approve its own change' }
+    if ($writer -eq 'duet' -and $review -notin 'codex','pending') { throw 'Only Codex checks a change of Duet' }
     $batch = Get-PendingRelease $root
     if (!$batch -and $review -in 'codex','claude') { Save-Release $root $commit; return }
     $items = @()
@@ -146,10 +153,14 @@ function Set-ReviewResult($root,$commit,$by,$verdict,$text,$newest) {
     $batch = Get-PendingRelease $root
     $item = $batch.Items | Where-Object { $_.Commit -eq $commit } | Select-Object -First 1
     if (!$item -or $item.Approved -or $item.Fault) { throw 'The change was changed during its check' }
-    if ($by -notin 'codex','claude' -or $by -eq $item.Writer) { throw 'A writer cannot approve its own change' }
+    if ($by -notin 'codex','claude','duet' -or $by -eq $item.Writer) { throw 'A writer cannot approve its own change' }
+    if ($by -eq 'duet' -and $item.Writer -ne 'codex') { throw 'Duet checks only changes that Codex wrote' }
+    if ($item.Writer -eq 'duet' -and $by -ne 'codex') { throw 'Only Codex checks a change of Duet' }
+    # Duet judges one saved commit by its diff: no FIXED (that needs the files of a later commit) and no repairs (chains stay with Claude Code and Codex).
+    if ($by -eq 'duet' -and ($verdict -cnotin 'APPROVE','REJECT' -or $item.Fixes)) { throw 'Duet only approves or refuses a first check' }
     if ($verdict -ceq 'APPROVE') { $item.Approved = $by }
     elseif ($verdict -cin 'REJECT','FIXED') {
-        $item.Fault = $text
+        $item.Fault = $text; $item.FaultBy = $by
         if ($verdict -ceq 'FIXED' -and $newest -ne $commit -and $batch.Items.Commit -contains $newest) { $item.Fix = $newest; $item.Judged = $true }
         elseif ($item.Fixes) { (Get-ReviewRoot $batch.Items $item).Tries++ }
     } else { throw 'Unknown verdict' }
@@ -163,7 +174,7 @@ function Add-RepairTry($root,$commit,$answer) {
     $item = $batch.Items | Where-Object { $_.Commit -eq $commit } | Select-Object -First 1
     if (!$item.Fault -or $item.Fix) { return }
     (Get-ReviewRoot $batch.Items $item).Tries++
-    if ($answer) { $item.Note = "Refused before for: $($item.Fault)`nThe writer answers: $answer"; $item.Fault = $null }
+    if ($answer) { $item.Note = "Refused before for: $($item.Fault)`nThe writer answers: $answer"; $item.Fault = $null; $item.FaultBy = $null }
     Write-PendingRelease $root $batch.Items $batch.Old
 }
 # The first refused change that two repairs did not mend while others wait behind it. Chain: it and its repairs, the oldest first.
@@ -186,7 +197,7 @@ function Set-TakeOut($root,$first,$last,$why) {
     foreach ($item in $batch.Items) {
         if ($item.Commit -eq $first) { $item.Tries = 0 }
         if ($why) { if ($item.Commit -eq $last) { $item.Fault += "`nRelay could not take it out by itself: $why Mend it, or take it out by hand and keep the younger changes." } }
-        elseif ($item.Judged) { $item.Fault = $null; $item.Fix = $null; $item.Judged = $false }
+        elseif ($item.Judged) { $item.Fault = $null; $item.FaultBy = $null; $item.Fix = $null; $item.Judged = $false }
     }
     Write-PendingRelease $root $batch.Items $batch.Old
 }
@@ -194,7 +205,7 @@ function Get-WaitingText($batch) {
     if (!$batch) { return 'WAITING: nothing, every saved change is checked' }
     $items = @($batch.Items)
     $parts = @(foreach ($agent in 'codex','claude') {
-        $open = @($items | Where-Object { !$_.Approved -and !$_.Fault -and $_.Writer -ne $agent })
+        $open = @($items | Where-Object { !$_.Approved -and !$_.Fault -and $_.Writer -ne $agent -and !($agent -eq 'claude' -and $_.Writer -eq 'duet') })
         if ($open.Count) { "$($open.Count) for the check of $agent (first $($open[0].Commit.Substring(0,8)))" }
     })
     $refused = @($items | Where-Object { $_.Fault -and !$_.Fix } | ForEach-Object { $_.Commit.Substring(0,8) })

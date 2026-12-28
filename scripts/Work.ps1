@@ -17,10 +17,11 @@ tracker saves independent edits separately. Use TrackerState.ps1 . -Expected <li
 #>
 param(
     [Parameter(Position = 0)][ValidateSet('status', 'begin', 'finish', 'undo', 'resume', 'takeout', 'find', 'index', 'tracker')][string]$Action = 'status',
-    [ValidateSet('codex', 'claude', 'gemini')][string]$Agent,
+    [ValidateSet('codex', 'claude', 'gemini', 'duet')][string]$Agent,
     [string]$Text,
     [ValidateSet('codex', 'claude', 'gemini', 'pending')][string]$Review,
-    [ValidateSet('codex', 'claude', 'gemini')][string]$Writer,
+    # duet: Claude Duet's task, brought in by Relay (RelayDuetWork.ps1). Only Codex checks it.
+    [ValidateSet('codex', 'claude', 'gemini', 'duet')][string]$Writer,
     [switch]$TakeOver,
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$RelayTested,
     # The refused change that this one mends (Relay).
@@ -216,6 +217,7 @@ switch ($Action) {
         if (-not (Get-Changes)) { Remove-Item -LiteralPath $lock; 'RELEASED: there was nothing to save.'; break }
         if (-not $Writer -or -not $Review) { Stop-Work 'Say who wrote it and who checked it: -Writer codex -Review claude (or -Review pending).' }
         if ($Review -eq $Writer) { Stop-Work "$Writer wrote it, so another agent has to check it." }
+        if ($Writer -eq 'duet' -and $Review -notin 'codex','pending') { Stop-Work 'Duet wrote it, so Codex has to check it (or -Review pending).' }
         # Relay already built and ran the full checks in build-next. Never rebuild over a playing owner.
         if ($RelayTested) {
             $tested = "$state\release-tested"

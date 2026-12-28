@@ -15,6 +15,8 @@ param([int]$Units = 5, [string]$Unit, [ValidateSet('codex', 'claude')][string]$F
 . (Join-Path $PSScriptRoot 'RelayRelease.ps1')
 . (Join-Path $PSScriptRoot 'RelayReview.ps1')
 . (Join-Path $PSScriptRoot 'RelayGemini.ps1')
+. (Join-Path $PSScriptRoot 'RelayDuet.ps1')
+. (Join-Path $PSScriptRoot 'RelayDuetWork.ps1')
 $repo = Split-Path -Parent $PSScriptRoot; $root = Split-Path -Parent $repo; $state = Join-Path $repo '.worker-state'
 $tools = Join-Path $env:USERPROFILE '.local\share\frenemy\2.0.0\tools'; $ps32 = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
 $usedUp = 'usage limit|session limit|weekly limit|hit your limit|limit reached|used up'
@@ -25,7 +27,9 @@ New-Item -ItemType Directory -Force -Path $state | Out-Null
 Set-Location -LiteralPath $repo
 
 function Say([string]$text) { $line = "$(Get-Date -Format 'HH:mm:ss') $text"; Write-Host $line; [IO.File]::AppendAllText((Join-Path $state 'relay.log'), $line + "`r`n") }
-function Get-Other([string]$agent) { if ($agent -eq 'codex') { 'claude' } else { 'codex' } }
+function Get-Other([string]$agent) { if ($agent -eq 'codex') { 'claude' } else { 'codex' } } # duet: codex
+# The first line of units.txt for Relay's writers. Lines for Duet ("@duet ") stay for Duet.
+function Get-PlannedUnit { if (Test-Path -LiteralPath $list) { Get-Content -LiteralPath $list -Encoding UTF8 | Where-Object { $_.Trim() -and $_ -notmatch '^@duet ' } | Select-Object -First 1 } }
 # A double quote in a text would end the argument there, so it becomes a single one.
 function Invoke-Work {
     $words = @($args | ForEach-Object { "$_".Replace('"', "'") })
@@ -72,6 +76,8 @@ function Get-Writer([string]$last,[switch]$BeforeUnit) {
             $poll = (Get-Date).AddMinutes(4)
             if (!$at -or $at -gt $poll) { $at = $poll }
         }
+        # Claude Duet checks while both writers wait: its verdicts are read every 15 minutes, not only at the next reset.
+        if ($BeforeUnit -and $at -and $at -gt (Get-Date).AddMinutes(15)) { try { if ((Get-DuetConfig $repo).State -eq 'on') { $at = (Get-Date).AddMinutes(15) } } catch { } }
         if ($NoWait -or -not $at) { return }
         Say "Waiting until $at."; Wait-Until $at.AddMinutes(1)
     }
@@ -175,6 +181,8 @@ function Invoke-TakeOut($late) {
 # The missing checks, one by one from the oldest to the newest, each by the agent that did not write it.
 function Invoke-PendingReviews {
     $ErrorActionPreference = 'Stop'
+    # Claude Duet first: its verdicts, its abandoned checks, its new offers (RelayDuet.ps1). A problem there never stops Relay.
+    try { foreach ($line in @(Sync-DuetReviews $repo)) { if ($line) { Say "Duet: $line" } } } catch { Say "Duet skipped: $($_.Exception.Message)" }
     $silent = @{}
     while ($batch = Get-PendingRelease $repo) {
         if (Test-Path -LiteralPath "$state\stop") { break }
@@ -182,7 +190,7 @@ function Invoke-PendingReviews {
         $room = @{}
         foreach ($u in @(Get-Room)) { $room[$u.Agent] = !$silent[$u.Agent] -and (Test-ReviewRoom $u) }
         $item = $batch.Items | Where-Object {
-            !$_.Approved -and !$_.Fault -and $room[(Get-Other $_.Writer)] -and !($reviewAttempts[$_.Commit] -gt (Get-Date).AddMinutes(-30))
+            !$_.Approved -and !$_.Fault -and $room[(Get-Other $_.Writer)] -and !($reviewAttempts[$_.Commit] -gt (Get-Date).AddMinutes(-30)) -and !(Test-DuetHold $repo $_)
         } | Select-Object -First 1
         if (!$item) { break }
         $id = $item.Commit; $other = Get-Other $item.Writer; $newest = $batch.Commit
@@ -277,13 +285,15 @@ try {
 for ($n = 1; $n -le $Units -and $go; $n++) {
     if (Test-Path -LiteralPath "$state\stop") { [IO.File]::Delete("$state\stop"); Say 'Stopped on request (.worker-state\stop).'; break }
     if (-not (Wait-Clean)) { if ($NoWait) { break }; $n--; continue }
-    $planned = if (-not $Unit -and (Test-Path -LiteralPath $list)) { Get-Content -LiteralPath $list -Encoding UTF8 | Where-Object { $_.Trim() } | Select-Object -First 1 }
+    # A task of Duet that is ready comes in first, as a unit of its own (RelayDuetWork.ps1). It never waits for Duet.
+    if (-not $Unit) { try { if (Invoke-DuetIntegration $repo) { Save-Tracker; if (-not (Wait-Clean)) { break } } } catch { Say "Duet work skipped: $($_.Exception.Message)"; if ((Get-Content -LiteralPath "$state\driver.json" -ErrorAction SilentlyContinue) -match '"agent":\s*"duet"') { Say (Invoke-Work undo -Agent duet -Text 'Relay: Duet integration stopped'); Say (Invoke-Work finish -Agent duet -Text 'nothing') } } }
+    $planned = if (-not $Unit) { Get-PlannedUnit }
     $script:unitWish = if ($planned -match '^@(codex|claude) ') { $Matches[1] }
     . (Join-Path $PSScriptRoot 'Quota.ps1')
     $writer = Get-Writer $(if ($n -eq 1 -and $First) { $First } else { Get-LastWriter $repo }) -BeforeUnit
     if (-not $writer) { Say 'Both are used up. Stopped.'; break }
     if (Get-Foreign) { $n--; continue } # they came while it waited for a writer
-    $planned = if (-not $Unit -and (Test-Path -LiteralPath $list)) { Get-Content -LiteralPath $list -Encoding UTF8 | Where-Object { $_.Trim() } | Select-Object -First 1 } # again: it may have waited for hours
+    $planned = if (-not $Unit) { Get-PlannedUnit } # again: it may have waited for hours
     $name = if ($Unit) { $Unit } elseif ($planned) { $planned -replace '^@(codex|claude) ', '' } else { 'Relay: the next unit of the QUEUE' }
     $stash = $null; $reason = $null
     if ($name -match '^(.*) \[stash ([a-f0-9]{40}) refused: (.*)\]$') {
@@ -309,7 +319,7 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         $refused = $true
         $what += "`nThe saved work is back in this folder. Resolve any overlapping changes, preserve intervening work and fix this refusal: $reason`n$resume"
     }
-    $ask = "$rules`n`nThe work: $what"; $done = 'one part of a unit'; $saved = $false; $end = 'no agreement after all rounds'; $changes = 0; $again = 0; $left = $null
+    $ask = "$rules`n`nThe work: $what"; if ($note = Get-DuetClaimNote $repo) { $ask += "`n$note" }; $done = 'one part of a unit'; $saved = $false; $end = 'no agreement after all rounds'; $changes = 0; $again = 0; $left = $null
     $preparation = Get-GeminiPreparation $what $geminiAvailable
     if ($preparation) { $ask += "`n`n$preparation" }
     for ($round = 1; $round -le $Rounds; $round++) {
@@ -346,7 +356,7 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         $done = $Matches[1]; $left = if ($answer.Text -match '(?m)^[\s*`]*REST:\s*(\S.*?)\s*$') { $Matches[1] }
         # What Relay, the bots or the owner still check is no work for a writer: on 25 December one unit came back six times for that.
         if ($left -match '^(?:Relay|The owner|The bots?|Owner)\b') { [IO.File]::AppendAllText("$state\checks.txt", "$name | $left`r`n"); Say "Only checks are left: $left"; $left = $null }
-        $bad = Test-Unit
+        $bad = Test-DuetOverlap $repo; if (-not $bad) { $bad = Test-Unit }
         if ($bad) { $end = ($bad -split "`n")[0]; Say $bad; $ask = "$rules`n`nThe work: $what`n`nThe change is in this folder (git diff). It did not pass:`n$bad`n`nFind the cause and put it right."; continue }
         $reviewer = $advice.Reviewer; $review = 'pending'
         $deadline = (Get-Date).AddMinutes(20)
