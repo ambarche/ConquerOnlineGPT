@@ -14752,5 +14752,5 @@ Game,ST1,Albetros npcs and itemtype plus UseItem and 5987 npc.ini and emoneyShop
 Game,NE9,Albetros 10004-10009 and 10055.npc plus Canyon 10140-10234 5018030 5018070 10402,2,Village lessons and missing Thunder and Cure,UNVERIFIED
 Game,FX13,Albetros itemtype WindSpell and gate Travel plus Canyon cq_npc 10031-10041 and 10043 actions 11031-11043 and 5987 npc.ini type 27,2,Water sales and transactional return to twelve marks including 10033 on 5987 terrain at 776/483,UNVERIFIED
 Game,NE6,Albetros monsterinfos.action and itemtype 722732-40 plus Canyon 5035500/20/40/60 and 5032110-2201,4,Carl flower drops and stalk crafting and token exchange pending Relay,UNVERIFIED
-Game,WT1,5987 Questinfo 1595 and npc.ini NpcType1040 plus Albetros NPC loader,1,WindTaoist spawn and level and material guidance,UNVERIFIED
+Game,WT1,5987 Questinfo 1595 and itemtype.dat 720985 plus Albetros NPC loader and lottery transaction,1,WindTaoist spawn and persistent material trade for amulet and 2000 silver,UNVERIFIED
 Game,NE5/NE6/NE7,Albetros itemtype 711042/721001/721002 plus 5517 Georgia and 5987 Sky Pass and Canyon 600060-82/3587110/9567510/9567760/9568000,2,Harvest cap and Joe exchange and live NPC directions,UNVERIFIED

@@ -47,4 +47,4 @@
 - 4575 TimeDoor Bird Island (placed on land) locate Ye Sheng. Canyon 9568000 NE7 UNVERIFIED.
 - 4576 SeasonDoor Bird Island (placed on land) locate Ye Sheng. Canyon 9568100 NE7 UNVERIFIED.
 - 4577 DreamDoor Bird Island (placed on land) locate Ye Sheng. Canyon 9568200 NE7 UNVERIFIED.
-- 8519 WindTaoist Bird Island 734,624 checks missing materials and directs to shops. 5987 Questinfo 1595 and NpcType1040 UNVERIFIED.
+- 8519 WindTaoist Bird Island 734,624 checks bag and trades materials once for 720985 and 2000 silver. 5987 Questinfo 1595 and itemtype.dat UNVERIFIED. OPEN EXP and hunt.

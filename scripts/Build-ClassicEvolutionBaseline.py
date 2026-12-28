@@ -325,6 +325,7 @@ gate_file=out/'Misc'/'CityGateItemtype.dat'
 gate_file.write_bytes(gate_update(plain))
 kinds={138,139,144,145,148,511,611,612,613,617}
 wanted={i for v in more.values() for i in v}
+wanted.update({711444,720985})  # WT1 quest types only, no new shop entries
 rows=[l for l in plain.decode('gbk','replace').splitlines() if l.split('@@',1)[0].isdigit() and
       (int(l.split('@@',1)[0]) in wanted or int(l.split('@@',1)[0])//1000 in kinds)]
 if len(rows)<2800:raise RuntimeError('The item types of the client could not be read')

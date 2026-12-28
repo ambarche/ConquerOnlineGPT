@@ -1922,6 +1922,13 @@ namespace Albetros.Game
             return new Npc(734, 624, 1015, WindTaoist, WindTaoist, 2, 10400) { Name = "WindTaoist" };
         }
 
+        internal const string WindClaim = "wind1595:";
+        internal const uint WindAmulet = 720985;
+        internal static uint WindSilver(int level, int claims)
+        {
+            return level >= 86 && level <= 106 && claims == 0 ? 2000u : 0u;
+        }
+
         internal static string WindMaterials(int level, bool ointment, bool panacea, bool paper)
         {
             if (level < 86 || level > 106) return "Become A Pheasant is for adventurers of levels 86 to 106.";
@@ -1929,7 +1936,7 @@ namespace Albetros.Game
             if (!ointment) missing.Add("Pearl Ointment");
             if (!panacea) missing.Add("Panacea");
             if (!paper) missing.Add("Rice Paper");
-            if (missing.Count == 0) return "You have all three materials for the Transformation Amulet. Keep them until I can make it.";
+            if (missing.Count == 0) return "You have all three materials. Trade one Pearl Ointment, one Panacea and one Rice Paper for the Transformation Amulet and 2,000 silver?";
             return "For the Transformation Amulet you still need one of each: " + string.Join(", ", missing.ToArray()) + "." +
                 (ointment && panacea ? "" : " The Pharmacist (766,544) sells both medicines.") +
                 (paper ? "" : " The Storekeeper (722,544) sells Rice Paper.");
@@ -1951,10 +1958,26 @@ namespace Albetros.Game
         {
             if (npc == WindTaoist)
             {
-                if (option == 0 && user.Level >= 86 && user.Level <= 106)
+                int claims = Database.JournalCount(user.UID, WindClaim, 0);
+                if (claims < 0)
+                    Page(user, 0, "I cannot check your progress right now. Please try again later.", "Goodbye.", 255);
+                else if (claims > 0)
+                    Page(user, 0, "You already helped me make the Transformation Amulet. The next task is to transform and kill five Birdmen.", "Goodbye.", 255);
+                else if (WindSilver(user.Level, claims) == 0)
+                    Page(user, 0, WindMaterials(user.Level, false, false, false), "Goodbye.", 255);
+                else if (option == 0)
                     Page(user, 0, "A Transformation Amulet can turn Birdmen into Pheasants. Let me check which materials you still need.",
                         "Check my bag.", 1, "Goodbye.", 255);
-                else Page(user, 0, WindMaterials(user.Level, user.HasItem(1001020), user.HasItem(1002000), user.HasItem(711444)), "I see.", 255);
+                else if (option == 1)
+                {
+                    bool ointment = user.HasItem(1001020), panacea = user.HasItem(1002000), paper = user.HasItem(711444);
+                    string text = WindMaterials(user.Level, ointment, panacea, paper);
+                    if (ointment && panacea && paper) Page(user, 0, text, "Make the amulet.", 2, "Keep my items.", 255);
+                    else Page(user, 0, text, "I see.", 255);
+                }
+                else if (option == 2)
+                    Page(user, 0, user.TryWindAmulet() ? "Here are your Transformation Amulet and 2,000 silver." :
+                        "I couldn't complete the trade. Check your materials, bag space and silver limit.", "Goodbye.", 255);
                 return;
             }
             if (npc == 6281 || npc == 6285)

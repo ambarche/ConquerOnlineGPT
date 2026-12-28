@@ -3853,6 +3853,25 @@ namespace Albetros.Game
             });
         }
 
+        internal bool TryWindAmulet()
+        {
+            Database.CurrencyWrite currency = null;
+            Database.ClassNpcChange progress = null;
+            return RunNativeNpcItemMutation(NpcServices.WindTaoist, () => CommitNativeInventoryWrites(() =>
+            {
+                uint silver = NpcServices.WindSilver(Level, Database.JournalCount(UID, NpcServices.WindClaim, 0));
+                if (silver == 0 || (ulong)_money + silver > (uint)Common.MAX_USERMONEY) return null;
+                var writes = new List<Database.InventoryWrite>();
+                if (!AppendNativeMaterials(writes, 1001020, 1, 0) || !AppendNativeMaterials(writes, 1002000, 1, 0) ||
+                    !AppendNativeMaterials(writes, 711444, 1, 0) || !AppendNativeNpcReward(writes, NpcServices.WindAmulet)) return null;
+                currency = new Database.CurrencyWrite(_money, _cp, _money + silver, _cp);
+                // The transaction checks the lifetime limit again before committing the exchange.
+                progress = Database.ClassNpcChange.ForJournal(Profession, Level,
+                    new Database.JournalEntry(Name, NpcServices.WindClaim, "1596", 1, 0));
+                return writes.ToArray();
+            }, () => currency, characterPlan: () => progress));
+        }
+
         internal bool TryFieldExchange(uint npc)
         {
             return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>

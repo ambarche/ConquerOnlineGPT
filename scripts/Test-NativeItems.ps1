@@ -6494,5 +6494,9 @@ Check 'NE6 four monster actions weight both petals twice' (!$badFlowerNE6.Count 
 $stalkNE6 = $playerType.GetMethod('FlowerForStalk',$all)
 Check 'NE6 Carl and matching stalk colors' ($services.GetMethod('Handles',$all).Invoke($null,@([uint32]3610)) -and
     $stalkNE6.Invoke($null,@([uint32]722735)) -eq 722732 -and $stalkNE6.Invoke($null,@([uint32]722739)) -eq 722736 -and !$stalkNE6.Invoke($null,@([uint32]722734)))
+$silverWT1 = $services.GetMethod('WindSilver',$all)
+Check 'WT1 first hand-in pays once and fails closed' ($silverWT1.Invoke($null,@(86,0)) -eq 2000 -and $silverWT1.Invoke($null,@(106,1)) -eq 0 -and $silverWT1.Invoke($null,@(90,-1)) -eq 0 -and $silverWT1.Invoke($null,@(107,0)) -eq 0)
+$itemsWT1 = [IO.File]::ReadAllLines("$misc\Client5987Itemtypes.txt")
+Check 'WT1 client paper and quest amulet' (($itemsWT1 -match '^711444@@RicePaper@@') -and ($itemsWT1 -match '^720985@@TransformationAmulet@@') -and $services.GetField('WindAmulet',$all).GetRawConstantValue() -eq 720985)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
