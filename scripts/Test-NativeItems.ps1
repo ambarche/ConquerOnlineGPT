@@ -1876,6 +1876,26 @@ $windWT1 = $services.GetMethod('WindTaoistNpc',$all).Invoke($null,@())
 Check 'WT1 WindTaoist at the Bird Island quest marker' ($windWT1.UID -eq 8519 -and $windWT1.MapID -eq 1015 -and $windWT1.X -eq 734 -and $windWT1.Y -eq 624 -and $windWT1.Mesh -eq 10400 -and $services.GetMethod('Handles',$all).Invoke($null,@([uint32]8519)))
 $bagWT1 = $services.GetMethod('WindMaterials',$all)
 Check 'WT1 level limits and missing materials' ($bagWT1.Invoke($null,@(85,$false,$false,$false)) -match 'levels' -and $bagWT1.Invoke($null,@(86,$true,$true,$false)) -match 'Rice Paper.*Storekeeper' -and $bagWT1.Invoke($null,@(106,$true,$true,$true)) -match 'all three' -and $bagWT1.Invoke($null,@(107,$true,$true,$true)) -match 'levels')
+$heroCO1 = New-Raw $playerType
+$gearCO1 = New-Raw $equipType
+Set-Field $heroCO1 Equipment $gearCO1
+Set-Field $heroCO1 _profession ([byte]135)
+$coolCO1 = $playerType.GetMethod('CoolCommand',$all)
+$nowCO1 = [DateTime]::UtcNow
+$bareCO1 = $coolCO1.Invoke($heroCO1,@($nowCO1,$true))
+$gearCO1.Armor = Item 1 132009 0 $false $false $false
+$gearCO1.Garment = Item 2 181305 0 $false $false $false
+Check 'CO1 WaterSaint robe under garment and five second cooldown' ($bareCO1 -eq 230 -and
+    $coolCO1.Invoke($heroCO1,@($nowCO1,$false)) -eq 230 -and
+    $coolCO1.Invoke($heroCO1,@($nowCO1,$true)) -eq 0x008700e6 -and
+    $coolCO1.Invoke($heroCO1,@($nowCO1.AddMilliseconds(4999),$true)) -eq 230)
+foreach ($slotCO1 in 'Headgear','Necklace','Ring','Boots') { $gearCO1.$slotCO1 = $gearCO1.Armor }
+$gearCO1.WeaponR = Item 3 410009 0 $false $false $false
+$singleCO1 = $coolCO1.Invoke($heroCO1,@($nowCO1.AddSeconds(5),$true))
+$gearCO1.WeaponR = Item 4 500009 0 $false $false $false
+Set-Field $heroCO1 _profession ([byte]45)
+Check 'CO1 empty offhand requires two hands for full effect' ($singleCO1 -eq 0x008700e6 -and
+    $coolCO1.Invoke($heroCO1,@($nowCO1.AddSeconds(10),$true)) -eq 0x012d00e6)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)

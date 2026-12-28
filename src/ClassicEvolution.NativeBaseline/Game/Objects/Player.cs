@@ -8147,6 +8147,34 @@ namespace Albetros.Game
             Send(UpdatePacket.Create(UID, UpdateType.LuckyTimeTimer, Database.MsFromNow(LuckyTimeEnds)));
         }
 
+        private DateTime nextCoolEffect;
+
+        // 5987 action 81 copies the command at +12 (0x7517DF). At 0x7519F3 the
+        // client divides byte 2 by ten and passes byte 3 to 0x67372F.
+        internal uint CoolCommand(DateTime now, bool eligible)
+        {
+            const uint pose = (uint)ConquerAction.Cool;
+            var gear = Equipment;
+            int job = Profession / 10;
+            if (!eligible || now < nextCoolEffect || gear == null || !SuperGear(gear.Armor) ||
+                !(job == 1 || job == 2 || job == 4 || job == 5 || (job >= 10 && job <= 15)))
+                return pose;
+
+            bool full = SuperGear(gear.Headgear) && SuperGear(gear.Necklace) &&
+                SuperGear(gear.Ring) && SuperGear(gear.Boots) && SuperGear(gear.WeaponR) &&
+                (SuperGear(gear.WeaponL) || (Calculations.Items.IsTwoHand(gear.WeaponR.StaticID) &&
+                    (gear.WeaponL == null || Calculations.Items.IsArrow(gear.WeaponL.StaticID))));
+            nextCoolEffect = now.AddSeconds(5);
+            // Zero selects -s, one selects the plain name. Ninja has only
+            // ninjia_superc and the client skips it entirely for zero.
+            return pose | ((uint)Profession << 16) | (full || job == 5 ? 0x01000000u : 0u);
+        }
+
+        private static bool SuperGear(Structures.ItemInfo item)
+        {
+            return item != null && item.StaticID % 10 == 9;
+        }
+
         public ConquerAction Action
         {
             get { return _action; }

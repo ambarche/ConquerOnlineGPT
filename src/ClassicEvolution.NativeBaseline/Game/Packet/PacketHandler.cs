@@ -4716,6 +4716,19 @@ namespace Albetros.Game
                                             if (user.Action != ConquerAction.Sit && (ConquerAction)receive.Data1Low == ConquerAction.Sit)
                                                 user.SitAt = DateTime.Now;
                                             user.Action = (ConquerAction)receive.Data1Low;
+                                            if (user.UsesNative5987Game)
+                                            {
+                                                // Only the live broadcast carries the effect. Spawn retains the pose.
+                                                receive.Data1High = 0;
+                                                if (user.Action == ConquerAction.Cool)
+                                                {
+                                                    receive.Data1 = receive.Data2 = user.CoolCommand(DateTime.UtcNow,
+                                                        user.Alive && user.Transformation == 0 && !user.ContainsFlag1(Effect1.Riding) &&
+                                                        !user.ContainsFlag1(Effect1.Dead) && !user.ContainsFlag1(Effect1.Ghost));
+                                                    user.SendToScreen(receive, true);
+                                                    break;
+                                                }
+                                            }
                                             user.SendToScreen(receive, false);
                                             break;
                                         }
