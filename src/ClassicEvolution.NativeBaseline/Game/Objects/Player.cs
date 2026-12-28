@@ -2913,14 +2913,24 @@ namespace Albetros.Game
             }, () => currency);
         }
 
-        // Candidate domain writer only. Native2036 wire admission remains disabled.
+        internal NpcServices.LineagePreview StablePreview;
         internal bool TryNativeComposition(uint mainUid, uint minorUid, byte mode)
+        {
+            return CommitComposition(mainUid, minorUid, mode, null);
+        }
+
+        internal bool CommitComposition(uint mainUid, uint minorUid, byte mode, NpcServices.LineagePreview preview)
         {
             ForgeRefusal = null;
             return ForgeResult(RunNativeForge(mainUid, () => CommitNativeInventoryWrites(() =>
             {
                 Structures.ItemInfo main = NativeForgeItem(mainUid), minor;
                 Inventory.TryGetValue(minorUid, out minor);
+                if (preview != null && (mode != 3 || main != Equipment.Steed || !preview.Matches(main, minor)))
+                {
+                    ForgeRefusal = "Your steeds changed. Please choose again.";
+                    return null;
+                }
                 ForgeRefusal = !Alive ? "the player is dead" : global::Albetros.Game.Handler.NativeCompositionRefusal(main, minor, mode);
                 if (ForgeRefusal != null) return null;
                 Database.ItemAttributeChange change;

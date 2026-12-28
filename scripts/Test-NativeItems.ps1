@@ -6442,5 +6442,20 @@ $packsST1 = foreach ($iST1 in 9..19) { $stableST1.GetMethod('StablePack',$all).I
 Check 'ST1 mall packs by tier and colour with invalid choices excluded' (($packsST1 -join ',') -eq '0,723855,723856,723859,723860,723861,723862,723863,723864,723865,0')
 $namesST1 = foreach ($idST1 in 5518,5519,5520,5591,5592,5593,5594) { [string]$stableST1.GetMethod('StableDisplay',$all).Invoke($null,@([uint32]$idST1)) }
 Check 'ST1 six displays and seller at mesh 7650' (($namesST1 -join ',') -like 'Blazehoof,Zebra*,AgateSteed,Nightmare,RedSteed*,,TawnySteed*')
+$mainST1 = Item 81 300000 1 $false $false $false
+$minorST1 = Item 82 300000 1 $false $false $false
+foreach ($mountST1 in $mainST1,$minorST1) { $dataTW.SetValue($mountST1.PSObject.BaseObject,[Activator]::CreateInstance($baseTW)) }
+$mainST1.SocketProgress = 0xfb7c00
+$minorST1.SocketProgress = 0x00fb7c
+$pairST1 = [object[]]@($mainST1.PSObject.BaseObject,$minorST1.PSObject.BaseObject,[byte]3,$null)
+$plannedST1 = $game.GetType('Albetros.Game.Handler').GetMethod('TryPlanNativeComposition',$all).Invoke($null,$pairST1)
+Check 'ST1 keeper accepts two steeds and blends each channel with separate floors' ($stableST1.GetMethod('Handles',$all).Invoke($null,@([uint32]5482)) -and $plannedST1 -and
+    $changeType.GetField('SocketProgress',$all).GetValue($pairST1[3]) -eq 0xe1880c -and $changeType.GetField('Progress',$all).GetValue($pairST1[3]) -eq 10)
+$previewST1 = $game.GetType('Albetros.Game.NpcServices+LineagePreview',$true)
+$quoteST1 = $previewST1.GetConstructors($all)[0].Invoke([object[]]@($pairST1[0],$pairST1[1],$pairST1[3]))
+$matchST1 = $previewST1.GetMethod('Matches',$all)
+$freshST1 = $matchST1.Invoke($quoteST1,$pairST1[0..1])
+$minorST1.Plus = 3
+Check 'ST1 changed spare invalidates keeper confirmation' ($freshST1 -and !$matchST1.Invoke($quoteST1,$pairST1[0..1]))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

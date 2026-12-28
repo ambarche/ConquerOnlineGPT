@@ -969,7 +969,7 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return npc == 5593 || StableDisplay(npc) != null || (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 425 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return npc == 5482 || npc == 5593 || StableDisplay(npc) != null || (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 425 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
         internal const uint WarWarden = 140, CpAdmin = 1000, PrizeOfficer = 1001;
@@ -1203,9 +1203,91 @@ namespace Albetros.Game
             return option >= 10 && option < 19 ? SteedPacks[option - 10] : 0;
         }
 
+        internal sealed class LineagePreview
+        {
+            internal readonly uint Main, Minor;
+            internal readonly Database.ItemAttributeChange Result;
+            private readonly Database.ItemAttributeChange material;
+
+            internal LineagePreview(Structures.ItemInfo main, Structures.ItemInfo minor, Database.ItemAttributeChange result)
+            {
+                Main = main.UniqueID;
+                Minor = minor.UniqueID;
+                Result = result;
+                material = new Database.ItemAttributeChange(minor, minor.Plus, minor.Composition, minor.SocketProgress);
+            }
+
+            internal bool Matches(Structures.ItemInfo main, Structures.ItemInfo minor)
+            {
+                return main != null && minor != null && Main == main.UniqueID && Minor == minor.UniqueID &&
+                    Result.Matches(main) && material.Matches(minor);
+            }
+        }
+
+        private static string SteedLabel(Structures.ItemInfo item)
+        {
+            return "#" + item.UniqueID + " (+" + item.Plus + ", coat " + item.SocketProgress.ToString("X6") + ")";
+        }
+
+        private static void TalkKeeper(Player user, uint option)
+        {
+            var previous = user.StablePreview;
+            user.StablePreview = null;
+            if (option == 0)
+            {
+                Page(user, 0, "Equip the steed you want to keep. I can show you how its lineage and coat will change before you spend another steed.",
+                    "Preview breeding", 1, "How do I ride?", 2, "Steed window", 3, "Leave.", 255);
+                return;
+            }
+            if (option == 2)
+            {
+                Page(user, 0, "Buy a pack at (32,22) and right-click it in your bag. Equip the steed and use Riding with 100 stamina. Use Riding again to dismount.",
+                    "Back", 0, "Thanks.", 255);
+                return;
+            }
+            if (option == 3)
+            {
+                // Preserve Albetros OpenWindow(368). The dialog also supports breeding directly.
+                user.Send(new Packet.DataPacket { Action = DataAction.OpenDialog, Id = user.UID, Data1 = 368, Data2Low = user.X, Data2High = user.Y });
+                user.SendSystemMsg("You can also choose Preview breeding at the SteedKeeper.");
+                return;
+            }
+            if (option == 4 && previous != null)
+            {
+                bool saved = user.CommitComposition(previous.Main, previous.Minor, 3, previous);
+                Page(user, 0, saved ? "Your steed is now +" + previous.Result.Plus + " with " + previous.Result.Progress +
+                    " lineage points." : "Breeding refused: " + user.ForgeRefusal, "Back", 0, "Leave.", 255);
+                return;
+            }
+            var main = user.Equipment.Steed;
+            if (main == null || !user.Alive || (option != 1 && !(option == 5 && previous != null)))
+            {
+                Page(user, 0, !user.Alive ? "Revive first." : main == null ? "Equip the steed you want to keep first." :
+                    "Choose a fresh preview first.", "Back", 0, "Leave.", 255);
+                return;
+            }
+            var mounts = user.Inventory.Values.Where(i => i.StaticID == 300000).OrderBy(i => i.UniqueID).ToArray();
+            var choices = mounts.Where(i => Handler.NativeCompositionRefusal(main, i, 3) == null).ToArray();
+            var minor = choices.FirstOrDefault(i => option == 1 || i.UniqueID > previous.Minor) ?? choices.FirstOrDefault() ?? mounts.FirstOrDefault();
+            Database.ItemAttributeChange result;
+            if (!Handler.TryPlanNativeComposition(main, minor, 3, out result))
+            {
+                Page(user, 0, minor == null ? "Bring a spare +1 or better steed in your bag." :
+                    "Cannot use " + SteedLabel(minor) + ": " + (Handler.NativeCompositionRefusal(main, minor, 3) ?? "invalid change"),
+                    "Back", 0, "Leave.", 255);
+                return;
+            }
+            user.StablePreview = new LineagePreview(main, minor, result);
+            string text = "Keep " + SteedLabel(main) + ". Permanently consume " + SteedLabel(minor) +
+                " from your bag? Result: +" + result.Plus + ", " + result.Progress + " lineage points, coat " + result.SocketProgress.ToString("X6") + ".";
+            if (choices.Length > 1) Page(user, 0, text, "Confirm breeding", 4, "Next steed", 5, "Cancel", 0);
+            else Page(user, 0, text, "Confirm breeding", 4, "Cancel", 0);
+        }
+
         private static void TalkStable(Player user, uint npc, uint option)
         {
             if (user.MapID != 1006) { Page(user, 0, "Visit the stable to see the steeds.", "OK.", 255); return; }
+            if (npc == 5482) { TalkKeeper(user, option); return; }
             if (npc != 5593)
             {
                 Page(user, 0, "This is " + StableDisplay(npc) + ". For a mount of your own, visit the Steed Seller at (32,22). He sells maroon, white and black steeds.", "Thanks.", 255);
@@ -1786,7 +1868,7 @@ namespace Albetros.Game
         {
             if (option >= 255) return;
             if ((npc >= 10004 && npc <= 10009) || npc == 10055) { TalkVillage(user, npc, option); return; }
-            if (npc == 5593 || StableDisplay(npc) != null) { TalkStable(user, npc, option); return; }
+            if (npc == 5482 || npc == 5593 || StableDisplay(npc) != null) { TalkStable(user, npc, option); return; }
             if (npc == 425) { TalkYang(user, option); return; }
             if (npc == 3215) { TalkSolarSaint(user, option); return; }
             if (CanyonTasks.Handles(npc)) { CanyonTasks.Talk(user, npc, option); return; }
