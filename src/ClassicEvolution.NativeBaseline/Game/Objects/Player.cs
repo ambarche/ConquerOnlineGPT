@@ -4246,6 +4246,23 @@ namespace Albetros.Game
             return 0;
         }
 
+        private static int StabilizerCost(bool artifact, Structures.ItemRefinery bonus)
+        {
+            if (bonus == null || bonus.Permanent || bonus.Expired || bonus.RowId == 0) return -1;
+            return SolidifyCost(artifact, bonus.Level, bonus.Under == null ? 0 : bonus.Under.Level);
+        }
+
+        internal static string StabilizerQuote(bool artifact, string name, int cost, int points)
+        {
+            string page = artifact ? "Soul" : "Refine";
+            string target = cost > 0 ? name + " needs " + cost + " points." :
+                "Bring gear with an active temporary " + (artifact ? "purification" : "refinery") + " bonus.";
+            return "Forging > " + page + " > Stabilize. " + target +
+                (points == 0 ? " Bring unlocked Permanent Stones (10 points) or Big Permanent Stones (100)." :
+                " Unlocked stones: " + points + " points (one per stack).") +
+                (cost > points ? " You need " + (cost - points) + " more." : "");
+        }
+
         internal string StabilizerHint(uint window)
         {
             var materials = Inventory.Values.Where(NativeMaterialEligible).ToArray();
@@ -4258,10 +4275,14 @@ namespace Albetros.Game
                 return "For " + data.Name + ", place compatible unequipped gear in Forging. Meteors required: " + data.DragonSoulReq + ".";
             }
             int points = materials.Sum(i => PermanentStonePoints(i.StaticID));
-            string bonus = window == 459 ? "purification" : "refinery";
-            return "Select gear with an active temporary " + bonus + " bonus to stabilize it. " +
-                (points == 0 ? "Bring unlocked Permanent Stones (10 points) or Big Permanent Stones (100)." :
-                "Available Permanent Stone points: " + points + " (one stone per stack).");
+            bool artifact = window == 459;
+            var quote = Inventory.Values.Concat(Enumerable.Range(1, (int)ItemLocation.Steed)
+                    .Select(slot => Equipment.GetItemBySlot((ItemLocation)slot)))
+                .Where(i => i != null && object.ReferenceEquals(i, NativeForgeItem(i.UniqueID)))
+                .Select(i => new { Item = i, Cost = StabilizerCost(artifact, artifact ? i.ArtifactData : i.RefineryData) })
+                .Where(q => q.Cost > 0).OrderBy(q => q.Cost).ThenBy(q => q.Item.UniqueID).FirstOrDefault();
+            return quote == null ? StabilizerQuote(artifact, null, 0, points) :
+                StabilizerQuote(artifact, quote.Item.ItemtypeData.Value.Name, quote.Cost, points);
         }
 
         internal string NativeSolidify(uint uid, bool artifact, uint[] stones)
@@ -4274,9 +4295,13 @@ namespace Albetros.Game
                 item = NativeForgeItem(uid);
                 if (!Alive || Trade != null || (Shop != null && Shop.Vending) || item == null) return null;
                 var bonus = artifact ? item.ArtifactData : item.RefineryData;
-                if (bonus == null || bonus.Permanent || bonus.Expired || bonus.RowId == 0) return null;
-                int cost = SolidifyCost(artifact, bonus.Level, bonus.Under == null ? 0 : bonus.Under.Level);
-                if (cost < 0) return null;
+                int cost = StabilizerCost(artifact, bonus);
+                if (cost < 0)
+                {
+                    error = bonus != null && bonus.Permanent ? "This bonus is already permanent." :
+                        "Select gear with an active temporary " + (artifact ? "purification" : "refinery") + " bonus.";
+                    return null;
+                }
                 int missing;
                 int count = StonesNeeded(cost, stones.Select(id =>
                 {
@@ -4284,7 +4309,8 @@ namespace Albetros.Game
                     return id != uid && Inventory.TryGetValue(id, out stone) && NativeMaterialEligible(stone)
                         ? stone.StaticID : 0u;
                 }).ToArray(), out missing);
-                if (count == 0) error = "You need " + missing + " more Permanent Stone points.";
+                if (count < 0) error = "Select unlocked Permanent Stones or Big Permanent Stones from your bag.";
+                if (count == 0) error = "Stabilize requires " + cost + " points. You need " + missing + " more Permanent Stone points.";
                 if (count <= 0) return null;
                 var writes = new Database.InventoryWrite[count];
                 for (int i = 0; i < count; i++)
@@ -4301,6 +4327,7 @@ namespace Albetros.Game
                 Send(RefineryInfoPacket.Create(item));
                 Send(RefineryInfoPacket.Create(uid, (RefineryInfoAction)(artifact ? 9 : 4), change.Type, change.Level, change.Effect, 0));
                 if (item.Location != 0) Recalculate();
+                SendSystemMsg(artifact ? "Your purification is now permanent." : "Your refinery is now permanent.");
             }));
             return done ? null : error;
         }

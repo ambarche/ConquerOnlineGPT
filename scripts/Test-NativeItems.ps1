@@ -6378,5 +6378,10 @@ Check 'NE2 Canyon 8003651-58 land on DisCity1 with Ape City return' (($bridgesNE
 $monkNE1 = $resetNE1.Invoke($null,@([byte]65,[byte]70,[byte]1,[uint16[]](10,20,30,40,5)))
 Check 'NE1 Monk resets to Canyon profession 6 and keeps all points' (
     ($monkNE1.GetType().GetField('NextStats',$all).GetValue($monkNE1) -join ',') -eq '3,1,4,2,95')
+$quoteNP4 = $playerType.GetMethod('StabilizerQuote',$all)
+Check 'NP4 refinery shows the balance after permanent credit' (
+    $quoteNP4.Invoke($null,@($false,'Ring',(Get-SolidifyCost $false 4 2),110)) -like '*Refine > Stabilize*Ring needs 120 points*10 more.*')
+Check 'NP4 purification asks for temporary gear when none qualifies' (
+    $quoteNP4.Invoke($null,@($true,$null,0,0)) -like '*Soul > Stabilize*temporary purification*Permanent Stones*')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

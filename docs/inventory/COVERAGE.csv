@@ -14745,3 +14745,4 @@ Game,NE4,Albetros npcs 30102-30103 and items 721125-721129 plus Canyon tasks and
 Game,NE2/FX7,Albetros npcs and itemtype plus Canyon 1211122-1212688 5029422-5029955 5017500-5017672 5020000-5020865 and zf5517 150110-150363,2,Captain referrals and SolarSaint dresses and pole fares plus Dis City entry Albetros cq_map 4021 Canyon 5020020-39 and 8003650-58,UNVERIFIED
 Game,NE3,Albetros 7538.npc and 7763.npc plus Canyon 9075920 and 9171860-61,7,Market Forging and material hints using F61 stone values and DragonSoulReq,UNVERIFIED
 Game,NE3,Albetros Npc.cs 7050 and 10062 plus Items.CanEquip,7,Worn item upgrade quotes and refusal reasons with rechecked payment,UNVERIFIED
+Game,NP4,Albetros ItemRefinery.Level and itemtype 723694/5 plus 5987 ItemSolidify.ini and Canyon MsgSolidify,7,Player.cs Market quotes and payment feedback using F61 costs,UNVERIFIED
