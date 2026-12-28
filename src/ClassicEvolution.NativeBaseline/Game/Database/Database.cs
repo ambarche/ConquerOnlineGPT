@@ -3665,6 +3665,11 @@ namespace Albetros.Game
             }
             return found;
         }
+        internal static void LoadHealth(Player user, Func<string, uint> readUInt32)
+        {
+            user.Health = readUInt32("Health");
+        }
+
         public static bool PullLogin(Player user)
         {          
             MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
@@ -3689,7 +3694,7 @@ namespace Albetros.Game
                     user.LoadRebirth(RebirthEntry(user.UID, 1));
                     if (user.Reborn >= 2) user.LoadRebirth(RebirthEntry(user.UID, 2));
                 }
-                user.Health = reader.ReadUInt16("Health");
+                LoadHealth(user, reader.ReadUInt32);
                 user.Mana = reader.ReadUInt16("Mana");
                 Enum.TryParse(reader.ReadString("Language"), out user.Lang);
                 user.MapID = reader.ReadUInt32("Map");

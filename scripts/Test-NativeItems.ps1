@@ -6272,5 +6272,18 @@ try {
     if ($socketRS1) { $socketRS1.Close() }
     $peerRS1.Close(); $listenRS1.Stop()
 }
+[void](Most-FX2 0 65535)
+$manFX2.Health = $manFX2.MaxHealth
+$saveAT1 = [object[]]@($manFX2.PSObject.BaseObject,[uint32]0,[uint16]0,[uint16]0,[uint32]0)
+$snapshotEX1.Invoke($null,$saveAT1)
+$rowAT1 = @{ Health = [int]$saveAT1[4] }
+$loginAT1 = New-Raw $playerType
+$readAT1 = [Func[string,uint32]]{ param($column) [uint32]$rowAT1[$column] }
+$dbType.GetMethod('LoadHealth',$all).Invoke($null,[object[]]@($loginAT1.PSObject.BaseObject,$readAT1))
+Check 'AT1 login restores all 196605 saved life' ($loginAT1.Health -eq 196605 -and $loadW9.Contains('LoadHealth(user, reader.ReadUInt32)'))
+$manFX2.Mana = 65400
+$attackV1.GetMethod('RestoreMana',$all).Invoke($null,[object[]]@($manFX2.PSObject.BaseObject,[uint32]310))
+Check 'AT1 Meditation caps 65400 plus 310 without wrapping' ($manFX2.Mana -eq 65535)
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

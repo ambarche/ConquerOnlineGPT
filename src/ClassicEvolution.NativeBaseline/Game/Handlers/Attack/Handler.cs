@@ -243,6 +243,11 @@ namespace Albetros.Game
 
     public static class AttackProcessor
     {
+        internal static void RestoreMana(Entity user, uint amount)
+        {
+            user.Mana = (ushort)Math.Min((ulong)user.MaxMana, (ulong)user.Mana + amount);
+        }
+
         internal static uint TrainingExp(uint amount)
         {
             return amount == 0 ? 0u : Math.Max(1u, amount / 10u);
@@ -1377,7 +1382,7 @@ namespace Albetros.Game
                             if (spell.ID == 1190 || spell.ID == 7016)
                                 user.Health += (ushort)dmg;
                             else
-                                user.Mana += (ushort)dmg;
+                                RestoreMana(user, dmg);
                             ToSend.AddTarget(user.UID, dmg, true);
                             if (user is Player)
                             {
