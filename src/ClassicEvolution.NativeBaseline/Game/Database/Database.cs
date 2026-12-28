@@ -3876,7 +3876,7 @@ namespace Albetros.Game
             MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
             command.Select("npcs");
             MySqlReader reader = new MySqlReader(command);
-            int count = 0; bool tinter = false, worldFlag = false, warWarden = false;
+            int count = 0; bool tinter = false, worldFlag = false, warWarden = false, windTaoist = false;
             var loadedMarks = new HashSet<uint>();
             while(reader.Read())
             {
@@ -3898,7 +3898,13 @@ namespace Albetros.Game
                 if (npc.UID == NpcServices.Tinter) tinter = true;
                 if (npc.UID == NpcServices.WorldFlag) worldFlag = true;
                 if (npc.UID == NpcServices.WarWarden) warWarden = true;
+                if (npc.UID == NpcServices.WindTaoist) windTaoist = true;
                 count++;
+            }
+            if (Handlers.NewTwinCity.Active && !windTaoist && Kernel.CQMAP.ContainsKey(1015))
+            {
+                var npc = NpcServices.WindTaoistNpc();
+                npc.Map.Insert(npc); count++;
             }
             if (Handlers.NewTwinCity.Active)
                 foreach (var mark in SpaceMark.All)

@@ -1915,9 +1915,29 @@ namespace Albetros.Game
                 "You are in the right place to hunt monsters for your level.", "I see.", 255);
         }
 
+        // 5987 Questinfo 1595/1596 and npc.ini NpcType1040.
+        internal const uint WindTaoist = 8519;
+        internal static Npc WindTaoistNpc()
+        {
+            return new Npc(734, 624, 1015, WindTaoist, WindTaoist, 2, 10400) { Name = "WindTaoist" };
+        }
+
+        internal static string WindMaterials(int level, bool ointment, bool panacea, bool paper)
+        {
+            if (level < 86 || level > 106) return "Become A Pheasant is for adventurers of levels 86 to 106.";
+            var missing = new List<string>();
+            if (!ointment) missing.Add("Pearl Ointment");
+            if (!panacea) missing.Add("Panacea");
+            if (!paper) missing.Add("Rice Paper");
+            if (missing.Count == 0) return "You have all three materials for the Transformation Amulet. Keep them until I can make it.";
+            return "For the Transformation Amulet you still need one of each: " + string.Join(", ", missing.ToArray()) + "." +
+                (ointment && panacea ? "" : " The Pharmacist (766,544) sells both medicines.") +
+                (paper ? "" : " The Storekeeper (722,544) sells Rice Paper.");
+        }
+
         internal static bool FieldNpc(uint npc)
         {
-            return npc == 3610 || npc == 6281 || npc == 6285 || npc == 8396 || npc == 600002 ||
+            return npc == WindTaoist || npc == 3610 || npc == 6281 || npc == 6285 || npc == 8396 || npc == 600002 ||
                 npc == 4569 || npc == 4579 || (npc >= 4575 && npc <= 4577);
         }
 
@@ -1929,6 +1949,14 @@ namespace Albetros.Game
 
         private static void TalkField(Player user, uint npc, uint option)
         {
+            if (npc == WindTaoist)
+            {
+                if (option == 0 && user.Level >= 86 && user.Level <= 106)
+                    Page(user, 0, "A Transformation Amulet can turn Birdmen into Pheasants. Let me check which materials you still need.",
+                        "Check my bag.", 1, "Goodbye.", 255);
+                else Page(user, 0, WindMaterials(user.Level, user.HasItem(1001020), user.HasItem(1002000), user.HasItem(711444)), "I see.", 255);
+                return;
+            }
             if (npc == 6281 || npc == 6285)
             {
                 if (!CanGatherHerb(npc, user.Level, user.HasItem(711042, 12)))

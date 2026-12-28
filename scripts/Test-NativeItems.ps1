@@ -1872,6 +1872,10 @@ $gatherNE5 = $services.GetMethod('CanGatherHerb',$all)
 Check 'NE5 both plants share the level and twelve-herb limits' ($gatherNE5.Invoke($null,@([uint32]6281,70,$false)) -and
     $gatherNE5.Invoke($null,@([uint32]6285,70,$false)) -and !$gatherNE5.Invoke($null,@([uint32]6281,69,$false)) -and !$gatherNE5.Invoke($null,@([uint32]6285,70,$true)))
 Check 'NE6/NE7 Joe, BoldBoy, Ye Sheng, peddler and three doors route to native dialogs' (@(600002,8396,4569,4579,4575,4576,4577 | Where-Object { !$services.GetMethod('Handles',$all).Invoke($null,@([uint32]$_)) }).Count -eq 0)
+$windWT1 = $services.GetMethod('WindTaoistNpc',$all).Invoke($null,@())
+Check 'WT1 WindTaoist at the Bird Island quest marker' ($windWT1.UID -eq 8519 -and $windWT1.MapID -eq 1015 -and $windWT1.X -eq 734 -and $windWT1.Y -eq 624 -and $windWT1.Mesh -eq 10400 -and $services.GetMethod('Handles',$all).Invoke($null,@([uint32]8519)))
+$bagWT1 = $services.GetMethod('WindMaterials',$all)
+Check 'WT1 level limits and missing materials' ($bagWT1.Invoke($null,@(85,$false,$false,$false)) -match 'levels' -and $bagWT1.Invoke($null,@(86,$true,$true,$false)) -match 'Rice Paper.*Storekeeper' -and $bagWT1.Invoke($null,@(106,$true,$true,$true)) -match 'all three' -and $bagWT1.Invoke($null,@(107,$true,$true,$true)) -match 'levels')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)

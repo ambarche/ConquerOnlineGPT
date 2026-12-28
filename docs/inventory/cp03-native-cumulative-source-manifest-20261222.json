@@ -83,7 +83,7 @@
       "group": "Game",
       "file": "Game/Database/Database.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Combat5517-GuildMagicDef\\Database.cs",
-      "sha256": "A40B0F11952EAF5EA35870DBD2DABED5858D870AA9C0170EE75E998AFF88483F"
+      "sha256": "FA7BF9A7FF8FD05C89207338717902246522B1181B483F5ADE8CCE6CECD14E5A"
     },
     {
       "group": "Game",
@@ -215,7 +215,7 @@
       "group": "Game",
       "file": "Game/Handlers/Npc.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Npc.cs",
-      "sha256": "99C0BF6EE07133DE59E20A7445FEB0EAE0D102B560503105B88D529AD0415F69"
+      "sha256": "43C9FC7106228025DF3DDB23E27FD45FAA664354A735E74390E876C7913B2313"
     },
     {
       "group": "Game",
