@@ -969,7 +969,7 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
         internal const uint WarWarden = 140, CpAdmin = 1000, PrizeOfficer = 1001;
@@ -1513,9 +1513,80 @@ namespace Albetros.Game
                 Page(user, 9, user.NpcRefusal, "I see.", 255);
         }
 
+        // SolarSaint, Canyon 5020000, 5017500-5017672 and 5020800-5020865.
+        internal static uint SolarDress(uint option)
+        {
+            return option == 1 ? 137020u : option == 2 ? 137030u : option == 3 ? 137040u : 0u;
+        }
+        private static void TalkSolarSaint(Player user, uint option)
+        {
+            if (option == 0 && user.HasItem(723088))
+            {
+                Page(user, 67, "I have three exotic dresses sent by my foreign friends. Could I exchange one of them for the StarSword?",
+                    "I want PhoenixDress.", 1, "I want ElegantDress.", 2, "I want CelestialDress.", 3, "I will keep the StarSword.", 255);
+                return;
+            }
+            if (SolarDress(option) != 0)
+            {
+                bool done = user.TrySolarDress(option);
+                if (user.CanAcceptSessionInput()) Page(user, 67, done ? "Thank you for the StarSword! Here is your dress." :
+                    "I could not trade. Check your StarSword and inventory.", "I see.", 255);
+                return;
+            }
+            switch (option)
+            {
+                case 0:
+                    Page(user, 67, "Our ancestors exerted their utmost efforts and defeated the demons. Since then the world has been kept in peace for hundreds of years. Now the demons have come back and the world is getting into turbulence again.",
+                        "Could you tell me more?", 4, "How do we fight them?", 7, "I'd better leave.", 255); return;
+                case 4:
+                    Page(user, 67, "The battle lasted seven days and nights. Countless heroes gave their lives to win us hundreds of years of peace.", "And then?", 5, "I see.", 255); return;
+                case 5:
+                    Page(user, 67, "UltimatePluto swore revenge before he fled. Yesterday I found signs of his return.", "What should we do?", 6, "I see.", 255); return;
+                case 6:
+                    Page(user, 67, "He still relies on his BattleFormation. We must destroy it before he grows stronger.", "Tell me how.", 7, "I see.", 255); return;
+                case 7:
+                    Page(user, 67, "Fight through HellGate, HellHall and HellCloister. Bring me UltimatePluto's DarkHorn so I can disable the BattleFormation.",
+                        "HellGate", 8, "HellHall", 9, "HellCloister", 10, "BattleFormation", 11, "Thanks.", 255); return;
+                case 8: case 9: case 10: case 11:
+                    string[] advice = {
+                        "Gather five SoulStones from demons to pass the poisonous fog. Only the first 60 heroes can pass HellGate.",
+                        "Fight your way through the hall. I can lead only 30 heroes to HellCloister.",
+                        "Split into two groups and attack both flanks. Kill enough Wraiths to reach the BattleFormation.",
+                        "Defeat the Syrens to draw out UltimatePluto. Kill him quickly and bring me his DarkHorn." };
+                    Page(user, 67, advice[option - 8], "Tell me more.", 7, "Thanks.", 255); return;
+            }
+        }
+
+        private static readonly string[] CaptainStops = { "Twin City", "Phoenix Castle", "Ape City",
+            "Desert City", "Bird Island", "Mystic Castle", "the Frozen Grotto Envoy in Desert City" };
+        internal static void TalkCaptain(Player user, uint npc, uint option)
+        {
+            byte face = (byte)(npc == 2001 ? 75 : npc == 2005 ? 57 : npc == 2006 ? 37 :
+                npc == 2003 || npc == 2004 ? 85 : 77);
+            if (option != 0)
+            {
+                if (Database.PaidNpcService.FreeTravelOption(npc, option) &&
+                    !user.TryNativeFreeTravel(npc, option) && user.CanAcceptSessionInput())
+                    Page(user, face, user.NpcRefusal, "I see.", 255);
+                return;
+            }
+            uint link = Database.PaidNpcService.CaptainLink(npc, user.Level);
+            if (link != 0)
+            {
+                string stop = CaptainStops[link - 10];
+                Page(user, face, (link == 16 ? "I can take you to " : "For your level, I can take you to the captain in ") +
+                    stop + ".", "Okay, thanks.", link, "I have no interest.", 255);
+                return;
+            }
+            Page(user, face, user.Level >= 130 ? "Cloud Saint is looking for heroes to help him kill monsters." :
+                npc == 6144 ? "Speak to the Frozen Grotto Envoy at (472,645) to enter the first two floors." :
+                "You are in the right place to hunt monsters for your level.", "I see.", 255);
+        }
+
         internal static void Talk(Player user, uint npc, uint option)
         {
             if (option >= 255) return;
+            if (npc == 3215) { TalkSolarSaint(user, option); return; }
             if (CanyonTasks.Handles(npc)) { CanyonTasks.Talk(user, npc, option); return; }
             if (Database.PaidNpcService.MineLevel(npc) != 0) { TalkMine(user, npc, option); return; }
             if (Lottery.IsBox(npc)) { TalkLuckyBox(user, npc, option); return; } // 5050060
@@ -2162,6 +2233,7 @@ namespace Albetros.Game
         }
         internal static bool NativeQuestHelperDenied(uint npc,uint option)
         {
+            if (npc == 2005 && Database.PaidNpcService.FreeTravelOption(npc, option)) return false;
             return (npc==2005 || npc==31 || npc==390) && !NativeQuestMenu(npc,option);
         }
 
@@ -2212,6 +2284,11 @@ namespace Albetros.Game
                         unavailable.AddTextLine("This service is not currently available.");
                         unavailable.AddOption("Thanks",255);unavailable.SendFinal();
                     }
+                    return;
+                }
+                if (user.UsesNative5987Game && Database.PaidNpcService.Captain(npcID))
+                {
+                    NpcServices.TalkCaptain(user, npcID, linkBack);
                     return;
                 }
                 if (user.UsesNative5987Game && NpcServices.Handles(npcID)) { NpcServices.Talk(user, npcID, linkBack); return; }
@@ -2457,9 +2534,22 @@ namespace Albetros.Game
                         travelPage.AddOption("Okay, I'll be back", 255);
                         travelPage.SendFinal(); return;
                     }
-                    // Option 2 of the script only says "This has not been coded yet". Texts of cq_action 150135 to 150363 of zf5517.
+                    if (linkBack == 0 && Database.PaidNpcService.IsConductor(npcID))
+                    {
+                        bool outbound = GuildTeleporter.Sells(npcID);
+                        var conductor = new NpcTalk(user, 130);
+                        conductor.AddTextLine(outbound ? "Are you heading for the next teleporter? " : "Would you like to go back to Guild Arena in Twin City? ");
+                        conductor.AddTextLine(GuildWar.RidesFree(user.Guild) ? "Your guild holds the pole. You ride free." :
+                            "Members of the guild holding the pole ride free. Your fare is " + (outbound ? "1,000" : "500") + " silver.");
+                        conductor.AddOption("Please teleport me there", 1);
+                        if (outbound && GuildTeleporter.CanBuy(user.Guild, user.GuildRank)) conductor.AddOption("Buy Guild Teleporter", (byte)GuildTeleporter.BuyPage);
+                        conductor.AddOption("Just passing by.", 255);
+                        conductor.SendFinal(); return;
+                    }
+                    // Texts of cq_action 150135 to 150363 of zf5517.
                     if (GuildTeleporter.Sells(npcID) && linkBack == GuildTeleporter.BuyPage)
                     {
+                        if (!GuildTeleporter.CanBuy(user.Guild, user.GuildRank)) { NpcServices.Page(user, 130, GuildTeleporter.NotTheWinner, "I see.", 255); return; }
                         var shop = new NpcTalk(user, 130);
                         shop.AddTextLine("A Teleporter costs 100,000 silver. After you buy one and place it at a good location, ");
                         shop.AddTextLine("you can be teleported there directly.");

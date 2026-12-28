@@ -3326,6 +3326,8 @@ namespace Albetros.Game
                     if(!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld ||
                         Map==null || MapID!=Map.ID || !object.ReferenceEquals(Map.Search(UID),this)) return false;
                     if(!Database.PaidNpcService.FreeTravelSource(npc,Map.ID,Map.DynamicID,UID)) return RefuseNpc("This way is not open from here.");
+                    if (Database.PaidNpcService.Captain(npc) && Database.PaidNpcService.CaptainLink(npc, Level) != option)
+                        return RefuseNpc("Ask me again for a destination at your current level.");
                     int mineLevel = Database.PaidNpcService.MineLevel(npc);
                     if (Level < mineLevel) return RefuseNpc("You must reach level " + mineLevel + " to enter this mine.");
                     if(npc==1152 && !Albetros.Game.Handler.CanEnterLabyrinth(Level)) return RefuseNpc("You must reach level 70 first.");
@@ -3404,7 +3406,7 @@ namespace Albetros.Game
             return RunNativeNpcItemMutation(npc, () =>
             {
                 var guild = Guild;
-                if (!GuildWar.RidesFree(guild) || GuildRank != GuildRank.GuildLeader) return RefuseNpc(GuildTeleporter.NotTheWinner);
+                if (!GuildTeleporter.CanBuy(guild, GuildRank)) return RefuseNpc(GuildTeleporter.NotTheWinner);
                 uint type = GuildTeleporter.FirstItem + (uint)number - 1;
                 if (!Kernel.Itemtypes.ContainsKey(type)) return RefuseNpc("This teleporter cannot be sold now.");
                 if (Inventory.Count >= 40) return RefuseNpc("Your bag is full. Please make room first.");
@@ -3730,6 +3732,22 @@ namespace Albetros.Game
                 var writes = new List<Database.InventoryWrite>();
                 if (Inventory.Count >= 40 || (old == 0 && (HasItem(next) || !NpcServices.FlameTime(DateTime.Now))) ||
                     (old != 0 && !AppendNativeMaterials(writes, old, 1, 0)) || !AppendNativeNpcReward(writes, next)) return null;
+                return writes.ToArray();
+            }));
+        }
+
+        internal bool TrySolarDress(uint option)
+        {
+            uint dress = NpcServices.SolarDress(option);
+            if (dress == 0) return false;
+            return RunNativeNpcItemMutation(3215, () => CommitNativeInventoryWrites(() =>
+            {
+                var writes = new List<Database.InventoryWrite>();
+                if (!AppendNativeMaterials(writes, 723088, 1, 0) || !AppendNativeNpcReward(writes, dress)) return null;
+                var reward = writes[writes.Count - 1];
+                if (!reward.Insert) return null;
+                // Canyon action 122 repeats the first branch. ItemAdd argument 11 is color.
+                reward.Item.Color = new byte[] { 3, 4, 5, 6, 7, 8, 9, 3 }[Kernel.RandomNext(8)];
                 return writes.ToArray();
             }));
         }

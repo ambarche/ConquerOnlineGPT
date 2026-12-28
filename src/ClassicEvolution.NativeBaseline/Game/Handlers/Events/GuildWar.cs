@@ -76,6 +76,10 @@ namespace Albetros.Game
         private static readonly Point?[] destinations = new Point?[4];
 
         internal static bool Sells(uint npc) { return ways.Any(w => w[0] == npc); }
+        internal static bool CanBuy(Structures.Guild guild, GuildRank rank)
+        {
+            return guild != null && guild == GuildWar.CurrentWinner && rank == GuildRank.GuildLeader;
+        }
         // Number of the teleporter, 1 to 4, or 0.
         internal static int Bought(uint npc, uint option) { return Sells(npc) && option >= FirstBuy && option < FirstBuy + 4 ? (int)(option - FirstBuy) + 1 : 0; }
         internal static int Number(uint item) { return item >= FirstItem && item < FirstItem + 4 ? (int)(item - FirstItem) + 1 : 0; }
@@ -358,7 +362,7 @@ namespace Albetros.Game
         // The conductors of the castle carry the members of the winner for nothing.
         internal static bool RidesFree(Structures.Guild guild)
         {
-            return guild != null && guild == CurrentWinner;
+            return guild != null && guild == CurrentHolder;
         }
         public static Dictionary<Structures.Guild, ulong> GuildScores = new Dictionary<Structures.Guild, ulong>();
         internal static void RecordDamage(Structures.Guild guild, uint damage, bool destroyed)

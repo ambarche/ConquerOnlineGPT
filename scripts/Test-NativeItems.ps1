@@ -4838,10 +4838,11 @@ try {
     [void]$dropD7.Invoke($boardD7, [object[]]@($filterD7.PSObject.BaseObject))
     Check 'D7 only who leaves loses the point list' ($viewersD7.Count -eq 1 -and $viewersD7.Contains($leaderB))
     $winnerD7.SetValue($null, $aD7)
+    $poleD7.SetValue($null, $aD7)
     $freeD7 = $war68.GetMethod('RidesFree', $all)
     $tripD7 = $service.GetMethod('For', $all).Invoke($null, [object[]]@([uint32]101611, [uint32]1, [int16]0))
     $giftD7 = $service.GetMethod('Free', $all).Invoke($tripD7, $null)
-    Check 'D7 conductor is free for the winner and 1000 for others' ($freeD7.Invoke($null, @($aD7)) -and !$freeD7.Invoke($null, @($cD7)) -and !$freeD7.Invoke($null, @($null)) -and
+    Check 'D7 conductor is free for the winner holding the pole and 1000 for others' ($freeD7.Invoke($null, @($aD7)) -and !$freeD7.Invoke($null, @($cD7)) -and !$freeD7.Invoke($null, @($null)) -and
         (Find-Field $service 'Cost').GetValue($tripD7) -eq 1000 -and (Find-Field $service 'Cost').GetValue($giftD7) -eq 0 -and
         (Find-Field $service 'Map').GetValue($giftD7) -eq 1214 -and $service.GetMethod('CanAfford', $all).Invoke($giftD7, @([uint32]0)))
     # Part 3: the 1109 frame as the client reads it, and the teleporters of the four conductors.
@@ -6330,6 +6331,24 @@ Check 'NE4 StoneBandit needs deed and sword, VillageHead pays for promise or rep
     (Read-MoonSpring 30103 2 @(721126,721128)).Writes -eq '502/721126 502/721128 501/721129 ' -and
     (Read-MoonSpring 30102 8 @(721129)).Writes -eq '502/721129 money += 5000 ' -and
     (Read-MoonSpring 30102 7 @(721127)).Writes -eq '502/721127 money += 1000 ')
+
+$linkNE2 = $service.GetMethod('CaptainLink',$all)
+$stopsNE2 = foreach ($levelNE2 in 27,28,48,68,88,103,120,130) {
+    $npcNE2 = [uint32]$(if ($levelNE2 -eq 120) { 2005 } else { 6144 })
+    $choiceNE2 = $linkNE2.Invoke($null,@($npcNE2,[int]$levelNE2))
+    $rideNE2 = $service.GetMethod('FreeTravelFor',$all).Invoke($null,@($npcNE2,[uint32]$choiceNE2))
+    if ($rideNE2) { (Find-Field $service 'Map').GetValue($rideNE2) } else { 0 }
+}
+$dressNE2 = $game.GetType('Albetros.Game.NpcServices',$true).GetMethod('SolarDress',$all)
+Check 'NE2 level routes and SolarSaint dress choices' (($stopsNE2 -join ' ') -eq '1002 1011 1020 1000 1015 1000 1000 0' -and
+    ((1..4 | ForEach-Object { $dressNE2.Invoke($null,@([uint32]$_)) }) -join ' ') -eq '137020 137030 137040 0' -and
+    $linkNE2.Invoke($null,@([uint32]2005,[int]88)) -eq 0 -and $linkNE2.Invoke($null,@([uint32]2005,[int]120)) -eq 16)
+try {
+    $winnerD7.SetValue($null,$aD7); $poleD7.SetValue($null,$bD7)
+    $returnFX7 = $service.GetMethod('For',$all).Invoke($null,@([uint32]102091,[uint32]1,[int16]0))
+    Check 'FX7 pole changes free riders before the winner changes, return costs 500' ($freeD7.Invoke($null,@($bD7)) -and
+        !$freeD7.Invoke($null,@($aD7)) -and (Find-Field $service 'Cost').GetValue($returnFX7) -eq 500)
+} finally { $winnerD7.SetValue($null,$null); $poleD7.SetValue($null,$null) }
 
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

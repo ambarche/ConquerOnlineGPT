@@ -8,3 +8,20 @@
 - 20005 Celestine Twin City (365,92) explains rebirth, gems and WaterLord, trades seven different normal gems and CleanWater for CelestialStone. Canyon 530000-530141, Test-NativeItems NE4 UNVERIFIED.
 - 30102 VillageHead Desert (479,261) level 70 TrustDeed, reply for 1000 silver, promise for 5000 or decline for 1/200 ring chance. Canyon 402200-402281 NE4 UNVERIFIED.
 - 30103 StoneBandit Desert (324,456) demands BrokenSword and TrustDeed for promise. Canyon 402243-402277 NE4 UNVERIFIED, sword drop OPEN.
+- 2001 TCCaptain Twin City (307,338) free level referral. Canyon 1211122 NE2 UNVERIFIED, hunts OPEN.
+- 2002 PCCaptain Phoenix Castle (227,257) free level referral. Canyon 1211422 NE2 UNVERIFIED, hunts OPEN.
+- 2003 ACCaptain Ape City (566,620) free level referral. Canyon 1211722 NE2 UNVERIFIED, hunts OPEN.
+- 2004 DCCaptain Desert City (476,631) free level referral. Canyon 1212022 NE2 UNVERIFIED, hunts OPEN.
+- 2005 BICaptain Bird Island (791,566) free level referral. Canyon 1212322 NE2 UNVERIFIED, hunts OPEN.
+- 2006 MCCaptain Mystic Castle (80,318) free level referral. Canyon 1212622 NE2 UNVERIFIED, hunts OPEN.
+- 6144 FrozenGrottoGeneral Desert (469,645) refers to captains or Envoy. Canyon 5029422 NE2 UNVERIFIED, hunts OPEN.
+- 6135 FrozenGrottoEnvoy Desert (472,645) first two floors via existing Albetros 6135.npc routes 1762 and 1999. NE2 UNVERIFIED.
+- 3215 SolarSaint Ape City (532,480) demon strategy or StarSword for Phoenix, Elegant or Celestial dress. Canyon 5020000 and 5017500-5017672 NE2 UNVERIFIED, Dis City entry OPEN.
+- 101611 GuildConductor4 Arena (348,320) outbound 1000 or free for holder, winning leader buys teleporters. Albetros and zf5517 150135-363 FX7 UNVERIFIED.
+- 101613 GuildConductor3 Arena (348,329) outbound 1000 or free for holder, winning leader buys teleporters. Albetros and zf5517 150135-363 FX7 UNVERIFIED.
+- 101615 GuildConductor2 Arena (339,338) outbound 1000 or free for holder, winning leader buys teleporters. Albetros and zf5517 150135-363 FX7 UNVERIFIED.
+- 101617 GuildConductor1 Arena (331,338) outbound 1000 or free for holder, winning leader buys teleporters. Albetros and zf5517 150135-363 FX7 UNVERIFIED.
+- 102091 GuildConductor2 Desert (492,669) or placed tile, Guild Arena for 500 or free for holder. Albetros 102091.npc FX7 UNVERIFIED.
+- 102093 GuildConductor1 Bird Island (743,627) or placed tile, Guild Arena for 500 or free for holder. Albetros 102093.npc FX7 UNVERIFIED.
+- 102097 GuildConductor3 Ape City (567,584) or placed tile, Guild Arena for 500 or free for holder. Albetros 102097.npc FX7 UNVERIFIED.
+- 102063 GuildConductor4 map 2054 (383,454) or placed tile, Guild Arena for 500 or free for holder. Albetros 102063.npc FX7 UNVERIFIED.

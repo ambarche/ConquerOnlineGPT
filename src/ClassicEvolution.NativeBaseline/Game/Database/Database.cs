@@ -1304,8 +1304,19 @@ namespace Albetros.Game
             {
                 return npc == 125 ? 40 : npc == 126 || npc == 127 ? 70 : 0;
             }
+            // Canyon 1211122..1212688 and 5029422..5029488. Each link identifies
+            // a destination so a level change cannot redirect an accepted trip.
+            internal static bool Captain(uint npc) { return (npc >= 2001 && npc <= 2006) || npc == 6144; }
+            internal static uint CaptainLink(uint npc, int level)
+            {
+                if (!Captain(npc) || level >= 130) return 0;
+                uint target = level < 28 ? 2001u : level < 48 ? 2002u : level < 68 ? 2003u :
+                    level < 88 ? 2004u : level < 103 ? 2005u : level < 120 ? 2006u : 6144u;
+                return target == npc ? 0u : target == 6144 ? 16u : target - 1991u;
+            }
             internal static bool IsFreeTravelNpc(uint npc)
             {
+                if (Captain(npc)) return true;
                 if (MineLevel(npc) != 0) return true;
                 switch(npc)
                 {
@@ -1324,6 +1335,7 @@ namespace Albetros.Game
             }
             internal static bool FreeTravelOption(uint npc,uint option)
             {
+                if (Captain(npc)) return option >= 10 && option <= 16 && npc != (option == 16 ? 6144u : option + 1991u);
                 if(!IsFreeTravelNpc(npc)) return false;
                 if(npc==1152) return option==8;
                 if(npc==10) return option==0;
@@ -1341,6 +1353,11 @@ namespace Albetros.Game
                 switch(npc)
                 {
                     case 125: return map==1011;
+                    case 2001: return map==1002;
+                    case 2002: return map==1011;
+                    case 2003: return map==1020;
+                    case 2004: case 2006: case 6144: return map==1000;
+                    case 2005: return map==1015;
                     case 126: return map==1020;
                     case 127: case 10: case 6135: return map==1000;
                     case 45: return map==1036;
@@ -1362,6 +1379,21 @@ namespace Albetros.Game
             internal static PaidNpcService FreeTravelFor(uint npc,uint option)
             {
                 if(!FreeTravelOption(npc,option)) return null;
+                if (Captain(npc))
+                {
+                    switch (option)
+                    {
+                        // Canyon's old Twin City landing is outside the relocated centre. Use the existing city arrival.
+                        case 10: return Handlers.NewTwinCity.Active ? new PaidNpcService(1002,439,383,0,0,true) :
+                            new PaidNpcService(1002,450,462,0,0,true);
+                        case 11: return new PaidNpcService(1011,233,260,0,0,true);
+                        case 12: return new PaidNpcService(1020,571,621,0,0,true);
+                        case 13: return new PaidNpcService(1000,483,634,0,0,true);
+                        case 14: return new PaidNpcService(1015,792,571,0,0,true);
+                        case 15: return new PaidNpcService(1000,85,321,0,0,true);
+                        case 16: return new PaidNpcService(1000,476,649,0,0,true); // 5029955
+                    }
+                }
                 switch(npc)
                 {
                     case 950: return new PaidNpcService(1002,439,383,0,0,true);
