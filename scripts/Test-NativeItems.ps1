@@ -6314,5 +6314,22 @@ try {
     Check 'OH1 known low proficiency refuses the blade' ($whyOH.GetValue($gearOH) -eq 'This weapon requires proficiency level 2.')
 } finally { $gateOH.ExitWriteLock() }
 
+function Read-MoonSpring([uint32]$npc, [int]$option, [int[]]$bag, [int]$level = 70) {
+    $owns = [Func[uint32,bool]]{ param($item) $bag -contains $item }
+    $readNE1.Invoke($null,@($npc,$option,0,$level,$false,$owns))
+}
+$deedNE4 = foreach ($step in 0..5) {
+    $moon = Read-MoonSpring 30102 $step @()
+    if ($step -lt 5 -and $moon.Links[1] -ne ($step+1)) { throw "Moon Spring page $step" }
+    $moon.Writes
+}
+Check 'NE4 VillageHead offers one TrustDeed from level 70' (($deedNE4 -join '') -eq '501/721126 ' -and
+    (Read-MoonSpring 30102 0 @() 69).Links[1] -eq 255 -and (Read-MoonSpring 30102 0 @(721126)).Links[1] -eq 255)
+Check 'NE4 StoneBandit needs deed and sword, VillageHead pays for promise or reply' (
+    (Read-MoonSpring 30103 0 @(721126)).Links[1] -eq 1 -and (Read-MoonSpring 30103 0 @(721126,721128)).Links[1] -eq 2 -and
+    (Read-MoonSpring 30103 2 @(721126,721128)).Writes -eq '502/721126 502/721128 501/721129 ' -and
+    (Read-MoonSpring 30102 8 @(721129)).Writes -eq '502/721129 money += 5000 ' -and
+    (Read-MoonSpring 30102 7 @(721127)).Writes -eq '502/721127 money += 1000 ')
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

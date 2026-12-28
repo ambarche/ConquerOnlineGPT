@@ -3735,10 +3735,14 @@ namespace Albetros.Game
         }
 
         // Recheck each paid branch inside the same boundary as the item debits.
-        internal bool TryCanyonExchange(uint npc)
+        internal bool TryCanyonExchange(uint npc, string plan)
         {
             Database.ClassNpcChange change = null;
             Func<Database.ClassNpcChange> personal = () => change;
+            uint silver = npc != 30102 ? 0u : plan == "502/721127 money += 1000 " ? 1000u :
+                plan == "502/721129 money += 5000 " ? 5000u : 0u;
+            Func<Database.CurrencyWrite> payment = () => (ulong)_money + silver > (uint)Common.MAX_USERMONEY
+                ? null : new Database.CurrencyWrite(_money, _cp, _money + silver, _cp);
             return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
             {
                 var writes = new List<Database.InventoryWrite>();
@@ -3760,6 +3764,30 @@ namespace Albetros.Game
                         if (!AppendNativeMaterials(writes, 721258, 1, 0) ||
                             !AppendNativeNpcReward(writes, Rebirth.Stone)) return null;
                         break;
+                    case 30102:
+                        if (plan == "501/721126 ")
+                        {
+                            if (Level < 70 || HasItem(721125) || HasItem(721126) || HasItem(721127) ||
+                                HasItem(721129) || !AppendNativeNpcReward(writes, 721126)) return null;
+                        }
+                        else if (silver == 1000)
+                        {
+                            if (!AppendNativeMaterials(writes, 721127, 1, 0)) return null;
+                        }
+                        else
+                        {
+                            if (HasItem(721127) || !AppendNativeMaterials(writes, 721129, 1, 0)) return null;
+                            if (plan == "502/721129 501/150116 ")
+                            {
+                                if (!AppendNativeNpcReward(writes, 150116)) return null;
+                            }
+                            else if (silver != 5000 && plan != "502/721129 ") return null;
+                        }
+                        break;
+                    case 30103:
+                        if (HasItem(721129) || !AppendNativeMaterials(writes, 721126, 1, 0) ||
+                            !AppendNativeMaterials(writes, 721128, 1, 0) || !AppendNativeNpcReward(writes, 721129)) return null;
+                        break;
                     case 30104:
                         if (HasItem(721127) || !AppendNativeMaterials(writes, 721125, 1, 0) ||
                             !AppendNativeNpcReward(writes, 721127)) return null;
@@ -3767,7 +3795,7 @@ namespace Albetros.Game
                     default: return null;
                 }
                 return writes.ToArray();
-            }, characterPlan: npc == 30104 || npc == 20005 ? null : personal));
+            }, silver == 0 ? null : payment, characterPlan: npc == 350050 || npc == 600055 ? personal : null));
         }
 
         // One DragonBall for the other size of the same sex.

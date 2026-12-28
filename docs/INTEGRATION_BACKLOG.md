@@ -71,6 +71,6 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - CW1 UNVERIFIED poker Warehouseman 7762 shares Market items and silver with local range checks. TS1 UNVERIFIED city gates stack to five in shops and staged 5987 itemtype.dat. OPEN transfers, splitting and other scrolls.
 - GC7 UNVERIFIED GM /irc status and stop, start refused without an owner channel, no auto-connect.
 - GC6 UNVERIFIED eight GM trials including ArenaQualifier 2205 and /nobility with private 2064 info rank and remaining silver.
-- NE1 UNVERIFIED Canyon task reader, attribute reset, divorce and GuruTodd exchange. NE4 Celestine and WaterLord UNVERIFIED. VillageHead chain OPEN.
+- NE1 UNVERIFIED Canyon task reader, attribute reset, divorce and GuruTodd exchange. NE4 Celestine, WaterLord and Moon Spring NPCs UNVERIFIED. BrokenSword drop and LetterForHelp source OPEN.
 - MN1 UNVERIFIED MineAssistant entry at levels 40/70/70, existing return portals retained.
 Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do not transfer unverified 5517 packet layouts to Native5987.

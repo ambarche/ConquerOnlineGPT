@@ -650,6 +650,10 @@ namespace Albetros.Game
                 600509,601631, 600510,601635, 600511,601640, 600512,601650) },
             { 20005, new Route(530000,530000, 530060,530060, 530070,530070, 530080,530080, 530090,530090,
                 530010,530010, 530110,530110, 530120,530120, 530130,530130, 530100,530100) },
+            { 30102, new Route(402200,402221, 402206,402206, 402208,402208, 402210,402210,
+                402213,402213, 402220,402220, 402229,402229, 402231,402232, 402237,402242,
+                402236,402278, 402238,402281, 402239,402240) },
+            { 30103, new Route(402260,402243, 402266,402266, 402271,402271) },
             { 30104, new Route(402250,402250, 402256,402256) }
         };
         internal static bool Handles(uint npc) { return routes.ContainsKey(npc); }
@@ -726,6 +730,64 @@ namespace Albetros.Game
             { 530132, new Step(530133, 0, 102, 0, "I see. Thank you. 0") },
             { 530133, new Step(610015, 0, 102, 0, "Anything else? 530100") },
             { 610015, new Step(610011, 0, 104, 0, "10 10 15") },
+            { 610022, new Step(610011, 0, 104, 0, "10 10 22") },
+            { 402200, new Step(402201, 402203, 1001, 0, "level < 70") },
+            { 402201, new Step(402202, 0, 101, 0, "This small village lies in the vast desert. We support ourselves by selling some stuff to the adventurers and travellers.") },
+            { 402202, new Step(610015, 0, 102, 0, "I see. 0") },
+            { 402203, new Step(402204, 0, 101, 0, "Could you help me?") },
+            { 402204, new Step(402205, 0, 102, 0, "What's wrong with you. 402206") },
+            { 402205, new Step(610015, 0, 102, 0, "Sorry. I am busy now. 0") },
+            { 402206, new Step(402207, 0, 101, 0, "It lacks rain in desert. God has presented us a rich water source-MoonSpring in the west of our village.") },
+            { 402207, new Step(610015, 0, 102, 0, "It is great, isn't it? 402208") },
+            { 402208, new Step(402209, 0, 101, 0, "But then, one day... The evil Stone Bandits attacked Moon Spring from behind! They took Moon Spring by force.") },
+            { 402209, new Step(610015, 0, 102, 0, "And then? 402210") },
+            { 402210, new Step(402211, 0, 101, 0, "We should buy water from him. We can not afford it if it lasts for a long time.") },
+            { 402211, new Step(402212, 0, 102, 0, "What can I do to help you? 402213") },
+            { 402212, new Step(610015, 0, 102, 0, "It's none of my business. 0") },
+            { 402213, new Step(402214, 0, 101, 0, "We need to kill those evildoers a lesson! Let's take something valuable from them, to teach them not to steal!") },
+            { 402214, new Step(610015, 0, 102, 0, "I will help you. Wait for my good news. 402220") },
+            { 402220, new Step(0, 0, 501, 721126) },
+            { 402221, new Step(402226, 402223, 503, 721127) },
+            { 402222, new Step(402225, 0, 101, 0, "Hope you can help us and we can use the water securely one day.") },
+            { 402223, new Step(402227, 402224, 503, 721129) },
+            { 402224, new Step(402222, 402200, 507, 0, "721125 721126 1") },
+            { 402225, new Step(610015, 0, 102, 0, "Wait for my good news. 0") },
+            { 402226, new Step(402228, 0, 101, 0, "I know sometimes the feudal official is not trustful. But they are the only person we can ask for help from.") },
+            { 402227, new Step(402234, 0, 101, 0, "You are a wonderful guy to save our village. We are poor but please accept the money though it is not much.") },
+            { 402228, new Step(610015, 0, 102, 0, "Sorry, I am unable to help you though I hope I can. 402229") },
+            { 402229, new Step(402230, 0, 101, 0, "Please accept the money though it is not much.") },
+            { 402230, new Step(610015, 0, 102, 0, "Thank you. 402231") },
+            { 402232, new Step(402233, 0, 502, 721127) },
+            { 402233, new Step(0, 0, 1001, 0, "money += 1000") },
+            { 402234, new Step(402235, 0, 102, 0, "How can I accept your money? 402236") },
+            { 402235, new Step(610015, 0, 102, 0, "Thank you. 402237") },
+            { 402236, new Step(402238, 0, 101, 0, "Thanks. To express my appreciation, take it. It is left by a visitor and we have no use for it and hope it is useful to you.") },
+            { 402237, new Step(610022, 0, 102, 0, "Don't regret for what you said. 0") },
+            { 402238, new Step(610015, 0, 102, 0, "Thanks. I will take it away. 402239") },
+            { 402240, new Step(402241, 0, 502, 721129) },
+            { 402241, new Step(0, 0, 501, 150116) },
+            { 402242, new Step(402244, 0, 502, 721129) },
+            { 402243, new Step(402274, 402260, 503, 721129) },
+            { 402244, new Step(0, 0, 1001, 0, "money += 5000") },
+            { 402260, new Step(402261, 402264, 503, 721126) },
+            { 402261, new Step(402276, 402262, 503, 721128) },
+            { 402262, new Step(402263, 402264, 503, 721126) },
+            { 402263, new Step(402265, 0, 101, 0, "It's none of your business. You'd better go out of my sight.") },
+            { 402264, new Step(402268, 0, 101, 0, "Go out from my sight or I will kill you.") },
+            { 402265, new Step(610022, 0, 102, 0, "I don't fear you at all. 402266") },
+            { 402266, new Step(402237, 0, 101, 0, "If you can defeat the Stone Bandits, take their Broken Sword! Ha ha, then I will stop this wanton killing!") },
+            { 402268, new Step(610022, 0, 102, 0, "I am busy. 0") },
+            { 402271, new Step(402272, 0, 502, 721126) },
+            { 402272, new Step(402273, 0, 502, 721128) },
+            { 402273, new Step(0, 0, 501, 721129) },
+            { 402274, new Step(402275, 0, 101, 0, "Anything else? Rock Bandits are faithful too though sometimes... We have given you the promise.") },
+            { 402275, new Step(610022, 0, 102, 0, "Well done. 0") },
+            { 402276, new Step(402277, 0, 101, 0, "We acknowlege the corn. This is our promise. We won't charge the water fee from the villager.") },
+            { 402277, new Step(610022, 0, 102, 0, "Haha... 402271") },
+            { 402278, new Step(402236, 402279, 121, 0, "1 200") },
+            { 402279, new Step(402280, 0, 101, 0, "You are so kind to help us. We will remember you forever.") },
+            { 402280, new Step(610015, 0, 102, 0, "You are welcome. 402238") },
+            { 402281, new Step(0, 0, 502, 721129) },
             { 402250, new Step(402251, 402252, 503, 721127) },
             { 402251, new Step(402258, 0, 101, 0, "Ok, we will deal with it when we are free.") },
             { 402252, new Step(402253, 402254, 503, 721125) },
@@ -836,10 +898,20 @@ namespace Albetros.Game
                         break;
                     case 104: page.Face = byte.Parse(a.Text.Split(' ')[2]); break;
                     case 120: break; // send after commit
+                    case 121:
+                        if (id != 402278 || a.Text != "1 200" || !has(721129)) return Refuse(npc, id);
+                        ok = Kernel.RandomNext(200) == 0;
+                        break;
+                    case 507:
+                        if (a.Text != "721125 721126 1") return Refuse(npc, id);
+                        ok = has(721125) || has(721126);
+                        break;
                     case 503: ok = has(a.Data); break;
                     case 1001:
                         if (a.Text == "metempsychosis == 0") ok = reborn == 0;
                         else if (a.Text == "level < 70") ok = level < 70;
+                        else if (a.Text == "money += 1000" || a.Text == "money += 5000")
+                            page.Writes += a.Text + " ";
                         else return Refuse(npc, id);
                         break;
                     case 1025: ok = married; break;
@@ -851,6 +923,10 @@ namespace Albetros.Game
                 id = ok ? a.Next : a.Fail;
             }
             if (page.Writes.Length != 0 && !(npc == 350050 && page.Writes == "1047/0 502/1088000 1085/0 " ||
+                npc == 30102 && (page.Writes == "501/721126 " || page.Writes == "502/721127 money += 1000 " ||
+                    page.Writes == "502/721129 money += 5000 " || page.Writes == "502/721129 " ||
+                    page.Writes == "502/721129 501/150116 ") ||
+                npc == 30103 && page.Writes == "502/721126 502/721128 501/721129 " ||
                 npc == 600055 && page.Writes == "502/1088001 502/1088002 1024/0 " ||
                 npc == 20005 && page.Writes == "502/700001 502/700011 502/700021 502/700031 502/700041 502/700051 502/700061 502/721258 501/721259 " ||
                 npc == 30104 && page.Writes == "502/721125 501/721127 ")) return Refuse(npc, route.Starts[option]);
@@ -867,13 +943,18 @@ namespace Albetros.Game
             if (page == null) return;
             if (page.Writes.Length != 0)
             {
-                if (!user.TryCanyonExchange(npc))
+                if (!user.TryCanyonExchange(npc, page.Writes))
                 {
                     if (user.CanAcceptSessionInput()) NpcServices.Page(user, page.Face, user.NpcRefusal, "I see.", 255);
                     return;
                 }
                 if (npc == 350050) Console.WriteLine("NPC 350050 uid={0} used one DragonBall to reallot points", user.UID);
                 if (npc == 30104) page = Read(npc, 0, 0, 0, false, type => type == 721127);
+                if (npc == 30102 || npc == 30103)
+                {
+                    page = Read(npc, 0, user.Reborn, user.Level, false, type => user.HasItem(type));
+                    if (page == null) return;
+                }
             }
             NpcServices.Page(user, page.Face, page.Text, page.Links.ToArray());
         }

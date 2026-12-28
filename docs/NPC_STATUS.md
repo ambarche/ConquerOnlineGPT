@@ -6,3 +6,5 @@
 - 126 MineAssistant Ape (523,889) fire and water, retry or quit, correct at 70+ enters 1026. Canyon 5061410/17830, Test-NativeItems MN1 UNVERIFIED.
 - 127 MineAssistant Desert (312,8) God helps those who help themselves, retry or quit, correct at 70+ enters 1027. Canyon 5061470/17860, Test-NativeItems MN1 UNVERIFIED.
 - 20005 Celestine Twin City (365,92) explains rebirth, gems and WaterLord, trades seven different normal gems and CleanWater for CelestialStone. Canyon 530000-530141, Test-NativeItems NE4 UNVERIFIED.
+- 30102 VillageHead Desert (479,261) level 70 TrustDeed, reply for 1000 silver, promise for 5000 or decline for 1/200 ring chance. Canyon 402200-402281 NE4 UNVERIFIED.
+- 30103 StoneBandit Desert (324,456) demands BrokenSword and TrustDeed for promise. Canyon 402243-402277 NE4 UNVERIFIED, sword drop OPEN.
