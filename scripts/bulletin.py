@@ -75,16 +75,24 @@ def vip_help(b):
             if n != 1: raise SystemExit('Unexpected StrRes.ini VIP page %d' % key)
     return b
 
-# CT1: GUI.ini [425-2735] is the plain socket tips box. Keep rich text elsewhere.
-SOCKET_TIPS = (
+# CT1: 5987 Socket [425-2735] uses the text setter at vtable +0x54
+# (47B41C). Match individual dialog strings, never whole tooltip families.
+PLAIN_DIALOG_TEXT = (
     b'STR_WEAPON_OPEN_HOLE_TIP_NORMAL', b'STR_EQUIP_HAVE_TWO_HOLE',
     b'STR_OPEN_HOLE_SUC', b'STR_OPEN_HOLE_FAIL', b'STR_OPEN_HOLE_USE_DIM_FAIL',
     b'STR_WEAPON_USE_ONE_DRONG', b'STR_WEAPON_USE_FIVE_DRONG',
     b'STR_EQU_USE_12_DRONG', b'STR_EQU_USE_7_DIM', b'STR_EQU_USE_1_GORDEN',
+    # Upgrade 484332/53DB8D, Blessed 5550C5 and steed composition.
+    b'STR_DLGEQUIPUPGRADE_TIPS_CHANGE', b'STR_DLGQUALITYUPGRADE_TIPS_CHANGE',
+    b'STR_REDUCEDMG_PROMPT_PUT_GEM_NOT_GIFT', b'STR_REDUCEDMG_PROMPT_PUT_GEM',
+    b'STR_MOUNTAPPEND_EXP_ORG', b'STR_MOUNTAPPEND_EXP_AFTER_APPEND',
+    # Mall inventory 46FD1A and Auto-Hunt 439AD6.
+    b'STR_EMONEY_SHOP_REMAIN_SPACE', b'STR_EMONEY_SHOP_NO_REMAIN_SPACE',
+    b'STR_AUTO_HANGUP_DESC', b'STR_AUTO_PICKUP_CONDITION',
 )
 
-def socket_tips(b):
-    pattern = rb'(?m)^(?:' + b'|'.join(SOCKET_TIPS) + rb')=[^\r\n]*'
+def plain_dialog_text(b):
+    pattern = rb'(?m)^(?:' + b'|'.join(PLAIN_DIALOG_TEXT) + rb')=[^\r\n]*'
     return re.sub(pattern, lambda m: re.sub(rb'<color=0x[0-9a-fA-F]{8}>|</color>', b'', m[0]), b)
 
 def labyrinth(b):
@@ -94,7 +102,7 @@ def labyrinth(b):
         b, n = re.subn(rb'(?m)^' + prefix + rb'[^\r\n]*Labyrinth[^\r\n]*',
                        prefix + b'Labyrinth entry costs 2,000 Virtue Points from level 70.', b)
         if n != 1: raise SystemExit('Unexpected Cn_Res.ini Labyrinth tip %d' % key)
-    return socket_tips(b)
+    return plain_dialog_text(b)
 
 if __name__ == '__main__':
     for name, change in (('Activity.ini', activity), ('info.ini', info),

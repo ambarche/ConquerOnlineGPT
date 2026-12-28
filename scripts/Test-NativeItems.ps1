@@ -5445,7 +5445,7 @@ Check 'B5 1152 option 5 quotes entry cost via 8 or exit via 255 after the level 
 $buildB5 = Join-Path $PSScriptRoot "..\$relayOutput"
 $iniB5 = if ($relayOutput -eq 'build-next') { "$buildB5\Client\ini" } else { 'D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client\ini' }
 $pinsB5 = @{
-    'Cn_Res.ini' = '78A02E1F0C0AE70A4FD5C9579B8254CA2D517063779783ED134E3955ED5B01AC'
+    'Cn_Res.ini' = 'D507F36916A233882B1D71875E52C4A27998B3FBAC873CE6CE6ED10F8C6F8470'
     'StrRes.ini' = 'A90576375973C3B8FA9F40C61A9E902D5C6EE078258281E78CE41A222E85A6BA'
 }
 foreach ($nameB5 in $pinsB5.Keys) {
@@ -6533,5 +6533,8 @@ $nowNE8 = [DateTime]::Now
 Check 'NE8 live status and remaining revive time rounded up' ($timeNE8.Invoke($null,@($true,$nowNE8,$nowNE8)) -eq 'alive' -and $timeNE8.Invoke($null,@($false,$nowNE8.AddMilliseconds(1200),$nowNE8)) -eq 'back in 2s')
 $socketCT1 = @(Select-String -LiteralPath "$iniB5\Cn_Res.ini" -Pattern '^STR_(WEAPON_OPEN_HOLE_TIP_NORMAL|EQUIP_HAVE_TWO_HOLE|OPEN_HOLE_(SUC|FAIL|USE_DIM_FAIL)|WEAPON_USE_(ONE|FIVE)_DRONG|EQU_USE_(12_DRONG|7_DIM|1_GORDEN))=')
 Check 'CT1 Socket tips and results are plain text' ($socketCT1.Count -eq 10 -and !($socketCT1.Line -match '</?color') -and $socketCT1.Line -contains 'STR_OPEN_HOLE_SUC=Successfully made a socket!')
+$dialogsCT1 = @(Select-String -LiteralPath "$iniB5\Cn_Res.ini" -Pattern '^STR_(DLG(EQUIP|QUALITY)UPGRADE_TIPS_CHANGE|REDUCEDMG_PROMPT_PUT_GEM(_NOT_GIFT)?|MOUNTAPPEND_EXP_(ORG|AFTER_APPEND)|EMONEY_SHOP_(NO_)?REMAIN_SPACE|AUTO_(HANGUP_DESC|PICKUP_CONDITION))=')
+Check 'CT1 plain dialogs keep format arguments' ($dialogsCT1.Count -eq 10 -and !($dialogsCT1.Line -match '</?color') -and $dialogsCT1.Line -contains 'STR_MOUNTAPPEND_EXP_AFTER_APPEND=%d(+%d)/%d' -and $dialogsCT1.Line -contains 'STR_EMONEY_SHOP_REMAIN_SPACE=Inventory Space: %d')
+Check 'CT1 rich attack tooltip keeps colour' (Select-String -Quiet -LiteralPath "$iniB5\Cn_Res.ini" -Pattern '^STR_ITEM_TIP_LOW_LEVEL_GOD_EQUIP_ATTACK=.*<color=.*</color>')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

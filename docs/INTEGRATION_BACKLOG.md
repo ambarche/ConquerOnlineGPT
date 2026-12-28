@@ -76,4 +76,4 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - NE9 UNVERIFIED map 1010 lessons and TaoistStar. Yang 425 one-time weapon lesson and Archer advice UNVERIFIED. NE1 UNVERIFIED Canyon tasks, Monk reset and exchange refusals. Action 1024 requires an existing spouse (GameAction.cs 6744). NE4 Celestine, WaterLord and Moon Spring NPCs UNVERIFIED. BrokenSword drop and LetterForHelp source OPEN. NE2/FX7 UNVERIFIED travel, StarSword and guild fares. Dis City entry UNVERIFIED. OPEN daily hunts.
 - MN1 UNVERIFIED MineAssistant entry at levels 40/70/70, existing return portals retained.
 Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do not transfer unverified 5517 packet layouts to Native5987.
-- CT1 UNVERIFIED Socket tips fixed in bulletin.py. Classify remaining colour fields, trace FG2/GF1 in GUI 422/438.
+- CT1 UNVERIFIED Socket, Upgrade, Blessed, steed, mall space and Auto-Hunt. OPEN other fields, FG2 recipes and selector, GF1 frame at 422-2731.

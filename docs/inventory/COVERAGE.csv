@@ -14757,4 +14757,4 @@ Game,NE5/NE6/NE7,Albetros itemtype 711042/721001/721002 plus 5517 Georgia and 59
 Game,SP1,Albetros npcs 3000-3024 and 30055 plus 5987 npc.ini and Questinfo 6350 plus Canyon 3592183 and 3591284-3591324,2,Daniel and Canyon generators 500-524 and tasks 400005-400422 with Albetros monsters 3000-3024,UNVERIFIED
 Game,NE8,Albetros npcs 7764 and Monster.Generate and ReadytoBeRevived plus captain routes,2,Interpreted boss list and free area rides from 2054,UNVERIFIED
 Game,CO1,Albetros ChangeAction and IsTwoHand plus Canyon CharacterEmote and 5987 7517DF 7519F3 67372F,2,Cool class and super armor or full set to self and screen,UNVERIFIED
-Client,CT1 Socket tips,5987 GUI.ini 425-2735 and Cn_Res.ini plus owner screenshots,4,Ten plain text messages via bulletin.py,UNVERIFIED
+Client,CT1 plain dialogs,5987 Cn_Res.ini and Conquer.exe text calls 47B41C/484332/53DB8D/5550C5/4F4ACC/46FD1A/439AD6,4,20 strings via bulletin.py preserving rich item tips,UNVERIFIED
