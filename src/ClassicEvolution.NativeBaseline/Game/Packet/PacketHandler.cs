@@ -1338,13 +1338,137 @@ namespace Albetros.Game
         private readonly object diceSeat = new object();
         private DateTime watchingUntil;
         private bool sendCountdown;
+        private static readonly Dictionary<PacketHandler, uint[]> diceBets = new Dictionary<PacketHandler, uint[]>();
+        private static bool settlingDice;
+
+        // GUI.ini 262-1413/1414, 5987 VA 45EDE7/45EE48. Small through 10 (7D03FC).
+        // Even money: https://co.99.com/facebook/guides/gamble.shtml
+        private static bool DiceFunds(uint money, uint small, uint big)
+        {
+            // Require the full stake and room for either outcome, even at settlement.
+            return (long)small + big <= money && money + Math.Abs((long)small - big) <= Common.MAX_USERMONEY;
+        }
+
+        internal static long DiceBalance(uint money, uint small, uint big, int sum)
+        {
+            if (sum < 3 || sum > 18 || !DiceFunds(money, small, big)) return -1;
+            long difference = (long)small - big;
+            return money + (sum <= 10 ? difference : -difference);
+        }
+
+        // MsgDice constructor 7D023E, place 768F66, retract 768C84 (5987 VAs).
+        internal static bool DiceChip(byte[] frame)
+        {
+            if (frame == null || frame.Length != 28 || BitConverter.ToUInt16(frame, 0) != 20 ||
+                BitConverter.ToUInt16(frame, 2) != 1113 || BitConverter.ToUInt32(frame, 8) != DiceKing ||
+                frame[5] != 1 || frame[12] > 1) return false;
+            uint amount = BitConverter.ToUInt32(frame, 16);
+            return frame[4] == 2 ? amount != 0 :
+                frame[4] == 0 && (amount == 100 || amount == 1000 || amount == 10000);
+        }
+
+        private void DiceNotice(string text)
+        {
+            user.SendMessage("SYSTEM", user.Name, text, uint.MaxValue, ChatType.System);
+        }
+
+        private void BetDice(byte[] frame)
+        {
+            lock (diceSeat)
+            {
+                if (!DiceChip(frame)) { DiceNotice("Use 100, 1000 or 10000 silver chips on Small or Big."); return; }
+                if (!NearDiceKing() || !user.CanAcceptSessionInput() || user.Trade != null ||
+                    (user.Shop != null && user.Shop.Vending))
+                { DiceNotice("Stand near DiceKing while alive and finish trading first."); return; }
+                string refusal = null;
+                lock (diceTable)
+                {
+                    uint[] bets;
+                    if (!diceBets.TryGetValue(this, out bets)) bets = new uint[2];
+                    byte side = frame[12];
+                    uint amount = BitConverter.ToUInt32(frame, 16);
+                    if (settlingDice || sendCountdown || watchingUntil != diceEnd || DateTime.UtcNow >= diceEnd)
+                        refusal = "Wait for the next DiceKing countdown.";
+                    else if (frame[4] == 2)
+                    {
+                        if (bets[side] != amount) refusal = "That stake has changed.";
+                        else bets[side] = 0;
+                    }
+                    else
+                    {
+                        bets[side] += amount;
+                        if (!DiceFunds(user.Money, bets[0], bets[1]))
+                        {
+                            bets[side] -= amount;
+                            refusal = "Keep enough silver for all chips and room for the winnings.";
+                        }
+                        else diceBets[this] = bets;
+                    }
+                }
+                if (refusal != null) { DiceNotice(refusal); return; }
+                // Receive actions 1 and 3 update both personal and table counters.
+                var reply = DiceFrame((byte)(frame[4] + 1), 1, 0, 0, 0);
+                reply[12] = frame[12];
+                Buffer.BlockCopy(frame, 16, reply, 16, 4);
+                user.Send(reply);
+            }
+        }
+
+        // Close all bets before rolling. Never hold the table lock during persistence or sends.
+        private static void CloseDiceRound()
+        {
+            KeyValuePair<PacketHandler, uint[]>[] entries;
+            byte[] roll;
+            lock (diceTable)
+            {
+                if (settlingDice || diceEnd == DateTime.MinValue || DateTime.UtcNow < diceEnd) return;
+                roll = DiceFrame(6, 0, (byte)Kernel.RandomNext(1, 7), (byte)Kernel.RandomNext(1, 7), (byte)Kernel.RandomNext(1, 7));
+                entries = diceBets.ToArray();
+                diceBets.Clear();
+                settlingDice = true;
+            }
+            int sum = roll[16] + roll[17] + roll[18];
+            var paid = new HashSet<PacketHandler>();
+            try
+            {
+                foreach (var entry in entries)
+                {
+                    var seat = entry.Key;
+                    var b = entry.Value;
+                    if (b[0] == b[1]) continue;
+                    if (seat.NativeRegistered() && seat.NearDiceKing() && seat.user.SettleDice(b[0], b[1], sum)) paid.Add(seat);
+                }
+            }
+            finally
+            {
+                lock (diceTable)
+                {
+                    lastRoll = roll;
+                    diceEnd = DateTime.UtcNow.AddSeconds(30);
+                    settlingDice = false;
+                }
+            }
+            foreach (var entry in entries)
+            {
+                var seat = entry.Key;
+                if (!seat.NativeRegistered()) continue;
+                long net = (long)entry.Value[0] - entry.Value[1];
+                if (sum > 10) net = -net;
+                if (paid.Contains(seat)) seat.user.PublishDiceMoney();
+                else if (net != 0) { seat.DiceNotice("DiceKing could not confirm settlement. Check your balance."); continue; }
+                if (entry.Value[0] + entry.Value[1] != 0)
+                    seat.DiceNotice("DiceKing rolled " + sum + ". Silver change: " + net + ".");
+            }
+        }
 
         private void DiceRequest(bool join)
         {
+            CloseDiceRound();
             lock (diceSeat)
             {
                 if (!join || !NearDiceKing())
                 {
+                    lock (diceTable) diceBets.Remove(this);
                     watchingUntil = DateTime.MinValue;
                     sendCountdown = false;
                     user.Send(StringPacket.Create(StringAction.DeleteDicePlayer, user.Name, DiceKing));
@@ -1353,13 +1477,15 @@ namespace Albetros.Game
                 }
                 if (watchingUntil != DateTime.MinValue) return;
                 user.Send(StringPacket.Create(StringAction.AddDicePlayer, user.Name, DiceKing));
-                user.SendMessage("SYSTEM", user.Name, "You can watch the dice. Betting is unavailable and no silver will be taken.", uint.MaxValue, ChatType.System);
+                DiceNotice("Small 3-10 or Big 11-18 pays even money. Keep your silver and stay at the table until the roll. Leaving early cancels bets.");
                 ShowDiceRound();
             }
         }
 
         internal void TickDice()
         {
+            lock (diceSeat) if (watchingUntil == DateTime.MinValue) return;
+            CloseDiceRound();
             lock (diceSeat)
             {
                 if (watchingUntil == DateTime.MinValue) return;
@@ -1379,14 +1505,13 @@ namespace Albetros.Game
             lock (diceTable)
             {
                 var now = DateTime.UtcNow;
-                var previous = diceEnd;
-                if (now >= diceEnd)
+                if (diceEnd == DateTime.MinValue) diceEnd = now.AddSeconds(30);
+                if (settlingDice || now >= diceEnd)
                 {
-                    if (previous != DateTime.MinValue)
-                        lastRoll = DiceFrame(6, 0, (byte)Kernel.RandomNext(1, 7), (byte)Kernel.RandomNext(1, 7), (byte)Kernel.RandomNext(1, 7));
-                    diceEnd = now.AddSeconds(30);
+                    if (watchingUntil == DateTime.MinValue) { watchingUntil = now; sendCountdown = true; }
+                    return;
                 }
-                result = watchingUntil != DateTime.MinValue && now >= watchingUntil ? lastRoll : null;
+                result = watchingUntil != DateTime.MinValue && watchingUntil < diceEnd && !sendCountdown ? lastRoll : null;
                 watchingUntil = diceEnd;
                 seconds = (byte)Math.Ceiling((diceEnd - now).TotalSeconds);
             }
@@ -3588,8 +3713,8 @@ namespace Albetros.Game
                         #region 1130: Title
 
                         case 1113:
-                            if (user.UsesNative5987Game && NativeRegistered() && user.FinishedLogin && NearDiceKing())
-                                user.SendMessage("SYSTEM", user.Name, "DiceKing cannot accept bets yet. No silver was taken.", uint.MaxValue, ChatType.System);
+                            if (user.UsesNative5987Game && NativeRegistered() && user.FinishedLogin)
+                                BetDice(packet);
                             return;
                         case 1130:
                             {

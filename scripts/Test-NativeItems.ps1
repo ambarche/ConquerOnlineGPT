@@ -6398,5 +6398,17 @@ $quitNP2 = $joinNP2.Invoke($null,(,$fNP2)); $fNP2[8]=0
 Check 'NP2 join and quit only at DiceKing' ($okNP2 -and $quitNP2 -and !$joinNP2.Invoke($null,(,$fNP2)))
 $rollNP2 = $diceNP2.GetMethod('DiceFrame',$all).Invoke($null,[object[]][byte[]]@(6,0,1,4,6))
 Check 'NP2 native dice result' ($rollNP2.Length -eq 28 -and [BitConverter]::ToUInt16($rollNP2,2) -eq 1113 -and [BitConverter]::ToUInt32($rollNP2,8) -eq 9999 -and $rollNP2[4] -eq 6 -and ($rollNP2[16..18] -join ',') -eq '1,4,6')
+$chipNP2 = $diceNP2.GetMethod('DiceChip',$all)
+$betNP2 = [byte[]]$rollNP2.Clone()
+$betNP2[4]=0; $betNP2[5]=1; $betNP2[12]=1
+[BitConverter]::GetBytes([uint32]1000).CopyTo($betNP2,16)
+$acceptNP2 = $chipNP2.Invoke($null,(,$betNP2)); $betNP2[16]++
+Check 'NP2 accepts Big chip and rejects altered value' ($acceptNP2 -and !$chipNP2.Invoke($null,(,$betNP2)))
+$balanceNP2 = $diceNP2.GetMethod('DiceBalance',$all)
+Check 'NP2 net both sides at 10/11 and enforce funds and payout room' (
+    $balanceNP2.Invoke($null,@([uint32]1100,[uint32]1000,[uint32]100,10)) -eq 2000 -and
+    $balanceNP2.Invoke($null,@([uint32]1100,[uint32]1000,[uint32]100,11)) -eq 200 -and
+    $balanceNP2.Invoke($null,@([uint32]1000,[uint32]1000,[uint32]100,10)) -eq -1 -and
+    $balanceNP2.Invoke($null,@([uint32]1000000000,[uint32]100,[uint32]0,10)) -eq -1)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

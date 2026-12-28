@@ -1063,7 +1063,22 @@ namespace Albetros.Game
             }
             foreach(ushort id in classChange.Skills) Send(Packet.SendSpell.Create(Skills[id]));
         }
-        private Database.ItemMoveResult CommitNativeCurrency(uint money, uint cp, Database.PaidNpcService service = null, Database.ClassNpcChange classChange = null, uint? saved = null)
+        internal bool SettleDice(uint small, uint big, int sum)
+        {
+            lock (persistenceGate)
+            {
+                long balance = PacketHandler.DiceBalance(_money, small, big, sum);
+                return balance >= 0 && Trade == null && (Shop == null || !Shop.Vending) &&
+                    CommitNativeCurrency((uint)balance, _cp, deferMoney: true) == Database.ItemMoveResult.Committed;
+            }
+        }
+
+        internal void PublishDiceMoney()
+        {
+            lock (persistenceGate) Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, _money));
+        }
+
+        private Database.ItemMoveResult CommitNativeCurrency(uint money, uint cp, Database.PaidNpcService service = null, Database.ClassNpcChange classChange = null, uint? saved = null, bool deferMoney = false)
         {
             Func<bool> owns = () => UsesNative5987Game && nativeCurrencyLoaded && FinishedLogin &&
                 OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested;
@@ -1131,7 +1146,7 @@ namespace Albetros.Game
             }
             if (result == Database.ItemMoveResult.Committed)
             {
-                if (oldMoney != money) Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, money));
+                if (!deferMoney && oldMoney != money) Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, money));
                 if (oldCp != cp) Send(Packet.UpdatePacket.Create(UID, UpdateType.CP, cp));
             }
             return result;
