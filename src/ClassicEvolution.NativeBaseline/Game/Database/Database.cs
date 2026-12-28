@@ -1321,17 +1321,31 @@ namespace Albetros.Game
             }
             // Canyon 1211122..1212688 and 5029422..5029488. Each link identifies
             // a destination so a level change cannot redirect an accepted trip.
+            // NE8 uses the same free hunting routes and area thresholds as the captains.
+            private const int PhoenixLevel = 28, ApeLevel = 48, DesertLevel = 68, BirdLevel = 88, GrottoLevel = 120;
+            internal static int BossAreaLevel(uint map)
+            {
+                switch (map)
+                {
+                    case 1011: return PhoenixLevel;
+                    case 1020: return ApeLevel;
+                    case 1000: return DesertLevel;
+                    case 1015: return BirdLevel;
+                    case 1762: return GrottoLevel;
+                    default: return 0;
+                }
+            }
             internal static bool Captain(uint npc) { return (npc >= 2001 && npc <= 2006) || npc == 6144; }
             internal static uint CaptainLink(uint npc, int level)
             {
                 if (!Captain(npc) || level >= 130) return 0;
-                uint target = level < 28 ? 2001u : level < 48 ? 2002u : level < 68 ? 2003u :
-                    level < 88 ? 2004u : level < 103 ? 2005u : level < 120 ? 2006u : 6144u;
+                uint target = level < PhoenixLevel ? 2001u : level < ApeLevel ? 2002u : level < DesertLevel ? 2003u :
+                    level < BirdLevel ? 2004u : level < 103 ? 2005u : level < GrottoLevel ? 2006u : 6144u;
                 return target == npc ? 0u : target == 6144 ? 16u : target - 1991u;
             }
             internal static bool IsFreeTravelNpc(uint npc)
             {
-                if (Captain(npc)) return true;
+                if (npc == 7764 || Captain(npc)) return true;
                 if (MineLevel(npc) != 0) return true;
                 switch(npc)
                 {
@@ -1350,6 +1364,7 @@ namespace Albetros.Game
             }
             internal static bool FreeTravelOption(uint npc,uint option)
             {
+                if (npc == 7764) return option >= 1 && option < NpcServices.BossPages;
                 if (Captain(npc)) return option >= 10 && option <= 16 && npc != (option == 16 ? 6144u : option + 1991u);
                 if(!IsFreeTravelNpc(npc)) return false;
                 if(npc==1152) return option==8;
@@ -1368,6 +1383,7 @@ namespace Albetros.Game
                 switch(npc)
                 {
                     case 125: return map==1011;
+                    case 7764: return map==2054;
                     case 2001: return map==1002;
                     case 2002: return map==1011;
                     case 2003: return map==1020;
@@ -1394,6 +1410,17 @@ namespace Albetros.Game
             internal static PaidNpcService FreeTravelFor(uint npc,uint option)
             {
                 if(!FreeTravelOption(npc,option)) return null;
+                if (npc == 7764)
+                {
+                    if (option == 1) return FreeTravelFor(2002, 10);
+                    var boss = NpcServices.WorldBosses().ElementAtOrDefault((int)option - 2);
+                    if (boss == null || !Kernel.DmapHandler.Maps.ContainsKey((int)boss.Map.ID)) return null;
+                    var spot = boss.Location;
+                    ushort x = (ushort)spot.X, y = (ushort)spot.Y;
+                    Handlers.NewTwinCity.Nearest(boss.Map.ID, ref x, ref y, 60, new List<int[]> { new int[] { x, y } });
+                    if (x == spot.X && y == spot.Y) return null;
+                    return new PaidNpcService(boss.Map.ID, x, y, 0, 0, true);
+                }
                 if (Captain(npc))
                 {
                     switch (option)

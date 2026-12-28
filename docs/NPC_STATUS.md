@@ -52,3 +52,4 @@
 - 3000-3024 Sky Pass opponents 1040 floors 1-5 offer level-gated battles, lucky passage on 1-4 and exit. Canyon 3591280-3591329 SP1 UNVERIFIED.
 - 30006-10/16-20/26-30/36-40/46-50 StageGuard 1040 arenas exchange Pass Tokens for retries or a final prize chance and offer exit. Canyon 400011/401010-30/400422-405 SP1 UNVERIFIED.
 - 30054 GodCloud 1040 83,184 offers confirmed Twin City exit using Canyon 3591224. SP1 UNVERIFIED rewards OPEN.
+- 7764 Bosses Sender 2054 387,460 lists registered bosses and revive times, free rides by captain area level or back to Twin City. NE8 interpretation from Albetros mobspawns and Monster.ReadytoBeRevived, UNVERIFIED.

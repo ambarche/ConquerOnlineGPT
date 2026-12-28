@@ -3360,6 +3360,8 @@ namespace Albetros.Game
                     var service=npc==45 || npc==600075 ? Database.PaidNpcService.PreviousMapFor(npc,option,PreviousMap) :
                         Database.PaidNpcService.FreeTravelFor(npc,option);
                     if(service!=null && !MayTravel(service.Map)) return RefuseNpc(JailMessage);
+                    if (npc == 7764 && service != null && Level < Database.PaidNpcService.BossAreaLevel(service.Map))
+                        return RefuseNpc("You must reach level " + Database.PaidNpcService.BossAreaLevel(service.Map) + " first.");
                     if(service==null || !Kernel.CQMAP.ContainsKey(service.Map) ||
                         !Kernel.DmapHandler.Maps.ContainsKey((int)service.Map)) return RefuseNpc(closed);
                     // Reject invalid original map coordinates before any durable write.

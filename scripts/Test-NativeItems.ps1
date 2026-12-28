@@ -6506,5 +6506,10 @@ $battleSP1 = $services.GetMethod('SkyBattle',$all)
 Check 'SP1 level gates and reversed positions' ($battleSP1.Invoke($null,@([uint32]3002,105)) -eq 3 -and $battleSP1.Invoke($null,@([uint32]3004,110)) -eq -1 -and $battleSP1.Invoke($null,@([uint32]3024,70)) -eq 20)
 $guardSP1 = $services.GetMethod('SkyGuardToken',$all)
 Check 'SP1 25 guards and five final tokens' (@(30005..30051 | Where-Object { $guardSP1.Invoke($null,@([uint32]$_)) }).Count -eq 25 -and ((30046..30050 | ForEach-Object { $guardSP1.Invoke($null,@([uint32]$_)) }) -join ',') -eq '721104,721105,721106,721107,721108')
+$sourceNE8 = $service.GetMethod('FreeTravelSource',$all)
+Check 'NE8 public 2054 to captain city landing' ($services.GetMethod('Handles',$all).Invoke($null,@([uint32]7764)) -and $sourceNE8.Invoke($null,@([uint32]7764,[uint32]2054,[uint32]2054,[uint32]1000001)) -and -not $sourceNE8.Invoke($null,@([uint32]7764,[uint32]2054,[uint32]2055,[uint32]1000001)) -and (Goes 7764 1) -eq (Goes 2002 10) -and (Goes 7764 1) -like '1002 *' -and (Goes 7764 170) -eq 'nowhere')
+$timeNE8 = $services.GetMethod('BossTime',$all)
+$nowNE8 = [DateTime]::Now
+Check 'NE8 live status and remaining revive time rounded up' ($timeNE8.Invoke($null,@($true,$nowNE8,$nowNE8)) -eq 'alive' -and $timeNE8.Invoke($null,@($false,$nowNE8.AddMilliseconds(1200),$nowNE8)) -eq 'back in 2s')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -1020,7 +1020,7 @@ namespace Albetros.Game
         internal const string NoCrossServer = "Cross-Server CTF is not available. It needs two servers. A GM can start local Capture the Flag with /ctf.";
         internal static Npc WorldFlagNpc() { return new Npc(228, 241, 1002, WorldFlag, WorldFlag, 2, 1156) { Name = "WorldFlag" }; }
 
-        internal static bool Handles(uint npc) { return FieldNpc(npc) || SpaceMark.Seller(npc) != null || npc == 5482 || npc == 5593 || StableDisplay(npc) != null || (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 425 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+        internal static bool Handles(uint npc) { return npc == 7764 || FieldNpc(npc) || SpaceMark.Seller(npc) != null || npc == 5482 || npc == 5593 || StableDisplay(npc) != null || (npc >= 10004 && npc <= 10009) || npc == 10055 || npc == 425 || npc == 3215 || CanyonTasks.Handles(npc) || Database.PaidNpcService.MineLevel(npc) != 0 || npc == Handlers.WayBack.Warden || npc == CpAdmin || npc == PrizeOfficer || npc == WarWarden || npc == WorldFlag || npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || npc == Confiscator.Market || npc == Confiscator.Jail || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
 
         // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
         internal const uint WarWarden = 140, CpAdmin = 1000, PrizeOfficer = 1001;
@@ -1891,6 +1891,52 @@ namespace Albetros.Game
 
         private static readonly string[] CaptainStops = { "Twin City", "Phoenix Castle", "Ape City",
             "Desert City", "Bird Island", "Mystic Castle", "the Frozen Grotto Envoy in Desert City" };
+        // Generated monsters retain their UID across deaths. Never reorder links by life or countdown.
+        internal const int BossPages = 170;
+        internal static IEnumerable<Monster> WorldBosses()
+        {
+            return Kernel.Monsters.Values.Where(m => m.Boss && !m.SingleFight && m.Map != null &&
+                m.Map.ID == m.Map.DynamicID).OrderBy(m => m.UID);
+        }
+        internal static string BossTime(bool alive, DateTime due, DateTime now)
+        {
+            if (alive) return "alive";
+            if (due <= now) return "due now";
+            return "back in " + Math.Ceiling((due - now).TotalSeconds) + "s";
+        }
+        private static void TalkBossSender(Player user, uint option)
+        {
+            if (option > 0 && option < BossPages)
+            {
+                if (!user.TryNativeFreeTravel(7764, option) && user.CanAcceptSessionInput())
+                    Page(user, 183, user.NpcRefusal, "Show bosses.", 0, "Close.", 255);
+                return;
+            }
+            var bosses = WorldBosses().ToArray();
+            int first = option == 0 ? 0 : ((int)option - BossPages) * 2;
+            if (first >= bosses.Length) first = 0;
+            var page = new Handler.NpcTalk(user, 183);
+            page.AddTextLine(bosses.Length == 0 ? "No bosses are registered right now." :
+                "Free rides. Bosses " + (first + 1) + "-" + Math.Min(first + 2, bosses.Length) + " of " + bosses.Length + ". ");
+            for (int i = first; i < first + 2 && i < bosses.Length; i++)
+            {
+                var boss = bosses[i];
+                var spot = boss.Location;
+                int level = Database.PaidNpcService.BossAreaLevel(boss.Map.ID);
+                string label = (i + 1) + ". " + boss.BaseMonster.Name;
+                page.AddTextLine(label + " on map " + boss.Map.ID + " (" + spot.X + "," + spot.Y +
+                    "), " + BossTime(boss.Alive, boss.ReadytoBeRevived, DateTime.Now) +
+                    (level > 0 ? ". Requires level " + level : "") + ". ");
+                if (user.Level >= level) page.AddOption(label, (byte)(i + 2));
+            }
+            if (bosses.Length > 2)
+                page.AddOption(first + 2 < bosses.Length ? "Next bosses." : "First bosses.",
+                    (byte)(first + 2 < bosses.Length ? BossPages + first / 2 + 1 : 0));
+            page.AddOption("Return to Twin City.", 1);
+            page.AddOption("Close.", 255);
+            page.SendFinal();
+        }
+
         internal static void TalkCaptain(Player user, uint npc, uint option)
         {
             byte face = (byte)(npc == 2001 ? 75 : npc == 2005 ? 57 : npc == 2006 ? 37 :
@@ -2246,6 +2292,7 @@ namespace Albetros.Game
         internal static void Talk(Player user, uint npc, uint option)
         {
             if (option >= 255) return;
+            if (npc == 7764) { TalkBossSender(user, option); return; }
             if (FieldNpc(npc)) { TalkField(user, npc, option); return; }
             if ((npc >= 10004 && npc <= 10009) || npc == 10055) { TalkVillage(user, npc, option); return; }
             var mark = SpaceMark.Seller(npc);
