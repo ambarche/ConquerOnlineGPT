@@ -6298,14 +6298,114 @@ Check 'NE4 Celestine needs water and all seven normal gems for one stone' (!$dry
     Check 'FX-NE1 missing gem stops before water' ($gemFX -match 'seven normal gems' -and $callsFX.Count -eq 2)
     $missingFX = 0
     Check 'FX-NE1 complete materials pass planning' (!$stoneFX.Invoke($null,@($planFX)))
-    Check 'FX-NE1 count released slots and stacked rewards before declaring a full bag' (
-        !$fitFX.Invoke($null,@(40,0,1)) -and $fitFX.Invoke($null,@(40,1,1)) -and
-        $fitFX.Invoke($null,@(40,0,0)) -and $fitFX.Invoke($null,@(39,0,1)))
+    Check 'FX-NE1 planned row boundaries including empty and full' (
+        !$fitFX.Invoke($null,@(41)) -and $fitFX.Invoke($null,@(40)) -and
+        $fitFX.Invoke($null,@(0)) -and $fitFX.Invoke($null,@(39)))
     foreach ($amountFX in 1000,5000) {
         $capFX = 1000000000 - $amountFX
         Check "FX-NE1 $amountFX silver cap inclusive" (
             $silverFX.Invoke($null,@([uint32]$capFX,[uint32]$amountFX)) -and
             !$silverFX.Invoke($null,@([uint32]($capFX+1),[uint32]$amountFX)))
+    }
+}
+# FX-NE1: Canyon 20005, 30102 and 30103 refusals come from the plan alone. No database and no live bag:
+# synthetic item types are put in Kernel.Itemtypes for this block and the previous entries are restored.
+& {
+    $typesNE1 = $kernel.GetField('Itemtypes',$all).GetValue($null)
+    $capNE1 = [uint32]$bagType.Assembly.GetType('Albetros.Core.Common',$true).GetField('MAX_USERMONEY',$all).GetValue($null)
+    $planNE1 = $playerType.GetMethod('PlanCanyonExchange',$all)
+    $countNE1 = $playerType.GetMethod('NativeBagCountAfter',$all)
+    $listNE1 = [Collections.Generic.List`1].MakeGenericType($writeType)
+    $moneyNE1 = Find-Field $playerType '_money'
+    $idsNE1 = @(700001,700011,700021,700031,700041,700051,700061,721258,721259,721125,721126,721127,721128,721129,150116,729990)
+    $savedNE1 = @{}
+    foreach ($idNE1 in $idsNE1) {
+        if ($typesNE1.ContainsKey([uint32]$idNE1)) { $savedNE1[$idNE1] = $typesNE1[[uint32]$idNE1]; [void]$typesNE1.Remove([uint32]$idNE1) }
+        $tNE1 = [Activator]::CreateInstance($typeType)
+        foreach ($vNE1 in @('Id',[uint32]$idNE1), @('Name',"item$idNE1")) { $typeType.GetField($vNE1[0],$all).SetValue($tNE1,$vNE1[1]) }
+        $typesNE1.Add([uint32]$idNE1,$tNE1)
+    }
+    $heroNE1 = New-Raw $playerType
+    $script:uidNE1 = 990000
+    function Bag-NE1([uint32[]]$kinds) {
+        $heroNE1.Inventory = [Activator]::CreateInstance($bagType,[object[]]@(40))
+        foreach ($kNE1 in $kinds) {
+            $script:uidNE1++
+            $iNE1 = Item $script:uidNE1 $kNE1 0 $false $false $false
+            $dataTW.SetValue($iNE1,$typesNE1[[uint32]$kNE1])
+            [void]$heroNE1.Inventory.Add([uint32]$script:uidNE1,$iNE1)
+        }
+    }
+    function State-NE1 { "$($heroNE1.Inventory.Count)/$($moneyNE1.GetValue($heroNE1))/" + (@($heroNE1.Inventory.Values | Sort-Object UniqueID | ForEach-Object { "$($_.UniqueID):$($_.StaticID):$($_.Amount)" }) -join ',') }
+    function Plan-NE1([uint32]$npc, [string]$plan, [uint32]$silver) {
+        $wNE1 = [Activator]::CreateInstance($listNE1)
+        $beforeNE1 = State-NE1
+        $aNE1 = [object[]]@($npc,$plan,$silver,$wNE1,$null)
+        $okNE1 = [bool]$planNE1.Invoke($heroNE1,$aNE1)
+        [pscustomobject]@{ Ok = $okNE1; Why = [string]$aNE1[4]; Writes = $wNE1; Same = ($beforeNE1 -ceq (State-NE1))
+            Rows = [int]$countNE1.Invoke($null,[object[]]@($heroNE1.Inventory.Count,$wNE1)) }
+    }
+    try {
+        $gemsNE1 = [uint32[]]@(700001,700011,700021,700031,700041,700051,700061)
+        Set-Field $heroNE1 _level ([byte]70); $moneyNE1.SetValue($heroNE1,[uint32]0)
+
+        Bag-NE1 $gemsNE1
+        $rNE1 = Plan-NE1 20005 '' 0
+        Check 'FX-NE1 seven gems without CleanWater name the CleanWater and keep the bag' (!$rNE1.Ok -and $rNE1.Same -and
+            $rNE1.Why -ceq $playerType.GetField('CanyonCleanWater',$all).GetRawConstantValue())
+        Bag-NE1 ($gemsNE1[0..5] + [uint32]721258)
+        $rNE1 = Plan-NE1 20005 '' 0
+        Check 'FX-NE1 a missing gem names the gems' (!$rNE1.Ok -and $rNE1.Same -and $rNE1.Why -ceq $playerType.GetField('CanyonGems',$all).GetRawConstantValue())
+
+        Bag-NE1 ($gemsNE1 + [uint32]721258 + [uint32[]](@(729990) * 32))
+        $rNE1 = Plan-NE1 20005 '' 0
+        Check 'FX-NE1 a full bag still fits the CelestialStone after eight items are used' ($heroNE1.Inventory.Count -eq 40 -and
+            $rNE1.Ok -and !$rNE1.Why -and $rNE1.Same -and $rNE1.Writes.Count -eq 9 -and $rNE1.Rows -eq 33)
+
+        Bag-NE1 ([uint32[]](@(729990) * 40))
+        $rNE1 = Plan-NE1 30102 '501/721126 ' 0
+        Check 'FX-NE1 only a confirmed full bag asks for room' (!$rNE1.Ok -and $rNE1.Same -and $rNE1.Rows -eq 41 -and
+            $rNE1.Why -ceq 'Make room in your bag for item721126.')
+
+        Bag-NE1 ($gemsNE1 + [uint32]721258)
+        $stoneNE1 = $typesNE1[[uint32]721259]; [void]$typesNE1.Remove([uint32]721259)
+        try { $rNE1 = Plan-NE1 20005 '' 0 } finally { $typesNE1.Add([uint32]721259,$stoneNE1) }
+        Check 'FX-NE1 missing reward metadata is neutral, not a full bag' (!$rNE1.Ok -and $rNE1.Same -and
+            $rNE1.Why -ceq $playerType.GetField('CanyonRewardUnavailable',$all).GetRawConstantValue())
+
+        Bag-NE1 @([uint32]721127)
+        $rNE1 = Plan-NE1 30102 '501/721126 ' 0
+        Bag-NE1 @([uint32]721126,[uint32]721128,[uint32]721129)
+        $sNE1 = Plan-NE1 30103 '' 0
+        Check 'FX-NE1 a duplicate quest item is named and nothing is taken' (!$rNE1.Ok -and $rNE1.Same -and $rNE1.Why -ceq 'You already carry an item for this task.' -and
+            !$sNE1.Ok -and $sNE1.Same -and $sNE1.Why -ceq 'You already have item721129.')
+        Bag-NE1 @([uint32]721126)
+        $rNE1 = Plan-NE1 30103 '' 0
+        Check 'FX-NE1 missing bandit items are named' (!$rNE1.Ok -and $rNE1.Same -and $rNE1.Why -ceq 'Bring item721126 and item721128.')
+
+        Bag-NE1 @()
+        Set-Field $heroNE1 _level ([byte]69)
+        $rNE1 = Plan-NE1 30102 '501/721126 ' 0
+        Set-Field $heroNE1 _level ([byte]70)
+        $sNE1 = Plan-NE1 30102 '501/721126 ' 0
+        Check 'FX-NE1 level 69 is refused and level 70 gets the item' (!$rNE1.Ok -and $rNE1.Same -and
+            $rNE1.Why -ceq $playerType.GetField('CanyonLevel',$all).GetRawConstantValue() -and $sNE1.Ok -and $sNE1.Writes.Count -eq 1 -and $sNE1.Rows -eq 1)
+
+        $silverNE1 = foreach ($pairNE1 in @(@(1000,721127,'502/721127 money += 1000 '),@(5000,721129,'502/721129 money += 5000 '))) {
+            Bag-NE1 @([uint32]$pairNE1[1])
+            $moneyNE1.SetValue($heroNE1,[uint32]($capNE1 - $pairNE1[0]))
+            $atNE1 = Plan-NE1 30102 $pairNE1[2] $pairNE1[0]
+            $moneyNE1.SetValue($heroNE1,[uint32]($capNE1 - $pairNE1[0] + 1))
+            $overNE1 = Plan-NE1 30102 $pairNE1[2] $pairNE1[0]
+            "$($atNE1.Ok)/$($overNE1.Ok)/$($overNE1.Same)/$($overNE1.Why -ceq $playerType.GetField('CanyonSilverCap',$all).GetRawConstantValue())"
+        }
+        Check "FX-NE1 both silver awards reach the cap exactly and refuse one above ($($silverNE1 -join ' '))" (($silverNE1 -join ' ') -eq 'True/False/True/True True/False/True/True')
+    }
+    finally {
+        foreach ($idNE1 in $idsNE1) {
+            [void]$typesNE1.Remove([uint32]$idNE1)
+            if ($savedNE1.ContainsKey($idNE1)) { $typesNE1.Add([uint32]$idNE1,$savedNE1[$idNE1]) }
+        }
     }
 }
 # RS1. Enter Handle with a real native frame and a connected loopback session.
