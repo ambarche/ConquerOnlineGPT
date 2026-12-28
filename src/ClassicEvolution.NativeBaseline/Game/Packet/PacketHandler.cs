@@ -1299,6 +1299,108 @@ namespace Albetros.Game
             refresh(); // Rebuild the seller's view without the removed carpet.
         }
 
+        // 5987 MsgName 0x7682B2 / 0x7685B4. Only the server supplies the name in the reply.
+        private const uint DiceKing = 9999;
+        internal static bool IsDiceRequest(byte[] frame)
+        {
+            return frame != null && frame.Length >= 25 && BitConverter.ToUInt16(frame, 0) + 8 == frame.Length &&
+                BitConverter.ToUInt16(frame, 2) == 1015 && BitConverter.ToUInt32(frame, 8) == DiceKing &&
+                (frame[12] == (byte)StringAction.AddDicePlayer || frame[12] == (byte)StringAction.DeleteDicePlayer) &&
+                frame[13] == 1 && frame[14] > 0 && frame[14] <= 16 && frame.Length == 25 + frame[14];
+        }
+
+        private bool NearDiceKing()
+        {
+            if (!user.Alive || user.MapID != 1036 || user.Map == null) return false;
+            var npc = user.Map.Search<Npc>(DiceKing) as Npc;
+            return npc != null && Calculations.Movement.Distance(user.X, user.Y, npc.Location.X, npc.Location.Y) <= 18;
+        }
+
+        // MsgDice 0x7CF63E, receive switch 0x7CF716. Start uses seconds at +5,
+        // result reads the three faces at +16..18 and the client announces Big or Small.
+        internal static byte[] DiceFrame(byte action, byte seconds, byte first, byte second, byte third)
+        {
+            var frame = new byte[28];
+            frame[0] = 20;
+            BitConverter.GetBytes((ushort)1113).CopyTo(frame, 2);
+            frame[4] = action;
+            frame[5] = seconds;
+            BitConverter.GetBytes(DiceKing).CopyTo(frame, 8);
+            frame[16] = first;
+            frame[17] = second;
+            frame[18] = third;
+            return frame;
+        }
+
+        private static readonly object diceTable = new object();
+        private static DateTime diceEnd;
+        private static byte[] lastRoll;
+        private readonly object diceSeat = new object();
+        private DateTime watchingUntil;
+        private bool sendCountdown;
+
+        private void DiceRequest(bool join)
+        {
+            lock (diceSeat)
+            {
+                if (!join || !NearDiceKing())
+                {
+                    watchingUntil = DateTime.MinValue;
+                    sendCountdown = false;
+                    user.Send(StringPacket.Create(StringAction.DeleteDicePlayer, user.Name, DiceKing));
+                    if (join) user.SendMessage("SYSTEM", user.Name, "Stand near DiceKing in the Market while alive.", uint.MaxValue, ChatType.System);
+                    return;
+                }
+                if (watchingUntil != DateTime.MinValue) return;
+                user.Send(StringPacket.Create(StringAction.AddDicePlayer, user.Name, DiceKing));
+                user.SendMessage("SYSTEM", user.Name, "You can watch the dice. Betting is unavailable and no silver will be taken.", uint.MaxValue, ChatType.System);
+                ShowDiceRound();
+            }
+        }
+
+        internal void TickDice()
+        {
+            lock (diceSeat)
+            {
+                if (watchingUntil == DateTime.MinValue) return;
+                if (!NativeRegistered() || !user.FinishedLogin || !NearDiceKing())
+                {
+                    DiceRequest(false);
+                    return;
+                }
+                if (sendCountdown || DateTime.UtcNow >= watchingUntil) ShowDiceRound();
+            }
+        }
+
+        private void ShowDiceRound()
+        {
+            byte[] result;
+            byte seconds;
+            lock (diceTable)
+            {
+                var now = DateTime.UtcNow;
+                var previous = diceEnd;
+                if (now >= diceEnd)
+                {
+                    if (previous != DateTime.MinValue)
+                        lastRoll = DiceFrame(6, 0, (byte)Kernel.RandomNext(1, 7), (byte)Kernel.RandomNext(1, 7), (byte)Kernel.RandomNext(1, 7));
+                    diceEnd = now.AddSeconds(30);
+                }
+                result = watchingUntil != DateTime.MinValue && now >= watchingUntil ? lastRoll : null;
+                watchingUntil = diceEnd;
+                seconds = (byte)Math.Ceiling((diceEnd - now).TotalSeconds);
+            }
+            // Starting the countdown clears the client's dice. Leave the result visible until the next tick.
+            sendCountdown = result != null;
+            if (result != null)
+            {
+                user.Send(DiceFrame(5, 0, 0, 0, 0));
+                user.Send(result);
+                return;
+            }
+            user.Send(DiceFrame(4, seconds, 0, 0, 0));
+        }
+
         private bool NativeRegistered()
         {
             Player registered;
@@ -2367,6 +2469,11 @@ namespace Albetros.Game
                                 {
                                     uint targetUid;
                                     if (!NativeRegistered() || !user.FinishedLogin || user.Map == null) return;
+                                    if (IsDiceRequest(packet))
+                                    {
+                                        DiceRequest(packet[12] == (byte)StringAction.AddDicePlayer);
+                                        return;
+                                    }
                                     string whisperName;
                                     if (StringPacket.TryDecodeNativeWhisper(packet, out whisperName))
                                     {
@@ -3480,6 +3587,10 @@ namespace Albetros.Game
                         case 1312: if (user.UsesNative5987Game && user.FinishedLogin) Clans.Handle(user, packet); break;
                         #region 1130: Title
 
+                        case 1113:
+                            if (user.UsesNative5987Game && NativeRegistered() && user.FinishedLogin && NearDiceKing())
+                                user.SendMessage("SYSTEM", user.Name, "DiceKing cannot accept bets yet. No silver was taken.", uint.MaxValue, ChatType.System);
+                            return;
                         case 1130:
                             {
                                 TitlePacket receive = ptr;

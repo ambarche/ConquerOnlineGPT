@@ -6388,5 +6388,15 @@ Check 'NP4 refinery uses a big stone and five small before overpaying' (
     $bigNP4.Invoke($null,@((Get-SolidifyCost $false 4),5,2)) -eq 1 -and $bigNP4.Invoke($null,@(150,4,2)) -eq 2)
 Check 'NP4 soul needs all six small stones when no big stone is available' (
     $bigNP4.Invoke($null,@((Get-SolidifyCost $true 3),6,0)) -eq 0 -and $bigNP4.Invoke($null,@(60,5,0)) -eq -1)
+$diceNP2 = $game.GetType('Albetros.Game.PacketHandler',$true)
+$joinNP2 = $diceNP2.GetMethod('IsDiceRequest',$all)
+$fNP2 = Login-Frame 20 1015 # MsgName: 15 bytes through name length, Ana, two reserved bytes
+[BitConverter]::GetBytes([uint32]9999).CopyTo($fNP2,8)
+$fNP2[12]=17; $fNP2[13]=1; $fNP2[14]=3; [Text.Encoding]::ASCII.GetBytes('Ana').CopyTo($fNP2,15)
+$okNP2 = $joinNP2.Invoke($null,(,$fNP2)); $fNP2[12]=18
+$quitNP2 = $joinNP2.Invoke($null,(,$fNP2)); $fNP2[8]=0
+Check 'NP2 join and quit only at DiceKing' ($okNP2 -and $quitNP2 -and !$joinNP2.Invoke($null,(,$fNP2)))
+$rollNP2 = $diceNP2.GetMethod('DiceFrame',$all).Invoke($null,[object[]][byte[]]@(6,0,1,4,6))
+Check 'NP2 native dice result' ($rollNP2.Length -eq 28 -and [BitConverter]::ToUInt16($rollNP2,2) -eq 1113 -and [BitConverter]::ToUInt32($rollNP2,8) -eq 9999 -and $rollNP2[4] -eq 6 -and ($rollNP2[16..18] -join ',') -eq '1,4,6')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

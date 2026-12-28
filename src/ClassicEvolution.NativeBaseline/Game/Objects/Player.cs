@@ -7936,6 +7936,7 @@ namespace Albetros.Game
                 }
                 DelayedActions.RemoveAction(DelayedActionType.UpStam);
                 DelayedActions.AddAction(DelayedActionType.UpStam, UpStam, 700);
+                if (UsesNative5987Game && Handler != null) Handler.TickDice();
             }
             catch { }
         }
