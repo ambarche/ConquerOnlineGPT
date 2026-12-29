@@ -19,6 +19,17 @@ partial class Program
     const string BotRealm="Champions_EU"; // as ReadSettings
     const string BotMark=BotAccountRule.Mark;
     const int BotLimit=25*60*1000;
+    // D29-TIME: say which of the two limits ended the test, the whole test or one answer. Neither limit changes.
+    internal static string BotTimeoutReason(long answerLeft,long testLeft,int answerLimit)
+    {
+        return testLeft<=0 || testLeft<=answerLeft ? "the "+BotLimit/60000+"-minute limit of the whole test ran out"
+            : "the bot gave no answer within "+answerLimit/1000+" s";
+    }
+    internal static string BotTimeoutDetail(TimeoutException error,string lastStep)
+    {
+        string reason=error!=null && error.Message.StartsWith("the ",StringComparison.Ordinal) ? error.Message : "a wait ran out";
+        return reason+"\nlast step with a result: "+(lastStep??"none")+"\nthe steps after it did not run";
+    }
     static bool BotTest; // Login and Game only on BindAddress, and Login takes only the test players
 
     // The standard input and output of one ClassicEvolution.Bot.exe --play. Each answer ends with a line that holds one point.
@@ -80,7 +91,7 @@ partial class Program
             {
                 long left=Math.Min(limit-wait.ElapsedMilliseconds,BotLimit-clock.ElapsedMilliseconds);
                 string line;
-                if(left<=0) throw new TimeoutException();
+                if(left<=0) throw new TimeoutException(BotTimeoutReason(limit-wait.ElapsedMilliseconds,BotLimit-clock.ElapsedMilliseconds,limit));
                 if(lines.TryTake(out line,(int)left,stop))
                 {
                     if(line==".") return text.ToString().TrimEnd();
@@ -2601,9 +2612,11 @@ partial class Program
         };
         write((shared?"Shared server checks, ":"Test with bots, ")+DateTime.Now.ToString("yyyy-MM-dd HH:mm")+Environment.NewLine,true);
         long previous=0;
+        string lastStep=null; // D29-TIME: the last step that had its result, named when the time runs out
         Func<bool,string,string,bool> note=(good,step,answer)=>
         {
             if(good) passed++; else failed++;
+            lastStep=step;
             string line=(good?"PASS ":"FAIL ")+step;
             string more=String.Concat((answer??"").Split('\n').Where(x=>x.Trim().Length!=0).Select(x=>"    "+x.TrimEnd()+Environment.NewLine));
             long now=clock.ElapsedMilliseconds;
@@ -2996,7 +3009,7 @@ partial class Program
             }
         }
         catch(OperationCanceledException) { note(false,"stopped by the owner",null); }
-        catch(TimeoutException) { note(false,"no answer in time",null); }
+        catch(TimeoutException error) { note(false,"no answer in time",BotTimeoutDetail(error,lastStep)); }
         catch(Exception error) { note(false,"the test broke off",FailureReason(error,databasePassword,out passwordRefused)); }
         finally
         {
