@@ -3045,6 +3045,9 @@ namespace Albetros.Game
         {
             if (attacker.Map is NpcServices.MonthlyRoom) return;
             if (attacker.Map != null && attacker.Map.ID == 1038) return;
+            // X29-12 (owner, 29 Dec): PvP in jail 6000 and 6001 gives no new flashing blue name. PK points and a name the
+            // attacker already has stay as they are.
+            if (attacker.Map != null && (attacker.Map.ID == 6000 || attacker.Map.ID == 6001)) return;
             attacker.AddEffect1(Effect1.BlueName, time);
         }
 

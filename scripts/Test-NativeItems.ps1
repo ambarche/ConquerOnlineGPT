@@ -4710,11 +4710,12 @@ function New-FighterBN1([uint32]$map) {
     $one.Map = [Activator]::CreateInstance($floorMap, [object[]]@($map, $map))
     $one
 }
-foreach ($mapBN1 in 1038, 1000, 1002, 1005, 2060, 6000) {
+# X29-12 (owner, 29 Dec): jail 6000 and 6001 give no new blue name either.
+foreach ($mapBN1 in 1038, 1000, 1002, 1005, 2060, 6000, 6001) {
     foreach ($timeBN1 in 10000, 20000) {
         $oneBN1 = New-FighterBN1 $mapBN1
         [void]$blueBN1.Invoke($null, [object[]]@($oneBN1.PSObject.BaseObject, $timeBN1))
-        Check "BN1 map $mapBN1 blue name for $timeBN1 ms" ($oneBN1.ContainsFlag1('BlueName') -eq ($mapBN1 -ne 1038))
+        Check "BN1 map $mapBN1 blue name for $timeBN1 ms" ($oneBN1.ContainsFlag1('BlueName') -eq ($mapBN1 -notin 1038, 6000, 6001))
     }
 }
 $oneBN1 = New-FighterBN1 1002
