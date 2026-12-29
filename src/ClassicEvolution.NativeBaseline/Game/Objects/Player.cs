@@ -1065,17 +1065,30 @@ namespace Albetros.Game
         }
         internal bool SettleDice(uint small, uint big, int first, int second, int third)
         {
+            return SettleDiceResult(small, big, first, second, third) == Database.ItemMoveResult.Committed;
+        }
+
+        // D29-DICE: Rejected means nothing was saved and the balance is still the server's; Indeterminate means the save
+        // may or may not have happened, so the session is quarantined and no balance may be shown.
+        internal Database.ItemMoveResult SettleDiceResult(uint small, uint big, int first, int second, int third)
+        {
             lock (persistenceGate)
             {
                 long balance = PacketHandler.DiceBalance(_money, small, big, first, second, third);
-                return balance >= 0 && Trade == null && (Shop == null || !Shop.Vending) &&
-                    CommitNativeCurrency((uint)balance, _cp, deferMoney: true) == Database.ItemMoveResult.Committed;
+                if (balance < 0 || Trade != null || (Shop != null && Shop.Vending)) return Database.ItemMoveResult.Rejected;
+                return CommitNativeCurrency((uint)balance, _cp, deferMoney: true);
             }
         }
 
-        internal void PublishDiceMoney()
+        // Sends the server balance only while it is known: never after an unconfirmed save or on a quarantined session.
+        internal bool PublishDiceMoney()
         {
-            lock (persistenceGate) Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, _money));
+            lock (persistenceGate)
+            {
+                if (System.Threading.Volatile.Read(ref itemPositionUncertain) != 0 || !CanAcceptSessionInput()) return false;
+                Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, _money));
+                return true;
+            }
         }
 
         private Database.ItemMoveResult CommitNativeCurrency(uint money, uint cp, Database.PaidNpcService service = null, Database.ClassNpcChange classChange = null, uint? saved = null, bool deferMoney = false)

@@ -1413,6 +1413,9 @@ namespace Albetros.Game
                         else diceBets[this] = bets;
                     }
                 }
+                // D29-DICE: side 0 is settled as Small and side 1 as Big; the log lets an owner report be checked.
+                Handler.PlayJournal.Write(user, "dice", (frame[4] == 2 ? "cancel" : "bet") + " side=" + frame[12] +
+                    " amount=" + BitConverter.ToUInt32(frame, 16) + " money=" + user.Money + (refusal != null ? " refused" : " done"));
                 if (refusal != null) { DiceNotice(refusal); return; }
                 // Receive actions 1 and 3 update both personal and table counters.
                 var reply = DiceFrame((byte)(frame[4] + 1), 1, 0, 0, 0);
@@ -1437,7 +1440,7 @@ namespace Albetros.Game
             }
             int first = roll[16], second = roll[17], third = roll[18];
             int sum = first + second + third;
-            var paid = new HashSet<PacketHandler>();
+            var settled = new Dictionary<PacketHandler, Database.ItemMoveResult>();
             try
             {
                 foreach (var entry in entries)
@@ -1445,7 +1448,8 @@ namespace Albetros.Game
                     var seat = entry.Key;
                     var b = entry.Value;
                     if (DiceNet(b[0], b[1], first, second, third) == 0) continue;
-                    if (seat.NativeRegistered() && seat.NearDiceKing() && seat.user.SettleDice(b[0], b[1], first, second, third)) paid.Add(seat);
+                    if (seat.NativeRegistered() && seat.NearDiceKing())
+                        settled[seat] = seat.user.SettleDiceResult(b[0], b[1], first, second, third);
                 }
             }
             finally
@@ -1462,13 +1466,32 @@ namespace Albetros.Game
                 var seat = entry.Key;
                 if (!seat.NativeRegistered()) continue;
                 long net = DiceNet(entry.Value[0], entry.Value[1], first, second, third);
-                if (paid.Contains(seat)) seat.user.PublishDiceMoney();
-                else if (net != 0) { seat.DiceNotice("DiceKing could not confirm settlement. Check your balance."); continue; }
-                if (entry.Value[0] + entry.Value[1] != 0)
+                Database.ItemMoveResult result;
+                string outcome = DiceOutcome(net, settled.TryGetValue(seat, out result) ? (Database.ItemMoveResult?)result : null);
+                bool staked = entry.Value[0] + entry.Value[1] != 0;
+                // Only a known balance is sent: paid, even and rejected rounds; an unknown save sends nothing.
+                bool shown = staked && DicePublishes(outcome) && seat.user.PublishDiceMoney();
+                Handler.PlayJournal.Write(seat.user, "dice", "roll=" + first + "-" + second + "-" + third + " sum=" + sum +
+                    " small=" + entry.Value[0] + " big=" + entry.Value[1] + " net=" + net + " money=" + seat.user.Money +
+                    " " + outcome + (shown ? " shown" : " not_shown"));
+                if (outcome == "unknown") { seat.DiceNotice("DiceKing could not confirm settlement. Check your balance."); continue; }
+                if (outcome == "rejected") { seat.DiceNotice("DiceKing could not settle this round. Your silver did not change."); continue; }
+                if (staked)
                     seat.DiceNotice("DiceKing rolled " + first + "-" + second + "-" + third +
                         " (" + sum + "). Silver change: " + net + ".");
             }
         }
+
+        // D29-DICE: paid = the new balance is saved; even = nothing to save; rejected = nothing was saved;
+        // unknown = the save may have happened, the session is quarantined and keeps its last shown balance.
+        internal static string DiceOutcome(long net, Database.ItemMoveResult? result)
+        {
+            if (result == Database.ItemMoveResult.Committed) return "paid";
+            if (net == 0) return "even";
+            if (result == Database.ItemMoveResult.Indeterminate) return "unknown";
+            return "rejected";
+        }
+        internal static bool DicePublishes(string outcome) { return outcome != "unknown"; }
 
         private void DiceRequest(bool join)
         {
