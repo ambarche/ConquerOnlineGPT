@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -3609,25 +3609,102 @@ namespace Albetros.Game
             {
                 const int DODGE = 30;
                 double hitrate = 60;
+                long dodge = -1;
+                string kind = "other";
                 if (attacker.ContainsFlag1(Effect1.Superman))
+                {
+                    TraceAccuracy(attacker, attacked, "superman", -1, 100, true);
                     return true;
+                }
                 if (attacked is Monster)
                 {
                     Monster role = attacked as Monster;
                     if (role != null)
+                    {
                         hitrate = Math.Min(100, Math.Max(0, 100 + 40 - DODGE - role.BaseMonster.Dodge / 4));
+                        dodge = role.BaseMonster.Dodge; kind = "monster";
+                    }
                 }
                 else if (attacked is Player)
                 {
                     Player role = attacked as Player;
                     if (role != null)
+                    {
                         hitrate = Math.Min(100, Math.Max(0, 100 + 40 - DODGE - (role.Dodge)));
+                        dodge = role.Dodge; kind = "player";
+                    }
                 }
                 else if (attacked is SOB)
-                    hitrate = 75;
-                return Calculations.Damage.PercentSuccess(hitrate);
+                {
+                    hitrate = 75; kind = "sob";
+                }
+                bool hit = Calculations.Damage.PercentSuccess(hitrate);
+                TraceAccuracy(attacker, attacked, kind, dodge, hitrate, hit);
+                return hit;
             }
             catch { return false; }
+        }
+
+        // D29-STAT diagnostics only (X29-03): the hit chance stays the original Albetros formula above. Codex found no proof
+        // for adding Agility or worn accuracy on 5987, so this only shows the terms. One line per attacking player at most
+        // every 30 seconds. Agility and worn accuracy are printed, not used.
+        // The limiter keeps every unexpired timestamp: at most AccuracyTraceCapacity players are tracked, a new player beyond
+        // that gets no line until a sweep (at most once per window, by one thread) removes entries older than the window.
+        internal const long AccuracyTraceSeconds = 30;
+        internal const int AccuracyTraceCapacity = 4096;
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, long> accuracyTraceTicks =
+            new System.Collections.Concurrent.ConcurrentDictionary<uint, long>();
+        private static int accuracyTraceSize;
+        private static long accuracyTraceSwept = long.MinValue;
+        internal static bool AccuracyTraceDue(uint attacker, long tick)
+        {
+            long window = AccuracyTraceSeconds * System.Diagnostics.Stopwatch.Frequency;
+            SweepAccuracyTrace(tick, window);
+            for (;;)
+            {
+                long last;
+                if (accuracyTraceTicks.TryGetValue(attacker, out last))
+                {
+                    if (tick - last < window) return false;
+                    if (accuracyTraceTicks.TryUpdate(attacker, tick, last)) return true;
+                    continue;
+                }
+                if (System.Threading.Interlocked.Increment(ref accuracyTraceSize) > AccuracyTraceCapacity)
+                {
+                    System.Threading.Interlocked.Decrement(ref accuracyTraceSize);
+                    return false; // full: skip this line, never evict a recent entry
+                }
+                if (accuracyTraceTicks.TryAdd(attacker, tick)) return true;
+                System.Threading.Interlocked.Decrement(ref accuracyTraceSize);
+            }
+        }
+        private static void SweepAccuracyTrace(long tick, long window)
+        {
+            long swept = System.Threading.Interlocked.Read(ref accuracyTraceSwept);
+            if (swept != long.MinValue && tick - swept < window) return;
+            if (System.Threading.Interlocked.CompareExchange(ref accuracyTraceSwept, tick, swept) != swept) return;
+            var entries = (System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<uint, long>>)accuracyTraceTicks;
+            foreach (var pair in accuracyTraceTicks)
+                if (tick - pair.Value >= window && entries.Remove(pair)) // removes only that exact timestamp
+                    System.Threading.Interlocked.Decrement(ref accuracyTraceSize);
+        }
+        internal static string AccuracyTraceLine(Entity attacker, Entity attacked, string kind, long dodge, double hitrate, bool hit)
+        {
+            var striker = attacker as Player;
+            return "HIT_CHANCE_TRACE attacker=" + attacker.UID +
+                (striker == null ? string.Empty : " agility=" + striker.Agility + " gear_accuracy=" + striker.EquipmentAccuracy) +
+                " target=" + (attacked == null ? 0 : attacked.UID) + " kind=" + kind + " dodge=" + dodge +
+                " hitrate=" + hitrate.ToString(System.Globalization.CultureInfo.InvariantCulture) + " hit=" + (hit ? 1 : 0);
+        }
+        private static void TraceAccuracy(Entity attacker, Entity attacked, string kind, long dodge, double hitrate, bool hit)
+        {
+            try
+            {
+                CombatDiagnostic.Mark("VALIDATE", "accuracy_terms", (long)hitrate, dodge);
+                if (!(attacker is Player) || !AccuracyTraceDue(attacker.UID, System.Diagnostics.Stopwatch.GetTimestamp())) return;
+                Console.WriteLine(AccuracyTraceLine(attacker, attacked, kind, dodge, hitrate, hit));
+            }
+            catch { } // Telemetry must never change a gameplay outcome.
         }
         #endregion
 
