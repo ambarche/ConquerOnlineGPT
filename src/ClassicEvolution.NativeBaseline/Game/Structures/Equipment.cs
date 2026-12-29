@@ -432,6 +432,7 @@ namespace Albetros.Game
                                 var right = GetItemBySlot((ItemLocation)((ushort)loc - 1));
                                 if (!NativeHandsFit(right, item))
                                 {
+                                    TraceHands("refused_left", right == null ? 0 : right.StaticID, item.StaticID);
                                     MoveRefusal = HandsRefusal(right == null ? 0 : right.StaticID, item.StaticID);
                                     return null;
                                 }
@@ -450,6 +451,7 @@ namespace Albetros.Game
                                     MoveRefusal = "Your bag is full. Make room for the weapon in your left hand first.";
                                     return null;
                                 }
+                                TraceHands("left_off_for_right", item.StaticID, other.StaticID);
                                 left = other;
                                 moves.Add(new Database.ItemPositionMove(left.UniqueID, (ushort)leftSlot, 0, left.CurrentDura));
                             }
@@ -548,6 +550,27 @@ namespace Albetros.Game
                 if (main / 100 == 6 && off == 900) return false;
                 return Calculations.Items.IsShield(left) || Calculations.Items.IsOneHand(left) ||
                     off == 601 || off == 610 || off == 613;
+            }
+
+            // D29-PURE diagnostics only: why a left-hand item was refused or taken off, with the state of skill 10311,
+            // class and reborn as the server saw them. No rule changes here; the owner's Spear 560439 with Shield 900309
+            // case stays [UNVERIFIED] until a line from a real try shows whether 10311 was present.
+            internal static string HandsTraceLine(string reason, uint right, uint left, bool perseverance, int sort, int level, int reborn)
+            {
+                return "HANDS_TRACE " + reason + " right=" + right + " left=" + left +
+                    " two_hand=" + (right != 0 && Calculations.Items.IsTwoHand(right) ? 1 : 0) +
+                    " shield=" + (left != 0 && Calculations.Items.IsShield(left) ? 1 : 0) +
+                    " skill_10311=" + (perseverance ? 1 : 0) + " class=" + sort + "/" + level + " reborn=" + reborn +
+                    " fit=" + (HandsFit(right, left, perseverance) ? 1 : 0);
+            }
+            private void TraceHands(string reason, uint right, uint left)
+            {
+                try
+                {
+                    Console.WriteLine(HandsTraceLine(reason, right, left, Owner.Skills != null && Owner.Skills.ContainsKey(Perseverance),
+                        (int)Owner.ProfessionSort, (int)Owner.ProfessionLevel, (int)Owner.Reborn));
+                }
+                catch { } // Telemetry must never change an equipment outcome.
             }
 
             private bool NativeHandsFit(ItemInfo right, ItemInfo left)
@@ -666,6 +689,7 @@ namespace Albetros.Game
                         var right = GetItemBySlot((ItemLocation)((ushort)slot - 1));
                         if (left == null || HandsFit(right == null ? 0 : right.StaticID, left.StaticID,
                             !losingPerseverance && Owner.Skills != null && Owner.Skills.ContainsKey(Perseverance))) continue;
+                        TraceHands(losingPerseverance ? "separate_losing_10311" : "separate", right == null ? 0 : right.StaticID, left.StaticID);
                         // Leave the durable slot occupied until a later login can move the item.
                         // ValidItemPositionPlan rejects a second item in that slot meanwhile.
                         if (!losingPerseverance && Owner.Inventory.Count == 40 && Owner.Warehouses.FirstFreePosition() == 0)
