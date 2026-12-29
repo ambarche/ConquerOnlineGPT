@@ -2629,7 +2629,16 @@ $activeFX12.SetValue($null, $true)
 $handlerFX14 = $game.GetType('Albetros.Game.PacketHandler', $true)
 $resolveFX14 = $handlerFX14.GetMethod('TryResolveNativeDeathSpawn', $all)
 $arriveFX14 = $city.GetMethod('Arrive', $all)
-foreach ($lineFX14 in [IO.File]::ReadLines((Join-Path $PSScriptRoot '..\..\Albetros-Validation\Import-Albetros.sql'))) {
+# Albetros-Validation is beside the primary checkout, even for a linked worktree.
+$primaryFX14 = Split-Path -Parent $PSScriptRoot
+if (Test-Path -LiteralPath (Join-Path $primaryFX14 '.git') -PathType Leaf) {
+    $commonFX14 = git -C $PSScriptRoot rev-parse --path-format=absolute --git-common-dir
+    if ($LASTEXITCODE -ne 0 -or !$commonFX14) { throw 'Cannot locate the primary checkout for Import-Albetros.sql' }
+    $primaryFX14 = Split-Path -Parent $commonFX14
+}
+$sqlFX14 = Join-Path (Split-Path -Parent $primaryFX14) 'Albetros-Validation\Import-Albetros.sql'
+if (!(Test-Path -LiteralPath $sqlFX14 -PathType Leaf)) { throw "Missing FX14 map fixture: $sqlFX14" }
+foreach ($lineFX14 in [IO.File]::ReadLines($sqlFX14)) {
     if (!$lineFX14.StartsWith('INSERT INTO cq_map VALUES')) { continue }
     $r = $lineFX14 -split "'"
     $a = [object[]]@([uint32]$r[1], [uint16]$r[23], [uint16]$r[25])

@@ -2,6 +2,7 @@
 from collections import deque
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 
@@ -127,5 +128,13 @@ def prepare(task, state, root):
 if __name__ == '__main__':
     target = Path(sys.argv[1]).resolve()
     state = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else target.parent.parent
-    evidence = prepare(target.read_text(encoding='utf-8-sig'), state, state.parent.parent)
+    # Keep task inputs in this worktree, but read shared dumps beside the main checkout.
+    checkout = state.parent
+    if (checkout / '.git').is_file():
+        common = subprocess.check_output(
+            ['git', '-C', str(checkout), 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+            encoding='utf-8',
+        )
+        checkout = Path(common.rstrip('\r\n')).parent
+    evidence = prepare(target.read_text(encoding='utf-8-sig'), state, checkout.parent)
     target.write_text(evidence, encoding='utf8')
