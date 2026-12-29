@@ -684,6 +684,17 @@ internal sealed class BotPlayer : IDisposable
             .Select(at => BitConverter.ToUInt32(p, at).ToString()).ToArray());
     }
 
+    // D29-WAVE: a hit of this caster's skill on this target, with damage, that came after the cursor. Hits before it are stale.
+    internal static bool SkillLanded(System.Collections.Generic.IList<BotHit> hits, int cursor, uint caster, int skill, uint target)
+    {
+        for (int i = Math.Max(0, cursor); i < hits.Count; i++)
+        {
+            var h = hits[i];
+            if (h.From == caster && h.To == target && h.Skill == skill && h.Action == 24 && h.Damage > 0) return true;
+        }
+        return false;
+    }
+
     // One line, one action. The answer is what the server showed, or REFUSED.
     internal string Do(string line)
     {
@@ -858,6 +869,17 @@ internal sealed class BotPlayer : IDisposable
             case "attack": Attack(Number(words, 1, 0), false); Settle(); break;
             case "shoot": Attack(Number(words, 1, 0), true); Settle(); break;
             case "skill": Skill((int)Number(words, 1, 0), Number(words, 2, World.Uid)); Settle(); break;
+            // D29-WAVE: cast, then wait on the same hit cursor (taken above, before the cast) until this caster's hit of that
+            // skill on that target lands or the bounded time ends. A hit between two commands can no longer fall through.
+            case "skillwait":
+            {
+                int skill = (int)Number(words, 1, 0);
+                uint target = Number(words, 2, World.Uid);
+                int limit = (int)Math.Min(Number(words, 3, 2000), 5000u);
+                Skill(skill, target);
+                World.Wait(() => SkillLanded(World.Hits, hits, World.Uid, skill, target), limit);
+                break;
+            }
             case "skillat": SkillAt((int)Number(words, 1, 0), (int)Number(words, 2, 0), (int)Number(words, 3, 0)); Settle(); break;
             case "wait": World.Wait(() => false, (int)Number(words, 1, 1000)); break;
             default: return "UNKNOWN " + words[0];
