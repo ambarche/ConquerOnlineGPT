@@ -14782,3 +14782,4 @@ QA,D29-TRADE,scripts/Test-D29-TRADE.ps1 and Player.NativeTradeWindow,CP03,Offer 
 QA,D29-EVENTS,scripts/Test-D29-EVENTS.ps1 and Npc.cs TalkFlameLit,CP03,Silent stones while closed and stale invitation answers refused; client box close open,OPEN
 QA,D29-GW,scripts/Test-D29-GW.ps1 and GuildWar,CP03,10-case rule harness; dialogs collision drops persistence title open,OPEN
 QA,D29-PURE6,scripts/Test-D29-PURE6.ps1 and Database pure lessons,CP03,Six-class teaching matrix; combat cost cooldown relog open,OPEN
+QA,D29-HP,scripts/Test-D29-HP.ps1 and Player.CalculateMaxLife/CalculateMaxMana,CP03,14-case max life and mana fixture incl. gear mana edge; 16-bit gear totals and relog open,OPEN
