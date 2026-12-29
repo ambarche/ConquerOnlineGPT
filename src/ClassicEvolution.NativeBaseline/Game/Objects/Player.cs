@@ -1474,10 +1474,30 @@ namespace Albetros.Game
         // A pending invitation reserves neither inventory. Only matching sessions
         // can turn it into the shared sequence consumed by disconnect cleanup.
         private object tradeSent, tradeReceived;
+        // client5987-packets.md, 1056 sends: 1 request, 2 close, 6 add item, 7 silver, 10 accept, 13 CP; 16, 17, 18 unknown.
+        internal static string TradeOfferLine(int action, uint value, bool windowOpen)
+        {
+            string name;
+            switch (action)
+            {
+                case 2: name = "close"; break;
+                case 6: name = "add_item"; break;
+                case 7: name = "silver"; break;
+                case 10: name = "accept"; break;
+                case 13: name = "cp"; break;
+                default: name = "unknown"; break;
+            }
+            return "offer action=" + action + " " + name + " value=" + value + " window=" + (windowOpen ? "open" : "none") +
+                " guard=" + (windowOpen ? "closed_window" : "no_window");
+        }
         internal void NativeTradeWindow(uint uid, int action)
         {
             if (action != (int)TradeType.Request)
             {
+                // D29-TRADE diagnostics only: every offer is written down before the guard closes the window, so a real
+                // 5987 try shows the order of actions and values. Offers stay disabled until the client contracts are proven.
+                try { global::Albetros.Game.Handler.PlayJournal.Write(this, "trade", TradeOfferLine(action, uid, Trade != null && Trade.WindowOpen)); }
+                catch { }
                 // Offers must never reach the asynchronous legacy transfer path.
                 lock (persistenceGate)
                 {
