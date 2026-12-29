@@ -14771,3 +14771,5 @@ Game,D29-NPC100,Albetros NPCs/10050.npc + game log 29 Dec 02:25 (10050 option 6 
 Game,D29-LOOT,Player.DropItems + Database.GroundEscrow.CanClaim + owner X29-04,4,Native death drops use LootOwner 0 so killer and others may pick up at once; escrow keeps one winner; detained bound locked 1038 PK field prison unchanged; Test-D29-LOOT 7/7,UNVERIFIED
 QA,D29-JAIL,scripts/Test-D29-JAIL.ps1 and Handler.cs GiveBlueName,CP03,No new blue name on 6000 and 6001; other maps and PK unchanged; in-game observer check open,UNVERIFIED
 QA,D29-TIME,scripts/Test-D29-TIME.ps1 and BotStart.cs,CP03,Fake-clock replay of the 25-minute and 120 s limits; AS3 tail still not covered in one run,OPEN
+QA,D29-FOLLOW,scripts/Test-D29-FOLLOW.ps1 Handler.cs and PacketHandler.cs,CP03,Melee pursuit of a moving player server side; client chase and live PvP UNVERIFIED,UNVERIFIED
+QA,D29-VIPP,scripts/Test-D29-VIPP.ps1 BotStart.cs and Commands.cs,CP03,No false given PASS; refusal reason logged; server cause of 723745 refusal open,OPEN

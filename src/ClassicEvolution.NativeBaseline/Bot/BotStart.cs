@@ -488,6 +488,7 @@ partial class Program
         }
     }
 
+    internal const string VipPackGiven=@"^text \d+ SYSTEM: Created new item: \S";
     // VP3: packs 1, 3, 2 (refused) and 3 again, then a new login and the end. A character has the UID of its account, so there is no second one to ask.
     static void BotVipPacks(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Func<int,string> kept,Func<string,int,bool> relogin,Stopwatch clock,CancellationToken stop)
     {
@@ -500,9 +501,10 @@ partial class Program
         {
             string label="VP3 pack "+packs[i]+" at step "+(i+1);
             uint type=(uint)(723744+packs[i]);
-            act(0,label+": given",null,new[]{"/itemid "+type});
-            string pack=BotAnswer.Thing(look(0),type,0);
-            if(!note(pack!=null,label+": in the bag",null)) return;
+            // D29-VIPP: "given" counts only when the server says it made the pack; "not possible now" fails here, not later.
+            if(!act(0,label+": given",VipPackGiven,new[]{"/itemid "+type})) return;
+            string bag0=look(0),pack=BotAnswer.Thing(bag0,type,0);
+            if(!note(pack!=null,label+": in the bag",bag0)) return;
             act(0,label+": used",null,new[]{"item 4 "+pack});
             act(0,label+": level "+levels[i],level(levels[i]),new[]{"viplevel"});
             string bag=look(0);

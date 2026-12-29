@@ -4445,6 +4445,10 @@ namespace Albetros.Game
                                 if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))
                                     user.DetachStatus(StatusType.ReviveProtection);
                                 if (!user.UsesNative5987Game) user.LastWalk = Native.timeGetTime();
+                                // X29-13: remember a melee attack on a player; a step toward him keeps it below.
+                                var chase = user.AttackPacket;
+                                var chased = AttackProcessor.PursuedPlayer(user, chase);
+                                int chaseBefore = chased == null ? 0 : Calculations.Movement.Distance(user, chased);
                                 if(!user.ContainsFlag1(Effect1.Vortex))
                                     user.AttackPacket = null;
                                 user.Action = ConquerAction.None;
@@ -4500,6 +4504,8 @@ namespace Albetros.Game
                                     user.SendToScreen(receive, true);
                                     if (user.UsesNative5987Game) user.TraceNativeMovement("walk_accepted", user.X, user.Y);
                                     user.UpdateBroadcastSet();
+                                    if (chased != null && !user.ContainsFlag1(Effect1.Vortex) && AttackProcessor.KeepsPursuit(user, chase, chaseBefore))
+                                        user.AttackPacket = chase;
                                 }
                                 else if (user.UsesNative5987Game) { CorrectNativePosition("walk_rejected_translation"); return; }
                                 if ((!user.UsesNative5987Game || user.Alive) && user.ContainsFlag2(Effect2.CaryingFlag) && Kernel.CaptureTheFlag != null && user.Map.ID == 2060)
