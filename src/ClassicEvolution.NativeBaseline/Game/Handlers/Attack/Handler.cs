@@ -3609,25 +3609,81 @@ namespace Albetros.Game
             {
                 const int DODGE = 30;
                 double hitrate = 60;
+                long dodge = -1;
+                string kind = "other";
                 if (attacker.ContainsFlag1(Effect1.Superman))
+                {
+                    TraceAccuracy(attacker, attacked, "superman", -1, 100, true);
                     return true;
+                }
                 if (attacked is Monster)
                 {
                     Monster role = attacked as Monster;
                     if (role != null)
+                    {
                         hitrate = Math.Min(100, Math.Max(0, 100 + 40 - DODGE - role.BaseMonster.Dodge / 4));
+                        dodge = role.BaseMonster.Dodge; kind = "monster";
+                    }
                 }
                 else if (attacked is Player)
                 {
                     Player role = attacked as Player;
                     if (role != null)
+                    {
                         hitrate = Math.Min(100, Math.Max(0, 100 + 40 - DODGE - (role.Dodge)));
+                        dodge = role.Dodge; kind = "player";
+                    }
                 }
                 else if (attacked is SOB)
-                    hitrate = 75;
-                return Calculations.Damage.PercentSuccess(hitrate);
+                {
+                    hitrate = 75; kind = "sob";
+                }
+                bool hit = Calculations.Damage.PercentSuccess(hitrate);
+                TraceAccuracy(attacker, attacked, kind, dodge, hitrate, hit);
+                return hit;
             }
             catch { return false; }
+        }
+
+        // D29-STAT diagnostics only (X29-03): the hit chance stays the original Albetros formula above. Codex found no proof
+        // for adding Agility or worn accuracy on 5987, so this only shows the terms. One line per attacking player at most
+        // every 30 seconds. Agility and worn accuracy are printed, not used.
+        internal const long AccuracyTraceSeconds = 30;
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, long> accuracyTraceTicks =
+            new System.Collections.Concurrent.ConcurrentDictionary<uint, long>();
+        internal static bool AccuracyTraceDue(uint attacker, long tick)
+        {
+            if (accuracyTraceTicks.Count > 4096) accuracyTraceTicks.Clear();
+            long window = AccuracyTraceSeconds * System.Diagnostics.Stopwatch.Frequency;
+            for (;;)
+            {
+                long last;
+                if (!accuracyTraceTicks.TryGetValue(attacker, out last))
+                {
+                    if (accuracyTraceTicks.TryAdd(attacker, tick)) return true;
+                    continue;
+                }
+                if (tick - last < window) return false;
+                if (accuracyTraceTicks.TryUpdate(attacker, tick, last)) return true;
+            }
+        }
+        internal static string AccuracyTraceLine(Entity attacker, Entity attacked, string kind, long dodge, double hitrate, bool hit)
+        {
+            var striker = attacker as Player;
+            return "HIT_CHANCE_TRACE attacker=" + attacker.UID +
+                (striker == null ? string.Empty : " agility=" + striker.Agility + " gear_accuracy=" + striker.EquipmentAccuracy) +
+                " target=" + (attacked == null ? 0 : attacked.UID) + " kind=" + kind + " dodge=" + dodge +
+                " hitrate=" + hitrate.ToString(System.Globalization.CultureInfo.InvariantCulture) + " hit=" + (hit ? 1 : 0);
+        }
+        private static void TraceAccuracy(Entity attacker, Entity attacked, string kind, long dodge, double hitrate, bool hit)
+        {
+            try
+            {
+                CombatDiagnostic.Mark("VALIDATE", "accuracy_terms", (long)hitrate, dodge);
+                if (!(attacker is Player) || !AccuracyTraceDue(attacker.UID, System.Diagnostics.Stopwatch.GetTimestamp())) return;
+                Console.WriteLine(AccuracyTraceLine(attacker, attacked, kind, dodge, hitrate, hit));
+            }
+            catch { } // Telemetry must never change a gameplay outcome.
         }
         #endregion
 
