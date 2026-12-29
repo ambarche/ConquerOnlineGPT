@@ -51,3 +51,17 @@
 - NP2 DiceKing Small 4-10, Big 11-17, triples lose both FIXED-UNTESTED
 - FX-NE1 NPC refusals 20005, 30102, 30103 pending release FIXED-UNTESTED
 - FX-NE1-QA indeterminate write and reconnect PLANNED
+
+- X29-01 [01] Low HP red overlay ends above bottom edge at wide resolution PLANNED
+- X29-02 [02] Invitation stays after event starts or fails to start, Freeze War under two players PLANNED
+- X29-03 [03-04] Reported 50k Agility with unchanged attacks. Audit stats, client display and actual combat separately IN WORK
+- X29-04 [05] PvP death ground loot should immediately allow any player to pick it up once PLANNED
+- X29-05 [06] Guild Requirements still lists excluded classes, review Monk, Pirate and DragonWarrior PLANNED
+- X29-06 [07] Remove marked HeadAbbot and obsolete Job Center signs PLANNED
+- X29-07 [08] FlameStone direct clicks only while event is active, no popup otherwise PLANNED
+- X29-08 [09] Interact actions fail or differ across clients, compare Pure Kiss, Hug and Hold Hands PLANNED
+- X29-09 [10] NPC rejects exact 100 silver but accepts excess, verify price boundary PLANNED
+- X29-10 [11] Trade offers unavailable during player exchange PLANNED
+- X29-11 [11] Silver cannot be dropped, verify map restrictions separately PLANNED
+- X29-12 [owner] Jail combat must not trigger blue flashing names PLANNED
+- X29-13 [owner] Normal PvP auto-attack loses moving target instead of following and resuming PLANNED
