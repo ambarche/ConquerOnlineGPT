@@ -14765,4 +14765,5 @@ Bot,JL1 and Chain Bolt and HW2,QA 08dfe285 testbot1 at 0 HP plus OH1 98c2913d,CP
 Relay,DU32,Owner 28 Dec 2026 direct Duet authorization,CP03,Worktree checkpoint with reserved files and staged output. Independent Codex review before release,UNVERIFIED
 Bot,BT-cabee7ec,Claude Duet 8F73DD7C plus Codex review of JL4 and CPAdmin and 11650,CP03,16 static checks. Gate2 33/33. NativeItems 3146/3146. Bot self-test passed. 85378d26 isolated FAIL 989/992. See QA-20261229.md,UNVERIFIED
 QA,X29,docs/OWNER-X29.md and TRACKER.md,CP03,Owner findings with static fe9880bf audit only,OPEN
+Game,D29-LOOT,Player.DropItems + Database.GroundEscrow.CanClaim + owner X29-04,4,Native death drops use LootOwner 0 so killer and others may pick up at once; escrow keeps one winner; detained bound locked 1038 PK field prison unchanged; Test-D29-LOOT 7/7,UNVERIFIED
 QA,DU33,scripts/Test-NativeItems.ps1 FX14 and scripts/RelayNpc.py,CP03,NativeItems 3146/3146 main and 3146/3146 linked context with staged binaries and identical 893-line Sky Pass export,UNVERIFIED

@@ -7042,7 +7042,9 @@ namespace Albetros.Game
             {
                 if (Map == null || MapID == 700 || !Kernel.CQMAP.ContainsKey(MapID)) return;
                 var mp = Kernel.CQMAP[MapID];
-                uint lootOwner = killer is Player ? killer.UID : 0;
+                // D29-LOOT (owner, X29-04): what falls at an ordinary death is public at once, also after PvP. The escrow claim in
+                // ExecuteInventoryTransaction still gives each thing to one picker only. Detained equipment never reaches the ground.
+                uint lootOwner = 0;
                 if (!mp.ContainsFlag(MapTypeFlags.PkField))
                     foreach (var item in Inventory.Values.ToArray())
                     {
