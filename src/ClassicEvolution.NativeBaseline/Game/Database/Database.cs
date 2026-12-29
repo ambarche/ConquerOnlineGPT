@@ -1500,12 +1500,14 @@ namespace Albetros.Game
                 if (npc == 1002 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
                 if (npc == 1003 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
                 if (npc == 10021 && option == 1) return new PaidNpcService(1005,51,71,0,50,false);
-                if (npc == 10050 && option == 1) return new PaidNpcService(1002,958,555,0,100,false);
-                if (npc == 10050 && option == 2) return new PaidNpcService(1002,69,473,0,100,false);
-                if (npc == 10050 && option == 3) return new PaidNpcService(1002,555,957,0,100,false);
-                if (npc == 10050 && option == 4) return new PaidNpcService(1002,232,190,0,100,false);
-                if (npc == 10050 && option == 5) return new PaidNpcService(1002,53,399,0,100,false);
-                if (npc == 10050 && option == 6) return new PaidNpcService(1036,211,196,0,100,false);
+                // D29-NPC100 (owner, X29-09): the Twin City Conductress takes exactly 100 silver. Albetros 10050.npc checked Money > 100
+                // while its text says "you do not have 100 silver"; the other conductors keep the original rule.
+                if (npc == 10050 && option == 1) return new PaidNpcService(1002,958,555,0,100,true);
+                if (npc == 10050 && option == 2) return new PaidNpcService(1002,69,473,0,100,true);
+                if (npc == 10050 && option == 3) return new PaidNpcService(1002,555,957,0,100,true);
+                if (npc == 10050 && option == 4) return new PaidNpcService(1002,232,190,0,100,true);
+                if (npc == 10050 && option == 5) return new PaidNpcService(1002,53,399,0,100,true);
+                if (npc == 10050 && option == 6) return new PaidNpcService(1036,211,196,0,100,true);
                 if (npc == 10051 && option == 1) return new PaidNpcService(1000,971,666,0,100,false);
                 if (npc == 10051 && option == 2) return new PaidNpcService(1000,85,323,0,100,false);
                 if (npc == 10051 && option == 3) return new PaidNpcService(1036,211,196,0,100,false);
