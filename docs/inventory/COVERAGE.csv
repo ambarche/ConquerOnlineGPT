@@ -14774,3 +14774,5 @@ QA,D29-TIME,scripts/Test-D29-TIME.ps1 and BotStart.cs,CP03,Fake-clock replay of 
 QA,D29-FOLLOW,scripts/Test-D29-FOLLOW.ps1 Handler.cs and PacketHandler.cs,CP03,Melee pursuit of a moving player server side; client chase and live PvP UNVERIFIED,UNVERIFIED
 QA,D29-VIPP,scripts/Test-D29-VIPP.ps1 BotStart.cs and Commands.cs,CP03,No false given PASS; refusal reason logged; server cause of 723745 refusal open,OPEN
 QA,D29-WAVE,scripts/Test-D29-WAVE.ps1 BotPlayer.cs and BotStart.cs,CP03,Continuous hit cursor for a late 11650 hit; stale wrong target and absent hits refused; live bot run open,UNVERIFIED
+QA,D29-DICE,scripts/Test-D29-DICE.ps1 and PacketHandler.CloseDiceRound,CP03,Paid/even/rejected/unknown outcomes; no balance after uncertain save; click sides open,OPEN
+QA,D29-PURE,scripts/Test-D29-PURE.ps1 and Equipment.HandsTraceLine,CP03,Hand rule unchanged with HANDS_TRACE at refusal removal and separation; live 10311 cause open,OPEN
