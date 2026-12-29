@@ -2762,6 +2762,27 @@ namespace Albetros.Game
             return range + 2;
         }
 
+        // X29-13 (owner, 29 Dec): normal melee on a moving player follows him. While he is out of reach the attack waits
+        // without a hit, and it hits again once he is in reach. It ends on his death, another map, out of view or a step away.
+        // Canyon BattleSystem.IsBattleMaintain ends it at once; how the 5987 client chases is [UNVERIFIED].
+        internal const int PursuitRange = 18;
+        internal static Player PursuedPlayer(Player attacker, Packet.InteractPacket? attack)
+        {
+            if (attacker == null || !attacker.UsesNative5987Game || !attacker.Alive || attacker.Map == null ||
+                !attack.HasValue || attack.Value.Action != InteractAction.Attack || UsesNativeKnife(attacker)) return null;
+            var target = attacker.Map.Search<Entity>(attack.Value.TargetId) as Player;
+            return target != null && target.Alive && !object.ReferenceEquals(target, attacker) &&
+                object.ReferenceEquals(target.Map, attacker.Map) &&
+                Calculations.Movement.Distance(attacker, target) <= PursuitRange ? target : null;
+        }
+
+        // A step of the attacker keeps the attack only when it brings him closer to the player he follows.
+        internal static bool KeepsPursuit(Player attacker, Packet.InteractPacket? attack, int before)
+        {
+            var target = PursuedPlayer(attacker, attack);
+            return target != null && Calculations.Movement.Distance(attacker, target) < before;
+        }
+
         #region Process Melee
         public static void ProcessMeleeAttack(Packet.InteractPacket packet, Entity user)
         {
@@ -2831,7 +2852,12 @@ namespace Albetros.Game
                         //move us to target. Then attack
                     }
                     if (Calculations.Movement.Distance(user, targ) > dist)
-                    { CombatDiagnostic.Mark("VALIDATE", "out_of_range"); attacker.AttackPacket = null; return; }
+                    {
+                        CombatDiagnostic.Mark("VALIDATE", "out_of_range");
+                        // X29-13: a player who steps out of reach is followed; the attack waits without a hit.
+                        if (PursuedPlayer(attacker, attacker.AttackPacket) == null) attacker.AttackPacket = null;
+                        return;
+                    }
                     if (SparkFires(attacker))
                     {
                         packet.Action = InteractAction.MagicAttack;
