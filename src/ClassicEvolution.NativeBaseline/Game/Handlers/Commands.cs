@@ -2143,7 +2143,12 @@ namespace Albetros.Game
 
                 if (user.UsesNative5987Game)
                 {
-                    if (!user.InsertNativeInventoryItem(item)) return false;
+                    if (!user.InsertNativeInventoryItem(item))
+                    {
+                        // D29-VIPP: the refused /itemid 723745 left no reason; the row the insert would write names one.
+                        PlayJournal.Write(user, "itemid_refused", ItemIdRefusal(item, user.Inventory.Count));
+                        return false;
+                    }
                 }
                 else
                 {
@@ -2161,6 +2166,16 @@ namespace Albetros.Game
 
             return true;
         }
+        internal static string ItemIdRefusal(Structures.ItemInfo item, int bag)
+        {
+            if (item == null) return "item=none";
+            string row = !item.ItemtypeData.HasValue ? " itemtype=missing" :
+                " stack=" + item.ItemtypeData.Value.StackLimit + " amount_limit=" + item.ItemtypeData.Value.AmountLimit +
+                " monopoly=" + item.ItemtypeData.Value.Monopoly + " profession=" + item.ItemtypeData.Value.Requirements.Profession;
+            return "type=" + item.StaticID + " uid=" + item.UniqueID + " amount=" + item.Amount + " dura=" + item.CurrentDura + "/" +
+                item.MaximumDura + " closed=" + Structures.ClosedClasses.Item(item.StaticID) + " bag=" + bag + row;
+        }
+
         private static bool Command_ItemID(Player user, string[] data)
         {
             if (user.Permission < PlayerPermission.GM) return false;
@@ -2260,7 +2275,12 @@ namespace Albetros.Game
 
                 if (user.UsesNative5987Game)
                 {
-                    if (!user.InsertNativeInventoryItem(item)) return false;
+                    if (!user.InsertNativeInventoryItem(item))
+                    {
+                        // D29-VIPP: the refused /itemid 723745 left no reason; the row the insert would write names one.
+                        PlayJournal.Write(user, "itemid_refused", ItemIdRefusal(item, user.Inventory.Count));
+                        return false;
+                    }
                 }
                 else
                 {
