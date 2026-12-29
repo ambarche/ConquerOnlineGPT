@@ -1413,6 +1413,9 @@ namespace Albetros.Game
                         else diceBets[this] = bets;
                     }
                 }
+                // D29-DICE: side 0 is settled as Small and side 1 as Big; the log lets an owner report be checked.
+                Handler.PlayJournal.Write(user, "dice", (frame[4] == 2 ? "cancel" : "bet") + " side=" + frame[12] +
+                    " amount=" + BitConverter.ToUInt32(frame, 16) + " money=" + user.Money + (refusal != null ? " refused" : " done"));
                 if (refusal != null) { DiceNotice(refusal); return; }
                 // Receive actions 1 and 3 update both personal and table counters.
                 var reply = DiceFrame((byte)(frame[4] + 1), 1, 0, 0, 0);
@@ -1462,8 +1465,12 @@ namespace Albetros.Game
                 var seat = entry.Key;
                 if (!seat.NativeRegistered()) continue;
                 long net = DiceNet(entry.Value[0], entry.Value[1], first, second, third);
-                if (paid.Contains(seat)) seat.user.PublishDiceMoney();
-                else if (net != 0) { seat.DiceNotice("DiceKing could not confirm settlement. Check your balance."); continue; }
+                Handler.PlayJournal.Write(seat.user, "dice", "roll=" + first + "-" + second + "-" + third + " sum=" + sum +
+                    " small=" + entry.Value[0] + " big=" + entry.Value[1] + " net=" + net + " money=" + seat.user.Money +
+                    (paid.Contains(seat) ? " paid" : net == 0 ? " even" : " unconfirmed"));
+                // The server balance goes to every seat, also on an even or refused round, so no chip stays shown as spent.
+                if (entry.Value[0] + entry.Value[1] != 0) seat.user.PublishDiceMoney();
+                if (!paid.Contains(seat) && net != 0) { seat.DiceNotice("DiceKing could not confirm settlement. Check your balance."); continue; }
                 if (entry.Value[0] + entry.Value[1] != 0)
                     seat.DiceNotice("DiceKing rolled " + first + "-" + second + "-" + third +
                         " (" + sum + "). Silver change: " + net + ".");
