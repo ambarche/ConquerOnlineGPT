@@ -6987,6 +6987,50 @@ namespace Albetros.Game
             return done;
         }
 
+        // X29-11 (owner, 29 Dec): silver dropped on the floor. Canyon MsgItem 38 (InventoryDropSilver) and CharacterItem.DropSilverAsync:
+        // at most 10,000,000, no open trade, a free floor cell, then the debit; the pile is anyone's, as a monster's silver.
+        internal const uint MaxSilverDrop = 10000000;
+        internal string TryNativeDropSilver(uint amount)
+        {
+            string refusal = "You cannot drop silver now.";
+            bool uncertain = false;
+            Action execute = () =>
+            {
+                var map = Map as Albetros.Game.Map;
+                if (!UsesNative5987Game || !FinishedLogin || !Alive || !OwnsSession() || !CanAcceptSessionInput() || map == null) return;
+                if (amount == 0 || amount > MaxSilverDrop) { refusal = "Drop between 1 and " + MaxSilverDrop + " silver."; return; }
+                if (Trade != null || (Shop != null && Shop.Vending)) { refusal = "Finish trading first."; return; }
+                lock (persistenceGate)
+                {
+                    if (!nativeCurrencyLoaded || amount > _money) { refusal = "You do not have that much silver."; return; }
+                    var point = default(Point);
+                    if (!Calculations.Movement.FindFreeItemLoc(this, out point) || !Calculations.Movement.ItemCheck(map, point))
+                    { refusal = "There is no room to drop silver here."; return; }
+                    uint before = _money;
+                    var result = CommitNativeCurrency(before - amount, _cp);
+                    if (result == Database.ItemMoveResult.Indeterminate) { uncertain = true; return; }
+                    if (result != Database.ItemMoveResult.Committed) { refusal = "The silver stayed with you."; return; }
+                    GroundItem pile;
+                    try { pile = new GroundItem(Monster.SilverPileKind(amount), amount, point, map, 0); }
+                    catch (Exception)
+                    {
+                        // Nothing was published: the debit goes back, or the session is checked again at the next login.
+                        if (CommitNativeCurrency(before, _cp) != Database.ItemMoveResult.Committed) uncertain = true;
+                        refusal = "The silver stayed with you.";
+                        return;
+                    }
+                    refusal = null;
+                    global::Albetros.Game.Handler.PlayJournal.Write(this, "silver", "drop amount=" + amount + " money=" + before + "->" + _money + " ground=" + pile.UID + " at=" + point.X + "," + point.Y);
+                    try { SendToScreen(Packet.GroundItem.Create(pile, 1), true); }
+                    catch (Exception) { } // the pile is on the map; the next screen refresh shows it
+                }
+            };
+            if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
+            else if (!Kernel.TryRunExclusiveItemMutation(execute)) return "You cannot drop silver now.";
+            if (uncertain) { Disconnect(false); return null; }
+            return refusal;
+        }
+
         internal bool TryNativeGroundPickup(GroundItem ground)
         {
             if (ground == null || ground.TrapLook != 0) return false;

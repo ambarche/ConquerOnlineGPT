@@ -746,6 +746,10 @@ namespace Albetros.Game
                     user.Equipment.DisplayGears();
                     return;
                 case ItemAction.Drop: DropNativeItem(request.Id); return;
+                case (ItemAction)38: // X29-11: drop silver, the amount in Id (Canyon MsgItem InventoryDropSilver)
+                    string kept = user.TryNativeDropSilver(request.Id);
+                    if (kept != null) user.SendSystemMsg(kept);
+                    return;
                 case ItemAction.SocketEquipment: OpenNativeSocket(request.Id, ItemPacket.NativeMaterials(frame)); return;
                 case ItemAction.Enchant: EnchantNativeItem(request.Id, request.Data1); return;
                 case (ItemAction)ItemPacket.RedeemDetained: user.UseConfiscator(request.Id, true); return;
