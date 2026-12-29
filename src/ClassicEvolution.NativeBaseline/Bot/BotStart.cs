@@ -1730,7 +1730,8 @@ partial class Program
                         return UInt32.Parse(hit.Groups[1].Value)/(hit.Groups[2].Value=="4"?1.5:1.0);
                     };
                     double plain=wound("AS2 MortalWound");
-                    act(0,"AS2 BlisteringWave","^hit "+own+" to "+stake+" action=24 skill=11650 damage=[1-9]",cast("skill 11650 "+stake));
+                    // D29-WAVE: one cast and one hit cursor from before it to a 2 s deadline (QA-20261229: the hit came 192 ms late).
+                    act(0,"AS2 BlisteringWave","^hit "+own+" to "+stake+" action=24 skill=11650 damage=[1-9]",cast("skillwait 11650 "+stake+" 2000"));
                     act(0,"AS2 SpiritFocus begins",null,cast("skill 11670"));
                     for(int viewer=0;viewer<2;viewer++)
                         act(viewer,"SF1 charge before completion for testbot"+(viewer+1),
