@@ -220,6 +220,20 @@ partial class Program
 
     static bool BotGood(string answer) { return !Regex.IsMatch(answer,"^(REFUSED|FAILED|UNKNOWN|disconnected|BOT1_PLAY_FAIL)",RegexOptions.Multiline) && BotPossessions(answer)!=null; }
 
+    // D29-WAVE (QA-20261229): one command, then at most `waits` waits of `step` ms until `expected` is seen. Each answer lists only what
+    // arrived after its own command started, so nothing from before the command counts. The command is never sent again.
+    // Returns the whole transcript; the caller checks it with the same strict pattern.
+    static string BotAwait(Func<string,string> ask,string command,string expected,int waits,int step)
+    {
+        string answer=ask(command),all="> "+command+"\n"+answer;
+        for(int i=0;i<waits && BotGood(answer) && !Regex.IsMatch(all,expected,RegexOptions.Multiline);i++)
+        {
+            answer=ask("wait "+step);
+            all+="\n> wait "+step+"\n"+answer;
+        }
+        return all;
+    }
+
     // BOT1: a thing is worn and used, a stake is hit by hand and with a skill. It ends in Twin City, where testbot2 looks for testbot1.
     static void BotFight(Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note)
     {
@@ -1717,7 +1731,10 @@ partial class Program
                         return UInt32.Parse(hit.Groups[1].Value)/(hit.Groups[2].Value=="4"?1.5:1.0);
                     };
                     double plain=wound("AS2 MortalWound");
-                    act(0,"AS2 BlisteringWave","^hit "+own+" to "+stake+" action=24 skill=11650 damage=[1-9]",cast("skill 11650 "+stake));
+                    // The fan reaches the stake up to a few hundred ms after the answer: one cast, then up to 2 s for the hit.
+                    string waveHit="^hit "+own+" to "+stake+@" action=24 skill=11650 damage=[1-9]\d*\r?$";
+                    string wave=BotAwait(line=>players[0].Ask(line,clock,stop),cast("skill 11650 "+stake)[0],waveHit,10,200);
+                    note(BotGood(wave) && Regex.IsMatch(wave,waveHit,RegexOptions.Multiline),"AS2 BlisteringWave",wave);
                     act(0,"AS2 SpiritFocus begins",null,cast("skill 11670"));
                     for(int viewer=0;viewer<2;viewer++)
                         act(viewer,"SF1 charge before completion for testbot"+(viewer+1),
