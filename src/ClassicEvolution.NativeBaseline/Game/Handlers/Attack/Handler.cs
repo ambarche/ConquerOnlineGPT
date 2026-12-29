@@ -3578,27 +3578,44 @@ namespace Albetros.Game
         {
             try
             {
-                const int DODGE = 30;
-                double hitrate = 60;
                 if (attacker.ContainsFlag1(Effect1.Superman))
                     return true;
-                if (attacked is Monster)
-                {
-                    Monster role = attacked as Monster;
-                    if (role != null)
-                        hitrate = Math.Min(100, Math.Max(0, 100 + 40 - DODGE - role.BaseMonster.Dodge / 4));
-                }
-                else if (attacked is Player)
-                {
-                    Player role = attacked as Player;
-                    if (role != null)
-                        hitrate = Math.Min(100, Math.Max(0, 100 + 40 - DODGE - (role.Dodge)));
-                }
-                else if (attacked is SOB)
-                    hitrate = 75;
-                return Calculations.Damage.PercentSuccess(hitrate);
+                return Calculations.Damage.PercentSuccess(HitRate(attacker, attacked));
             }
             catch { return false; }
+        }
+
+        // D29-STAT (owner, 29 Dec: combine and balance for ordinary players). The target side is the original Albetros one
+        // (110 - Dodge, monsters 110 - Dodge / 4, SOB 75). Fox 5517 and Canyon also count the attacker: (Agility + equipment) / 3
+        // and equipment + Agility / 5. Here that attacker side is small and capped: (Agility + EquipmentAccuracy) / 20, at most +20,
+        // so GM-sized stats cannot buy certain hits. The divisor and the cap are a balance choice [UNVERIFIED], not from a source.
+        internal const int AccuracyDivisor = 20, AccuracyCap = 20;
+        internal static int AttackerAccuracy(Entity attacker)
+        {
+            var striker = attacker as Player;
+            if (striker == null) return 0;
+            return Math.Min(AccuracyCap, (striker.Agility + Math.Max(0, striker.EquipmentAccuracy)) / AccuracyDivisor);
+        }
+
+        internal static double HitRate(Entity attacker, Entity attacked)
+        {
+            const int DODGE = 30;
+            int accuracy = AttackerAccuracy(attacker);
+            if (attacked is Monster)
+            {
+                Monster role = attacked as Monster;
+                if (role != null)
+                    return Math.Min(100, Math.Max(0, 100 + 40 - DODGE - role.BaseMonster.Dodge / 4 + accuracy));
+            }
+            else if (attacked is Player)
+            {
+                Player role = attacked as Player;
+                if (role != null)
+                    return Math.Min(100, Math.Max(0, 100 + 40 - DODGE - (role.Dodge) + accuracy));
+            }
+            else if (attacked is SOB)
+                return 75;
+            return 60;
         }
         #endregion
 
