@@ -3058,11 +3058,19 @@ namespace Albetros.Game
             else NpcServices.Page(user, face, message, "Thanks", 255);
         }
 
+        // ST0 (npc-task.txt): the three statues of each city are kind 26, furniture of the client (terrainnpc.ini furni02 to furni19).
+        // No source gives them a function; their old script failed on every click (log 2026-12-25 00:51 uid 5337).
+        internal static bool DecorationStatue(uint npc)
+        {
+            return npc >= 5336 && npc <= 5341 || npc >= 5344 && npc <= 5349 || npc >= 5352 && npc <= 5357 || npc >= 5360 && npc <= 5365;
+        }
+
         public static void Npc(Player user, uint npcID, uint linkBack)
         {
             try
             {
                 user.LastNPC = npcID;
+                if (DecorationStatue(npcID)) return; // ST0: city statues are client furniture, a click does nothing
                 if ((npcID == 6701 || npcID == 6702) && !GuildWar.CanMoveGate(user)) return;
                 // Practice still requires verified 31.npc option 1.
                 if (user.UsesNative5987Game && npcID == 31 && (linkBack == 0 || (linkBack >= 2 && linkBack <= 6)))
@@ -3089,7 +3097,7 @@ namespace Albetros.Game
                     return;
                 }
 
-                if (UnqualifiedVoteNpc(npcID) || Structures.ClosedClasses.Teacher(npcID) && !Structures.ClosedClasses.Open(user) ||
+                if (UnqualifiedVoteNpc(npcID) || Structures.ClosedClasses.Teacher(npcID) ||
                     (user.UsesNative5987Game && NativeQuestHelperDenied(npcID,linkBack)))
                 {
                     if(linkBack!=255)
