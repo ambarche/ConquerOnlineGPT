@@ -3603,6 +3603,16 @@ namespace Albetros.Game
         }
         #endregion
         #region Accuracy
+        // X29-03 (owner): Agility changed nothing in the hit chance, because the original left the attacker out of it.
+        // Canyon BattleSystem.IsTargetDodgedAsync 770-773 adds the attacker's term: worn accuracy (Item.Accuracy, here
+        // EquipmentAccuracy) plus Speed / 5, Speed being Agility (Character.Speed). The rest of this formula stays the original's;
+        // Canyon's other constants and its monster dodge scale differ and are [UNVERIFIED] for 5987.
+        internal static int AttackerAccuracy(Entity attacker)
+        {
+            var striker = attacker as Player;
+            return striker == null ? 0 : striker.EquipmentAccuracy + striker.Agility / 5;
+        }
+
         public static bool AccuracyCheck(Entity attacker, Entity attacked)
         {
             try
@@ -3611,17 +3621,18 @@ namespace Albetros.Game
                 double hitrate = 60;
                 if (attacker.ContainsFlag1(Effect1.Superman))
                     return true;
+                int accuracy = AttackerAccuracy(attacker);
                 if (attacked is Monster)
                 {
                     Monster role = attacked as Monster;
                     if (role != null)
-                        hitrate = Math.Min(100, Math.Max(0, 100 + 40 - DODGE - role.BaseMonster.Dodge / 4));
+                        hitrate = Math.Min(100, Math.Max(0, 100 + 40 - DODGE + accuracy - role.BaseMonster.Dodge / 4));
                 }
                 else if (attacked is Player)
                 {
                     Player role = attacked as Player;
                     if (role != null)
-                        hitrate = Math.Min(100, Math.Max(0, 100 + 40 - DODGE - (role.Dodge)));
+                        hitrate = Math.Min(100, Math.Max(0, 100 + 40 - DODGE + accuracy - (role.Dodge)));
                 }
                 else if (attacked is SOB)
                     hitrate = 75;
