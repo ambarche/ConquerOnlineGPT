@@ -14779,3 +14779,6 @@ QA,D29-PURE,scripts/Test-D29-PURE.ps1 and Equipment.HandsTraceLine,CP03,Hand rul
 QA,D29-DAMAGE,scripts/Test-D29-DAMAGE.ps1 and Calculations.Damage,CP03,23-case regression matrix of current formulas; critical immunity broken gear open,OPEN
 QA,D29-STAT,scripts/Test-D29-STAT.ps1 and AttackProcessor.AccuracyCheck,CP03,Hit chance unchanged; bounded HIT_CHANCE_TRACE limiter tested at 4097 ids and concurrency; 5987 formula open,OPEN
 QA,D29-TRADE,scripts/Test-D29-TRADE.ps1 and Player.NativeTradeWindow,CP03,Offer journal before the guard; offers off until 5987 contracts proven,OPEN
+QA,D29-EVENTS,scripts/Test-D29-EVENTS.ps1 and Npc.cs TalkFlameLit,CP03,Silent stones while closed and stale invitation answers refused; client box close open,OPEN
+QA,D29-GW,scripts/Test-D29-GW.ps1 and GuildWar,CP03,10-case rule harness; dialogs collision drops persistence title open,OPEN
+QA,D29-PURE6,scripts/Test-D29-PURE6.ps1 and Database pure lessons,CP03,Six-class teaching matrix; combat cost cooldown relog open,OPEN

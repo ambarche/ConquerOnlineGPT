@@ -1207,10 +1207,18 @@ namespace Albetros.Game
                 (number == 1 ? "FlameTaoist in Wind Plain while FlameLit is open." : "Flame Stone " + (number - 1) + ".");
         }
 
+        // X29-07 (owner, 29 Dec; overrides FX9's "say what is missing" outside the event): a Flame Stone is silent while
+        // FlameLit is closed, even on a direct click. No page, no rune taken or given. FlameTaoist still explains the event.
+        internal static bool FlameStoneSilent(uint npc, DateTime now)
+        {
+            return npc >= FirstFlameStone && npc <= LastFlameStone && !FlameTime(now);
+        }
+
         private static void TalkFlameLit(Player user, uint npc, uint option)
         {
             const byte face = 67; uint takes, gives;
             DateTime now = DateTime.Now;
+            if (FlameStoneSilent(npc, now)) return;
             string status = FlameStatus(now, user.Permission == PlayerPermission.GM);
             if (FlameRule(npc, option, out takes, out gives))
             {
