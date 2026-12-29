@@ -1,67 +1,70 @@
-# Classic Evolution | Owner QA
-28 Dec 2026, NewGeneration 5987. See docs/OWNER-QA-20261228.md for the original results and retest gates. Only owner confirmations count as TESTED OK. FIXED-UNTESTED means code exists, check the installation record before retesting.
-- GW2 1038 kill without blue name TESTED OK
-- GW2 /event guildwar stop announces winner 333Test TESTED OK
-- GW2 pole immune immediately after manual stop TESTED OK
-- GW2 winner leader buys Guild Teleporter TESTED OK
-- GW2 bought teleporter moves TESTED OK
-- GW2 exact 100000 guild fund deduction PLANNED
-- GW2 announcement received by all players PLANNED
-- GW1 gate hits outside event, any guild and rank, skill and weapon XP, scores only in war FIXED-UNTESTED
-- GW1 open, closed and fallen gate HP, repeat closure and collision IN WORK
-- GW1 leader and deputy controls outside war, correct dialog and stale click IN WORK
-- GW1 no unnecessary non-owner popup FIXED-UNTESTED
-- GW2 no inventory drop on 1038 FIXED-UNTESTED
-- GW2 after restart no surprise war or pole capture FIXED-UNTESTED
-- GW3 guild name and rank at login, including LoLz FIXED-UNTESTED
-- GW3 winner title on login FIXED-UNTESTED
-- GW3 after restart verify pole name, ownership and title PLANNED
-- TDM mutual visibility on entry and while idle TESTED OK
-- TDM team garment appears, original returns on exit TESTED OK
-- TDM relog with garment and ordinary team outside event PLANNED
-- Friends add and mutual listing TESTED OK
-- Friends VIP0 50 and VIP6 100 boundaries PLANNED
-- JL1 CPAdmin Training Ground entry TESTED OK
-- JL1 BoxerHuang returns prisoners to 6000, other origins preserved FIXED-UNTESTED
-- JL2 PrizeOfficer 1001 pending gifts FIXED-UNTESTED
-- CF2 Confiscator duplicates, redeem, claim and stale rows IN WORK
-- JL4 jail 6000 black name, exits and events FIXED-UNTESTED
-- JL5 jail 6001 event return and Warden FIXED-UNTESTED
-- PU1 second rebirth trainer refusal, including StormMaster 400 FIXED-UNTESTED
-- PU2 Water Azure Shield combat PLANNED
-- PU2 Fire Heaven Blade combat PLANNED
-- PU2 Trojan DragonWhirl combat PLANNED
-- PU2 Ninja Counter-Kill combat PLANNED
-- PU2 Warrior Perseverance combat PLANNED
-- PU2 Archer StarArrow combat PLANNED
-- AT1 Status attribute clicks and healing FIXED-UNTESTED
-- FT1 Fan and Tower immediate Status FIXED-UNTESTED
-- OH1 one-hand swap by right click FIXED-UNTESTED
-- VP5 Labyrinth 2000 Virtue Points FIXED-UNTESTED
-- VW1 VIP buttons IN WORK
-- FR1 free daily roses FIXED-UNTESTED
-- HB1 Heaven Blessing end time FIXED-UNTESTED
-- VT1 VIP Rights remaining time FIXED-UNTESTED
-- MZ1 MonkZhen events, How to Play, schedule, rewards and Back FIXED-UNTESTED
-- LK1 Lottery VIP0 allow ten, refuse eleven PLANNED
-- Four Guild Conductresses on 1038, remaining routes and charges PLANNED
-- GuildGateKeeper PLANNED
-- FlameStone sequence IN WORK
-- Labyrinth 1351-1354 Blacksmith shops PLANNED
-- NP2 DiceKing Small 4-10, Big 11-17, triples lose both FIXED-UNTESTED
-- FX-NE1 NPC refusals 20005, 30102, 30103 pending release FIXED-UNTESTED
-- FX-NE1-QA indeterminate write and reconnect PLANNED
-
-- X29-01 [01] Low HP red overlay ends above bottom edge at wide resolution PLANNED
-- X29-02 [02] Invitation stays after event starts or fails to start, Freeze War under two players PLANNED
-- X29-03 [03-04] Reported 50k Agility with unchanged attacks. Audit stats, client display and actual combat separately IN WORK
-- X29-04 [05] PvP death ground loot should immediately allow any player to pick it up once PLANNED
-- X29-05 [06] Guild Requirements still lists excluded classes, review Monk, Pirate and DragonWarrior PLANNED
-- X29-06 [07] Remove marked HeadAbbot and obsolete Job Center signs PLANNED
-- X29-07 [08] FlameStone direct clicks only while event is active, no popup otherwise PLANNED
-- X29-08 [09] Interact actions fail or differ across clients, compare Pure Kiss, Hug and Hold Hands PLANNED
-- X29-09 [10] NPC rejects exact 100 silver but accepts excess, verify price boundary PLANNED
-- X29-10 [11] Trade offers unavailable during player exchange PLANNED
-- X29-11 [11] Silver cannot be dropped, verify map restrictions separately PLANNED
-- X29-12 [owner] Jail combat must not trigger blue flashing names PLANNED
-- X29-13 [owner] Normal PvP auto-attack loses moving target instead of following and resuming PLANNED
+# TRACKER - updated 2026-12-29 20:50
+Format: T<n> | what | reported | owner | unit/fix. Claim: write your name in owner. Only owner (Nick) confirms TESTED OK. Installed build fe9880bf; items marked (main) need a new build from main 9669ff32 or later. Details: docs/OWNER-QA-20261228.md, OWNER-X29.md.
+## FIXED-UNTESTED
+T8 | GW1 gate hits outside event, any guild, XP, scores only in war | 28 Dec | - | GW1
+T11 | GW1 no unnecessary non-owner popup | 28 Dec | - | GW1
+T12 | GW2 no inventory drop on 1038 | 28 Dec | - | GW2
+T13 | GW2 after restart no surprise war or pole capture | 28 Dec | - | GW2
+T14 | GW3 guild name and rank at login, including LoLz | 28 Dec | - | GW3
+T15 | GW3 winner title on login | 28 Dec | - | GW3
+T23 | JL1 BoxerHuang returns prisoners to 6000, other origins kept | 28 Dec | - | JL1
+T24 | JL2 PrizeOfficer 1001 pending gifts | 28 Dec | - | JL2
+T26 | JL4 jail 6000 black name, exits and events | 28 Dec | - | JL4
+T27 | JL5 jail 6001 event return and Warden | 28 Dec | - | JL5
+T28 | PU1 second rebirth trainer refusal, StormMaster 400 | 28 Dec | - | PU1
+T35 | AT1 Status attribute clicks and healing | 28 Dec | - | AT1
+T36 | FT1 Fan and Tower immediate Status | 28 Dec | - | FT1
+T37 | OH1 one-hand swap by right click | 28 Dec | - | OH1
+T38 | VP5 Labyrinth 2000 Virtue Points | 28 Dec | - | VP5
+T40 | FR1 free daily roses | 28 Dec | - | FR1
+T41 | HB1 Heaven Blessing end time | 28 Dec | - | HB1
+T42 | VT1 VIP Rights remaining time | 28 Dec | - | VT1
+T43 | MZ1 MonkZhen events, How to Play, schedule, rewards, Back | 28 Dec | - | MZ1
+T50 | FX-NE1 NPC refusals 20005, 30102, 30103 pending release | 28 Dec | - | FX-NE1 v2
+T51 | FX-NE1-QA indeterminate write and reconnect (main) | 28 Dec | Duet | 7769d1e8
+T55 | X29-04 PvP death loot pickable at once by one player (main) | 29 Dec | Duet | D29-LOOT 740178f5
+T60 | X29-09 NPC accepts exact 100 silver (main) | 29 Dec | Duet | D29-NPC100 dba26c8f
+T63 | X29-12 jail combat no blue names on 6000/6001 (main) | 29 Dec | Duet | D29-JAIL 86cec06e
+T64 | X29-13 PvP auto-attack follows moving target (main) | 29 Dec | Duet | D29-FOLLOW 8071098c
+## IN WORK
+T9 | GW1 open, closed, fallen gate HP, repeat closure, collision | 28 Dec | - | GW1
+T10 | GW1 leader/deputy controls outside war, dialog, stale click | 28 Dec | - | GW1
+T25 | CF2 Confiscator duplicates, redeem, claim, stale rows | 28 Dec | - | CF2
+T39 | VW1 VIP buttons | 28 Dec | - | VW1
+T47 | FlameStone sequence DUPLICATE? of T58 | 28 Dec | - | -
+T49 | NP2 DiceKing Small 4-10, Big 11-17, triples lose both | 28 Dec | Duet | D29-DICE 73b4ebac returned
+T53 | X29-02 invite stays after event start, Freeze War under two | 29 Dec | Duet | D29-EVENTS 2c6b8cea review
+T54 | X29-03 50k Agility, attacks unchanged; stats vs combat | 29 Dec | Duet | D29-STAT 5d44f8c4 returned
+T58 | X29-07 FlameStone clicks only while event active DUPLICATE? of T47 | 29 Dec | Duet | D29-EVENTS 2c6b8cea review
+T61 | X29-10 trade offers unavailable during exchange | 29 Dec | Duet | D29-TRADE
+T62 | X29-11 silver cannot be dropped | 29 Dec | Duet | D29-SILVER 6359ecb6 returned
+## PLANNED
+T6 | GW2 exact 100000 guild fund deduction | 28 Dec | - | GW2
+T7 | GW2 announcement received by all players | 28 Dec | - | GW2
+T16 | GW3 after restart pole name, ownership, title | 28 Dec | - | GW3
+T19 | TDM relog with garment, ordinary team outside event | 28 Dec | - | TDM
+T21 | Friends VIP0 50 and VIP6 100 boundaries | 28 Dec | - | -
+T29 | PU2 Water Azure Shield combat | 28 Dec | - | PU2
+T30 | PU2 Fire Heaven Blade combat | 28 Dec | - | PU2
+T31 | PU2 Trojan DragonWhirl combat | 28 Dec | - | PU2
+T32 | PU2 Ninja Counter-Kill combat | 28 Dec | - | PU2
+T33 | PU2 Warrior Perseverance combat, skill 10311 not seen | 28 Dec | Duet | D29-PURE
+T34 | PU2 Archer StarArrow combat | 28 Dec | - | PU2
+T44 | LK1 Lottery VIP0 allow ten, refuse eleven | 28 Dec | Duet | D29-LOTTERY waits review
+T45 | Four Guild Conductresses on 1038, routes and charges | 28 Dec | - | -
+T46 | GuildGateKeeper | 28 Dec | - | -
+T48 | Labyrinth 1351-1354 Blacksmith shops | 28 Dec | - | -
+T52 | X29-01 low HP red overlay ends above bottom at wide res | 29 Dec | - | client files
+T56 | X29-05 Guild Requirements lists excluded classes | 29 Dec | - | client files
+T57 | X29-06 remove HeadAbbot and old Job Center signs | 29 Dec | - | client files
+T59 | X29-08 Interact Kiss, Hug, Hold Hands differ across clients | 29 Dec | Duet | D29-INTERACT waits review
+## TESTED OK
+T1 | GW2 1038 kill without blue name | 28 Dec | - | GW2
+T2 | GW2 /event guildwar stop announces winner 333Test | 28 Dec | - | GW2
+T3 | GW2 pole immune right after manual stop | 28 Dec | - | GW2
+T4 | GW2 winner leader buys Guild Teleporter | 28 Dec | - | GW2
+T5 | GW2 bought teleporter moves | 28 Dec | - | GW2
+T17 | TDM mutual visibility on entry and idle | 28 Dec | - | TDM
+T18 | TDM team garment on, original back on exit | 28 Dec | - | TDM
+T20 | Friends add and mutual listing | 28 Dec | - | -
+T22 | JL1 CPAdmin Training Ground entry | 28 Dec | - | JL1
