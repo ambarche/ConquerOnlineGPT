@@ -14776,3 +14776,6 @@ QA,D29-VIPP,scripts/Test-D29-VIPP.ps1 BotStart.cs and Commands.cs,CP03,No false 
 QA,D29-WAVE,scripts/Test-D29-WAVE.ps1 BotPlayer.cs and BotStart.cs,CP03,Continuous hit cursor for a late 11650 hit; stale wrong target and absent hits refused; live bot run open,UNVERIFIED
 QA,D29-DICE,scripts/Test-D29-DICE.ps1 and PacketHandler.CloseDiceRound,CP03,Paid/even/rejected/unknown outcomes; no balance after uncertain save; click sides open,OPEN
 QA,D29-PURE,scripts/Test-D29-PURE.ps1 and Equipment.HandsTraceLine,CP03,Hand rule unchanged with HANDS_TRACE at refusal removal and separation; live 10311 cause open,OPEN
+QA,D29-DAMAGE,scripts/Test-D29-DAMAGE.ps1 and Calculations.Damage,CP03,23-case regression matrix of current formulas; critical immunity broken gear open,OPEN
+QA,D29-STAT,scripts/Test-D29-STAT.ps1 and AttackProcessor.AccuracyCheck,CP03,Hit chance unchanged; bounded HIT_CHANCE_TRACE limiter tested at 4097 ids and concurrency; 5987 formula open,OPEN
+QA,D29-TRADE,scripts/Test-D29-TRADE.ps1 and Player.NativeTradeWindow,CP03,Offer journal before the guard; offers off until 5987 contracts proven,OPEN
