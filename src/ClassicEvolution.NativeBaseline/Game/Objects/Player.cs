@@ -6545,8 +6545,7 @@ namespace Albetros.Game
         // hold an exclusive world mutation boundary.
         internal bool TryDisconnectWithCleanupReceipt(bool save)
         {
-            if (!TryBeginDisconnect(ref disconnectStarted)) return false;
-            PacketHandler.CoupleClear(this);
+            if (!PacketHandler.BeginCoupleDisconnect(this, ref disconnectStarted)) return false;
             Kernel.SessionLifecycle.EndCreation(UID, this);
             if (!OwnsSession()) { CleanupStep("socket", () => Client.Close()); return false; }
             if (UsesNative5987Game) CleanupStep("logout_garment", () => SetDisguiseGarment(0));

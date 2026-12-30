@@ -66,8 +66,8 @@ Check 'D29-INTERACT an end goes to both and frees both' ((Say $b $a 50) -eq 'Bot
 $a = Role $m 100 100; $b = Role $m 103 100
 [void](Say $a $b 46 3)
 Check 'D29-INTERACT a refusal goes back only to the asker, once, and a later confirm finds nothing' ((Say $b $a 48) -eq 'Other' -and $null -eq (Get $b 'Asker') -and (Say $b $a 48) -eq 'None' -and (Say $b $a 47) -eq 'None' -and $null -eq (Get $a 'Partner'))
-[void](Say $a $b 46 3); [void](Say $b $a 47)
-Check 'D29-INTERACT a pair more than one cell apart cannot start, and the pair ends' ((Say $a $b 49) -eq 'None' -and $null -eq (Get $a 'Partner') -and $null -eq (Get $b 'Partner'))
+[void](Say $a $b 46 3); Check 'Named action is accepted before distance check' ((Say $b $a 47 3) -eq 'Screen')
+Check 'D29-INTERACT a pair more than one cell apart cannot start, and the pair ends' ((Say $a $b 49 3) -eq 'None' -and $null -eq (Get $a 'Partner') -and $null -eq (Get $b 'Partner'))
 
 $a = Role $m 100 100; $b = Role $m 101 100
 [void](Say $a $b 46); Place $a $m 102 100
@@ -163,6 +163,22 @@ $null = Say $b $a 47 7
 (Field $player 'disconnectStarted').SetValue($b, [int]1)
 Check 'Disconnect prevents start and releases partner' ((Say $a $b 49 7) -eq 'None' -and (Say $c $a 46 7) -eq 'Other')
 
+PairFixture
+$second = Say $a $b 46 9
+Check 'Repeating a pending invite cannot change its action' ($second -eq 'None' -and (Get $b 'Asked') -eq 7 -and (Say $b $a 47 7) -eq 'Screen' -and (Get $a 'Action') -eq 7 -and (Say $a $b 49 9) -eq 'None')
+Check 'An empty start cannot change a named action' ((Say $a $b 49 0) -eq 'None' -and (Say $a $b 49 7) -eq 'Both')
+PairFixture
+$otherTarget = Say $a $c 46 8
+$backToFirst = Say $a $b 46 9
+Check 'A B then A C then A B cannot use the delayed empty consent' ($otherTarget -eq 'Other' -and $backToFirst -eq 'Other' -and (Say $b $a 47 0) -eq 'None' -and $null -eq (Get $a 'Partner') -and $null -eq (Get $b 'Asker'))
+PairFixture
+Check 'Declining without Effect is allowed but cannot grant consent' ((Say $b $a 48 0) -eq 'Other' -and (Say $b $a 47 7) -eq 'None')
+PairFixture
+$drop = $ph.GetMethod('BeginCoupleDisconnect',$all)
+$ending = [object[]]@($b,[int]0)
+Check 'Disconnect after invitation drops both links once' ($drop.Invoke($null,$ending) -and $ending[1] -eq 1 -and !( $drop.Invoke($null,$ending)) -and $null -eq (Get $a 'Target') -and $null -eq (Get $b 'Asker'))
+(Field $player 'disconnectStarted').SetValue($b,$ending[1])
+Check 'Disconnect before invitation prevents a late link' ((Say $a $b 46 7) -eq 'None' -and $null -eq (Get $a 'Target'))
 $l = $line.Invoke($null, @([int]48, [uint32]11, [uint32]22, [uint32]5, [Enum]::Parse($routeType, 'Other')))
 Check "D29-INTERACT each couple action is journaled with the server's decision ($l)" ($l -eq 'couple action=48 refuse sender=11 target=22 effect=5 route=other')
 $src = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\ClassicEvolution.NativeBaseline\Game\Packet\PacketHandler.cs'))

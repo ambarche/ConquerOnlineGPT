@@ -528,6 +528,18 @@ namespace Albetros.Game
             lock (coupleGate) ClearLinks(p);
         }
 
+        // Even when no link is visible yet, a request may already be inside the gate.
+        // Publish session end and unlink both players in the same critical section.
+        internal static bool BeginCoupleDisconnect(Player player, ref int disconnectStarted)
+        {
+            lock (coupleGate)
+            {
+                if (!Player.TryBeginDisconnect(ref disconnectStarted)) return false;
+                ClearLinks(player);
+                return true;
+            }
+        }
+
         internal static int CoupleDistance(Entity one, Entity other)
         {
             return Math.Max(Math.Abs((int)one.X - other.X), Math.Abs((int)one.Y - other.Y));
@@ -538,8 +550,8 @@ namespace Albetros.Game
             return one != null && other != null && one.Map != null && ReferenceEquals(one.Map, other.Map) && CoupleDistance(one, other) < 18;
         }
 
-        // Effect as action and zero as omitted on replies remain UNVERIFIED for the 5987 client.
-        private static bool CoupleSameAction(uint bound, uint data) { return data == 0 || data == bound; }
+        // Effect mapping is UNVERIFIED for 5987. A zero reply cannot authorize a different nonzero request.
+        private static bool CoupleSameAction(uint bound, uint data) { return data == bound; }
 
         internal static CoupleRoute CoupleDecide(Player user, Player other, int action, uint data)
         {
@@ -560,6 +572,9 @@ namespace Albetros.Game
                     case InteractAction.InteractRequest:
                         if (!InteractInReach(user, other) || (me != null && me.Partner != null) ||
                             (peer != null && peer.Partner != null)) return CoupleRoute.None;
+                        // An omitted Effect cannot identify which of two actions the peer saw.
+                        // Keep the first invitation until a reply, cancellation or movement.
+                        if (me != null && ReferenceEquals(me.Target, other)) return CoupleRoute.None;
                         if (me != null) CancelRequest(user, me.Target);
                         if (peer != null) CancelRequest(peer.Asker, other);
                         Attach(user).Target = other;
@@ -576,7 +591,8 @@ namespace Albetros.Game
                             return CoupleRoute.None;
                         uint asked = me.Asked;
                         CancelRequest(other, user);
-                        if (!InteractInReach(user, other) || !CoupleSameAction(asked, data) ||
+                        bool emptyDecline = (InteractAction)action == InteractAction.Interact && data == 0;
+                        if (!InteractInReach(user, other) || (!emptyDecline && !CoupleSameAction(asked, data)) ||
                             me.AskerX != other.X || me.AskerY != other.Y || me.OwnX != user.X || me.OwnY != user.Y)
                             return CoupleRoute.None;
                         if ((InteractAction)action == InteractAction.Interact) return CoupleRoute.Other;

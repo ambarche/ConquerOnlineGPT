@@ -4043,13 +4043,13 @@ Check 'DR1 bot: it notes the slot and the order once' ($worldSK11.GetMethod('Gon
 $botDR1 = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../src/ClassicEvolution.NativeBaseline/Bot/BotStart.cs')
 Check 'DR1 bot: it leaves what lay there before and keeps only the thing with the right number' (
     $botDR1.Contains('if(old.Contains(g.Groups[1].Value) || !open.Any(row=>row[1]==g.Groups[2].Value) ||') -and
-    $botDR1.Contains('take(1,label+": killer",lying,lost);') -and
-    $botDR1.Contains('take(0,label+": testbot1",lying,new[]{row});'))
+    $botDR1.Contains('take(1,label+": killer",lying,lost,BotDropMap(false));') -and
+    $botDR1.Contains('take(0,label+": testbot1",lying,new[]{row},BotDropMap(inJail));'))
 Check 'DR1 bot checks the sender and exact drop before pickup even for new lookalikes' (
     $botDR1.Contains('SELECT e.ItemUID FROM GroundItemEscrow e JOIN accounts a ON a.UID=e.SourceUID') -and
-    $botDR1.Contains('e.MapID=1004 AND e.X=@x AND e.Y=@y AND e.ExpiresTicks>@now') -and
+    $botDR1.Contains('e.MapID=@map AND e.X=@x AND e.Y=@y AND e.ExpiresTicks>@now') -and
     $botDR1.Contains('tile.Length!=1 || tile[0].Value!=g.Value') -and
-    $botDR1 -match 'string uid=receipt\(1-who,g\);\s*if\(!open.Any\(row=>row\[0\]==uid && row\[1\]==g.Groups\[2\].Value\)\) continue;\s*if\(!act\(who,step\+": pick up"' -and
+    $botDR1 -match 'string uid=receipt\(1-who,g,map\);\s*if\(!open.Any\(row=>row\[0\]==uid && row\[1\]==g.Groups\[2\].Value\)\) continue;\s*if\(!act\(who,step\+": pick up"' -and
     $botDR1.Contains('rows(view).TryGetValue(uid,out picked)') -and
     $botDR1.Contains('rows(back).TryGetValue(row[0],out returned)') -and
     $botDR1.Contains('returned[1]==row[1] && returned[2]=="0" && !rows(senderView).ContainsKey(row[0]) && saved(returnedBag)==returnedBag'))
@@ -5692,6 +5692,17 @@ Check 'AS3 and TW1 keep the first level and experience for logout restore' (
     $rememberAS3.Invoke($fixtureAS3,@("experience 6384`nstate TestBot1 class=45 level=14 life=300/300")) -eq 14 -and
     $snapshotAS3.GetField('WindowLevel',$all).GetValue($fixtureAS3) -eq 11 -and
     $snapshotAS3.GetField('WindowExperience',$all).GetValue($fixtureAS3) -eq 5040)
+$earlyBT = $snapshotAS3.GetMethod('NeedsLevelOnly',$all)
+Check 'JL1 interruption restores the saved level and XP before either snapshot' (
+    $earlyBT.Invoke($fixtureAS3,@($false)) -and $earlyBT.Invoke($fixtureAS3,@($true)) -and
+    !$earlyBT.Invoke([Activator]::CreateInstance($snapshotAS3,$true),@($false)) -and
+    $botAS3.Contains('if(mine && knifeState.NeedsLevelOnly(knifeSkills!=null))') -and
+    $botAS3.Contains('UPDATE Characters SET Level=@rank,Experience=@xp WHERE UID=@owner'))
+$mapBT = $program1.GetMethod('BotDropMap',$all)
+Check 'CF1 jail return and original drop bind pickup and escrow to the same map' (
+    $mapBT.Invoke($null,@($true)) -eq 6000 -and $mapBT.Invoke($null,@($false)) -eq 1004 -and
+    $botAS3.Contains('q.Parameters.AddWithValue("@map",map);') -and
+    $botAS3.Contains('goTo(who,step+": to the thing",g.Groups[3].Value,g.Groups[4].Value,map)'))
 Check 'AS3 caps level before monster combat and restores it before PvP' (
     $skillsAS3 -match '(?s)"/level 140".*?all\(" on a monster".*?"/level "\+rank.*?all\(" on a player"')
 Check 'PT1 verifies arrival then reads the Conductress from the full state before talking' (

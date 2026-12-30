@@ -14791,3 +14791,4 @@ QA,D29-FORGE,scripts/Test-D29-FORGE.ps1,CP03,14-case stabilizer rules: cost tabl
 QA,D29-INTERACT,scripts/Test-D29-INTERACT.ps1 and PacketHandler.cs Entity.cs Player.cs,CP03,Albetros routing and Canyon reference. Codex lifecycle cleanup plus 40 staged checks. 5987 Effect and live rendering UNVERIFIED,PARTIAL
 QA,D29-GUILDUI,scripts/Test-D29-GUILDUI.ps1,CP03,Guild class mask round-trip and per-class join; eight class pairs in both ini files; hiding closed boxes needs a signed client update,PARTIAL
 QA,FG3-MA1,5987 equipguideshop.ini and emoneyshopv2.ini plus Albetros Shops.cs,CP03,Forge CP pricing and VIP validated across 12 pages. Staged ToughDrill 1890. Real window refresh UNVERIFIED,PARTIAL
+QA,D30R4,Test-D29-INTERACT.ps1 and Test-NativeItems.ps1,CP03,Named action consent and disconnect serialization. Early XP restore and map-bound escrow. Real client and isolated MySQL pending,PARTIAL

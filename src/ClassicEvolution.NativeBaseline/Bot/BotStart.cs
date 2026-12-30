@@ -900,6 +900,7 @@ partial class Program
     // and then "removed" for each of them, a left knife without a right one goes to the bag, the killer has each thing once.
     // What testbot1 owned before the test goes back to it over the ground. The answer is the PK points at the end.
     // CF1: once the table DetainedItem is there, the Confiscator takes one worn thing at such a death. The first is redeemed, the second claimed.
+    internal static int BotDropMap(bool jailReturn) { return jailReturn ? 6000 : 1004; }
     static int BotDeathDrop(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop,KnifeState state,Func<string,string> saved,int points,string password,Func<int,string,Action,bool> relogin)
     {
         bool confiscator=BotKeeper(password,null)!=0;
@@ -913,26 +914,27 @@ partial class Program
         var mine=new HashSet<string>(state.Items.Split('\n').Select(row=>row.Split(' ')[0]));
         Func<string,Dictionary<string,string[]>> rows=answer=>BotAnswer.Things(answer).Split('\n').Where(row=>row.Length!=0)
             .Select(row=>row.Split(' ')).ToDictionary(row=>row[0]); // number: number, type, place, amount, plus
-        Func<int,string,string,string,bool> goTo=(who,step,x,y)=>
+        Func<int,string,string,string,int,bool> goTo=(who,step,x,y,map)=>
         {
             int px=Int32.Parse(x),py=Int32.Parse(y);
-            return act(who,step,"^state .* map=1004 ",new[]{"/map "+px+" "+py+" 1004","/map "+(px+1)+" "+py+" 1004","/map "+px+" "+(py+1)+" 1004","/map "+(px-1)+" "+py+" 1004"});
+            return act(who,step,"^state .* map="+map+" ",new[]{"/map "+px+" "+py+" "+map,"/map "+(px+1)+" "+py+" "+map,"/map "+px+" "+(py+1)+" "+map,"/map "+(px-1)+" "+py+" "+map});
         };
         const string lies=@"^ground (\d+) type=(\d+) (\d+),(\d+)";
         // The numbers that lie around this player already.
         Func<int,HashSet<string>> ground=who=>new HashSet<string>(Regex.Matches(look(who),lies,RegexOptions.Multiline).Cast<Match>().Select(g=>g.Groups[1].Value));
         // Ground UIDs are map counters. ItemCheck reserves one tile per drop, so match the
         // visible tile to the marked sender's live receipt before sending pickup.
-        Func<int,Match,string> receipt=(sender,g)=>
+        Func<int,Match,int,string> receipt=(sender,g,map)=>
         {
             using(var c=new MySqlConnection(Conn(User,password)))
             using(var q=new MySqlCommand("SELECT e.ItemUID FROM GroundItemEscrow e JOIN accounts a ON a.UID=e.SourceUID "+
                 "JOIN Items i ON i.UID=e.ItemUID WHERE a.username=@name AND BINARY a.email=BINARY @mark "+
-                "AND e.MapID=1004 AND e.X=@x AND e.Y=@y AND e.ExpiresTicks>@now AND i.Owner=0 AND i.Position=0 AND i.ID=@type",c))
+                "AND e.MapID=@map AND e.X=@x AND e.Y=@y AND e.ExpiresTicks>@now AND i.Owner=0 AND i.Position=0 AND i.ID=@type",c))
             {
                 c.Open(); Tls(c);
                 q.CommandTimeout=10;
-                q.Parameters.AddWithValue("@name",BotAccounts[sender]);
+                q.Parameters.AddWithValue("@map",map);
+                    q.Parameters.AddWithValue("@name",BotAccounts[sender]);
                 q.Parameters.AddWithValue("@mark",BotMark);
                 q.Parameters.AddWithValue("@type",UInt32.Parse(g.Groups[2].Value));
                 q.Parameters.AddWithValue("@x",UInt16.Parse(g.Groups[3].Value));
@@ -946,7 +948,7 @@ partial class Program
                 }
             }
         };
-        Action<int,string,HashSet<string>,string[][]> take=(who,step,old,things)=>
+        Action<int,string,HashSet<string>,string[][],int> take=(who,step,old,things,map)=>
         {
             string view=look(who);
             foreach(Match g in Regex.Matches(view,lies,RegexOptions.Multiline))
@@ -955,12 +957,12 @@ partial class Program
                 var open=things.Where(row=>!owned.ContainsKey(row[0])).ToArray();
                 if(open.Length==0) break;
                 if(old.Contains(g.Groups[1].Value) || !open.Any(row=>row[1]==g.Groups[2].Value) ||
-                    !goTo(who,step+": to the thing",g.Groups[3].Value,g.Groups[4].Value)) continue;
+                    !goTo(who,step+": to the thing",g.Groups[3].Value,g.Groups[4].Value,map)) continue;
                 view=look(who);
                 var tile=Regex.Matches(view,lies,RegexOptions.Multiline).Cast<Match>()
                     .Where(m=>m.Groups[3].Value==g.Groups[3].Value && m.Groups[4].Value==g.Groups[4].Value).ToArray();
-                if(!BotGood(view) || tile.Length!=1 || tile[0].Value!=g.Value) continue;
-                string uid=receipt(1-who,g);
+                if(!BotGood(view) || !Regex.IsMatch(view,"^state .* map="+map+" ",RegexOptions.Multiline) || tile.Length!=1 || tile[0].Value!=g.Value) continue;
+                string uid=receipt(1-who,g,map);
                 if(!open.Any(row=>row[0]==uid && row[1]==g.Groups[2].Value)) continue;
                 if(!act(who,step+": pick up",null,new[]{"pickup "+g.Groups[1].Value})) break;
                 view=look(who);
@@ -1043,7 +1045,7 @@ partial class Program
                     if(!note((rounds==0?pk>=100 && pk<300:pk>=30 && pk<100) && BotAnswer.Coloured(colour,null,pk),label+": name before death",colour)) break;
                 }
                 var at=Regex.Match(before,@" map=1004 x=(\d+) y=(\d+) ");
-                if(!at.Success || !goTo(1,label+": testbot2 comes",at.Groups[1].Value,at.Groups[2].Value)) break;
+                if(!at.Success || !goTo(1,label+": testbot2 comes",at.Groups[1].Value,at.Groups[2].Value,1004)) break;
                 players[0].Ask("wait 5500",clock,stop); // 5 seconds of protection after each revival
                 players[0].Ask("gone",clock,stop); // empties the list
                 var lying=ground(1);
@@ -1082,7 +1084,7 @@ partial class Program
                     // After a black death the victim has left the PvP map. Observe both hands in the jail.
                     if(inJail) act(1,label+": observer follows to jail","^state .* map=6000 ",new[]{"/map 29 72 6000"});
                     act(1,label+": testbot2 sees the hands of the dead one","^sees "+own+" right="+hand(4)+" left="+hand(5)+@"\r?$",new[]{"hands"});
-                    if(inJail) goTo(1,label+": observer back for drops",at.Groups[1].Value,at.Groups[2].Value);
+                    if(inJail) goTo(1,label+": observer back for drops",at.Groups[1].Value,at.Groups[2].Value,1004);
                 }
                 var held=confiscator?lost.Where(row=>row[2]!="0").ToArray():new string[0][];
                 if(confiscator && rounds==0) note(held.Length==1,label+": guaranteed detention",after);
@@ -1095,7 +1097,7 @@ partial class Program
                 }
                 if(lost.Length!=0)
                 {
-                    take(1,label+": killer",lying,lost);
+                    take(1,label+": killer",lying,lost,BotDropMap(false));
                     string loot=look(1);
                     var got=rows(loot);
                     note(lost.All(row=>got.ContainsKey(row[0]) && got[row[0]][2]=="0"),label+": the killer has each fallen thing once",
@@ -1105,10 +1107,10 @@ partial class Program
                 foreach(var row in lost.Where(row=>mine.Contains(row[0])))
                 {
                     if(!(inJail?act(1,label+": back to testbot1 in the jail","^state .* map=6000 ",new[]{"/map 29 72 6000"}):
-                        goTo(1,label+": back to testbot1",at.Groups[1].Value,at.Groups[2].Value))) break;
+                        goTo(1,label+": back to testbot1",at.Groups[1].Value,at.Groups[2].Value,1004))) break;
                     lying=ground(0);
                     if(!act(1,label+": give back "+row[1],null,new[]{"item 37 "+row[0]})) break; // original ItemAction.Drop
-                    take(0,label+": testbot1",lying,new[]{row});
+                    take(0,label+": testbot1",lying,new[]{row},BotDropMap(inJail));
                     string back=look(0),senderView=look(1),returnedBag=BotAnswer.Things(back);
                     string[] returned;
                     if(!note(BotGood(back) && BotGood(senderView) && rows(back).TryGetValue(row[0],out returned) &&
@@ -1409,6 +1411,25 @@ partial class Program
         }
 
         // Only after server shutdown, with the marked account locked in the transaction.
+        // JL1 can end before AS1 has a skill or equipment snapshot. Never restore unrecorded fields.
+        internal bool NeedsLevelOnly(bool skillsSaved)
+        {
+            return WindowLevel!=0 && (!skillsSaved || Items==null);
+        }
+
+        internal void RestoreLevelOnly(MySqlCommand q,uint owner)
+        {
+            if(WindowLevel==0) return;
+            q.Parameters.Clear();
+            q.Parameters.AddWithValue("@owner",owner);
+            q.Parameters.AddWithValue("@rank",WindowLevel);
+            q.Parameters.AddWithValue("@xp",WindowExperience);
+            q.CommandText="UPDATE Characters SET Level=@rank,Experience=@xp WHERE UID=@owner";
+            q.ExecuteNonQuery();
+            q.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Level=@rank AND Experience=@xp";
+            if(Convert.ToInt32(q.ExecuteScalar())!=1) throw new InvalidOperationException("JL1 level restore failed");
+        }
+
         internal void Restore(MySqlCommand q,uint owner)
         {
             if(Items==null) return; // no fixture changes yet
@@ -1479,7 +1500,7 @@ partial class Program
         }
     }
 
-    static Dictionary<int,Tuple<int,uint>> BotKnifeSkills(string password,uint owner,Dictionary<int,Tuple<int,uint>> before,KnifeState state=null)
+    static Dictionary<int,Tuple<int,uint>> BotKnifeSkills(string password,uint owner,Dictionary<int,Tuple<int,uint>> before,KnifeState state=null,bool levelOnly=false)
     {
         var rows=new Dictionary<int,Tuple<int,uint>>();
         using(var c=new MySqlConnection(Conn(User,password)))
@@ -1493,7 +1514,13 @@ partial class Program
                 if(BotCount(c,tx,"SELECT UID FROM accounts WHERE username=@name AND BINARY email=BINARY @mark",0)!=owner ||
                     BotCount(c,tx,"SELECT COUNT(*) FROM accounts a JOIN accounts b ON a.UID=b.UID WHERE a.username=@name",0)!=1)
                     throw new InvalidOperationException("Unexpected testbot1 account");
-                foreach(int id in new[]{11620,8001,11650,11660,11670,8000,10311,11590,11600,11610,1100})
+                if(levelOnly)
+            {
+                state.RestoreLevelOnly(q,owner);
+                tx.Commit();
+                return rows;
+            }
+            foreach(int id in new[]{11620,8001,11650,11660,11670,8000,10311,11590,11600,11610,1100})
                 {
                     const string where=" WHERE Owner=@owner AND ID=@id";
                     q.Parameters.Clear();
@@ -3047,6 +3074,16 @@ partial class Program
                     }
                 }
                 catch(Exception error) { note(false,"the accounts of the test players were not locked or checked",StopDiagnostic(error)); }
+            }
+            if(mine && knifeState.NeedsLevelOnly(knifeSkills!=null))
+            {
+                try
+                {
+                    if(HasIntegratedChildren) throw new InvalidOperationException("Server still running");
+                    BotKnifeSkills(databasePassword,ids[0],null,knifeState,true);
+                    note(true,"JL1 level and XP restored before equipment snapshot",null);
+                }
+                catch(Exception error) { note(false,"JL1 level and XP restore",StopDiagnostic(error)); }
             }
             if(knifeSkills!=null && mine)
             {
