@@ -278,6 +278,18 @@ for name in ('Shop.dat','emoneyshopv2.ini'):
     shop_sources[name]=source.read_bytes()
 client_shops=shop_lists(shop_sources['Shop.dat'].decode('latin1'))
 client_shops[2888]=shop_lists(shop_sources['emoneyshopv2.ini'].decode('latin1'))[2888]
+# FG3/MA1: validate all 12 guide entries from the pinned input. Only ToughDrill joins the mall.
+import configparser
+forge_guide=configparser.ConfigParser(interpolation=None,comment_prefixes=('//',';','#'))
+forge_guide.read_string(client_ini('equipguideshop.ini').decode('latin1'))
+forge_types=set()
+for page in range(forge_guide.getint('EquipGuideShopInfo','Num')):
+    row=forge_guide[str(page)]
+    for slot in range(row.getint('ItemAmount')):
+        forge_types.add(row.getint('ItemTypeId'+str(slot)))
+if forge_types!={1088001,1088000,730001,730003,730006,1200005,723694,723695,700073}:
+    raise RuntimeError('Review changed 5987 Forge offers')
+if 1200005 not in client_shops[2888]:client_shops[2888].append(1200005)
 server_shops[2888]=server_mall[2888]
 more={k:[i for i in v if i not in server_shops[k]] for k,v in client_shops.items() if k in server_shops}
 (out/'Misc'/'Client5987Shops.txt').write_text(''.join(' '.join(map(str,[k]+v))+'\n' for k,v in sorted(more.items()) if v),encoding='ascii')
@@ -302,6 +314,18 @@ def transform_dat(raw,encode=False):
 def client_dat(name):
     return transform_dat(client_ini(name))
 plain=client_dat('itemtype.dat')
+# MA1: patch only ToughDrill's emoney_price in the same staged item table as TS1.
+def mall_drill(data):
+    lines=data.split(b'\n')
+    ids=[i for i,row in enumerate(lines) if row.startswith(b'1200005@@')]
+    if len(ids)!=1:raise RuntimeError('Expected a single ToughDrill row')
+    fields=lines[ids[0]].split(b'@@')
+    if len(fields)<58 or fields[37] not in (b'1990',b'1890'):
+        raise RuntimeError('Review ToughDrill mall price')
+    fields[37]=b'1890'
+    lines[ids[0]]=b'@@'.join(fields)
+    return b'\n'.join(lines)
+plain=mall_drill(plain)
 # TS1. Preserve the original encoding and line endings. ShopFile.AddClientTypes reads field 47.
 def gate_update(data):
     gates={str(i).encode() for i in range(1060020,1060025)}
@@ -325,6 +349,7 @@ gate_file=out/'Misc'/'CityGateItemtype.dat'
 gate_file.write_bytes(gate_update(plain))
 kinds={138,139,144,145,148,511,611,612,613,617}
 wanted={i for v in more.values() for i in v}
+wanted.update(forge_types)  # FG3 offers do not automatically become mall stock.
 wanted.update({711444,720985})  # WT1 quest types only, no new shop entries
 rows=[l for l in plain.decode('gbk','replace').splitlines() if l.split('@@',1)[0].isdigit() and
       (int(l.split('@@',1)[0]) in wanted or int(l.split('@@',1)[0])//1000 in kinds)]
@@ -403,15 +428,25 @@ for name,original in shop_sources.items():
     # IC1: 03:45:34 client log, Item2152153 has no ItemMinIcon and the
     # server cannot sell it. Promote the same mall's hot gem in slot zero.
     # Leave stock, prices and the other eight recommendations intact.
+    previous_mall=None
     if name=='emoneyshopv2.ini':
         hot=re.search(rb'(?m)^(700073 item\|hot)[ \t]*\r?$',data)
         if not hot:raise RuntimeError('Missing mall hot gem')
         data,n=re.subn(rb'(?m)^Item0=2152153 item\|new Market~Both X-Men~New~Item(?=\r?$)',
                        b'Item0='+hot[1],data)
         if n!=1:raise RuntimeError('Unexpected mall recommendation')
+        previous_mall=hashlib.sha256(data).hexdigest().upper()  # exact pre-MA1 IC1 output from pinned inputs
+        # MA1: insert one ASCII line in the base mall, preserving the original byte encoding and line endings.
+        stock,marker,rest=data.partition(b'[recommend]')
+        if not marker or not stock.startswith(b'ID=2888') or re.search(rb'(?m)^1200005\b',stock):
+            raise RuntimeError('Unexpected 5987 mall layout')
+        stock,n=re.subn(rb'(?m)^(1088001 item[^\r\n]*)(\r?\n)',
+                        rb'\g<1>\g<2>' + b'1200005 item Use~in~Forging~on~the~Socket~page.' + rb'\2',stock)
+        if n!=1:raise RuntimeError('Missing or repeated mall Meteor')
+        data=stock+marker+rest
     digest=hashlib.sha256(data).hexdigest().upper()
     target=staged_client/'ini'/name
-    if sha(target) not in (pinned[key],hashlib.sha256(filtered).hexdigest().upper(),digest,updated.get(key)):
+    if sha(target) not in (pinned[key],hashlib.sha256(filtered).hexdigest().upper(),previous_mall,digest,updated.get(key)):
         raise RuntimeError('Client file differs from the manifest: '+name)
     if sha(target)==updated.get(key) and closed and visible_shops(name,target.read_bytes())!=target.read_bytes():
         raise RuntimeError('Signed update needs filtered shop rows: '+name)

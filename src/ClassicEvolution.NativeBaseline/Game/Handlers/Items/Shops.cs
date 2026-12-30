@@ -77,6 +77,39 @@ namespace Albetros.Game
             }
         }
         // Buys for the 5987 client. Answers why nothing was bought, or null when the item is in the bag.
+        // FG3: 5987 equipguideshop.ini. GuideTypeId selects a page, not a price supplied by the player.
+        // The same type occurs on several pages. Test-NativeItems checks every offer against the pinned file.
+        internal static string NativePurchasePrice(bool forge, uint shop, bool cp, bool listed, uint type, uint normal, byte vip, out uint price)
+        {
+            price = 0;
+            if (!forge)
+            {
+                if (!listed) return "This server does not sell that item.";
+                // MA1: the old item database lists ToughDrill at 1990. The staged 5987 table and Socket show 1890.
+                price = cp && shop == 2888 && type == 1200005 ? 1890u : normal;
+                return price == 0 ? "This server does not sell that item." : null;
+            }
+            if (!cp || shop != 2888) return "This server does not sell that item.";
+            switch (type)
+            {
+                case 1088001: price = 13; break;
+                case 1088000: price = 215; break;
+                case 730001: price = 8; break;
+                case 730003:
+                    if (vip < 4) return "VIP Level 4 is required for this Forging offer.";
+                    price = 108; break;
+                case 730006:
+                    if (vip < 5) return "VIP Level 5 is required for this Forging offer.";
+                    price = 972; break;
+                case 1200005: price = 1890; break;
+                case 723694: price = 675; break;
+                case 723695: price = 6750; break;
+                case 700073: price = 780; break;
+                default: return "This server does not sell that Forging item.";
+            }
+            return null;
+        }
+
         internal static string BuyNative(ItemPacket packet, Player user)
         {
             if (!user.Alive) return "You cannot buy anything now.";
@@ -91,14 +124,14 @@ namespace Albetros.Game
             }
             ShopFile.Shop shop;
             Structures.Itemtype type;
-            if (!ShopFile.Shops.TryGetValue(packet.Id, out shop) || shop.UID == 0 || !shop.Items.Contains(packet.Data1) ||
+            if (!ShopFile.Shops.TryGetValue(packet.Id, out shop) || shop.UID == 0 || shop.UID != packet.Id ||
                 !Kernel.Itemtypes.TryGetValue(packet.Data1, out type)) return "This server does not sell that item.";
             if (Structures.ClosedClasses.Item(type.Id) && !Structures.ClosedClasses.Open(user)) return "This item belongs to a class that this server does not have.";
             bool cp = shop.MoneyType == ShopFile.MoneyType.ConquerPoints;
-            if (forge && !cp) return "This server does not sell that item.";
-            uint price = cp ? type.EMoneyPrice : type.Price, cost;
-            // The mall lists SpeedArrow (1050002) for 0 CP and every NPC buys it for silver.
-            if (price == 0) return "This server does not sell that item.";
+            uint price, cost;
+            var refusal = NativePurchasePrice(forge, packet.Id, cp, shop.Items.Contains(packet.Data1), type.Id,
+                cp ? type.EMoneyPrice : type.Price, forge ? user.VipLevel : (byte)0, out price);
+            if (refusal != null) return refusal;
             if (!TryNativeShopCost(type.Id, price, packet.Data2, user.Inventory.Count, out cost)) return "There is not enough room in your bag.";
             if ((cp ? user.CP : user.Money) < cost) return cp ? "You do not have enough CPs." : "You do not have enough silver.";
             byte plus = cp && type.Id >= 730001 && type.Id <= 730008 ? (byte)(type.Id % 10) : (byte)0;

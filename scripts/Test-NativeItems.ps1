@@ -473,6 +473,43 @@ function Add-Type5987([uint32]$id, [uint32]$price, [uint32]$cp) { $t = [Activato
 Add-Type5987 1002050 1000 0; Add-Type5987 1088000 10000 215; Add-Type5987 1050002 3400 0
 $unreadable = $shopType.GetMethod('AddClientTypes', $all).Invoke($null, [object[]]@($types, $rows)); $potion = $types[[uint32]1000040]
 Check 'BOT10 mall Meteor costs 13 CP' ((Sells 2888 1088001) -and $types[[uint32]1088001].EMoneyPrice -eq 13)
+# FG3/MA1: exercise the actual server price resolver for every page and each VIP boundary.
+$guideFG3 = 'D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client\ini\equipguideshop.ini'
+$pagesFG3 = [regex]::Split([IO.File]::ReadAllText($guideFG3,[Text.Encoding]::GetEncoding(936)), '(?m)^\[\d+\]\s*$')
+$offerFG3 = $rules.GetMethod('NativePurchasePrice',$all)
+function Quote-Forging([uint32]$item,[byte]$vip,[bool]$forge=$true,[uint32]$shop=2888,[bool]$cp=$true,[bool]$listed=$false,[uint32]$normal=999) {
+    $aFG3 = [object[]]@($forge,$shop,$cp,$listed,$item,$normal,$vip,[uint32]0)
+    $whyFG3 = $offerFG3.Invoke($null,$aFG3)
+    if ($whyFG3) { if ($aFG3[7] -ne 0) { throw 'Rejected purchase returned a price' }; return $whyFG3 }
+    $aFG3[7]
+}
+$offersFG3 = 0
+$distinctFG3 = @{}
+foreach ($sectionFG3 in $pagesFG3[1..($pagesFG3.Count-1)]) {
+    $rowFG3 = @{}
+    foreach ($valueFG3 in [regex]::Matches($sectionFG3,'(?m)^(\w+)=(\d+)\s*$')) { $rowFG3[$valueFG3.Groups[1].Value] = [int]$valueFG3.Groups[2].Value }
+    for ($slotFG3=0; $slotFG3 -lt $rowFG3.ItemAmount; $slotFG3++) {
+        $itemFG3 = [uint32]$rowFG3["ItemTypeId$slotFG3"]
+        $tierFG3 = $rowFG3.VipLevReq
+        $distinctFG3[$itemFG3] = $true
+        $offersFG3++
+        $quotedFG3 = Quote-Forging $itemFG3 $tierFG3
+        Check "FG3 page $($rowFG3.GuideTypeId) item $itemFG3" ($types.ContainsKey($itemFG3) -and
+            $quotedFG3 -eq $rowFG3["Price$slotFG3"] -and (Quote-Forging $itemFG3 6) -eq $quotedFG3 -and
+            ($tierFG3 -eq 0 -or (Quote-Forging $itemFG3 ($tierFG3-1)) -like "VIP Level $tierFG3 *"))
+    }
+}
+Check 'FG3 12 pages 14 offers 9 distinct types' ($pagesFG3.Count -eq 13 -and $offersFG3 -eq 14 -and $distinctFG3.Count -eq 9)
+Check 'FG3 rejects unknown offers, wrong shops, silver, unlisted or free mall stock' (
+    (Quote-Forging 725067 6 $true 2888 $true $true) -is [string] -and (Quote-Forging 1088001 6 $true 141) -is [string] -and
+    (Quote-Forging 1088001 6 $true 2888 $false) -is [string] -and (Quote-Forging 730003 6 $false) -is [string] -and
+    (Quote-Forging 1050002 6 $false 2888 $true $true 0) -is [string])
+Check 'FG3 distinct prices for Forge and ordinary purchases' (
+    (Quote-Forging 723695 0 $false 2888 $true $true 3950) -eq 3950 -and (Quote-Forging 723695 0) -eq 6750 -and
+    (Quote-Forging 1200005 0 $false 141 $false $true 30) -eq 30)
+Check 'MA1 ToughDrill mall stock and staged table agree with Socket' (
+    (Sells 2888 1200005) -and $types[[uint32]1200005].EMoneyPrice -eq 1890 -and
+    (Quote-Forging 1200005 0 $false 2888 $true $true 1990) -eq 1890 -and (Quote-Forging 1200005 0) -eq 1890)
 $knifeJobHW2 = [int]$types[[uint32]613019].Requirements.Profession
 Check 'AS2 bot SpikedKnife attack bounds' ($types[[uint32]613019].AttackMin -eq 93 -and $types[[uint32]613019].AttackMax -eq 115)
 Check "every item type of the client is read ($unreadable of $($rows.Count))" ($unreadable -eq 0 -and $types.Count -ge $rows.Count -and $types[[uint32]511004].Requirements.Profession -eq 50 -and $types[[uint32]1088000].Name -eq 'item1088000')
@@ -5497,6 +5534,9 @@ foreach ($linkB5 in 59..95) {
     }
 }
 $mallIC1 = [IO.File]::ReadAllText("$iniP12\emoneyshopv2.ini")
+$stockMA1 = ($mallIC1 -split '(?m)^\[recommend\]')[0]
+Check 'MA1 ToughDrill appears once immediately after the Meteor' (
+    [regex]::Matches($stockMA1,'(?m)^1200005 ').Count -eq 1 -and $stockMA1 -match '(?m)^1088001 [^\n]*\n1200005 item .*Socket')
 $iconsIC1 = 'D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client\ani\ItemMinIcon.Ani'
 Check 'IC1 first mall recommendation has a 5987 icon and is sold' (
     $mallIC1 -match '(?m)^\[recommend\]\r?\nAmount=9\r?\nItem0=700073 item\|hot\r?\nItem1=725067 ' -and
