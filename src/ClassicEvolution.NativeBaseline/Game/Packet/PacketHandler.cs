@@ -463,6 +463,26 @@ namespace Albetros.Game
             return frame;
         }
 
+        // D29-INTERACT (X29-08): Kiss, Hug and Hold Hands are 1022 actions 46 to 50 (Canyon CoupleActionRequest, Confirm,
+        // Refuse, Start, End). The view of Canyon is 18 tiles; a player on another map or farther away is out of reach.
+        internal static bool InteractInReach(Entity one, Entity other)
+        {
+            return one != null && other != null && one.Map != null && object.ReferenceEquals(one.Map, other.Map) &&
+                Math.Abs((int)one.X - other.X) <= 18 && Math.Abs((int)one.Y - other.Y) <= 18;
+        }
+        // One journal line per couple action, so a real try on both clients shows who sent what to whom.
+        internal static string InteractLine(int action, uint sender, uint target, uint effect)
+        {
+            string name = action == 46 ? "request" : action == 47 ? "confirm" : action == 48 ? "refuse" :
+                action == 49 ? "start" : action == 50 ? "end" : "other";
+            return "couple action=" + action + " " + name + " sender=" + sender + " target=" + target + " effect=" + effect;
+        }
+        private static void InteractJournal(Player user, InteractPacket receive)
+        {
+            try { Handler.PlayJournal.Write(user, "interact", InteractLine((int)receive.Action, receive.SenderId, receive.TargetId, receive.Effect)); }
+            catch { }
+        }
+
         private void VipTravel(byte[] frame)
         {
             lock (vipReady)
@@ -2942,8 +2962,10 @@ namespace Albetros.Game
                                         }
                                     case InteractAction.InteractRequest:
                                         {
+                                            InteractJournal(user, receive);
                                             var obj = user.Map.Search<Player>(receive.TargetId);
-                                            if (obj == null) return;
+                                            // Canyon MsgInteract CoupleActionRequest: only a player within the view (18 tiles).
+                                            if (obj == null || !InteractInReach(user, obj)) return;
 
                                             obj.Send(receive);
 
@@ -2951,11 +2973,23 @@ namespace Albetros.Game
                                         }
                                     case InteractAction.InteractConfirm:
                                         {
+                                            InteractJournal(user, receive);
                                             user.SendToScreen(receive, false);
+                                            break;
+                                        }
+                                    case InteractAction.Interact:
+                                        {
+                                            // D29-INTERACT: 48 is Canyon's CoupleActionRefuse. Albetros dropped it, so the one who asked
+                                            // never heard the "no". It goes back to him, if he is still near.
+                                            InteractJournal(user, receive);
+                                            var asker = user.Map.Search<Player>(receive.TargetId);
+                                            if (asker == null || !InteractInReach(user, asker)) return;
+                                            asker.Send(receive);
                                             break;
                                         }
                                     case InteractAction.InteractUnknown:
                                         {
+                                            InteractJournal(user, receive);
                                             user.Send(receive);
                                             var obj = user.Map.Search<Player>(receive.TargetId);
                                             if (obj == null) return;
@@ -2966,6 +3000,7 @@ namespace Albetros.Game
                                         }
                                     case InteractAction.InteractStop:
                                         {
+                                            InteractJournal(user, receive);
                                             user.Send(receive);
                                             var obj = user.Map.Search(receive.TargetId);
                                             if (obj == null) return;
