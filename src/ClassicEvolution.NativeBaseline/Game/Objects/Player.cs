@@ -6000,6 +6000,8 @@ namespace Albetros.Game
 
         private readonly object persistenceGate = new object();
         private int disconnectStarted;
+        internal volatile PacketHandler.CoupleState InteractionState;
+        internal bool SessionEnding { get { return System.Threading.Volatile.Read(ref disconnectStarted) != 0; } }
         private int itemPositionUncertain;
 
         private static bool ItemMoveStateAllows(bool lifeMatches, bool onMap, bool trading, bool vending)
@@ -6544,6 +6546,7 @@ namespace Albetros.Game
         internal bool TryDisconnectWithCleanupReceipt(bool save)
         {
             if (!TryBeginDisconnect(ref disconnectStarted)) return false;
+            PacketHandler.CoupleClear(this);
             Kernel.SessionLifecycle.EndCreation(UID, this);
             if (!OwnsSession()) { CleanupStep("socket", () => Client.Close()); return false; }
             if (UsesNative5987Game) CleanupStep("logout_garment", () => SetDisguiseGarment(0));

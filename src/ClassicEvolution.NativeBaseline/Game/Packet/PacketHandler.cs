@@ -463,6 +463,190 @@ namespace Albetros.Game
             return frame;
         }
 
+        // D29-INTERACT (X29-08): Kiss, Hug and Hold Hands are 1022 actions 46 to 50, Canyon's CoupleActionRequest, Confirm,
+        // Refuse, Start and End (MsgInteract.cs 454-590). Canyon keeps the consent on the server: a request is stored on the
+        // one asked, only he can confirm or refuse it, once, and only a confirmed pair can start or end. The routing of
+        // each answer stays as Albetros sent it for 5987; only the consent is new. The data after the action (Canyon Data,
+        // Albetros Effect) carries the action that was asked [UNVERIFIED for 5987].
+        internal enum CoupleRoute { None, Other, Screen, Both }
+        // Direct partner and invitation links are changed together. No socket, map search or DB work under this gate.
+        // Only players in an interaction carry a state. The movement path otherwise reads one volatile reference.
+        private static readonly object coupleGate = new object();
+        internal sealed class CoupleState
+        {
+            internal Player Asker, Target, Partner;
+            internal uint Asked, Action;
+            internal ushort AskerX, AskerY, OwnX, OwnY;
+            internal bool Started;
+        }
+
+        internal static CoupleState Couple(Player p) { return p.InteractionState ?? new CoupleState(); }
+
+        private static CoupleState Attach(Player p)
+        {
+            return p.InteractionState ?? (p.InteractionState = new CoupleState());
+        }
+
+        private static void ReleaseIdle(Player p, CoupleState c)
+        {
+            if (c.Asker == null && c.Target == null && c.Partner == null) p.InteractionState = null;
+        }
+
+        private static void CancelRequest(Player asker, Player target)
+        {
+            if (asker == null || target == null) return;
+            var a = asker.InteractionState;
+            var b = target.InteractionState;
+            if (a != null && ReferenceEquals(a.Target, target))
+            {
+                a.Target = null;
+                ReleaseIdle(asker, a);
+            }
+            if (b != null && ReferenceEquals(b.Asker, asker))
+            {
+                b.Asker = null;
+                b.Asked = 0;
+                ReleaseIdle(target, b);
+            }
+        }
+
+        private static void ClearLinks(Player p)
+        {
+            var c = p.InteractionState;
+            if (c == null) return;
+            CancelRequest(c.Asker, p);
+            CancelRequest(p, c.Target);
+            var partner = c.Partner;
+            if (partner != null && partner.InteractionState != null && ReferenceEquals(partner.InteractionState.Partner, p))
+                partner.InteractionState = null;
+            p.InteractionState = null;
+        }
+
+        internal static void CoupleClear(Player p)
+        {
+            if (p == null || p.InteractionState == null) return;
+            lock (coupleGate) ClearLinks(p);
+        }
+
+        internal static int CoupleDistance(Entity one, Entity other)
+        {
+            return Math.Max(Math.Abs((int)one.X - other.X), Math.Abs((int)one.Y - other.Y));
+        }
+
+        internal static bool InteractInReach(Entity one, Entity other)
+        {
+            return one != null && other != null && one.Map != null && ReferenceEquals(one.Map, other.Map) && CoupleDistance(one, other) < 18;
+        }
+
+        // Effect as action and zero as omitted on replies remain UNVERIFIED for the 5987 client.
+        private static bool CoupleSameAction(uint bound, uint data) { return data == 0 || data == bound; }
+
+        internal static CoupleRoute CoupleDecide(Player user, Player other, int action, uint data)
+        {
+            if (user == null || other == null || ReferenceEquals(user, other)) return CoupleRoute.None;
+            lock (coupleGate)
+            {
+                if (user.SessionEnding || other.SessionEnding)
+                {
+                    if (user.SessionEnding) ClearLinks(user);
+                    if (other.SessionEnding) ClearLinks(other);
+                    return CoupleRoute.None;
+                }
+                var me = user.InteractionState;
+                var peer = other.InteractionState;
+                bool paired = me != null && peer != null && ReferenceEquals(me.Partner, other) && ReferenceEquals(peer.Partner, user);
+                switch ((InteractAction)action)
+                {
+                    case InteractAction.InteractRequest:
+                        if (!InteractInReach(user, other) || (me != null && me.Partner != null) ||
+                            (peer != null && peer.Partner != null)) return CoupleRoute.None;
+                        if (me != null) CancelRequest(user, me.Target);
+                        if (peer != null) CancelRequest(peer.Asker, other);
+                        Attach(user).Target = other;
+                        var requested = Attach(other);
+                        requested.Asker = user;
+                        requested.Asked = data;
+                        requested.AskerX = user.X; requested.AskerY = user.Y;
+                        requested.OwnX = other.X; requested.OwnY = other.Y;
+                        return CoupleRoute.Other;
+
+                    case InteractAction.InteractConfirm:
+                    case InteractAction.Interact:
+                        if (me == null || peer == null || !ReferenceEquals(me.Asker, other) || !ReferenceEquals(peer.Target, user))
+                            return CoupleRoute.None;
+                        uint asked = me.Asked;
+                        CancelRequest(other, user);
+                        if (!InteractInReach(user, other) || !CoupleSameAction(asked, data) ||
+                            me.AskerX != other.X || me.AskerY != other.Y || me.OwnX != user.X || me.OwnY != user.Y)
+                            return CoupleRoute.None;
+                        if ((InteractAction)action == InteractAction.Interact) return CoupleRoute.Other;
+                        // Also discard reverse invites and outstanding invitations involving a third player.
+                        ClearLinks(user);
+                        ClearLinks(other);
+                        user.InteractionState = new CoupleState { Partner = other, Action = asked };
+                        other.InteractionState = new CoupleState { Partner = user, Action = asked };
+                        return CoupleRoute.Screen;
+
+                    case InteractAction.InteractUnknown:
+                        if (!paired || me.Started || !CoupleSameAction(me.Action, data)) return CoupleRoute.None;
+                        if (!InteractInReach(user, other) || CoupleDistance(user, other) > 1)
+                        {
+                            ClearLinks(user);
+                            return CoupleRoute.None;
+                        }
+                        me.Started = peer.Started = true;
+                        return CoupleRoute.Both;
+
+                    case InteractAction.InteractStop:
+                        if (!paired)
+                        {
+                            CancelRequest(user, other);
+                            CancelRequest(other, user);
+                            return CoupleRoute.None;
+                        }
+                        ClearLinks(user);
+                        return user.Map != null && ReferenceEquals(user.Map, other.Map) ? CoupleRoute.Both : CoupleRoute.None;
+                }
+                return CoupleRoute.None;
+            }
+        }
+
+        internal static void DeliverCouple(Player user, Player other, InteractPacket packet, CoupleRoute route,
+            Action<Player, InteractPacket, bool> deliver)
+        {
+            if (route == CoupleRoute.None || other == null) return;
+            packet.SenderId = user.UID;
+            packet.TargetId = other.UID;
+            if (route == CoupleRoute.Other) deliver(other, packet, false);
+            else if (route == CoupleRoute.Screen) deliver(user, packet, true);
+            else if (route == CoupleRoute.Both)
+            {
+                deliver(user, packet, false);
+                packet.SenderId = other.UID;
+                packet.TargetId = user.UID;
+                deliver(other, packet, false);
+            }
+        }
+
+        private static void SendCouple(Player recipient, InteractPacket packet, bool screen)
+        {
+            if (screen) recipient.SendToScreen(packet, false);
+            else recipient.Send(packet);
+        }
+
+        // One journal line per couple action, with what the server decided, so a real try on both clients shows it.
+        internal static string InteractLine(int action, uint sender, uint target, uint effect, CoupleRoute route)
+        {
+            string name = action == 46 ? "request" : action == 47 ? "confirm" : action == 48 ? "refuse" :
+                action == 49 ? "start" : action == 50 ? "end" : "other";
+            return "couple action=" + action + " " + name + " sender=" + sender + " target=" + target + " effect=" + effect + " route=" + route.ToString().ToLowerInvariant();
+        }
+        private static void InteractJournal(Player user, InteractPacket receive, CoupleRoute route)
+        {
+            try { Handler.PlayJournal.Write(user, "interact", InteractLine((int)receive.Action, receive.SenderId, receive.TargetId, receive.Effect, route)); }
+            catch { }
+        }
+
         private void VipTravel(byte[] frame)
         {
             lock (vipReady)
@@ -2941,39 +3125,19 @@ namespace Albetros.Game
                                             break;
                                         }
                                     case InteractAction.InteractRequest:
-                                        {
-                                            var obj = user.Map.Search<Player>(receive.TargetId);
-                                            if (obj == null) return;
-
-                                            obj.Send(receive);
-
-                                            break;
-                                        }
                                     case InteractAction.InteractConfirm:
-                                        {
-                                            user.SendToScreen(receive, false);
-                                            break;
-                                        }
+                                    case InteractAction.Interact:
                                     case InteractAction.InteractUnknown:
-                                        {
-                                            user.Send(receive);
-                                            var obj = user.Map.Search<Player>(receive.TargetId);
-                                            if (obj == null) return;
-                                            receive.SenderId = receive.TargetId;
-                                            receive.TargetId = user.UID;
-                                            obj.Send(receive);
-                                            break;
-                                        }
                                     case InteractAction.InteractStop:
                                         {
-                                            user.Send(receive);
-                                            var obj = user.Map.Search(receive.TargetId);
-                                            if (obj == null) return;
-                                            var entity = obj as Player;
-                                            if (entity == null) return;
-                                            receive.SenderId = receive.TargetId;
-                                            receive.TargetId = user.UID;
-                                            entity.Send(receive);
+                                            // D29-INTERACT: 46 request, 47 confirm, 48 refuse (Albetros had no case), 49 start, 50 end.
+                                            // The sender is always the player of this session.
+                                            receive.SenderId = user.UID;
+                                            var map = user.Map;
+                                            var other = receive.TargetId == user.UID || map == null ? null : map.Search<Player>(receive.TargetId);
+                                            var route = CoupleDecide(user, other, (int)receive.Action, receive.Effect);
+                                            InteractJournal(user, receive, route);
+                                            DeliverCouple(user, other, receive, route, SendCouple);
                                             break;
                                         }
                                     default:

@@ -61,7 +61,11 @@ namespace Albetros.Game
         private void PositionChanged()
         {
             var player = this as Player;
-            if (player != null) player.InterruptFocus();
+            if (player != null)
+            {
+                PacketHandler.CoupleClear(player);
+                player.InterruptFocus();
+            }
         }
         private Core.Space.IMap _map;
         private int mapVisit;
@@ -74,6 +78,7 @@ namespace Albetros.Game
                 if (object.ReferenceEquals(_map, value)) return;
                 _map = value;
                 System.Threading.Interlocked.Increment(ref mapVisit);
+                PacketHandler.CoupleClear(this as Player);
             }
         }
         private uint mapID;
