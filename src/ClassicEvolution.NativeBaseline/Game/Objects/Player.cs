@@ -3170,14 +3170,23 @@ namespace Albetros.Game
         }
 
         private object offeredGateRevision;
+        private bool offeredGateRepair;
 
+        // D30-GWSTATE: the option of the gate page, or null for no page. A fallen gate offers the leader of the holder the
+        // paid repair by name and price (zf5517 5030150/5030210) and a deputy only the entry (""); a sound gate offers the
+        // free toggle as before. A new page always replaces the offer of the last one.
+        internal static string RepairOption { get { return "Repair the Gate (" + GuildWar.RepairPrice + " guild silver)"; } }
         internal string GateOption(uint npc)
         {
             lock (GuildWar.RoundLock)
             {
+                offeredGateRevision = null;
                 var gate = Map == null ? null : Map.Search(npc) as SOB;
                 if (gate == null || !NativeDialogRole(gate) || !GuildWar.CanMoveGate(this)) return null;
+                if (gate.BrokenGate && !GuildWar.CanRepairGate(this)) return "";
                 offeredGateRevision = gate.GateRevision;
+                offeredGateRepair = gate.BrokenGate;
+                if (offeredGateRepair) return RepairOption;
                 return GuildWar.IsOpenGate(gate) ? "Close the Gate" : "Open the Gate";
             }
         }
@@ -3188,9 +3197,10 @@ namespace Albetros.Game
             return RunNativeNpcItemMutation(npc, () =>
             {
                 var revision = offeredGateRevision;
+                bool repair = offeredGateRepair;
                 offeredGateRevision = null;
                 return Map.ID == 1038 && Map.DynamicID == 1038 &&
-                    GuildWar.AnswerGate(this, Map.Search(npc) as SOB, revision);
+                    GuildWar.AnswerGate(this, Map.Search(npc) as SOB, revision, repair);
             });
         }
 

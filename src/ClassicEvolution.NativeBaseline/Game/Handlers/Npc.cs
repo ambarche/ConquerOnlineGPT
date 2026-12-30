@@ -3169,7 +3169,13 @@ namespace Albetros.Game
                         {
                             if (linkBack == 2 && (user.TryNativeGate(npcID) || !user.CanAcceptSessionInput())) return;
                             string option = user.GateOption(npcID);
-                            if (option != null)
+                            if (option == "")
+                                NpcServices.Page(user, 7, "The gate is damaged. Only the guild leader can repair it.", "Enter the Guild House", 1,
+                                    "Just passing by", 255);
+                            else if (option == Player.RepairOption)
+                                NpcServices.Page(user, 7, "Would you like to repair the damaged gate? It costs " + GuildWar.RepairPrice +
+                                    " silver of the guild fund.", "Enter the Guild House", 1, option, 2, "Just passing by", 255);
+                            else if (option != null)
                                 NpcServices.Page(user, 7, "What would you like to do?", "Enter the Guild House", 1,
                                     option, 2, "Just passing by", 255);
                             return;

@@ -131,9 +131,11 @@ namespace Albetros.Game
                 return true;
             }
 
+            // D30-GWSTATE: the one writer of the guild row. A regression may put an isolated writer here; the server never does.
+            internal static Action<DbGuild> Writer = data => ServerDatabase.Context.Guilds.Update(data);
             public void SaveInfo()
             {
-                ServerDatabase.Context.Guilds.Update(_data);
+                Writer(_data);
             }
 
             internal void Delete() { ServerDatabase.Context.Guilds.Remove(_data); }
