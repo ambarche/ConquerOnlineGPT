@@ -4922,10 +4922,11 @@ try {
     $damageGW1 = (Move-GW1 $deputyB) -and $gateGT1.Health -eq 2999950
     $gateGT1.Health = 40
     Hit-GT1 $leaderA
-    $closedGW1 = (Move-GW1 $deputyB) -and $gateGT1.Mesh -eq 241 -and $gateGT1.Health -eq 100
-    Hit-GT1 $leaderA; Hit-GT1 $leaderA
-    Check 'GW1 open damage stays and a deputy can shut a breach for another fight' (
-        $damageGW1 -and $closedGW1 -and $gateGT1.Mesh -eq 251 -and $gateGT1.Health -eq 100 -and !$scores68.Count)
+    # D30-GWSTATE: zf5517 5030150-5030157/5030210-5030216 repair a fallen gate only by the holder leader for 100000 guild silver; a deputy cannot just shut it.
+    $fallenGW1 = !(Move-GW1 $deputyB) -and $gateGT1.Mesh -eq 251 -and $gateGT1.Health -eq 100
+    Hit-GT1 $leaderA
+    Check 'GW1 open damage stays and a fallen gate stays fallen for the deputy until repaired' (
+        $damageGW1 -and $fallenGW1 -and $gateGT1.Mesh -eq 251 -and $gateGT1.Health -eq 100 -and !$scores68.Count)
     $leaderA.Map = $null; $winnerD7.SetValue($null, $null); $poleD7.SetValue($null, $null); $savedD7.Clear()
     $addressD7 = $war68.GetMethod('OtherPublicAddress', $all)
     function Earns-D7([string]$own, [string[]]$others) { $addressD7.Invoke($null, [object[]]@([Net.IPAddress]::Parse($own), [Net.IPAddress[]]@($others | ForEach-Object { [Net.IPAddress]::Parse($_) }))) }

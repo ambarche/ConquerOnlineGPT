@@ -563,14 +563,48 @@ namespace Albetros.Game
                 (user.GuildRank == GuildRank.GuildLeader || user.GuildRank == GuildRank.DeputyLeader);
         }
 
+        // D30-GWSTATE: a fallen gate is repaired, never just closed. zf5517 cq_action 5030130-5030157 (left) and 5030190-5030216
+        // (right): a gate with data1 1 (fallen, 5030100/5030102) offers only the leader of the holder (rankshow 1000, not a deputy)
+        // "Would you like to repair the damaged gate?" for 100000 silver of the guild (action 717, syndicate money); 402770/402771
+        // then raise it again shut (lookface 241). Closing it as a sound gate kept its 100 life, so it fell at the next hit until
+        // the next round. The life after a repair is the life of a shut gate here (GateLife); 402771 writes 10000000 [UNVERIFIED].
+        internal const uint RepairPrice = 100000;
+        // All or nothing: a fund below the price pays nothing, and a take that could not be saved (TakeFunds rolls it back
+        // and gives 0) repairs nothing. A partial take after a concurrent debit goes back to the fund.
+        internal static bool TakeRepair(Structures.Guild guild, uint silver)
+        {
+            if (guild == null || guild.Money < silver) return false;
+            uint taken = guild.TakeFunds(silver);
+            if (taken == silver) return true;
+            if (taken > 0 && !guild.TryAddFunds(taken, 0)) Console.WriteLine("GUILD_WAR_REPAIR_REFUND_FAIL silver=" + taken);
+            return false;
+        }
+        internal static bool CanRepairGate(Player user)
+        {
+            var holder = CurrentHolder;
+            return holder != null && !holder.DeleteFlag && user.Guild == holder && user.GuildRank == GuildRank.GuildLeader;
+        }
+
         internal static bool AnswerGate(Player user, SOB gate, object revision)
         {
             lock (RoundLock)
             {
                 if (gate == null || gate.GateRevision != revision || !CanMoveGate(user)) return false;
+                if (gate.BrokenGate)
+                {
+                    if (!CanRepairGate(user) || !TakeRepair(user.Guild, RepairPrice)) return false;
+                    RepairGate(gate);
+                    return true;
+                }
                 SetGatePosition(gate, !IsOpenGate(gate));
                 return true;
             }
+        }
+        // What a paid repair does to the gate: shut again, with the life of a shut gate.
+        internal static void RepairGate(SOB gate)
+        {
+            gate.Health = GateLife;
+            SetGatePosition(gate, false);
         }
 
         public static bool ToggleLeftGate() { return ToggleGate(6701); }
@@ -580,7 +614,8 @@ namespace Albetros.Game
             lock (RoundLock)
             {
                 var gate = Kernel.Maps[1038].Search<SOB>(uid);
-                if (gate == null) return false;
+                // D30-GWSTATE: scripts have no repair price; a fallen gate stays fallen until repaired or the next round.
+                if (gate == null || gate.BrokenGate) return false;
                 SetGatePosition(gate, !IsOpenGate(gate));
                 return true;
             }
