@@ -3165,11 +3165,27 @@ namespace Albetros.Game
                             NpcServices.Page(user, 79, guide, guideLinks);
                             return;
                         }
-                        if ((npcID == 6701 || npcID == 6702) && (linkBack == 0 || linkBack == 2))
+                        if ((npcID == 6701 || npcID == 6702) && (linkBack == 0 || linkBack == 2 || linkBack == 3 || linkBack == 4))
                         {
-                            if (linkBack == 2 && (user.TryNativeGate(npcID) || !user.CanAcceptSessionInput())) return;
+                            if (linkBack != 0)
+                            {
+                                var answer = user.TryNativeGate(npcID, (byte)linkBack);
+                                if (!user.CanAcceptSessionInput()) return;
+                                if (answer == GuildWar.GateAnswer.Confirm)
+                                {
+                                    NpcServices.Page(user, 7, GuildWar.RepairQuestion, "Pay and repair", 4, "Not now", 255);
+                                    return;
+                                }
+                                if (answer != GuildWar.GateAnswer.Refused) return;
+                            }
                             string option = user.GateOption(npcID);
-                            if (option != null)
+                            if (option == "")
+                                NpcServices.Page(user, 7, "The gate is damaged. Only the guild leader can repair it.", "Enter the Guild House", 1,
+                                    "Just passing by", 255);
+                            else if (option == GuildWar.RepairOption)
+                                NpcServices.Page(user, 7, "Would you like to repair the damaged gate? It costs " + GuildWar.RepairPrice +
+                                    " silver of the guild fund.", "Enter the Guild House", 1, option, 3, "Just passing by", 255);
+                            else if (option != null)
                                 NpcServices.Page(user, 7, "What would you like to do?", "Enter the Guild House", 1,
                                     option, 2, "Just passing by", 255);
                             return;

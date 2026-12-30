@@ -3169,31 +3169,33 @@ namespace Albetros.Game
                 role.Map!=null && role.Map.ID==1038 && role.Map.DynamicID==1038);
         }
 
-        private object offeredGateRevision;
+        private GuildWar.GateOffer gateOffer;
+        private GuildWar.GateOffer GateOffer { get { return gateOffer ?? (gateOffer = new GuildWar.GateOffer()); } }
 
+        // D30-GWSTATE: the option of the gate page; GuildWar.Offer says what it offers and binds it to the gate.
         internal string GateOption(uint npc)
         {
             lock (GuildWar.RoundLock)
             {
                 var gate = Map == null ? null : Map.Search(npc) as SOB;
-                if (gate == null || !NativeDialogRole(gate) || !GuildWar.CanMoveGate(this)) return null;
-                offeredGateRevision = gate.GateRevision;
-                return GuildWar.IsOpenGate(gate) ? "Close the Gate" : "Open the Gate";
+                if (gate == null || !NativeDialogRole(gate)) { GateOffer.Revision = null; GateOffer.Confirmed = null; return null; }
+                return GuildWar.Offer(this, gate, GateOffer);
             }
         }
 
-        internal bool TryNativeGate(uint npc)
+        // The answer to choice 2 (free toggle), 3 (ask for the paid repair) or 4 (pay, from the page of choice 3).
+        internal GuildWar.GateAnswer TryNativeGate(uint npc, byte choice)
         {
-            if (npc != 6701 && npc != 6702) return false;
-            return RunNativeNpcItemMutation(npc, () =>
+            var answer = GuildWar.GateAnswer.Refused;
+            if (npc != 6701 && npc != 6702) return answer;
+            RunNativeNpcItemMutation(npc, () =>
             {
-                var revision = offeredGateRevision;
-                offeredGateRevision = null;
-                return Map.ID == 1038 && Map.DynamicID == 1038 &&
-                    GuildWar.AnswerGate(this, Map.Search(npc) as SOB, revision);
+                answer = Map.ID == 1038 && Map.DynamicID == 1038 ?
+                    GuildWar.Answer(this, Map.Search(npc) as SOB, GateOffer, choice) : GuildWar.GateAnswer.Refused;
+                return answer != GuildWar.GateAnswer.Refused;
             });
+            return answer;
         }
-
         internal const string GateRefusal = "Only the guild that holds the castle may use this gate.";
         // Why the last service of an NPC was refused; the page of the NPC says it.
         internal string NpcRefusal;

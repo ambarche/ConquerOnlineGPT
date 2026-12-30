@@ -3923,9 +3923,13 @@ $magicAS = Get-Content -Raw -LiteralPath (Join-Path $stageAS 'ini\MagicEffect.in
 Check 'AS NewGeneration PathOfShadow and SpiritFocus status IDs' (
     $magicAS -match '(?m)^\[116200\]\s+(?:[^\[\r\n]*\r?\n)*?Status=145\r?$' -and
     $magicAS -match '(?m)^\[116700\]\s+(?:[^\[\r\n]*\r?\n)*?Status=28\r?$')
-Check 'GW1 both gates silently ignore non-officers and refresh a stale choice' (
+Check 'GW1 both gates silently ignore non-officers, refresh a stale choice and page a fallen gate by role (D30-GWSTATE)' (
     $npcFX12.Contains('if ((npcID == 6701 || npcID == 6702) && !GuildWar.CanMoveGate(user)) return;') -and
-    $npcFX12 -match 'if \(linkBack == 2 && \(user\.TryNativeGate\(npcID\) \|\| !user\.CanAcceptSessionInput\(\)\)\) return;\s*string option = user\.GateOption\(npcID\);\s*if \(option != null\)\s*NpcServices\.Page\([^;]+option, 2,')
+    $npcFX12 -match 'var answer = user\.TryNativeGate\(npcID, \(byte\)linkBack\);\s*if \(!user\.CanAcceptSessionInput\(\)\) return;' -and
+    $npcFX12 -match 'if \(answer != GuildWar\.GateAnswer\.Refused\) return;\s*\}\s*string option = user\.GateOption\(npcID\);\s*if \(option == ""\)\s*NpcServices\.Page\(' -and
+    $npcFX12 -match 'else if \(option == GuildWar\.RepairOption\)\s*NpcServices\.Page\([^;]+option, 3,' -and
+    $npcFX12.Contains('NpcServices.Page(user, 7, GuildWar.RepairQuestion, "Pay and repair", 4, "Not now", 255);') -and
+    $npcFX12 -match 'else if \(option != null\)\s*NpcServices\.Page\([^;]+option, 2,')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 # Refresh between reservation and damage. Nest dispatches to force both completion orders.
 foreach ($newFirstAS2 in $false,$true) {
@@ -4911,7 +4915,8 @@ try {
         $attackV1.GetMethod('ValidTarget', $all).Invoke($null, [object[]]@($leaderA.PSObject.BaseObject, $gateGT1)))
     $revisionGW1 = Find-Field $gateGT1.GetType() 'GateRevision'
     function Move-GW1($who, $stamp = $revisionGW1.GetValue($gateGT1)) {
-        $war68.GetMethod('AnswerGate',$all).Invoke($null,[object[]]@($who.PSObject.BaseObject,$gateGT1,$stamp))
+        $broken = [bool](Find-Field $gateGT1.GetType() 'BrokenGate').GetValue($gateGT1)
+        $war68.GetMethod('AnswerGate',$all).Invoke($null,[object[]]@($who.PSObject.BaseObject,$gateGT1,$stamp,$broken))
     }
     $gateGT1.Health = 3000000
     $oldGW1 = $revisionGW1.GetValue($gateGT1)
@@ -4922,10 +4927,11 @@ try {
     $damageGW1 = (Move-GW1 $deputyB) -and $gateGT1.Health -eq 2999950
     $gateGT1.Health = 40
     Hit-GT1 $leaderA
-    $closedGW1 = (Move-GW1 $deputyB) -and $gateGT1.Mesh -eq 241 -and $gateGT1.Health -eq 100
-    Hit-GT1 $leaderA; Hit-GT1 $leaderA
-    Check 'GW1 open damage stays and a deputy can shut a breach for another fight' (
-        $damageGW1 -and $closedGW1 -and $gateGT1.Mesh -eq 251 -and $gateGT1.Health -eq 100 -and !$scores68.Count)
+    # D30-GWSTATE: zf5517 5030150-5030157/5030210-5030216 repair a fallen gate only by the holder leader for 100000 guild silver; a deputy cannot just shut it.
+    $fallenGW1 = !(Move-GW1 $deputyB) -and $gateGT1.Mesh -eq 251 -and $gateGT1.Health -eq 100
+    Hit-GT1 $leaderA
+    Check 'GW1 open damage stays and a fallen gate stays fallen for the deputy until repaired' (
+        $damageGW1 -and $fallenGW1 -and $gateGT1.Mesh -eq 251 -and $gateGT1.Health -eq 100 -and !$scores68.Count)
     $leaderA.Map = $null; $winnerD7.SetValue($null, $null); $poleD7.SetValue($null, $null); $savedD7.Clear()
     $addressD7 = $war68.GetMethod('OtherPublicAddress', $all)
     function Earns-D7([string]$own, [string[]]$others) { $addressD7.Invoke($null, [object[]]@([Net.IPAddress]::Parse($own), [Net.IPAddress[]]@($others | ForEach-Object { [Net.IPAddress]::Parse($_) }))) }
