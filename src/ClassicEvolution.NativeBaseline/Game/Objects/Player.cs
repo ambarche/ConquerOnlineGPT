@@ -1786,7 +1786,7 @@ namespace Albetros.Game
                         {
                             rolenpc = target as Npc;
                             if (rolenpc != null)
-                                if (rolenpc.UID != UID && (!Structures.ClosedClasses.Teacher(rolenpc.UID) || Structures.ClosedClasses.Open(this)))
+                                if (rolenpc.UID != UID && !Structures.ClosedClasses.Teacher(rolenpc.UID))
                                     newNpcList.Add(rolenpc);
                         }
                         else if (target is Monster)

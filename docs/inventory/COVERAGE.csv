@@ -14783,3 +14783,7 @@ QA,D29-EVENTS,scripts/Test-D29-EVENTS.ps1 and Npc.cs TalkFlameLit,CP03,Silent st
 QA,D29-GW,scripts/Test-D29-GW.ps1 and GuildWar,CP03,10-case rule harness; dialogs collision drops persistence title open,OPEN
 QA,D29-PURE6,scripts/Test-D29-PURE6.ps1 and Database pure lessons,CP03,Six-class teaching matrix; combat cost cooldown relog open,OPEN
 QA,D29-HP,scripts/Test-D29-HP.ps1 and Player.CalculateMaxLife/CalculateMaxMana,CP03,14-case max life and mana fixture incl. gear mana edge; 16-bit gear totals and relog open,OPEN
+QA,D29-JOB,scripts/Test-D29-JOB.ps1 and Npc.DecorationStatue,CP03,Teacher silent for all incl. GM; statues silent; client map banners open,OPEN
+QA,D29-LOTTERY,scripts/Test-D29-LOTTERY.ps1 and Npc.Lottery,CP03,11-case Lottery Center regression; FG2 window and client round open,OPEN
+QA,D29-CONF,scripts/Test-D29-CONF.ps1 and Confiscator Session,CP03,List once per login and action 34 unanswered; DB round and preview open,OPEN
+QA,D29-VIP,scripts/Test-D29-VIP.ps1 and PacketHandler VIP travel,CP03,12-case travel rule regression; warehouse repair success and relog open,OPEN
