@@ -2917,41 +2917,22 @@ namespace Albetros.Game
 
                                             if (Calculations.Movement.Distance(user, target) > 18) break;
 
-                                            if (user.GetFriendAmount() >= Player.FriendLimit(user.VipLevel))
+                                            // D30-FRIENDS: Player.AskFriend holds the checks and the two saves together.
+                                            switch (Player.AskFriend(user, target))
                                             {
-                                                user.SendSystemMsg("Your friend list is full.");
-                                                break;
-                                            }
-
-                                            if (target.GetFriendAmount() >= Player.FriendLimit(target.VipLevel))
-                                            {
-                                                user.SendSystemMsg("The target's friend list is full.");
-                                                break;
-                                            }
-
-                                            if (user.GetFriend(receive.FriendId) != null)
-                                            {
-                                                user.SendSystemMsg("The target has been your friend.");
-                                                break;
-                                            }
-
-                                            if (target.FetchApply(ApplyType.Friend) != user.UID)
-                                            {
-                                                user.SetApply(ApplyType.Friend, receive.FriendId);
-
-                                                target.SendSystemMsg("{0} wishes to be friends with you!", user.Name);
-                                                user.SendSystemMsg("Request of making friends has been sent out.");
-                                            }
-                                            else
-                                            {
-                                                if (user.AddFriend(receive.FriendId, receive.Name) && target.AddFriend(user.UID, user.Name))
-                                                {
+                                                case Player.FriendAsk.Full: user.SendSystemMsg("Your friend list is full."); break;
+                                                case Player.FriendAsk.TargetFull: user.SendSystemMsg("The target's friend list is full."); break;
+                                                case Player.FriendAsk.Already: user.SendSystemMsg("The target has been your friend."); break;
+                                                case Player.FriendAsk.Asked:
+                                                    target.SendSystemMsg("{0} wishes to be friends with you!", user.Name);
+                                                    user.SendSystemMsg("Request of making friends has been sent out.");
+                                                    break;
+                                                case Player.FriendAsk.Joined:
                                                     user.Send(FriendPacket.Create(FriendAction.GetInfo, target.UID, target.Name, true));
                                                     target.Send(FriendPacket.Create(FriendAction.GetInfo, user.UID, user.Name, true));
-
-                                                    var msg = string.Format("{0} and {1} are friends from now on!", user.Name, target.Name);
-                                                    user.SendToScreen(msg, true);
-                                                }
+                                                    user.SendToScreen(string.Format("{0} and {1} are friends from now on!", user.Name, target.Name), true);
+                                                    break;
+                                                case Player.FriendAsk.Failed: user.SendSystemMsg("The friend list could not be saved. Please try again."); break;
                                             }
                                             break;
                                         }
@@ -2962,6 +2943,7 @@ namespace Albetros.Game
                                             break;
                                         }
                                     case FriendAction.Break:
+                                        lock (Player.FriendGate)
                                         {
                                             Player target;
                                             Kernel.Clients.TryGetValue(receive.FriendId, out target);

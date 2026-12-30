@@ -3716,7 +3716,7 @@ namespace Albetros.Game
             {
                 if (other == null) continue;
                 if (other.Spouse == old && !Database.ReservedName(old)) { other.Spouse = next; other.Send(Packet.StringPacket.Create(StringAction.Mate, next, other.UID)); }
-                foreach (var friend in other._friends.ToArray()) if (friend.FriendId == UID) friend.FriendName = next;
+                foreach (var friend in other.FriendSnapshot()) if (friend.FriendId == UID) friend.FriendName = next;
             }
             // The others have the old name above the head until they get this player again.
             SendToScreen(DataPacket.Create(UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), false);
@@ -5280,6 +5280,9 @@ namespace Albetros.Game
             return 0;
         }
 
+        // D30-FRIENDS: looks without answering.
+        internal bool AppliedTo(ApplyType type, uint targetId) { return _apply == type && _applyTargetId == targetId; }
+
         public bool FetchApply(ApplyType type, uint targetId)
         {
             if (_apply == type && _applyTargetId == targetId)
@@ -5323,7 +5326,7 @@ namespace Albetros.Game
         public void SendFriendInfo()
         {
             if (UsesNative5987Game) TellEnemies(true);
-            foreach (var friend in _friends)
+            foreach (var friend in FriendSnapshot())
             {
                 Player friendClient;
                 Kernel.Clients.TryGetValue(friend.FriendId, out friendClient);
@@ -5339,48 +5342,79 @@ namespace Albetros.Game
 
         public int GetFriendAmount()
         {
-            return _friends.Count;
+            lock (_friends) return _friends.Count;
         }
 
         public Structures.Friend GetFriendByIndex(int index)
         {
-            if (!(index >= 0 && index < _friends.Count)) return null;
-
-            return _friends[index];
+            lock (_friends) return index >= 0 && index < _friends.Count ? _friends[index] : null;
         }
 
         public Structures.Friend GetFriend(uint friendId)
         {
-            return _friends.FirstOrDefault(friend => friend.FriendId == friendId);
+            lock (_friends) return _friends.FirstOrDefault(friend => friend.FriendId == friendId);
+        }
+
+        // D30-FRIENDS: the list also changes on the thread of the other player, so a reader takes a copy.
+        internal Structures.Friend[] FriendSnapshot()
+        {
+            lock (_friends) return _friends.ToArray();
         }
 
         public bool AddFriend(uint friendId, string friendName)
         {
             var data = ServerDatabase.Context.Friends.CreateNewFriend(UID, friendId, friendName);
-            if (data != null)
-            {
-                _friends.Add(new Structures.Friend(data));
-                return true;
-            }
-
-            return false;
+            if (data == null) return false;
+            lock (_friends) _friends.Add(new Structures.Friend(data));
+            return true;
         }
 
         public bool DeleteFriend(uint friendId)
         {
-            foreach (var friend in _friends)
-            {
-                if (friend.FriendId == friendId)
-                {
-                    friend.Delete();
-                    _friends.Remove(friend);
-                    return true;
-                }
-            }
-
-            return false;
+            var friend = GetFriend(friendId);
+            if (friend == null) return false;
+            friend.Delete();
+            lock (_friends) _friends.Remove(friend);
+            return true;
         }
 
+        // D30-FRIENDS (T21): one gate for every request and break of friends. Before, the answer read the request of the
+        // other player with FetchApply(type), which also wiped a request that player had sent to someone else; two crossed
+        // answers could each save the pair; a second save that failed left one player on one list; a player could ask
+        // themselves twice and become their own friend; and the name came from the packet. Now only a request for this
+        // player is answered, both sides are saved under the gate or the first is taken back, and names come from the
+        // server. A request waits until it is answered, as before.
+        internal static readonly object FriendGate = new object();
+        internal enum FriendAsk { Self, Full, TargetFull, Already, Asked, Joined, Failed }
+
+        internal static FriendAsk AskFriend(Player user, Player target)
+        {
+            if (user == null || target == null || user == target || user.UID == target.UID) return FriendAsk.Self;
+            lock (FriendGate)
+            {
+                bool theirs = target.GetFriend(user.UID) != null; // a row left on one side by an older failure
+                if (user.GetFriendAmount() >= FriendLimit(user.VipLevel)) return FriendAsk.Full;
+                if (!theirs && target.GetFriendAmount() >= FriendLimit(target.VipLevel)) return FriendAsk.TargetFull;
+                if (user.GetFriend(target.UID) != null) return FriendAsk.Already;
+                if (!target.AppliedTo(ApplyType.Friend, user.UID)) { user.SetApply(ApplyType.Friend, target.UID); return FriendAsk.Asked; }
+                if (!user.SaveFriend(target)) return FriendAsk.Failed;
+                if (!theirs && !target.SaveFriend(user))
+                {
+                    try { user.DeleteFriend(target.UID); }
+                    catch (Exception error) { Console.WriteLine("NATIVE_FRIEND_UNDO_FAIL " + Kernel.Failure(error)); }
+                    return FriendAsk.Failed;
+                }
+                target.FetchApply(ApplyType.Friend, user.UID);
+                user.FetchApply(ApplyType.Friend, target.UID);
+                return FriendAsk.Joined;
+            }
+        }
+
+        private bool SaveFriend(Player other)
+        {
+            try { return AddFriend(other.UID, other.Name); }
+            catch (Exception error) { Console.WriteLine("NATIVE_FRIEND_SAVE_FAIL " + Kernel.Failure(error)); return false; }
+        }
         #endregion
 
         #region Bug Reports
@@ -7997,7 +8031,7 @@ namespace Albetros.Game
         {
             if (buffer == null || buffer.Length == 0) return;
 
-            foreach (var friend in _friends)
+            foreach (var friend in FriendSnapshot())
             {
                 if (friend != null)
                 {
