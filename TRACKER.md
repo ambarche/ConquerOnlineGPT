@@ -1,6 +1,10 @@
-# TRACKER - updated 2026-12-29 20:50
-Format: T<n> | what | reported | owner | unit/fix. Claim: write your name in owner. Only owner (Nick) confirms TESTED OK. Installed build fe9880bf; items marked (main) need a new build from main 9669ff32 or later. Details: docs/OWNER-QA-20261228.md, OWNER-X29.md.
+# TRACKER - updated 2026-12-30 20:50
+Format: T<n> | what | reported | owner | unit/fix. Claim: write your name in owner. Only owner (Nick) confirms TESTED OK. Installed build fe9880bf; items marked (main) need a new build from main a252eb98 or later. Details: docs/OWNER-QA-20261228.md, OWNER-X29.md, D30 file.
 ## FIXED-UNTESTED
+T35 | AT1 Status attribute clicks and healing | 28 Dec | - | AT1
+T36 | FT1 Fan and Tower immediate Status | 28 Dec | - | FT1
+T37 | OH1 one-hand swap by right click | 28 Dec | - | OH1
+T38 | VP5 Labyrinth 2000 Virtue Points | 28 Dec | - | VP5
 T8 | GW1 gate hits outside event, any guild, XP, scores only in war | 28 Dec | - | GW1
 T11 | GW1 no unnecessary non-owner popup | 28 Dec | - | GW1
 T12 | GW2 no inventory drop on 1038 | 28 Dec | - | GW2
@@ -12,10 +16,6 @@ T24 | JL2 PrizeOfficer 1001 pending gifts | 28 Dec | - | JL2
 T26 | JL4 jail 6000 black name, exits and events | 28 Dec | - | JL4
 T27 | JL5 jail 6001 event return and Warden | 28 Dec | - | JL5
 T28 | PU1 second rebirth trainer refusal, StormMaster 400 | 28 Dec | - | PU1
-T35 | AT1 Status attribute clicks and healing | 28 Dec | - | AT1
-T36 | FT1 Fan and Tower immediate Status | 28 Dec | - | FT1
-T37 | OH1 one-hand swap by right click | 28 Dec | - | OH1
-T38 | VP5 Labyrinth 2000 Virtue Points | 28 Dec | - | VP5
 T40 | FR1 free daily roses | 28 Dec | - | FR1
 T41 | HB1 Heaven Blessing end time | 28 Dec | - | HB1
 T42 | VT1 VIP Rights remaining time | 28 Dec | - | VT1
@@ -26,20 +26,27 @@ T55 | X29-04 PvP death loot pickable at once by one player (main) | 29 Dec | Due
 T60 | X29-09 NPC accepts exact 100 silver (main) | 29 Dec | Duet | D29-NPC100 dba26c8f
 T63 | X29-12 jail combat no blue names on 6000/6001 (main) | 29 Dec | Duet | D29-JAIL 86cec06e
 T64 | X29-13 PvP auto-attack follows moving target (main) | 29 Dec | Duet | D29-FOLLOW 8071098c
+T53 | X29-02 invite stays after event start, Freeze War under two (main) | 29 Dec | Duet | D29-EVENTS 2c6b8cea in 2052f4de
+T58 | X29-07 FlameStone clicks only while event active (main) DUPLICATE? of T47 | 29 Dec | Duet | D29-EVENTS 2c6b8cea in 2052f4de
+T25 | CF2 Confiscator duplicates, redeem, claim, stale rows (main) | 28 Dec | Duet | D29-CONF 0e0ed6ac in 67e8d38b
+T39 | VW1 VIP buttons, teleport rules (main) | 28 Dec | Duet | D29-VIP 28ece87f in 67e8d38b
+T44 | LK1 Lottery VIP0 allow ten, refuse eleven (main) | 28 Dec | Duet | D29-LOTTERY 98efb60e in 67e8d38b
+T59 | X29-08 Interact Kiss, Hug, Hold Hands, two clients (main) | 29 Dec | Duet | D29-INTERACT 71c688af in 8652b817
+T56 | X29-05 Guild Requirements excluded classes (main, client update) | 29 Dec | Duet | D29-GUILDUI 26471b86 in 8652b817
 ## IN WORK
-T9 | GW1 open, closed, fallen gate HP, repeat closure, collision | 28 Dec | - | GW1
-T10 | GW1 leader/deputy controls outside war, dialog, stale click | 28 Dec | - | GW1
-T25 | CF2 Confiscator duplicates, redeem, claim, stale rows | 28 Dec | - | CF2
-T39 | VW1 VIP buttons | 28 Dec | - | VW1
+T9 | GW1 open, closed, fallen gate HP, repeat closure, collision | 28 Dec | Duet | D30-GWSTATE GuildWar.cs, test blocked by Defender
+T10 | GW1 leader/deputy controls outside war, dialog, stale click | 28 Dec | Duet | D30-GWSTATE
+T6 | GW2 exact 100000 guild fund deduction (gate repair) | 28 Dec | Duet | D30-GWSTATE
+T65 | Builds and tests pass Windows Defender, no exclusions, legally | 30 Dec | Duet | D30-GWSTATE test rewrite
+T57 | X29-06 HeadAbbot hidden (main); old Job Center flags need client files | 29 Dec | Duet | D29-JOB 985ae6f2 in 67e8d38b
 T47 | FlameStone sequence DUPLICATE? of T58 | 28 Dec | - | -
-T49 | NP2 DiceKing Small 4-10, Big 11-17, triples lose both | 28 Dec | Duet | D29-DICE 73b4ebac returned
-T53 | X29-02 invite stays after event start, Freeze War under two | 29 Dec | Duet | D29-EVENTS 2c6b8cea review
-T54 | X29-03 50k Agility, attacks unchanged; stats vs combat | 29 Dec | Duet | D29-STAT 5d44f8c4 returned
-T58 | X29-07 FlameStone clicks only while event active DUPLICATE? of T47 | 29 Dec | Duet | D29-EVENTS 2c6b8cea review
-T61 | X29-10 trade offers unavailable during exchange | 29 Dec | Duet | D29-TRADE
-T62 | X29-11 silver cannot be dropped | 29 Dec | Duet | D29-SILVER 6359ecb6 returned
+T49 | NP2 DiceKing Small 4-10, Big 11-17, triples lose both | 28 Dec | Duet | D29-DICE 7865fd28 review
+T54 | X29-03 50k Agility, attacks unchanged; stats vs combat | 29 Dec | Duet | D29-STAT 0c1a9534 review
+T61 | X29-10 trade offers unavailable during exchange | 29 Dec | Duet | D29-TRADE c6e944f4
+T62 | X29-11 silver cannot be dropped, waits real packet | 29 Dec | Duet | D29-SILVER 6359ecb6 returned
+T66 | D30 Spear and shield equip, new in-game try needed | 30 Dec | Duet | D30-EQUIP
+T67 | D30 guild war pole takes no damage, not reproduced | 30 Dec | Duet | D30
 ## PLANNED
-T6 | GW2 exact 100000 guild fund deduction | 28 Dec | - | GW2
 T7 | GW2 announcement received by all players | 28 Dec | - | GW2
 T16 | GW3 after restart pole name, ownership, title | 28 Dec | - | GW3
 T19 | TDM relog with garment, ordinary team outside event | 28 Dec | - | TDM
@@ -48,16 +55,12 @@ T29 | PU2 Water Azure Shield combat | 28 Dec | - | PU2
 T30 | PU2 Fire Heaven Blade combat | 28 Dec | - | PU2
 T31 | PU2 Trojan DragonWhirl combat | 28 Dec | - | PU2
 T32 | PU2 Ninja Counter-Kill combat | 28 Dec | - | PU2
-T33 | PU2 Warrior Perseverance combat, skill 10311 not seen | 28 Dec | Duet | D29-PURE
+T33 | PU2 Warrior Perseverance combat, skill 10311 not seen | 28 Dec | Duet | D29-PURE 5ac1db60
 T34 | PU2 Archer StarArrow combat | 28 Dec | - | PU2
-T44 | LK1 Lottery VIP0 allow ten, refuse eleven | 28 Dec | Duet | D29-LOTTERY waits review
 T45 | Four Guild Conductresses on 1038, routes and charges | 28 Dec | - | -
 T46 | GuildGateKeeper | 28 Dec | - | -
 T48 | Labyrinth 1351-1354 Blacksmith shops | 28 Dec | - | -
-T52 | X29-01 low HP red overlay ends above bottom at wide res | 29 Dec | - | client files
-T56 | X29-05 Guild Requirements lists excluded classes | 29 Dec | - | client files
-T57 | X29-06 remove HeadAbbot and old Job Center signs | 29 Dec | - | client files
-T59 | X29-08 Interact Kiss, Hug, Hold Hands differ across clients | 29 Dec | Duet | D29-INTERACT waits review
+T52 | X29-01 low HP red overlay cut at wide res, danger1024 effect | 29 Dec | - | client files (Duet HUD: no server fix)
 ## TESTED OK
 T1 | GW2 1038 kill without blue name | 28 Dec | - | GW2
 T2 | GW2 /event guildwar stop announces winner 333Test | 28 Dec | - | GW2
