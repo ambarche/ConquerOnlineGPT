@@ -114,6 +114,10 @@ namespace Albetros.Game
                 status.AddUpdate(UpdateType.StatusEffect, user.StatusEffect1, user.StatusEffect2, user.StatusEffect3);
                 user.Send(status);
             }
+            // D31-CLANLOGIN. Native login consumes 97 above and never reaches the
+            // legacy clan login. Refresh existing membership once the screen is ready.
+            // Publish has no marriage reconciliation or database writes.
+            if (action == 132 && Clans.Ready) Clans.Publish(user);
             if (action != 132)
             {
                 // Acknowledge only this authenticated session's observed stage.
