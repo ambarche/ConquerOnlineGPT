@@ -35,7 +35,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 | 17 | Server program and Launcher | UNVERIFIED | L12, S1-S6, M1 in use; L13 OPEN; second PC, first full package run; S6 address WAITING OWNER. |
 | 18 | Custom features | N/A (parked) | Only after original parity and approval of the owner. |
 ## Open units
-- BS1/BS2 UNVERIFIED. Boss placement, HP, notices, GM summon/go/kill and four-map summon regression. Upper Grotto routes open.
+- BS1/BS2 UNVERIFIED. Boss placement, HP, notices, GM summon/go/kill, four-map summons and Grotto IV return. V and VI access open.
 - VP2 UNVERIFIED. 35 mapped cuts and VIP4 portraits. OPEN ordinary portraits (0x683041). Canyon 70-74 lack 5987 mappings.
 - VP3 UNVERIFIED. Server clock expiry and notices share the lock with packs 723745-723750 and online /vip. Offline /vip supported. Bots check use, refusal, relogin and end. VW1 UNVERIFIED. Native 1128, VIP1 notice and NPC 12 refresh. OPEN warehouse and repair clicks. VT1 UNVERIFIED. VIP Rights reports remaining time and local end or permanent status, login reminder under 3 days.
 - HB1 UNVERIFIED. English 5987 shows server-local blessing end and clears at real expiry. FR1 UNVERIFIED. Daily flower button, spent notice and gift logs. VP5/VP1/W2/B4/B5 UNVERIFIED. VIP buttons, trips, boxes, blessing, roses, lists, terms, Labyrinth 70+ with atomic 2000 VP fee, cities and VIP4 cut+dye in both Check sets, offline training entry/save/preview/claim and 601 login/return.

@@ -14800,3 +14800,4 @@ QA,D31-DEATH,scripts/Test-NativeItems.ps1,CP03,Albetros Player and Experience le
 QA,D31-LOGIN1004,scripts/Test-NativeItems.ps1,CP03,Owner QA 1004 tile 47 53 retained over three spawn validations. Invalid tile and RecordDisable elsewhere still recover. Live relog UNVERIFIED,OPEN
 QA,D31-CLANLOGIN,scripts/Test-D31-ClanLogin.cs,CP03,Owner T067 and observed native 97 251 132 sequence. Reuse 1312 Publish for existing members. C# checks 12/12 including source binding. Live UI UNVERIFIED,OPEN
 Game,BS1+BS2,Albetros monsterinfos and mobspawns + MapTypeFlags + 5987 GameMap and MsgPlayer + Fox passways + Canyon cq_map,5,World notices and single-fight summons across PvP flags with six Grotto floors,UNVERIFIED
+Game,BS1,Albetros FindPortal + 5987 icecrypt-lev4 gate 1 + Fox cq_passway 729 and cq_portal 920,5,Grotto IV returns to nearest free tile on III,UNVERIFIED

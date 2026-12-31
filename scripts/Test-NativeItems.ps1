@@ -2959,6 +2959,12 @@ function Ask-PT1([uint32]$map, [int]$x, [int]$y, [int]$namedX, [int]$namedY) {
 }
 # The new Twin City is loaded, as on the running server; without it the old arrival 232,190 and the old portals count.
 $activePT1 = $city.GetField('Active', $all); $wasPT1 = $activePT1.GetValue($null); $activePT1.SetValue($null, $true)
+$returnBS1 = [object[]]@([uint32]2054,[uint16]240,[uint16]75,[uint32]0,[uint16]0,[uint16]0)
+Check 'BS1 Frozen Grotto IV gate returns to free ground on III' (
+    (Ask-PT1 2054 240 75 240 75) -eq '240,75' -and
+    $portal.GetMethod('FindPortal',$all).Invoke($null,$returnBS1) -and $returnBS1[3] -eq 1999 -and
+    (Free-On 1999 $returnBS1[4] $returnBS1[5]) -and
+    [Math]::Max([Math]::Abs([int]$returnBS1[4]-410),[Math]::Abs([int]$returnBS1[5]-484)) -le 2)
 $wayPT1 = [object[]]@([uint32]1015, [uint16]1014, [uint16]706, [uint32]0, [uint16]0, [uint16]0)
 Check 'PT1 the portal of Bird Island leads to Twin City 523,330' ($portal.GetMethod('FindPortal', $all).Invoke($null, $wayPT1) -and
     $wayPT1[3] -eq 1002 -and $wayPT1[4] -eq 523 -and $wayPT1[5] -eq 330 -and (Free-On 1002 523 330) -and (Free-On 1015 1014 707))

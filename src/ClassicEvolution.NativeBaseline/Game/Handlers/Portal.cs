@@ -223,6 +223,9 @@ namespace Albetros.Game.Handlers
                case 1762: return new[]{new ushort[]{290,63,1927,287,226}, new ushort[]{334,358,1000,499,650}};
                case 1927: return new[]{new ushort[]{287,226,1762,636,380}, new ushort[]{386,633,1999,410,484}};
                case 1999: return new[]{new ushort[]{327,94,2054,530,431}, new ushort[]{642,337,1927,636,380}};
+               // Fox passway 729 returns to III via cq_portal 920. The sole icecrypt-lev4
+               // gate is index 1 on 5987 (0 in Fox). Entry to V is a separate Guardian service.
+               case 2054: return new[]{new ushort[]{240,75,1999,410,484}};
                case 2055: return new[]{new ushort[]{138,220,2055,500,509}}; // UNVERIFIED Fox same-floor destination.
                case 2056: return new[]{new ushort[]{360,650,2055,500,509}};
            }
