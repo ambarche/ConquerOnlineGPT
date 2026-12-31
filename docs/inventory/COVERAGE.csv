@@ -14805,3 +14805,4 @@ Game,LB1,Albetros 1152.npc + monsterinfos.action + Canyon cq_generator 1351-54 t
 Game,LB2,Albetros monsterinfos.action and Monster.cs minor boss rewards + Canyon generators 1124/1302/1348/1453 actions 1050030/45/60/110,7,Four 12h bosses with /boss notices and one of eight drops each. No 7764 rides,UNVERIFIED
 Game,RC1,Albetros Handlers/Npc.cs Face 1122 and Canyon GameAction.cs 104 plus 5987 debug 2026_12_25,7,2032 portrait ID in Data and no NpcFace/0.dds request,UNVERIFIED
 Launcher,RC1,5987 Conquer.exe Shop_AllBtn and Shop_OtherBtn plus Control.Ani 9245 and 9264,2,Stage original Xinshop frames under both legacy keys for signed updates,UNVERIFIED
+Game,DY1,5987 armor.ini and 3dtexture.ini and ItemMinIcon.Ani via Measure-DyeArt plus Albetros SpawnPlayer.cs 222,237,Reject known black coat art gaps before DragonBall debit,UNVERIFIED

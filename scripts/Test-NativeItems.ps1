@@ -6980,5 +6980,11 @@ $missingRC1 = foreach ($buttonRC1 in 'AllBtn','OtherBtn') {
     if (!$sourceRC1.Success -or !$framesRC1.Contains("[Shop_$buttonRC1]" + $sourceRC1.Groups[1].Value)) { $buttonRC1 }
 }
 Check 'RC1 both legacy shop buttons use all three 5987 frames' (!$missingRC1)
+$coatDY1 = $playerType.GetMethod('MissingBlackCoat',$all)
+$artDY1 = & "$PSScriptRoot\Measure-DyeArt.ps1"
+Check 'DY1 starter coat lacks black art while 133015 has all four textures and icon' ($coatDY1.Invoke($null,@([uint32]132009)) -and !$coatDY1.Invoke($null,@([uint32]133015)))
+Check 'DY1 payment guard matches known 5987 coat gaps' ($artDY1.Count -gt 0 -and !@($artDY1 | Where-Object {
+    $coatDY1.Invoke($null,@([uint32]$_.Id)) -ne (!$_.Icon -or $_.Missing -like '*texture*')
+}).Count)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -2756,7 +2756,13 @@ namespace Albetros.Game
             }
             else if (option == 4)
             {
-                var armor = user.NativeDyeable(3); bool black = armor != null && armor.Color == 2, done = user.TryNativeDye(DyeShop, 3, 2, 1088000);
+                var armor = user.NativeDyeable(3);
+                if (armor != null && Player.MissingBlackCoat(armor.StaticID))
+                {
+                    Page(user, face, "This armor cannot show black correctly yet. I have not taken a DragonBall.", "I see.", 255);
+                    return;
+                }
+                bool black = armor != null && armor.Color == 2, done = user.TryNativeDye(DyeShop, 3, 2, 1088000, armor);
                 if (!user.CanAcceptSessionInput()) return;
                 Page(user, face, done ? "Congratulations! Your armor has been dyed black." : armor == null ? "Sorry, you do not wear the armors you want me to dye. Please wear first." :
                     black ? "Your armor is black already." : "Sorry, you do not have a DragonBall.", done ? "Thank you." : "Oh.. I forgot it.", 255);
@@ -2778,7 +2784,7 @@ namespace Albetros.Game
                 for (int i = 1; i <= 7; i++) { links.Add("Color " + i); links.Add((int)slot * 10 + 2 + i); }
                 Page(user, face, "There are seven colors for you to choose. You can try all the colors for no more charges. What color do you like best?", links.ToArray()); return;
             }
-            bool done = item.Color == color || user.TryNativeDye(Tinter, slot, (byte)color, 0);
+            bool done = item.Color == color || user.TryNativeDye(Tinter, slot, (byte)color, 0, item);
             if (!user.CanAcceptSessionInput()) return;
             Page(user, face, done ? "Do you like this color? If you are not satisfied, you may try other colors for free." : "I cannot dye it now.", "Another color, please.", (int)slot, "Something else.", 0, "It is fine.", 255);
         }

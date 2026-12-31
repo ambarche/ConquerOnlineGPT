@@ -4217,12 +4217,41 @@ namespace Albetros.Game
             return item != null && item.Location == slot && item.ItemtypeData.HasValue && !item.Suspicious &&
                 !object.ReferenceEquals(item, _disguiseGarment) && (slot != 5 || item.StaticID / 1000 == 900) ? item : null;
         }
-        internal bool TryNativeDye(uint npc, uint slot, byte color, uint price)
+        // DY1: Measure-DyeArt.ps1, missing black icon or mapped texture on at least one body.
+        // An unresolved model alone is not evidence of missing art.
+        private static readonly HashSet<uint> MissingBlackCoats = new HashSet<uint>
+        {
+            130000, 130001, 130002, 130010, 130011, 130012, 130021, 130022, 130031, 130032, 130041, 130042,
+            130051, 130052, 130060, 130061, 130062, 130070, 130071, 130072, 130080, 130081, 130082, 130090,
+            130091, 130092, 131000, 131001, 131002, 131010, 131011, 131012, 131021, 131022, 131031, 131032,
+            131041, 131042, 131051, 131052, 131060, 131061, 131062, 131070, 131071, 131072, 131080, 131081,
+            131082, 131090, 131091, 131092, 132003, 132004, 132005, 132006, 132007, 132008, 132009, 132013,
+            132014, 132015, 132016, 132017, 132018, 132019, 133000, 133001, 133002, 133010, 133011, 133012,
+            133020, 133021, 133022, 133030, 133031, 133032, 133040, 133041, 133042, 133050, 133051, 133052,
+            133060, 133061, 133062, 133070, 133071, 133072, 133080, 133081, 133082, 133090, 133091, 133092,
+            134000, 134001, 134002, 134010, 134011, 134012, 134021, 134022, 134031, 134032, 134041, 134042,
+            134051, 134052, 134060, 134061, 134062, 134070, 134071, 134072, 134080, 134081, 134082, 134090,
+            134091, 134092, 135000, 135002, 135003, 135004, 135005, 135006, 135007, 135008, 135009, 135010,
+            135012, 135013, 135014, 135015, 135016, 135017, 135018, 135019, 135020, 135022, 135023, 135024,
+            135025, 135026, 135027, 135028, 135029, 135030, 135032, 135033, 135034, 135035, 135036, 135037,
+            135038, 135039, 135040, 135042, 135043, 135044, 135045, 135046, 135047, 135048, 135049, 135050,
+            135052, 135053, 135054, 135055, 135056, 135057, 135058, 135059, 135060, 135062, 135063, 135064,
+            135065, 135066, 135067, 135068, 135069, 135070, 135072, 135073, 135074, 135075, 135076, 135077,
+            135078, 135079, 135080, 135082, 135083, 135084, 135085, 135086, 135087, 135088, 135089, 135090,
+            135092, 135093, 135094, 135095, 135096, 135097, 135098, 135099, 135100, 135102, 135103, 135104,
+            135105, 135106, 135107, 135108, 135109, 137000, 137003, 137010, 137013, 137020, 137023, 137030,
+            137033, 137040, 137043, 137050, 137053, 137060, 137063, 137070, 137073,
+        };
+        internal static bool MissingBlackCoat(uint id) { return MissingBlackCoats.Contains(id); }
+
+        internal bool TryNativeDye(uint npc, uint slot, byte color, uint price, Structures.ItemInfo expected)
         {
             return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
             {
                 var item = NativeDyeable(slot); var writes = new List<Database.InventoryWrite>();
-                if (item == null || item.Color == color || (price != 0 && !AppendNativeMaterials(writes, price, 1, item.UniqueID))) return null;
+                if (item == null || !object.ReferenceEquals(item, expected) || item.Color == color ||
+                    (slot == 3 && color == 2 && MissingBlackCoat(item.StaticID)) ||
+                    (price != 0 && !AppendNativeMaterials(writes, price, 1, item.UniqueID))) return null;
                 writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress, color: color)));
                 return writes.ToArray();
             }));
