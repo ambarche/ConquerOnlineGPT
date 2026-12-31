@@ -563,14 +563,90 @@ namespace Albetros.Game
                 (user.GuildRank == GuildRank.GuildLeader || user.GuildRank == GuildRank.DeputyLeader);
         }
 
-        internal static bool AnswerGate(Player user, SOB gate, object revision)
+        // D30-GWSTATE: a fallen gate is repaired, never just closed. zf5517 cq_action 5030130-5030157 (left) and 5030190-5030216
+        // (right): a gate with data1 1 (fallen, 5030100/5030102) offers only the leader of the holder (rankshow 1000, not a deputy)
+        // "Would you like to repair the damaged gate?" for 100000 silver of the guild (action 717, syndicate money); 402770/402771
+        // then raise it again shut (lookface 241). Closing it as a sound gate kept its 100 life, so it fell at the next hit until
+        // the next round. The life after a repair is the life of a shut gate here (GateLife); 402771 writes 10000000 [UNVERIFIED].
+        internal const uint RepairPrice = 100000;
+        // Codex on 6ecb03ab: a check of the fund, TakeFunds and a refund were three steps, so a concurrent debit plus a
+        // failed refund could cost the guild what was left (100000 read, 25000 spent meanwhile, 75000 taken and lost).
+        // Guild.SpendFunds checks, debits and saves the whole price under the lock of the fund and gives it back itself
+        // when the save fails, so the repair pays the whole price once or nothing.
+        internal static bool CanRepairGate(Player user)
+        {
+            var holder = CurrentHolder;
+            return holder != null && !holder.DeleteFlag && user.Guild == holder && user.GuildRank == GuildRank.GuildLeader;
+        }
+
+        // repair: the page offered the paid repair (true) or the free toggle (false); an answer to another offer is refused.
+        internal static bool AnswerGate(Player user, SOB gate, object revision, bool repair)
         {
             lock (RoundLock)
             {
-                if (gate == null || gate.GateRevision != revision || !CanMoveGate(user)) return false;
+                if (gate == null || gate.GateRevision != revision || gate.BrokenGate != repair || !CanMoveGate(user)) return false;
+                if (repair)
+                {
+                    var guild = user.Guild;
+                    if (!CanRepairGate(user) || guild == null || !guild.SpendFunds(RepairPrice)) return false;
+                    RepairGate(gate);
+                    return true;
+                }
                 SetGatePosition(gate, !IsOpenGate(gate));
                 return true;
             }
+        }
+        // Codex on 60b8f64e: the free toggle and the paid repair both answered choice 2, so a choice 2 sent again after the
+        // page refreshed (a delayed duplicate, or a toggle page answered after the gate fell) could pay 100000 without a new
+        // consent. Now each page records one offer bound to its gate and revision: choice 2 is only the free toggle, choice 3
+        // only asks for the repair and shows a page with the price, and choice 4 pays once, only from that page, for the same
+        // gate and revision. Any answer clears the offer, so a repeat, a refresh or a failed save needs a new page and consent.
+        internal sealed class GateOffer { internal uint Npc; internal object Revision, Confirmed; internal bool Repair; }
+        internal const byte ToggleChoice = 2, RepairChoice = 3, PayChoice = 4;
+        internal enum GateAnswer { Refused, Toggled, Confirm, Repaired }
+        internal static string RepairOption { get { return "Repair the Gate (" + RepairPrice + " guild silver)"; } }
+        internal static string RepairQuestion { get { return "Pay " + RepairPrice + " silver of the guild fund to repair the damaged gate? It is paid once, now."; } }
+
+        // The option of the gate page, or null for no page: the leader of the holder sees the paid repair of a fallen gate,
+        // a deputy only the entry (""), and a sound gate the free toggle. A new page replaces the offer of the last one.
+        internal static string Offer(Player user, SOB gate, GateOffer offer)
+        {
+            lock (RoundLock)
+            {
+                offer.Revision = null; offer.Confirmed = null;
+                if (gate == null || !CanMoveGate(user)) return null;
+                if (gate.BrokenGate && !CanRepairGate(user)) return "";
+                offer.Npc = gate.UID; offer.Revision = gate.GateRevision; offer.Repair = gate.BrokenGate;
+                return offer.Repair ? RepairOption : IsOpenGate(gate) ? "Close the Gate" : "Open the Gate";
+            }
+        }
+
+        internal static GateAnswer Answer(Player user, SOB gate, GateOffer offer, byte choice)
+        {
+            lock (RoundLock)
+            {
+                object revision = offer.Revision, confirmed = offer.Confirmed;
+                offer.Revision = null; offer.Confirmed = null;
+                if (gate == null || revision == null || offer.Npc != gate.UID || revision != gate.GateRevision) return GateAnswer.Refused;
+                if (choice == ToggleChoice)
+                    return !offer.Repair && AnswerGate(user, gate, revision, false) ? GateAnswer.Toggled : GateAnswer.Refused;
+                if (choice == RepairChoice)
+                {
+                    if (!offer.Repair || !CanRepairGate(user)) return GateAnswer.Refused;
+                    offer.Revision = revision; offer.Confirmed = new object();
+                    return GateAnswer.Confirm;
+                }
+                if (choice == PayChoice)
+                    return offer.Repair && confirmed != null && AnswerGate(user, gate, revision, true) ? GateAnswer.Repaired : GateAnswer.Refused;
+                return GateAnswer.Refused;
+            }
+        }
+
+        // What a paid repair does to the gate: shut again, with the life of a shut gate.
+        internal static void RepairGate(SOB gate)
+        {
+            gate.Health = GateLife;
+            SetGatePosition(gate, false);
         }
 
         public static bool ToggleLeftGate() { return ToggleGate(6701); }
@@ -580,7 +656,8 @@ namespace Albetros.Game
             lock (RoundLock)
             {
                 var gate = Kernel.Maps[1038].Search<SOB>(uid);
-                if (gate == null) return false;
+                // D30-GWSTATE: scripts have no repair price; a fallen gate stays fallen until repaired or the next round.
+                if (gate == null || gate.BrokenGate) return false;
                 SetGatePosition(gate, !IsOpenGate(gate));
                 return true;
             }

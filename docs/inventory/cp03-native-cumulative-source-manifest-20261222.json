@@ -125,7 +125,7 @@
       "group": "Game",
       "file": "Game/Handlers/Events/GuildWar.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Events\\GuildWar.cs",
-      "sha256": "239BCA7168BE528B6D340BC397F4F378E81776C84F5380A427AA550551441A4F"
+      "sha256": "975B7AEF6A7AB0D1925AC6D54FF2D7FE2128198F0DCF131824FD8708FA2DA342"
     },
     {
       "group": "Game",
@@ -215,7 +215,7 @@
       "group": "Game",
       "file": "Game/Handlers/Npc.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Npc.cs",
-      "sha256": "5D60D8261962536BC711102D3EC4CEC8E1043C1E923E173FB32ED3CBA6AEA15A"
+      "sha256": "EBF06A1F1C6CA95C76EDD87EC6D0C371F100109F9A99C158C0548E1E0D2B7C22"
     },
     {
       "group": "Game",
@@ -539,7 +539,7 @@
       "group": "Game",
       "file": "Game/Structures/Guild.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Combat5517-Guild5517\\Guild.cs",
-      "sha256": "CAD0B5A8F0227335E8CB7BAE349D2156C3676263AE446B0E69699B52E11DAC1F"
+      "sha256": "ACBF4A6E2716528D97D002359106D8F7F37B72481F7C5ED3D4B6B9A7F49A4212"
     },
     {
       "group": "Game",
@@ -695,7 +695,7 @@
       "group": "Game",
       "file": "Game/Objects/Player.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Player.cs",
-      "sha256": "FF7931F9463DC6A66086A6DCA5866CFC6769D19A1CE17418D0B77D84288BF8C7"
+      "sha256": "DFDBF4390AE075C05521C5CC61AAD8204591A72728766B42BB043637AE0861AC"
     },
     {
       "group": "Game",
