@@ -6859,5 +6859,47 @@ Check 'INTERACT keeps displaced dialogs until cleanup and scopes a decline to it
     -not $handlerPT1.Contains('a.Redirects = null'))
 Check 'D30 VIP refuses a null grant before planning a pack debit' (
     $player16 -cmatch 'var next = vip\.After\(star, Database\.UnixNow\(\), out refusal\);\s+if \(next == null\) return null;\s+change = new Database\.VipChange\(vip, next\);\s+return new\[\] \{ new Database\.InventoryWrite\(pack,')
+$spotBS1 = [object[]]@([uint32]1762,[uint16]527,[uint16]328,60,$null)
+[void]$city.GetMethod('Nearest',$all).Invoke($null,$spotBS1)
+Check 'BS1 six Grotto floors and the nearest SnowBanshee landing' (
+    -not @(1762,1927,1999,2054,2055,2056 | Where-Object { !$newMaps.ContainsKey([int]$_) }) -and
+    $spotBS1[1] -eq 538 -and $spotBS1[2] -eq 334 -and (Free-On 1762 538 334))
+$frameBS2 = $spawnType.GetMethod('EncodeLiveMonster',$all).Invoke($null,@($bGC4))
+$beforeBS2 = $killsGC4.GetValue($null)
+Check 'BS2 GM boss commands, full spawn HP and reward-free removal' (
+    (Ask-Gm '/boss 3589') -eq 'Allowed' -and (Ask-Gm '/boss all' PM) -eq 'Denied' -and
+    (Ask-Gm '/boss SnowBanshee kill') -eq 'Allowed' -and [BitConverter]::ToUInt32($frameBS2,94) -eq 5000000 -and
+    $monster11.GetMethod('DismissBoss',$all).Invoke($bGC4,@()) -and !$bGC4.Alive -and
+    !$mapGC4.Objects.Contains($bGC4) -and $killsGC4.GetValue($null) -eq $beforeBS2)
+$typesBS2 = $kernel.GetField('BaseMonsters',$all).GetValue($null)
+$infoBS2 = $bGC4.BaseMonster
+$infoBS2.Name = 'SnowBanshee'
+Set-Field $infoBS2 'Id' ([uint32]3589)
+$typesBS2[[uint32]3589] = $infoBS2.PSObject.BaseObject
+$gmBS2 = New-ManV1 1500
+$gmBS2.Name = 'TestBot1'
+$gmBS2.Permission = 'GM'
+$socketBS2 = [Net.Sockets.Socket]::new('InterNetwork','Stream','Tcp')
+try {
+    Set-Field $gmBS2 '<Client>k__BackingField' $socketBS2
+    $summonsBS2 = foreach ($caseBS2 in @(1762,8192,538,334),@(1000,8192,500,650),@(1011,24576,566,563),@(1002,8,300,278)) {
+        $idBS2 = [uint32]$caseBS2[0]
+        $rowBS2 = [Activator]::CreateInstance($rowFX12)
+        $rowBS2.MapID = $rowBS2.DocID = $idBS2
+        $rowBS2.Type = [uint32]$caseBS2[1]
+        $mapsFX12[$idBS2] = $rowBS2.PSObject.BaseObject
+        $arenaBS2 = [Activator]::CreateInstance($floorMap,[object[]]@($idBS2,$idBS2))
+        $gmBS2.Map = $arenaBS2
+        $tileBS2 = [object[]]@($idBS2,[uint16]$caseBS2[2],[uint16]$caseBS2[3],60,$null)
+        [void]$city.GetMethod('Nearest',$all).Invoke($null,$tileBS2)
+        Set-Field $gmBS2 '_location' ([Activator]::CreateInstance($gmBS2.Location.GetType(),[object[]]@([int]$tileBS2[1],[int]$tileBS2[2])))
+        foreach ($nameBS2 in 'SnowBanshee','all') {
+            $rules.GetMethod('BossCommand',$all).Invoke($null,[object[]]@($gmBS2.PSObject.BaseObject,[string[]]@('boss',$nameBS2)))
+        }
+        @($arenaBS2.Objects | Where-Object { $_.Alive -and $_.BaseMonster.Name -eq 'SnowBanshee' -and
+            [Math]::Max([Math]::Abs([int]$_.X-$gmBS2.X),[Math]::Abs([int]$_.Y-$gmBS2.Y)) -eq 5 }).Count -eq 2
+    }
+    Check 'BS2 named and all summons stand five steps away on 1762, 1000, 1011 and 1002' ($summonsBS2.Count -eq 12 -and $summonsBS2 -notcontains $false)
+} finally { $socketBS2.Dispose() }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -292,17 +292,26 @@ namespace Albetros.Game.Packet
         // Pinned 5987 MsgPlayer constructor 0x7C52C8: string list +0x101.
         // Receiver 0x7C562D/0x7C566C: UID/mesh; 0x7C59FC/0x7C5A0F:
         // level and 32-bit life; 0x7C6550/0x7C6554: actual tile coordinates.
-        // Normal monster rendering only; boss display and other-player fields
-        // are not yet qualified. Do not synthesize unsupported equipment or flags.
+        // Albetros encodes boss HP as a fraction. Use the live value for 5987,
+        // never copy the old boss flag into an unverified native field.
+        internal static byte[] EncodeLiveMonster(Monster mob)
+        {
+            if (mob == null || !mob.Alive) return null;
+            return EncodeMonsterFrame(Create(mob), mob.Boss ? mob.Health : 0u);
+        }
         internal static byte[] EncodeNativeMonster(byte[] legacy)
+        {
+            return EncodeMonsterFrame(legacy, 0);
+        }
+        private static byte[] EncodeMonsterFrame(byte[] legacy, uint bossLife)
         {
             if (legacy == null || legacy.Length < 229 || legacy.Length > 985 ||
                 System.BitConverter.ToUInt16(legacy, 0) != legacy.Length - 8 ||
                 System.BitConverter.ToUInt16(legacy, 2) != 10014 ||
                 !IsNativeMonsterUid(System.BitConverter.ToUInt32(legacy, 8)) ||
                 System.BitConverter.ToUInt32(legacy, 4) == 0 ||
-                System.BitConverter.ToUInt16(legacy, 80) == 0 ||
-                legacy[181] != 0) return null;
+                (bossLife == 0 && System.BitConverter.ToUInt16(legacy, 80) == 0) ||
+                legacy[181] != (bossLife == 0 ? 0 : 1)) return null;
             int end = SpawnStringsEnd(legacy);
             if (end == 0) return null;
             var frame = new byte[257 + end - 218 + 8];
@@ -312,7 +321,8 @@ namespace Albetros.Game.Packet
             System.Buffer.BlockCopy(legacy, 4, frame, 8, 8);
             // Native flags are read as 24 bytes at +26; preserve existing 16 bytes.
             System.Buffer.BlockCopy(legacy, 22, frame, 26, 16);
-            System.Buffer.BlockCopy(legacy, 80, frame, 94, 2);
+            if (bossLife != 0) System.Buffer.BlockCopy(System.BitConverter.GetBytes(bossLife), 0, frame, 94, 4);
+            else System.Buffer.BlockCopy(legacy, 80, frame, 94, 2);
             System.Buffer.BlockCopy(legacy, 82, frame, 100, 2);
             System.Buffer.BlockCopy(legacy, 86, frame, 102, 4);
             System.Buffer.BlockCopy(legacy, 218, frame, 257, end - 218);

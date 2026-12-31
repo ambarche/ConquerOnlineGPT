@@ -1,0 +1,5 @@
+# Deny /boss and all subcommands to ordinary and PM accounts. Check GM /help and /boss against world positions.
+# On 1762, 1000, 1011 and 1002 call /boss SnowBanshee and /boss 3589. Verify distinct live bosses five steps away.
+# Move away, use /boss SnowBanshee go and /boss SnowBanshee kill. Verify nearest summon removed without drops or XP.
+# Fight the other summon to death. After 1800 seconds neither summon returns and world spawn timing is unchanged.
+# On open ground call /boss all. Compare each new UID and type with the list. Repeat while dead and require no additions.

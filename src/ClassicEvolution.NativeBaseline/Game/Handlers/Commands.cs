@@ -122,6 +122,7 @@ namespace Albetros.Game
             new[]{"/arena","dialog option"}, new[]{"/nobility","silver days rank"},
             new[]{"/testnpc","mesh"}, new[]{"/testmob","monsterID"},
             new[]{"/mob","mesh name"},
+            new[]{"/boss","[all | name or ID [go | kill]]"},
             new[]{"/dc"}, new[]{"/bp"}, new[]{"/rates"}, new[]{"/systime"}, new[]{"/irc","status|stop|start"}, new[]{"/report","text"},
             new[]{"/expball","positive amount"}, new[]{"/effect","0-63 or off"}, new[]{"/disguise","garment ItemID or 0"},
             new[]{"/drop"}, new[]{"/statustest"}, new[]{"/chat","numeric chat type, e.g. 2000"},
@@ -143,7 +144,7 @@ namespace Albetros.Game
         internal static readonly string[] NativeHelp = {
             "Trials: /test magicID, /test spell SpellID, /up1 type value, /option, /offset number, /sob mesh flag type, /activate number, /arena dialog option, /nobility silver days rank.   ",
             "Private previews: /testnpc mesh, /testmob monsterID.   ",
-            "Summon a boss here: /mob mesh name.   ",
+            "Boss list: /boss. Summon: /boss name or /mob mesh name.   ",
             "Server: /dc, /bp, /rates, /systime, /irc status|stop|start, /report text, /chat 2000.   ",
             "Character: /expball 600, /effect 0-63 or off, /disguise garmentID or 0, /drop (CTF), /statustest.   ",
             "Super sets: /gear warrior 12 7 255, /weapons, /weapons all.   ",
@@ -168,6 +169,7 @@ namespace Albetros.Game
             {"testnpc", "/testnpc mesh previews an NPC at your feet for you alone. Example: /testnpc 100."},
             {"testmob", "/testmob monsterID previews a monster at your feet for you alone. Example: /testmob 1."},
             {"mob", "/mob mesh name summons a level 140 boss with 5 million HP for one fight. Use 1-16 letters, digits, - or _. Example: /mob 100 Tiger."},
+            {"boss", "/boss lists bosses. /boss SnowBanshee or /boss 3589 calls one for a single fight. /boss all calls each type. Add go to travel or kill to remove without loot. Summons come first."},
             {"loweritem", "/loweritem slot lowers one worn item to its rebirth level. Use slots 1-12. Example: /loweritem 4 for the right hand."},
             {"reborn", "Use /reborn to lower worn items in slots 1-11 to rebirth levels. This does not give your character a rebirth."},
             {"steed", "/steed R G B gives a steed in your bag. Each color ranges from 0 to 255. Example: /steed 255 128 0."},
@@ -336,6 +338,11 @@ namespace Albetros.Game
                 case "/skill": good = data.Length == 3 && NativeNumber(data[1], 1, ushort.MaxValue, out value) && NativeNumber(data[2], 0, byte.MaxValue, out second); break;
                 case "/prof": good = data.Length == 3 && (String.Equals(data[1], "all", StringComparison.OrdinalIgnoreCase) || NativeNumber(data[1], 1, ushort.MaxValue, out value)) && NativeNumber(data[2], 0, 20, out second); break;
                 case "/finditem": good = data.Length == 2 && data[1].Length >= 3; break;
+                case "/boss":
+                    good = data.Length == 1 || (data.Length <= 3 && !String.IsNullOrWhiteSpace(data[1]) &&
+                        (data.Length == 2 || (!data[1].Equals("all", StringComparison.OrdinalIgnoreCase) &&
+                        (data[2].Equals("go", StringComparison.OrdinalIgnoreCase) || data[2].Equals("kill", StringComparison.OrdinalIgnoreCase)))));
+                    break;
                 case "/help": good = data.Length <= 2; break;
                 case "/items": good = data.Length == 3 && NativeNumber(data[1], 1, uint.MaxValue, out value) && NativeNumber(data[2], 1, 40, out second); break;
                 case "/goto": case "/call": case "/broadcast": good = data.Length >= 2; break;
@@ -823,10 +830,84 @@ namespace Albetros.Game
             }
         }
 
+        private static readonly List<Monster> CalledBosses = new List<Monster>();
+        private static bool BossCommand(Player user, string[] data)
+        {
+            if (user.Permission != PlayerPermission.GM) return false;
+            var types = Kernel.BaseMonsters.Values.Where(t => t.Boss).OrderBy(t => t.Id).ToArray();
+            var world = NpcServices.WorldBosses().ToArray();
+            Monster target = null;
+            lock (SummonGate)
+            {
+                CalledBosses.RemoveAll(m => !m.Alive || m.Map == null || m.Map.Search(m.UID) != m);
+                if (data.Length == 1)
+                {
+                    foreach (var t in types)
+                    {
+                        var matches = world.Concat(CalledBosses).Where(m => m.BaseMonster.Id == t.Id).ToArray();
+                        string label = t.Id + " " + t.Name;
+                        if (matches.Length == 0) user.TellAlways(label + " - no world spawn");
+                        foreach (var m in matches)
+                            user.TellAlways(label + " map " + m.Map.ID + " (" + m.X + "," + m.Y + ") " +
+                                (m.SingleFight ? "summoned" : NpcServices.BossTime(m.Alive, m.ReadytoBeRevived, DateTime.Now)));
+                    }
+                    return true;
+                }
+                bool all = data[1].Equals("all", StringComparison.OrdinalIgnoreCase);
+                var selected = types.Where(t => all || t.Id.ToString(CultureInfo.InvariantCulture) == data[1] ||
+                    String.Equals(t.Name, data[1], StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (selected.Length == 0) { user.TellAlways("Unknown boss. Use /boss for names and IDs."); return false; }
+                if (data.Length == 2)
+                {
+                    var map = user.Map as Map;
+                    // PvP flags also occur on ordinary monster hunting maps, including Twin City.
+                    if (!user.Alive || map == null || !Kernel.CQMAP.ContainsKey(map.ID) ||
+                        !Kernel.DmapHandler.Maps.ContainsKey((int)map.ID))
+                    { user.TellAlways("Call bosses while alive on a fighting map."); return false; }
+                    var used = new HashSet<uint>(map.Objects.Select(o => o.UID));
+                    uint uid = 500001;
+                    int count = 0;
+                    foreach (var t in selected)
+                    {
+                        while (used.Contains(uid)) uid++;
+                        Core.Space.Point spot;
+                        if (!SpawnPlayerPacket.IsNativeMonsterUid(uid) || user.Map != map ||
+                            !Monster.BossCell(map, user.X, user.Y, 5, 5, null, out spot)) break;
+                        var boss = new Monster(t) { UID = uid, SingleFight = true, Location = spot,
+                            SpawnX = spot.X, SpawnY = spot.Y };
+                        if (map.Search(uid) != null || !map.Insert(boss)) break;
+                        used.Add(uid);
+                        CalledBosses.Add(boss);
+                        boss.ReportBoss("summoned");
+                        count++;
+                    }
+                    user.TellAlways("Called " + count + " of " + selected.Length + " bosses." +
+                        (count < selected.Length ? " No more free places five steps away." : ""));
+                    return count > 0;
+                }
+                target = CalledBosses.AsEnumerable().Reverse().Concat(world)
+                    .FirstOrDefault(m => m.BaseMonster.Id == selected[0].Id && m.Alive);
+            }
+            if (target == null) { user.TellAlways("No live boss of that type. See /boss."); return false; }
+            if (data[2].Equals("kill", StringComparison.OrdinalIgnoreCase))
+            {
+                bool removed = target.DismissBoss();
+                user.TellAlways(removed ? "Boss removed without rewards." : "Boss already gone.");
+                return removed;
+            }
+            Core.Space.Point near;
+            if (target.Map.ID == target.Map.DynamicID &&
+                Monster.BossCell(target.Map, target.X, target.Y, 1, 60, null, out near) &&
+                user.TryNativeCommandTeleport(target.Map.ID, (ushort)near.X, (ushort)near.Y)) return true;
+            user.TellAlways("Cannot travel to this boss.");
+            return false;
+        }
+
         private static bool RunNativeGmCommand(Player user, string command, string[] data)
         {
             switch (command)
             {
+                case "/boss": return BossCommand(user, data);
                 case "/offset":
                     Kernel.offset = int.Parse(data[1], CultureInfo.InvariantCulture);
                     user.TellAlways("Test offset stored: " + Kernel.offset + ". Nothing moves.");
@@ -2451,6 +2532,8 @@ namespace Albetros.Game
                     user.SendSystemMsg("Usage: /map X Y MapID");
                     return false;
                 }
+                if (map == 1762 && x == 527 && y == 328 && Kernel.NativeMaps.Contains(map))
+                    Handlers.NewTwinCity.Nearest(map, ref x, ref y, 60);
                 if (!user.TryNativeCommandTeleport(map, x, y))
                 {
                     user.SendSystemMsg("Teleport rejected: invalid destination or character state.");

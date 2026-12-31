@@ -2088,7 +2088,7 @@ namespace Albetros.Game
                     !Client.Connected || Map == null || _screenMonster.Contains(id)) return;
                 var mob = Map.Search(id) as Monster;
                 if (!NativeMonsterSpawnEligible(mob)) return;
-                var frame = SpawnPlayerPacket.EncodeNativeMonster(SpawnPlayerPacket.Create(mob));
+                var frame = SpawnPlayerPacket.EncodeLiveMonster(mob);
                 if (frame == null) { TraceNativeEntity("encode_rejected", 10014, 0); return; }
                 if (!NativeMonsterSpawnEligible(mob) || _screenMonster.Contains(id)) return;
                 if (SendWire(frame) && NativeMonsterSpawnEligible(mob))
@@ -7450,7 +7450,9 @@ namespace Albetros.Game
                 if (opcode == 10014 && packet.Length >= 12 &&
                     SpawnPlayerPacket.IsNativeMonsterUid(BitConverter.ToUInt32(packet, 8)))
                 {
-                    packet = SpawnPlayerPacket.EncodeNativeMonster(packet);
+                    var liveMonster = Map == null ? null : Map.Search(BitConverter.ToUInt32(packet, 8)) as Monster;
+                    packet = liveMonster != null && liveMonster.Boss
+                        ? SpawnPlayerPacket.EncodeLiveMonster(liveMonster) : SpawnPlayerPacket.EncodeNativeMonster(packet);
                     if (packet == null) { TraceNativeEntity("encode_rejected", 10014, 0); return; }
                 }
                 else if (opcode == 10014)

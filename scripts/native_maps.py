@@ -108,6 +108,7 @@ def write(client, pinned, server, target):
         return scenes[path]
     for f in sorted(server.glob('*.smap'), key=lambda p: int(p.stem)):
         number = int(f.stem)
+        if number in (1927, 2056): continue
         if number not in names: continue
         name = names[number]; data = read(name)
         if name.lower().endswith('.7z'):
@@ -119,6 +120,17 @@ def write(client, pinned, server, target):
         if heights.count(0) != len(heights):
             files['heights/%d.bin' % number] = (0, struct.pack('<I', w) + heights)
         if number not in TRANSLATED and free == old: continue
+        files['map/smap/%d.smap' % number] = (w, server_map(number, w, free, portals))
+    # Frozen Grotto II is absent from Albetros and VI has different dimensions.
+    for number in (1927, 2056):
+        name = names[number]
+        read(name)  # enforce the same client manifest as the other archives
+        data = subprocess.run([r'C:\Windows\System32\tar.exe', '-xOf', str(client / name)], stdout=subprocess.PIPE, check=True).stdout
+        w, h, free, portals, heights = walkable(data, scene)
+        if w != h or w % 4: raise RuntimeError('Invalid Grotto dimensions')
+        cells.append('%d %s %dx%d open=%d client terrain\n' % (number, name, w, h, free.count(1)))
+        if heights.count(0) != len(heights):
+            files['heights/%d.bin' % number] = (0, struct.pack('<I', w) + heights)
         files['map/smap/%d.smap' % number] = (w, server_map(number, w, free, portals))
     numbers = [int(n.split('/')[2][:-5]) for n in files if n.endswith('.smap')]; listing = [struct.pack('<I', len(numbers))]
     for n in numbers: path = ('map/map/%d.DMap' % n).encode('ascii'); listing.append(struct.pack('<II', n, len(path)) + path + struct.pack('<I', 256))

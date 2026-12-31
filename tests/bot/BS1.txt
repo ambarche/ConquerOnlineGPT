@@ -1,0 +1,5 @@
+# Isolated restart. Match all 24 boss log entries against monsterinfos and mobspawns, including unplaced SwordMaster.
+# Visit each world spawn with two players. Check visible name, mesh, HP and damage both ways, including skill casts.
+# Enter the Grotto by portal and compare /map 527 328 1762 with the nearest free landing. Check each floor and return.
+# Race two lethal hits on each great boss. Verify one fall notice, one original reward roll and visible drops for both.
+# Check /boss countdown and one live replacement at respawn, with an appearance notice on another map.

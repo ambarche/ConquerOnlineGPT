@@ -461,7 +461,7 @@ namespace Albetros.Game
 
         // Made by scripts\native_maps.py from the maps of the 5987 client: every map whose walls differ from the
         // server's of 2011. maps.txt names each file with its width and hash, this is the hash of maps.txt.
-        internal const string NativeMapsHash = "873BE4BC61688F1499D13E82415CFD66DB784B5A5B49444A99FCE0E8C10A0708";
+        internal const string NativeMapsHash = "B11139899CC1F403E0C0A2C9336DAD2CDC6C5987DB49095A3BD3184E5DB3647C";
         private static Dictionary<int, JumpTerrain> nativeHeights = new Dictionary<int, JumpTerrain>();
         internal static bool NativeJumpHeight(int id, int x, int y, int tx, int ty, bool flying)
         {

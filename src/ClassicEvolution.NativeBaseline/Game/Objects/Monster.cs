@@ -22,6 +22,31 @@ namespace Albetros.Game
        public Core.Util.ThreadSafeList<uint> Targets = new Core.Util.ThreadSafeList<uint>();
        public static uint _mobCounter = 400000;
        public int RespawnRate;
+       internal static bool BossCell(IMap map, int x, int y, int first, int last, Monster self, out Point spot)
+       {
+           spot = new Point(x, y);
+           if (map == null || !Kernel.DmapHandler.Maps.ContainsKey((int)map.ID)) return false;
+           for (int d = first; d <= last; d++)
+               for (int a = x - d; a <= x + d; a++)
+                   for (int b = y - d; b <= y + d; b++)
+                   {
+                       if (Math.Max(Math.Abs(a-x), Math.Abs(b-y)) != d || !Handlers.NewTwinCity.Free(map.ID,a,b)) continue;
+                       var candidate = new Point(a,b);
+                       if (map.QueryArea(new Rectangle(candidate,1,1)).Any(o => o != self &&
+                           o.Location.X == a && o.Location.Y == b)) continue;
+                       spot = candidate;
+                       return true;
+                   }
+           return false;
+       }
+       internal void ReportBoss(string state)
+       {
+           Kernel.WriteLine("BOSS {0} map={1} x={2} y={3} {4}", BaseMonster.Name, Map.ID, X, Y, state);
+           if (BaseMonster.Id < 3587 || BaseMonster.Id > 3589) return;
+           if (state == "alive" || state == "returned" || state == "summoned" || state == "fell")
+               Kernel.SendToServer(BaseMonster.Name + (state == "fell" ? " fell" : " appeared") +
+                   " on map " + Map.ID + " at (" + X + "," + Y + ").", null, 0xffffff, ChatType.System);
+       }
        public static void Generate(Structures.MonsterInfo info, ushort Amount, ushort spread, ushort x, ushort y, uint Map, int respawntime)
        {
            for (int i = 0; i < Amount; i++)
@@ -40,18 +65,31 @@ namespace Albetros.Game
                        spawnPoint = new Point(Kernel.RND.Next(x - spread, x + spread), Kernel.RND.Next(y - spread, y + spread));
                    }
                    if (!Kernel.DmapHandler.Maps.ContainsKey((int)monster.Map.ID)) Kernel.WriteLine("NO MAP FOR ID: " + monster.Map.ID);
-                   if (!Kernel.DmapHandler.Maps[(int)monster.Map.ID].Check(spawnPoint.X, spawnPoint.Y)) continue;
+                   if (info.Boss)
+                   {
+                       if (!BossCell(monster.Map, x, y, 0, 60, null, out spawnPoint))
+                       {
+                           Kernel.WriteLine("BOSS {0} map={1} no free cell within 60", info.Name, Map);
+                           continue;
+                       }
+                   }
+                   else if (!Kernel.DmapHandler.Maps[(int)monster.Map.ID].Check(spawnPoint.X, spawnPoint.Y)) continue;
                    monster.SpawnX = spawnPoint.X;
                    monster.SpawnY = spawnPoint.Y;
                    monster.Location = spawnPoint;
                    monster.Direction = (byte)Kernel.RND.Next(0, 8);
                    monster.UID = _mobCounter++;
                    monster.RespawnRate = respawntime;
-                   monster.Map.Insert(monster);
+                   if (!monster.Map.Insert(monster))
+                   {
+                       if (info.Boss) monster.ReportBoss("insert failed");
+                       continue;
+                   }
                    Kernel.Monsters.Add(monster.UID, monster);
+                   if (info.Boss) monster.ReportBoss(monster.Alive && monster.Map.Search(monster.UID) == monster ? "alive" : "not visible");
 
                }
-               catch {}
+               catch (Exception ex) { if (info.Boss) Kernel.WriteLine("BOSS {0} map={1} {2}", info.Name, Map, ex.Message); }
            }
        }
        // The kinds a boss can drop. The original picked the refinery with the length of the soul list (90 against 75),
@@ -328,9 +366,26 @@ namespace Albetros.Game
        private int deathClaimed;
        private volatile bool rewardsFinished;
 
+       internal bool DismissBoss()
+       {
+           if (!Boss || !Alive || Map == null || System.Threading.Interlocked.Exchange(ref deathClaimed, 1) != 0) return false;
+           ReadyToBeRemoved = Died = DateTime.Now;
+           ReadytoBeRevived = Died.AddSeconds(RespawnRate);
+           Killed = true;
+           Removed = false;
+           Health = 0;
+           BroadcastToScreen(DataPacket.Create(UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), RespawnPublication.Remove);
+           if (SingleFight)
+           {
+               rewardsFinished = true;
+               Revive();
+           }
+           else if (!Kernel.ActiveMonsters.Contains(this)) Kernel.ActiveMonsters.Add(this);
+           return true;
+       }
        public override void Kill(Entity killer)
        {
-           if (SingleFight && System.Threading.Interlocked.Exchange(ref deathClaimed, 1) != 0) return;
+           if ((SingleFight || Boss) && System.Threading.Interlocked.Exchange(ref deathClaimed, 1) != 0) return;
            try
            {
                Kernel.MobsKilled++;
@@ -345,6 +400,7 @@ namespace Albetros.Game
                var randomExtra = Kernel.RandomNext(100, 2000);
                ReadyToBeRemoved = DateTime.Now.AddMilliseconds(randomExtra);
                ReadytoBeRevived = DateTime.Now.AddSeconds(RespawnRate).AddMilliseconds(randomExtra);
+               if (Boss && BaseMonster.Id >= 3587 && BaseMonster.Id <= 3589) ReportBoss("fell");
                // Only the worker takes the corpse away and revives it, and it forgets a monster whose hunters stand outside its
                // ViewRange (10 for many, arrows reach 15). After the timers, so that it never sees those of the last death.
                if (!Kernel.ActiveMonsters.Contains(this)) Kernel.ActiveMonsters.Add(this);
@@ -378,6 +434,7 @@ namespace Albetros.Game
                {
                    newLoc = new Core.Space.Point(Kernel.RND.Next(centerSpawn.X - spread, centerSpawn.X + spread), Kernel.RND.Next(centerSpawn.Y - spread, centerSpawn.Y + spread));
                } 
+               if (Boss && !BossCell(Map, centerSpawn.X, centerSpawn.Y, 0, 60, this, out newLoc)) return;
                if (!Kernel.DmapHandler.Maps[(int)Map.ID].Check(newLoc.X, newLoc.Y)) newLoc = Location;
                if (!Kernel.DmapHandler.Maps[(int) Map.ID].Check(newLoc.X, newLoc.Y)) return;
                BroadcastToScreen(DataPacket.Create(UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), RespawnPublication.Remove);
@@ -387,7 +444,9 @@ namespace Albetros.Game
                // A revived monster must not be processed by its previous death timers.
                Killed = false;
                Removed = false;
+               if (Boss) System.Threading.Interlocked.Exchange(ref deathClaimed, 0);
                StartLife(Difficulty.Percent);
+               if (Boss && BaseMonster.Id >= 3587 && BaseMonster.Id <= 3589) ReportBoss("returned");
                this.NextAttack = DateTime.Now.AddSeconds(2);
                this.NextMove = DateTime.Now.AddSeconds(2);
                BroadcastToScreen(SpawnPlayerPacket.Create(this), RespawnPublication.Spawn);

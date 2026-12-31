@@ -216,6 +216,16 @@ namespace Albetros.Game.Handlers
        {
            if (!NewTwinCity.Active) return null;
            if (map == 1015) return IslandPortals;
+           // NewGeneration icecrypt portal indices, Fox cq_passway 711-716, 746, 765 and cq_portal.
+           switch (map)
+           {
+               // Fox's floor II landing is 85 tiles inside a wall. Use its 5987 return gate.
+               case 1762: return new[]{new ushort[]{290,63,1927,287,226}, new ushort[]{334,358,1000,499,650}};
+               case 1927: return new[]{new ushort[]{287,226,1762,636,380}, new ushort[]{386,633,1999,410,484}};
+               case 1999: return new[]{new ushort[]{327,94,2054,530,431}, new ushort[]{642,337,1927,636,380}};
+               case 2055: return new[]{new ushort[]{138,220,2055,500,509}}; // UNVERIFIED Fox same-floor destination.
+               case 2056: return new[]{new ushort[]{360,650,2055,500,509}};
+           }
            return map == NewTwinCity.MapId ? NewTwinCity.Portals : null;
        }
 
@@ -267,6 +277,13 @@ namespace Albetros.Game.Handlers
                    if (p[0] == X && p[1] == Y)
                    {
                        DestMapID = p[2]; DestX = p[3]; DestY = p[4];
+                       if (MapID != 1015 && MapID != NewTwinCity.MapId)
+                       {
+                           if (!Kernel.DmapHandler.Maps.ContainsKey((int)DestMapID)) return false;
+                           NewTwinCity.Nearest(DestMapID, ref DestX, ref DestY, 60,
+                               MapID == 1762 && DestMapID == 1927 ? new System.Collections.Generic.List<int[]> { new int[]{287,226} } : null);
+                           return NewTwinCity.Free(DestMapID, DestX, DestY);
+                       }
                        NewTwinCity.Arrive(DestMapID, ref DestX, ref DestY);
                        return true;
                    }

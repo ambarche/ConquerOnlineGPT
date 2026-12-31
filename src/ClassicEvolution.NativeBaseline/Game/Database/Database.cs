@@ -1454,8 +1454,12 @@ namespace Albetros.Game
                     case 4293: return new PaidNpcService(1028,148,113,0,0,true);
                     case 5050: return new PaidNpcService(1002,438,381,0,0,true);
                     case 5672: return new PaidNpcService(1010,89,43,0,0,true);
-                    case 6135: return option==1?new PaidNpcService(1762,635,379,0,0,true):
-                        new PaidNpcService(1999,175,224,0,0,true);
+                    case 6135:
+                        if (option != 1) return new PaidNpcService(1999,175,224,0,0,true);
+                        ushort entryX = 635, entryY = 379;
+                        if (Kernel.NativeMaps.Contains(1762))
+                            Handlers.NewTwinCity.Nearest(1762, ref entryX, ref entryY, 60);
+                        return new PaidNpcService(1762,entryX,entryY,0,0,true);
                     case 6297: return option==1?new PaidNpcService(1858,56,64,0,0,true):
                         new PaidNpcService(1860,57,63,0,0,true);
                     case 6298: case 6299: return option==1?new PaidNpcService(1036,211,196,0,0,true):
@@ -3881,6 +3885,20 @@ namespace Albetros.Game
             }
             Kernel.WriteLine("loaded " + Kernel.CQMAP.Count + " map infos from database");
             if (Handlers.NewTwinCity.Active) AddPokerRooms(Kernel.CQMAP);
+            // Canyon cq_map low flags and revival data, document IDs from 5987 GameMap.dat.
+            uint[] grotto = {1762,1927,1999,2054,2055,2056};
+            for (int floor = 0; floor < grotto.Length; floor++)
+            {
+                uint id = grotto[floor];
+                if (!Kernel.NativeMaps.Contains(id) || Kernel.CQMAP.ContainsKey(id)) continue;
+                Kernel.CQMAP.Add(id, new Structures.MapStatus {
+                    MapID = id, DocID = id, Name = "FrozenGrotto" + (floor + 1),
+                    Type = floor < 4 ? 8192u : 8198u, RebornMap = floor < 4 ? 1000u : id,
+                    StartX = (ushort)(floor < 4 ? 471 : floor == 4 ? 546 : 370),
+                    StartY = (ushort)(floor < 4 ? 650 : floor == 4 ? 573 : 646)
+                });
+                if (!Kernel.Maps.ContainsKey(id)) Kernel.Maps.Add(id, new Map(id, id));
+            }
         }
         internal static void AddPokerRooms(Dictionary<uint, Structures.MapStatus> maps)
         {
@@ -4464,8 +4482,12 @@ namespace Albetros.Game
                     ushort amount = reader.ReadUInt16("Amount");
                     int Map = reader.ReadInt32("Map");
                     if (!Kernel.BaseMonsters.ContainsKey(SpawnID)) { Kernel.WriteLine("unknown base mosnter: " + SpawnID); continue; }
-                    if (!Kernel.DmapHandler.Maps.ContainsKey(Map)) 
+                    if (!Kernel.DmapHandler.Maps.ContainsKey(Map))
+                    {
+                        if (Kernel.BaseMonsters[SpawnID].Boss)
+                            Kernel.WriteLine("BOSS {0} map={1} missing terrain", Kernel.BaseMonsters[SpawnID].Name, Map);
                         continue;
+                    }
                     if (!Kernel.Maps.ContainsKey((uint)Map)) Kernel.Maps.Add((uint)Map, new Map((uint)Map, (uint)Map));
                     Structures.MonsterInfo Type = Kernel.BaseMonsters[SpawnID];
                     ushort spawnX = reader.ReadUInt16("X"), spawnY = reader.ReadUInt16("Y");
@@ -4474,6 +4496,9 @@ namespace Albetros.Game
                     if (Map == 1040) skySpawns.Add(SpawnID);
                     if (SpawnID == 8500 && Map == 1212) hasWaterLord = true;
                 }
+                foreach (var entry in Kernel.BaseMonsters.Values.Where(b => b.Boss))
+                    if (!Kernel.Monsters.Values.Any(m => m.BaseMonster.Id == entry.Id))
+                        Kernel.WriteLine("BOSS {0} id={1} no active world spawn", entry.Name, entry.Id);
                 // Canyon generators 500..524. Convert 4x4 top-left bounds to Albetros center +/- 2.
                 if (Handlers.NewTwinCity.Active && Kernel.DmapHandler.Maps.ContainsKey(1040))
                 {
@@ -4572,7 +4597,19 @@ namespace Albetros.Game
                         ushort skill;
                         if (ushort.TryParse(s, out skill))
                         {
-                            monstertype.Skills.Add(skill);
+                            if (monstertype.Boss && (!SpellTable.SpellInformations.ContainsKey(skill) ||
+                                !SpellTable.SpellInformations[skill].ContainsKey(0)))
+                                Kernel.WriteLine("BOSS {0} skipped missing skill {1}", monstertype.Name, skill);
+                            else if (!monstertype.Boss || !monstertype.Skills.Contains(skill)) monstertype.Skills.Add(skill);
+                        }
+                    }
+                    if (monstertype.Boss && monstertype.MagicType > 0)
+                    {
+                        ushort magic = (ushort)monstertype.MagicType;
+                        if (!SpellTable.SpellInformations.ContainsKey(magic) || !SpellTable.SpellInformations[magic].ContainsKey(0))
+                        {
+                            Kernel.WriteLine("BOSS {0} skipped missing magic {1}", monstertype.Name, magic);
+                            monstertype.MagicType = 0;
                         }
                     }
                     monstertype.DropRules = new List<Structures.DropRule>();
