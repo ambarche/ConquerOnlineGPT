@@ -3969,6 +3969,15 @@ namespace Albetros.Game
         internal const string CanyonNotSaved = "I could not finish the exchange. Please try again.";
         internal const string CanyonUncertain = "The exchange could not be confirmed. Check your bag before you try again.";
 
+        // Only diagnose a lock after selection has tried every copy.
+        private string CanyonMaterialRefusal(uint type, string missing)
+        {
+            if (!HasItem(type)) return missing;
+            if (Inventory.Values.Any(i => i.StaticID == type && i.Locked && NativeAttributeEligible(i)))
+                return "Unlock " + CanyonItemName(type) + " first.";
+            return "I cannot use " + CanyonItemName(type) + " for this exchange.";
+        }
+
         // The delegate only queues material writes. A refusal discards the entire plan.
         internal static string PlanStoneMaterials(Func<uint, bool> queue)
         {
@@ -4021,8 +4030,13 @@ namespace Albetros.Game
             switch (npc)
             {
                 case 20005:
-                    refusal = PlanStoneMaterials(type => AppendNativeMaterials(writes, type, 1, 0));
-                    if (refusal != null) return false;
+                    uint material = 0;
+                    refusal = PlanStoneMaterials(type =>
+                    {
+                        material = type;
+                        return AppendNativeMaterials(writes, type, 1, 0);
+                    });
+                    if (refusal != null) { refusal = CanyonMaterialRefusal(material, refusal); return false; }
                     return PlanCanyonReward(writes, Rebirth.Stone, out refusal);
                 case 30102:
                     if (plan == "501/721126 ")
@@ -4034,12 +4048,14 @@ namespace Albetros.Game
                     }
                     if (silver == 1000)
                     {
-                        if (!AppendNativeMaterials(writes, 721127, 1, 0)) { refusal = "You no longer have " + CanyonItemName(721127) + "."; return false; }
+                        if (!AppendNativeMaterials(writes, 721127, 1, 0))
+                        { refusal = CanyonMaterialRefusal(721127, "You no longer have " + CanyonItemName(721127) + "."); return false; }
                     }
                     else
                     {
                         if (HasItem(721127)) { refusal = "Finish the task with " + CanyonItemName(721127) + " first."; return false; }
-                        if (!AppendNativeMaterials(writes, 721129, 1, 0)) { refusal = "You no longer have " + CanyonItemName(721129) + "."; return false; }
+                        if (!AppendNativeMaterials(writes, 721129, 1, 0))
+                        { refusal = CanyonMaterialRefusal(721129, "You no longer have " + CanyonItemName(721129) + "."); return false; }
                         if (plan == "502/721129 501/150116 ") return PlanCanyonReward(writes, 150116, out refusal);
                         if (silver != 5000 && plan != "502/721129 ") return false;
                     }
@@ -4047,8 +4063,12 @@ namespace Albetros.Game
                     return true;
                 case 30103:
                     if (HasItem(721129)) { refusal = "You already have " + CanyonItemName(721129) + "."; return false; }
-                    if (!AppendNativeMaterials(writes, 721126, 1, 0) || !AppendNativeMaterials(writes, 721128, 1, 0))
-                    { refusal = "Bring " + CanyonItemName(721126) + " and " + CanyonItemName(721128) + "."; return false; }
+                    foreach (uint required in new uint[] { 721126, 721128 })
+                        if (!AppendNativeMaterials(writes, required, 1, 0))
+                        {
+                            refusal = CanyonMaterialRefusal(required, "Bring " + CanyonItemName(721126) + " and " + CanyonItemName(721128) + ".");
+                            return false;
+                        }
                     return PlanCanyonReward(writes, 721129, out refusal);
                 default:
                     return false;

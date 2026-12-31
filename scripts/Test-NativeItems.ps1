@@ -6440,11 +6440,12 @@ Check 'NE4 Celestine needs water and all seven normal gems for one stone' (!$dry
     }
     $heroNE1 = New-Raw $playerType
     $script:uidNE1 = 990000
-    function Bag-NE1([uint32[]]$kinds) {
+    function Bag-NE1([uint32[]]$kinds, [uint32]$lockedKind = 0, [bool]$suspicious = $false) {
         $heroNE1.Inventory = [Activator]::CreateInstance($bagType,[object[]]@(40))
         foreach ($kNE1 in $kinds) {
             $script:uidNE1++
-            $iNE1 = Item $script:uidNE1 $kNE1 0 $false $false $false
+            $iNE1 = Item $script:uidNE1 $kNE1 0 $false ($kNE1 -eq $lockedKind) $suspicious
+            if ($kNE1 -eq $lockedKind) { $lockedKind = 0 }
             $dataTW.SetValue($iNE1,$typesNE1[[uint32]$kNE1])
             [void]$heroNE1.Inventory.Add([uint32]$script:uidNE1,$iNE1)
         }
@@ -6461,6 +6462,30 @@ Check 'NE4 Celestine needs water and all seven normal gems for one stone' (!$dry
     try {
         $gemsNE1 = [uint32[]]@(700001,700011,700021,700031,700041,700051,700061)
         Set-Field $heroNE1 _level ([byte]70); $moneyNE1.SetValue($heroNE1,[uint32]0)
+
+        $locksNE1 = foreach ($kindNE1 in 700011,721258,721127,721129,721126,721128) {
+            if ($kindNE1 -in 700011,721258) {
+                Bag-NE1 ($gemsNE1 + [uint32]721258) $kindNE1
+                $rNE1 = Plan-NE1 20005 '' 0
+            } elseif ($kindNE1 -in 721127,721129) {
+                Bag-NE1 @($kindNE1) $kindNE1
+                $silverNE1 = if ($kindNE1 -eq 721127) { 1000 } else { 5000 }
+                $rNE1 = Plan-NE1 30102 "502/$kindNE1 money += $silverNE1 " $silverNE1
+            } else {
+                Bag-NE1 @(721126,721128) $kindNE1
+                $rNE1 = Plan-NE1 30103 '' 0
+            }
+            !$rNE1.Ok -and $rNE1.Same -and $rNE1.Why -ceq "Unlock item$kindNE1 first."
+        }
+        Check 'FX-NE1 locked materials name the item to unlock and keep bag and silver' ($locksNE1.Count -eq 6 -and $locksNE1 -notcontains $false)
+        Bag-NE1 @(721127,721127) 721127
+        $rNE1 = Plan-NE1 30102 '502/721127 money += 1000 ' 1000
+        Check 'FX-NE1 only the unlocked spare is selected' ($rNE1.Ok -and $rNE1.Same -and $rNE1.Writes.Count -eq 1 -and
+            $writeType.GetField('Item',$all).GetValue($rNE1.Writes[0]).UniqueID -eq $script:uidNE1)
+        Bag-NE1 @(721127) 0 $true
+        $rNE1 = Plan-NE1 30102 '502/721127 money += 1000 ' 1000
+        Check 'FX-NE1 suspicious material is present but unusable' (!$rNE1.Ok -and $rNE1.Same -and $rNE1.Writes.Count -eq 0 -and
+            $rNE1.Why -ceq 'I cannot use item721127 for this exchange.')
 
         Bag-NE1 $gemsNE1
         $rNE1 = Plan-NE1 20005 '' 0
