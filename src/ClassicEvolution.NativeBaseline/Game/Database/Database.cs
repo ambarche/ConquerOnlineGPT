@@ -1546,6 +1546,64 @@ namespace Albetros.Game
                 return null;
             }
         }
+        // D30-FRIENDS: both rows of a pair of friends (table friend of DbFriend.hbm.xml: id, userid, friend, friendname)
+        // change in one transaction, so nobody is left on one list. writeA/writeB: the rows that are missing; a row that is
+        // already there is a conflict and nothing is saved. ids: the new rows, that of a first and that of b second.
+        internal static ItemMoveResult SaveFriendPair(System.Data.IDbConnection connection, uint a, string aName, uint b, string bName,
+            bool writeA, bool writeB, uint[] ids)
+        {
+            if (connection == null || ids == null || ids.Length != 2 || a == 0 || b == 0 || a == b || !writeA && !writeB) return ItemMoveResult.Rejected;
+            return FriendTransaction(connection, c =>
+            {
+                ids[0] = writeA ? InsertFriend(c, a, b, bName) : 0;
+                ids[1] = writeB ? InsertFriend(c, b, a, aName) : 0;
+            });
+        }
+        // The row of a and the row of b go together, also when b is not on line; nothing goes when one cannot.
+        internal static ItemMoveResult BreakFriendPair(System.Data.IDbConnection connection, uint a, uint b)
+        {
+            if (connection == null || a == 0 || b == 0 || a == b) return ItemMoveResult.Rejected;
+            return FriendTransaction(connection, c =>
+            {
+                if (Run(c, "DELETE FROM friend WHERE userid={0} AND friend={1}", a, b) < 1) throw new InvalidOperationException("Friend row missing");
+                Run(c, "DELETE FROM friend WHERE userid={0} AND friend={1}", b, a);
+            });
+        }
+        private static uint InsertFriend(System.Data.IDbCommand c, uint user, uint friend, string name)
+        {
+            if (Convert.ToInt64(Ask(c, "SELECT COUNT(*) FROM friend WHERE userid={0} AND friend={1}", user, friend)) != 0)
+                throw new InvalidOperationException("Friend row already saved");
+            if (Run(c, "INSERT INTO friend (userid,friend,friendname) VALUES ({0},{1},{2})", user, friend, name ?? "") != 1)
+                throw new InvalidOperationException("Friend insert conflict");
+            return Convert.ToUInt32(Ask(c, "SELECT LAST_INSERT_ID()"));
+        }
+        private static ItemMoveResult FriendTransaction(System.Data.IDbConnection connection, Action<System.Data.IDbCommand> work)
+        {
+            System.Data.IDbTransaction tx = null; bool committing = false;
+            try
+            {
+                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+                using (var c = connection.CreateCommand())
+                {
+                    c.CommandTimeout = 5;
+                    tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                    c.Transaction = tx;
+                    work(c);
+                }
+                committing = true;
+                tx.Commit();
+                return ItemMoveResult.Committed;
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("NATIVE_FRIEND_FAIL " + Albetros.Game.Kernel.WriteFailure(error));
+                if (tx == null) return ItemMoveResult.Rejected;
+                try { tx.Rollback(); } catch (Exception) { return ItemMoveResult.Indeterminate; }
+                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
+            }
+            finally { if (tx != null) try { tx.Dispose(); } catch (Exception) { } }
+        }
+
         internal static bool ValidTokenTravel(PaidNpcService service, InventoryWrite[] writes)
         {
             if (service == null || !service.Valid || service.TokenType == 0 || service.GrantType != 0 || service.Skill != 0 ||
