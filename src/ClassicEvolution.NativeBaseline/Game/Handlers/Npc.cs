@@ -1254,6 +1254,24 @@ namespace Albetros.Game
             return true;
         }
 
+        internal static byte[] Portrait(ushort face)
+        {
+            // Albetros script Face and Canyon action 104 put the portrait in Data.
+            // A page without a portrait has no corresponding NpcFace/0.dds.
+            if (face == 0) return null;
+            return new Packet.NpcReply
+            {
+                Data = face, TaskIndex = 255, Action = Core.Enum.DialogAction.Pic,
+                Strings = new NetStringPacker()
+            };
+        }
+
+        internal static void SendPortrait(Player user, ushort face)
+        {
+            byte[] packet = Portrait(face);
+            if (packet != null) user.Send(packet);
+        }
+
         internal static void Page(Player user, byte face, string text, params object[] links)
         {
             var page = new Handler.NpcTalk(user, face);
@@ -2425,7 +2443,7 @@ namespace Albetros.Game
             user.Send(Packet.NpcReply.Create(255, Core.Enum.DialogAction.Text, text));
             var field = Packet.NpcReply.Create(option, Core.Enum.DialogAction.Edit, label); field.Data = 15; user.Send(field);
             user.Send(Packet.NpcReply.Create(255, Core.Enum.DialogAction.Link, "Let me think it over."));
-            user.Send(Packet.NpcReply.Create(face, Core.Enum.DialogAction.Pic, ""));
+            SendPortrait(user, face);
             Handler.Finish(user);
         }
 
@@ -2843,7 +2861,7 @@ namespace Albetros.Game
                     receiver.Send(NpcReply.Create(255, DialogAction.Text, s));
                 foreach (NpcOption option in Options)
                     receiver.Send(NpcReply.Create(option.Option, DialogAction.Link, option.Text));
-                receiver.Send(NpcReply.Create(Face, DialogAction.Pic, ""));
+                NpcServices.SendPortrait(receiver, Face);
                 Finish(receiver);
             }
         }
@@ -4541,13 +4559,7 @@ namespace Albetros.Game
 
                     scope.SetVariable("Face", new Func<ushort, int>(delegate(ushort value)
                     {
-                        user.Send(new NpcReply
-                        {
-                            Data = value,
-                            TaskIndex = 255,
-                            Action = DialogAction.Pic,
-                            Strings = new NetStringPacker()
-                        });
+                        NpcServices.SendPortrait(user, value);
                         return 0;
                     }));
                     scope.SetVariable("Finish", new Func<int>(delegate()

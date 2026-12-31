@@ -6964,5 +6964,11 @@ $drawsLB = foreach ($pairLB in @(@(1351,20),@(1351,25),@(1352,35),@(1352,40),@(1
     if ($itemLB) { "$itemLB/$($paramsLB[2])" } else { '-' }
 }
 Check 'LB1 floor-specific diamonds and tokens with Canyon denominators' (($drawsLB -join ',') -eq '721533/50,721537/150,721534/70,721538/150,721535/100,721539/150,721536/250,-')
+$portraitRC1 = $game.GetType('Albetros.Game.NpcServices',$true).GetMethod('Portrait',$all)
+$encodeRC1 = $game.GetType('Albetros.Game.Packet.NpcReply',$true).GetMethod('EncodeNativeDialog',$all)
+$picRC1 = $portraitRC1.Invoke($null,@([uint16]183))
+$frameRC1 = $encodeRC1.Invoke($null,@($picRC1,[uint32]1))
+Check 'RC1 NPC portrait travels in Data with no answer option' ($frameRC1 -and [BitConverter]::ToUInt16($frameRC1,12) -eq 183 -and $frameRC1[14] -eq 255 -and $frameRC1[15] -eq 4)
+Check 'RC1 no request for NpcFace/0.dds' ($null -eq $portraitRC1.Invoke($null,@([uint16]0)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
