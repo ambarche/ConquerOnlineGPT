@@ -6917,5 +6917,18 @@ Check 'LB1 Simon gives 2 or 4 Meteors, a weighted normal gem or an AncestorBox' 
     ($simonLB.Invoke($null,@([uint32]14,0)) -join ',') -eq '721540')
 $prizesLB = foreach ($drawLB in 0..7) { $boxLB.Invoke($null,[object[]]@($drawLB)) -join ',' }
 Check 'LB1 AncestorBox has all eight Canyon draws' (($prizesLB -join '|') -eq '1088001,1088001,1088001|1088001,1088001,1088001,1088001,1088001|1088000|700031|700001|700011|700062|700022')
+$rowsLB = $game.GetType('Albetros.Game.Database').GetMethod('LabyrinthGenerators',$all).Invoke($null,$null)
+$totalsLB = @(0,0,0,0)
+for ($iLB=0; $iLB -lt $rowsLB.GetLength(0); $iLB++) {
+    $totalsLB[($rowsLB[$iLB,0]-1351)] += $rowsLB[$iLB,5]
+}
+Check 'LB1 Canyon regular spawn capacities before existing map overrides' ($rowsLB.GetLength(0) -eq 651 -and ($totalsLB -join ',') -eq '927,1600,1619,2136')
+$dropLB = $game.GetType('Albetros.Game.Monster').GetMethod('LabyrinthDrop',$all)
+$drawsLB = foreach ($pairLB in @(@(1351,20),@(1351,25),@(1352,35),@(1352,40),@(1353,50),@(1353,55),@(1354,100),@(1354,20))) {
+    $paramsLB = [object[]]@([uint32]$pairLB[0],[uint32](1050000+$pairLB[1]),0)
+    $itemLB = $dropLB.Invoke($null,$paramsLB)
+    if ($itemLB) { "$itemLB/$($paramsLB[2])" } else { '-' }
+}
+Check 'LB1 floor-specific diamonds and tokens with Canyon denominators' (($drawsLB -join ',') -eq '721533/50,721537/150,721534/70,721538/150,721535/100,721539/150,721536/250,-')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

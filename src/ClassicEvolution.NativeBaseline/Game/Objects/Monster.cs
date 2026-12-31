@@ -47,7 +47,61 @@ namespace Albetros.Game
                Kernel.SendToServer(BaseMonster.Name + (state == "fell" ? " fell" : " appeared") +
                    " on map " + Map.ID + " at (" + X + "," + Y + ").", null, 0xffffff, ChatType.System);
        }
+       // One shared rectangle and respawn budget per cq_generator row.
+       internal sealed class LabyrinthArea
+       {
+           internal int X, Y, Width, Height, Batch;
+           readonly Queue<DateTime> returns = new Queue<DateTime>();
+
+           internal bool Place(IMap map, Monster self, HashSet<int> occupied, out Point spot)
+           {
+               spot = new Point(X, Y);
+               int size = Width * Height, start = Kernel.RandomNext(size);
+               for (int i = 0; i < size; i++)
+               {
+                   int cell = (start + i) % size;
+                   int x = X + cell % Width, y = Y + cell / Width;
+                   if (occupied == null)
+                   {
+                       if (BossCell(map, x, y, 0, 0, self, out spot)) return true;
+                   }
+                   else if (Handlers.NewTwinCity.Free(map.ID, x, y) && occupied.Add((x << 16) | y))
+                   {
+                       spot = new Point(x, y);
+                       return true;
+                   }
+               }
+               return false;
+           }
+
+           internal bool ReviveAt(Monster mob, out Point spot)
+           {
+               lock (returns)
+               {
+                   DateTime now = DateTime.Now;
+                   while (returns.Count > 0 && returns.Peek() <= now) returns.Dequeue();
+                   spot = mob.Location;
+                   if (returns.Count >= Batch)
+                   {
+                       mob.ReadytoBeRevived = returns.Peek();
+                       return false;
+                   }
+                   if (!Place(mob.Map, mob, null, out spot))
+                   {
+                       mob.ReadytoBeRevived = now.AddSeconds(mob.RespawnRate);
+                       return false;
+                   }
+                   returns.Enqueue(now.AddSeconds(mob.RespawnRate));
+                   return true;
+               }
+           }
+       }
+       LabyrinthArea labyrinth;
        public static void Generate(Structures.MonsterInfo info, ushort Amount, ushort spread, ushort x, ushort y, uint Map, int respawntime)
+       {
+           GenerateGroup(info, Amount, spread, x, y, Map, respawntime, null, null);
+       }
+       internal static void GenerateGroup(Structures.MonsterInfo info, ushort Amount, ushort spread, ushort x, ushort y, uint Map, int respawntime, LabyrinthArea area, HashSet<int> occupied)
        {
            for (int i = 0; i < Amount; i++)
            {
@@ -60,12 +114,17 @@ namespace Albetros.Game
                    monster.StatusEffect2 = 0;
                    monster.Map = Kernel.Maps[Map];
                    var spawnPoint = new Point(Kernel.RND.Next(x - spread, x + spread), Kernel.RND.Next(y - spread, y + spread));
-                   for (var tries = 0; tries < 10 && !Kernel.DmapHandler.Maps[(int)monster.Map.ID].Check(spawnPoint.X, spawnPoint.Y); tries++)
+                   for (var tries = 0; area == null && tries < 10 && !Kernel.DmapHandler.Maps[(int)monster.Map.ID].Check(spawnPoint.X, spawnPoint.Y); tries++)
                    {
                        spawnPoint = new Point(Kernel.RND.Next(x - spread, x + spread), Kernel.RND.Next(y - spread, y + spread));
                    }
                    if (!Kernel.DmapHandler.Maps.ContainsKey((int)monster.Map.ID)) Kernel.WriteLine("NO MAP FOR ID: " + monster.Map.ID);
-                   if (info.Boss)
+                   if (area != null)
+                   {
+                       monster.labyrinth = area;
+                       if (!area.Place(monster.Map, null, occupied, out spawnPoint)) break;
+                   }
+                   else if (info.Boss)
                    {
                        if (!BossCell(monster.Map, x, y, 0, 60, null, out spawnPoint))
                        {
@@ -126,6 +185,22 @@ namespace Albetros.Game
            return roll >= 0 && roll < FlowerParts.Length ? FlowerParts[roll] : 0;
        }
 
+       // Import-Albetros monsterinfos.action -> Canyon cq_action 121 then 801.
+       internal static uint LabyrinthDrop(uint map, uint action, out int odds)
+       {
+           odds = 150;
+           switch (action)
+           {
+               case 1050020: odds = 50; return map == 1351 ? 721533u : 0;
+               case 1050025: return map == 1351 ? 721537u : 0;
+               case 1050035: odds = 70; return map == 1352 ? 721534u : 0;
+               case 1050040: return map == 1352 ? 721538u : 0;
+               case 1050050: odds = 100; return map == 1353 ? 721535u : 0;
+               case 1050055: return map == 1353 ? 721539u : 0;
+               case 1050100: odds = 250; return map == 1354 ? 721536u : 0;
+               default: return 0;
+           }
+       }
        void DropItems(Entity killer)
        {
            if (killer is Player)
@@ -217,6 +292,17 @@ namespace Albetros.Game
                }
                #endregion               
                #region Drop ItemTypes
+               int odds;
+               uint treasure = LabyrinthDrop(Map.ID, BaseMonster.BornAction, out odds);
+               if (treasure != 0 && Kernel.RandomNext(odds) == 0 && Kernel.Itemtypes.ContainsKey(treasure))
+               {
+                   Point dropLoc = Calculations.Movement.FindItemLoc(this);
+                   if (Calculations.Movement.ItemCheck(Map, dropLoc))
+                   {
+                       var loot = new GroundItem(new Structures.ItemInfo(treasure), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, role.UID);
+                       SendToScreen(Packet.GroundItem.Create(loot, 1), false);
+                   }
+               }
                // One chance in ten per kill, independent of the ordinary loot.
                if (FlowerDrop(BaseMonster.BornAction, 0) != 0 && Kernel.RandomNext(10) == 0)
                {
@@ -430,10 +516,11 @@ namespace Albetros.Game
                    return;
                }
                Point newLoc = new Core.Space.Point(Kernel.RND.Next(centerSpawn.X - spread, centerSpawn.X + spread), Kernel.RND.Next(centerSpawn.Y - spread, centerSpawn.Y + spread));
-               for (int tries = 0; tries < 10 && !Kernel.DmapHandler.Maps[(int)Map.ID].Check(newLoc.X, newLoc.Y); tries++)
+               for (int tries = 0; labyrinth == null && tries < 10 && !Kernel.DmapHandler.Maps[(int)Map.ID].Check(newLoc.X, newLoc.Y); tries++)
                {
                    newLoc = new Core.Space.Point(Kernel.RND.Next(centerSpawn.X - spread, centerSpawn.X + spread), Kernel.RND.Next(centerSpawn.Y - spread, centerSpawn.Y + spread));
                } 
+               if (labyrinth != null && !labyrinth.ReviveAt(this, out newLoc)) return;
                if (Boss && !BossCell(Map, centerSpawn.X, centerSpawn.Y, 0, 60, this, out newLoc)) return;
                if (!Kernel.DmapHandler.Maps[(int)Map.ID].Check(newLoc.X, newLoc.Y)) newLoc = Location;
                if (!Kernel.DmapHandler.Maps[(int) Map.ID].Check(newLoc.X, newLoc.Y)) return;
