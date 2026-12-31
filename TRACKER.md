@@ -1,5 +1,5 @@
-# TRACKER - updated 2026-12-31 04:55
-Format: T<n> | what | reported | owner | unit/fix. Claim: write your name in owner. Only owner (Nick) confirms TESTED OK. Installed build fe9880bf; items marked (main) need a new build from main a252eb98 or later. Details: docs/OWNER-QA-20261228.md, OWNER-X29.md, D30 file. QA31 on fe9880bf in .worker-state/QA-fe9880bf-20261231/ (52 records, 20 OK, 22 partial, 4 errors, 4 untested, 2 comments only). QA codes use three digits. QA T092 maps to T55. Seven additional observations in side-notes-31.txt alongside the export. Retest only after installation.
+# TRACKER - updated 2026-12-31 20:55
+Format: T<n> | what | reported | owner | unit/fix. Claim: write your name in owner. Only owner (Nick) confirms TESTED OK. Installed build fe9880bf; items marked (main) need a new build from main a252eb98 or later (GWSTATE needs 5043c498 or later). Details: docs/OWNER-QA-20261228.md, OWNER-X29.md, D30 file. QA31 on fe9880bf in .worker-state/QA-fe9880bf-20261231/ (52 records, 20 OK, 22 partial, 4 errors, 4 untested, 2 comments only). QA codes use three digits. QA T092 maps to T55. Seven additional observations in side-notes-31.txt alongside the export. Retest only after installation.
 ## FIXED-UNTESTED
 T35 | AT1 Status attribute clicks and healing | 28 Dec | - | AT1
 T36 | FT1 Fan and Tower immediate Status | 28 Dec | - | FT1
@@ -28,30 +28,30 @@ T63 | X29-12 jail combat no blue names on 6000/6001 (main) | 29 Dec | Duet | D29
 T64 | X29-13 PvP auto-attack follows moving target (main) | 29 Dec | Duet | D29-FOLLOW 8071098c
 T53 | X29-02 invite stays after event start, Freeze War under two (main) | 29 Dec | Duet | D29-EVENTS 2c6b8cea in 2052f4de
 T58 | X29-07 FlameStone clicks only while event active (main) DUPLICATE? of T47 | 29 Dec | Duet | D29-EVENTS 2c6b8cea in 2052f4de
-T25 | CF2 Confiscator duplicates, redeem, claim, stale rows (main) | 28 Dec | Duet | D29-CONF 0e0ed6ac in 67e8d38b
-T39 | VW1 VIP buttons, teleport rules (main) | 28 Dec | Duet | D29-VIP 28ece87f in 67e8d38b
+T25 | CF2 Confiscator duplicates, redeem, claim, stale rows (main) | 28 Dec | Duet | D29-CONF 0e0ed6ac in 67e8d38b, CONFTX 34d5c17d tests on GitHub
+T39 | VW1 VIP buttons, teleport rules (main) | 28 Dec | Duet | D29-VIP 28ece87f in 67e8d38b, VIPTIME e8910354 tests on GitHub
 T44 | LK1 Lottery VIP0 allow ten, refuse eleven (main) | 28 Dec | Duet | D29-LOTTERY 98efb60e in 67e8d38b
 T59 | X29-08 Interact Kiss, Hug, Hold Hands, two clients (main) | 29 Dec | Duet | D29-INTERACT 71c688af in 8652b817
 T56 | X29-05 Guild Requirements excluded classes (main, client update) | 29 Dec | Duet | D29-GUILDUI 26471b86 in 8652b817
+T9 | GW1 open, closed, fallen gate HP, repeat closure, collision (main) | 28 Dec | Duet | D30-GWSTATE integrated by Codex 5043c498, 36/36
+T10 | GW1 leader/deputy controls outside war, dialog, stale click (main) | 28 Dec | Duet | D30-GWSTATE 5043c498
+T6 | GW2 exact 100000 guild fund deduction, gate repair (main) | 28 Dec | Duet | D30-GWSTATE 5043c498, choice 3 price, choice 4 pays once
 ## IN WORK
-T9 | GW1 open, closed, fallen gate HP, repeat closure, collision | 28 Dec | Duet | D30-GWSTATE GuildWar.cs, test blocked by Defender
-T10 | GW1 leader/deputy controls outside war, dialog, stale click | 28 Dec | Duet | D30-GWSTATE
-T6 | GW2 exact 100000 guild fund deduction (gate repair) | 28 Dec | Duet | D30-GWSTATE
-T65 | Builds and tests pass Windows Defender, no exclusions, legally | 30 Dec | Duet | D30-GWSTATE test rewrite
+T65 | Builds and tests pass Windows Defender, no exclusions, legally | 30 Dec | Duet | D30-GWSTATE test rewrite; experimental PS test removed 31 Dec
 T57 | X29-06 HeadAbbot hidden (main); old Job Center flags need client files | 29 Dec | Duet | D29-JOB 985ae6f2 in 67e8d38b
 T47 | FlameStone sequence DUPLICATE? of T58 | 28 Dec | - | -
-T49 | NP2 DiceKing Small 4-10, Big 11-17, triples lose both | 28 Dec | Duet | D29-DICE 7865fd28 review
+T49 | NP2 DiceKing Small 4-10, Big 11-17, triples lose both | 28 Dec | Duet | DICELEDGER 659fc0b0 39/39, Codex review pending
 T54 | X29-03 50k Agility, attacks unchanged; stats vs combat | 29 Dec | Duet | D29-STAT 0c1a9534 review
-T61 | X29-10 trade offers unavailable during exchange | 29 Dec | Duet | D29-TRADE c6e944f4
+T61 | X29-10 trade offers unavailable during exchange | 29 Dec | Duet | D29-TRADE c6e944f4, TRADETX 18b270a4 tests on GitHub
 T62 | X29-11 silver cannot be dropped, waits real packet | 29 Dec | Duet | D29-SILVER 6359ecb6 returned
 T66 | D30 Spear and shield equip, new in-game try needed | 30 Dec | Duet | D30-EQUIP
 T67 | D30 guild war pole takes no damage, not reproduced | 30 Dec | Duet | D30
+T68 | QA T067 Clan missing after relog but still at ClanManager, T068 disband, T099 invite/join, T100 chat/kick, T101 alliances/enemies (comment only) | 30-31 Dec | - | D31-CLANLOGIN (T067 only) staged, independent review pending; rest QA31 Clan
+T71 | D31-DEATH urgent 7777 stuck after two deaths 24s apart, team level 18 to 19, revive refused. QA T083 team options, auto-reject, rookie/spouse XP, leader virtue and follow, T098 HealingRain/Nectar on teammates, T112 first rebirth skills/proficiency (T113 OK), T114 Lucky Time sharing/actions (image 4, nearby buff unverified), T116 Market exception | 31 Dec | - | D31-DEATH (death part only) staged, review pending; rest QA31
+T72 | D31-LOGIN1004 restore valid logout tile, 47,53 sent to 1015 by RecordDisable. QA T057 move practice to ArenaGuard and review 1-99 Monthly PK Tower/Fan/rank rules, T060 T061 T062 T063 boss access, map 1762 and drops untested, T103 quiz reward missing | 30-31 Dec | - | D31-LOGIN1004 (login part only) staged, review pending; rest QA31
 ## PLANNED
-T68 | QA T067 Clan missing after relog but still at ClanManager, T068 disband, T099 invite/join, T100 chat/kick, T101 alliances/enemies (comment only) | 30-31 Dec | - | QA31 Clan
-T69 | QA T087 friend delete delay, info/gear and Friend/Mentor/Partner tabs (comment only, separate from T21), T088 whisper history, details, avatar and labels | 31 Dec | - | QA31 Social
+T69 | QA T087 friend delete delay, info/gear and Friend/Mentor/Partner tabs (comment only, separate from T21), T088 whisper history, details, avatar and labels | 31 Dec | - | QA31 Social; related? Duet FRIENDS 2d8a794f, 3 Codex corrections queued after DICELEDGER
 T70 | D31-COOL Taoist/Water/Fire Super set shows armor only, Ninja full and partial same. QA T017 no weapon wear, T125 Archer dual knives to 2H fails (reverse OK, related T66), T041 black dye coverage, T042 War Cry exact 1M, T122 Gems-only view, T123 trade while vending request | 30-31 Dec | - | QA31 Items
-T71 | D31-DEATH urgent 7777 stuck after two deaths 24s apart, team level 18 to 19, revive refused. QA T083 team options, auto-reject, rookie/spouse XP, leader virtue and follow, T098 HealingRain/Nectar on teammates, T112 first rebirth skills/proficiency (T113 OK), T114 Lucky Time sharing/actions (image 4, nearby buff unverified), T116 Market exception | 31 Dec | - | QA31 Party and skills
-T72 | D31-LOGIN1004 restore valid logout tile, 47,53 sent to 1015 by RecordDisable. QA T057 move practice to ArenaGuard and review 1-99 Monthly PK Tower/Fan/rank rules, T060 T061 T062 T063 boss access, map 1762 and drops untested, T103 quiz reward missing | 30-31 Dec | - | QA31 Events
 T73 | QA T089 NB1 9999 Queen in own strip but King in table (image 3), Nobility sex, badges, requirements and CP donation, T111 requested fresh 20000 guild exit payment, T124 monster difficulty without fluctuating HP | 31 Dec | - | QA31 Rules
 T74 | D31-BEAUTICIAN icon unchanged on 5555. QA T106 XP bar progress and direction, T107 empty bulletin, T108 All and missing flags, T121 Clan class text (Guild tracked T56, shop OK) | 31 Dec | - | QA31 UI
 T7 | GW2 announcement received by all players | 28 Dec | - | GW2
