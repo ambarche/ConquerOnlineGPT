@@ -1505,6 +1505,8 @@ namespace Albetros.Game
 
         // 5987 MsgName 0x7682B2 / 0x7685B4. Only the server supplies the name in the reply.
         private const uint DiceKing = 9999;
+        // D30-DICELEDGER: where the faces come from. A regression may put fixed faces here; the server never does.
+        internal static Func<int> DiceFace = () => Kernel.RandomNext(1, 7);
         internal static bool IsDiceRequest(byte[] frame)
         {
             return frame != null && frame.Length >= 25 && BitConverter.ToUInt16(frame, 0) + 8 == frame.Length &&
@@ -1579,9 +1581,11 @@ namespace Albetros.Game
                 frame[4] == 0 && (amount == 100 || amount == 1000 || amount == 10000);
         }
 
+        // D30-DICELEDGER: a table notice is sent at once. SendMessage drops a line that follows another within 500 ms,
+        // so a settlement that could not be confirmed could reach the player with no word at all.
         private void DiceNotice(string text)
         {
-            user.SendMessage("SYSTEM", user.Name, text, uint.MaxValue, ChatType.System);
+            user.Send(new TalkPacket("SYSTEM", user.Name, text, string.Empty, uint.MaxValue, ChatType.System));
         }
 
         private void BetDice(byte[] frame)
@@ -1637,7 +1641,7 @@ namespace Albetros.Game
             lock (diceTable)
             {
                 if (settlingDice || diceEnd == DateTime.MinValue || DateTime.UtcNow < diceEnd) return;
-                roll = DiceFrame(6, 0, (byte)Kernel.RandomNext(1, 7), (byte)Kernel.RandomNext(1, 7), (byte)Kernel.RandomNext(1, 7));
+                roll = DiceFrame(6, 0, (byte)DiceFace(), (byte)DiceFace(), (byte)DiceFace());
                 entries = diceBets.ToArray();
                 diceBets.Clear();
                 settlingDice = true;

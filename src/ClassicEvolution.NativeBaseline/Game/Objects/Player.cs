@@ -1091,6 +1091,14 @@ namespace Albetros.Game
             }
         }
 
+        // D30-DICELEDGER: where silver and CPs are saved. A regression may put an isolated store here; the server never does.
+        internal static Func<System.Data.IDbConnection> CurrencyStore = () =>
+        {
+            var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+            cs.ConnectionTimeout = 5;
+            return new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString);
+        };
+
         private Database.ItemMoveResult CommitNativeCurrency(uint money, uint cp, Database.PaidNpcService service = null, Database.ClassNpcChange classChange = null, uint? saved = null, bool deferMoney = false)
         {
             Func<bool> owns = () => UsesNative5987Game && nativeCurrencyLoaded && FinishedLogin &&
@@ -1100,9 +1108,7 @@ namespace Albetros.Game
             Database.ItemMoveResult result;
             try
             {
-                var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
-                cs.ConnectionTimeout = 5;
-                using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                using (var c = CurrencyStore())
                     result = Database.ExecuteCurrencyTransaction(c, UID, oldMoney, oldCp, money, cp, owns, service, classChange,
                         saved.HasValue ? (uint?)oldSaved : null, saved ?? 0);
             }
@@ -7357,8 +7363,12 @@ namespace Albetros.Game
             return TrySendNativeGameplayChat(reply, true);
         }
 
+        // D30-DICELEDGER: a regression may read here what would go to the client; the server never sets it.
+        internal static Action<Player, byte[]> SendCapture;
         public override void Send(byte[] packet)
         {
+            var capture = SendCapture;
+            if (capture != null) { capture(this, packet); return; }
             if (UsesNative5987Game && !Exchanging && packet != null && packet.Length >= 4)
             {
                 ushort opcode = BitConverter.ToUInt16(packet, 2);
