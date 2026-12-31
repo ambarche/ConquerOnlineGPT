@@ -84,13 +84,43 @@ internal sealed class UpdateServer : IDisposable
         Directory.CreateDirectory(folder); Ordinary(folder);
         Directory.CreateDirectory(source); Ordinary(source);
         Directory.CreateDirectory(ini); Ordinary(ini);
-        if(File.Exists(target)) return; // preserve a table supplied by the owner
+        const string ts1Hash="148A02131DE729CC198DE08130A7F50D592DCC0AD22B21E3F47A152FEADED298";
+        try
+        {
+            if((File.GetAttributes(target)&(FileAttributes.ReparsePoint|FileAttributes.Directory))!=0 ||
+                Hash(target)!=ts1Hash) return;
+        }
+        catch(FileNotFoundException) { } // first install or removed during inspection
         string temp=Path.Combine(folder,Guid.NewGuid().ToString("N")+".tmp");
+        string prior=temp+".prior";
         try
         {
             File.Copy(Path.Combine(runtime,"Misc","CityGateItemtype.dat"),temp);
             if(Hash(temp)!=GateUpdatePin.Hash) throw new InvalidDataException("The city gate update is damaged.");
-            File.Move(temp,target);
+            // Claim the actual file before deciding to discard it. Never replace a raced-in path.
+            try { File.Move(target,prior); }
+            catch(FileNotFoundException) { File.Move(temp,target); return; }
+            bool installed=false;
+            try
+            {
+                if((File.GetAttributes(prior)&FileAttributes.ReparsePoint)!=0) return;
+                using(var file=File.Open(prior,FileMode.Open,FileAccess.Read,FileShare.None))
+                using(var sha=SHA256.Create())
+                {
+                    if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","")!=ts1Hash) return;
+                    File.Move(temp,target);
+                    installed=true;
+                }
+            }
+            finally
+            {
+                if(!installed) File.Move(prior,target);
+                else
+                {
+                    File.SetAttributes(prior,FileAttributes.Normal);
+                    File.Delete(prior);
+                }
+            }
         }
         finally { if(File.Exists(temp)) File.Delete(temp); }
     }

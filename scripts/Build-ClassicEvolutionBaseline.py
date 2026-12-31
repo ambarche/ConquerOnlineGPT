@@ -278,7 +278,7 @@ for name in ('Shop.dat','emoneyshopv2.ini'):
     shop_sources[name]=source.read_bytes()
 client_shops=shop_lists(shop_sources['Shop.dat'].decode('latin1'))
 client_shops[2888]=shop_lists(shop_sources['emoneyshopv2.ini'].decode('latin1'))[2888]
-# FG3/MA1: validate all 12 guide entries from the pinned input. Only ToughDrill joins the mall.
+# FG3/MA1: check the guide's distinct item IDs. Test-NativeItems checks prices and VIP levels.
 import configparser
 forge_guide=configparser.ConfigParser(interpolation=None,comment_prefixes=('//',';','#'))
 forge_guide.read_string(client_ini('equipguideshop.ini').decode('latin1'))
@@ -325,7 +325,6 @@ def mall_drill(data):
     fields[37]=b'1890'
     lines[ids[0]]=b'@@'.join(fields)
     return b'\n'.join(lines)
-plain=mall_drill(plain)
 # TS1. Preserve the original encoding and line endings. ShopFile.AddClientTypes reads field 47.
 def gate_update(data):
     gates={str(i).encode() for i in range(1060020,1060025)}
@@ -345,6 +344,9 @@ def gate_update(data):
     encoded=transform_dat(patched,True)
     if transform_dat(encoded)!=patched:raise RuntimeError('City gate update did not round trip')
     return encoded
+# Recreate the prior TS1 seed for the upgrade regression outside the runtime.
+(output_root/'TS1-before-MA1.dat').write_bytes(gate_update(plain))
+plain=mall_drill(plain)
 gate_file=out/'Misc'/'CityGateItemtype.dat'
 gate_file.write_bytes(gate_update(plain))
 kinds={138,139,144,145,148,511,611,612,613,617}

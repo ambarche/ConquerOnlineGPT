@@ -1870,6 +1870,17 @@ try {
     $stageTS1.Invoke($null,$argsTS1)
     $datTS1 = Join-Path $folderTS1 'files\ini\itemtype.dat'
     Check 'TS1 staged client table matches the generated gate update' ((Get-FileHash $datTS1).Hash -eq $server1.GetType('GateUpdatePin').GetField('Hash',$all).GetRawConstantValue())
+    $currentTS1 = (Get-FileHash $datTS1).Hash
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\$relayOutput\TS1-before-MA1.dat") -Destination $datTS1 -Force
+    $previousTS1 = (Get-FileHash $datTS1).Hash
+    $stageTS1.Invoke($null,$argsTS1)
+    Check 'MA1 upgrades the original TS1 seed to the pinned ToughDrill table' (
+        $previousTS1 -eq '148A02131DE729CC198DE08130A7F50D592DCC0AD22B21E3F47A152FEADED298' -and
+        $previousTS1 -ne $currentTS1 -and (Get-FileHash $datTS1).Hash -eq $currentTS1)
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\$relayOutput\TS1-before-MA1.dat") -Destination $datTS1 -Force
+    [IO.File]::SetAttributes($datTS1,[IO.FileAttributes]::ReadOnly)
+    $stageTS1.Invoke($null,$argsTS1)
+    Check 'MA1 upgrades a read-only TS1 seed' ((Get-FileHash $datTS1).Hash -eq $currentTS1)
     [IO.File]::WriteAllText($datTS1,'owner')
     $stageTS1.Invoke($null,$argsTS1)
     Check 'TS1 keeps owner changes' ([IO.File]::ReadAllText($datTS1) -ceq 'owner')
