@@ -42,7 +42,7 @@ namespace Albetros.Game
        internal void ReportBoss(string state)
        {
            Kernel.WriteLine("BOSS {0} map={1} x={2} y={3} {4}", BaseMonster.Name, Map.ID, X, Y, state);
-           if (BaseMonster.Id < 3587 || BaseMonster.Id > 3589) return;
+           if ((BaseMonster.Id < 3587 || BaseMonster.Id > 3589) && !Database.IsLabyrinthBoss(BaseMonster.Id)) return;
            if (state == "alive" || state == "returned" || state == "summoned" || state == "fell")
                Kernel.SendToServer(BaseMonster.Name + (state == "fell" ? " fell" : " appeared") +
                    " on map " + Map.ID + " at (" + X + "," + Y + ").", null, 0xffffff, ChatType.System);
@@ -201,6 +201,18 @@ namespace Albetros.Game
                default: return 0;
            }
        }
+       // Import-Albetros actions select one of eight Canyon cq_action 801 drops.
+       internal static uint LabyrinthBossDrop(uint action, int draw)
+       {
+           switch (action)
+           {
+               case 1050030: return new uint[] {150076,152086,160076,120086,900006,121086,113016,721537}[draw];
+               case 1050045: return new uint[] {131036,133026,130036,134036,111046,114046,117046,721538}[draw];
+               case 1050060: return new uint[] {150097,152107,160097,120097,900027,121097,113027,721539}[draw];
+               case 1050110: return new uint[] {131057,133037,130057,134057,111057,114057,117057,721536}[draw];
+               default: return 0;
+           }
+       }
        void DropItems(Entity killer)
        {
            if (killer is Player)
@@ -294,7 +306,12 @@ namespace Albetros.Game
                #region Drop ItemTypes
                int odds;
                uint treasure = LabyrinthDrop(Map.ID, BaseMonster.BornAction, out odds);
-               if (treasure != 0 && Kernel.RandomNext(odds) == 0 && Kernel.Itemtypes.ContainsKey(treasure))
+               if (Boss && Database.IsLabyrinthBoss(BaseMonster.Id))
+               {
+                   treasure = LabyrinthBossDrop(BaseMonster.BornAction, Kernel.RandomNext(8));
+                   odds = 1;
+               }
+               if (treasure != 0 && (odds == 1 || Kernel.RandomNext(odds) == 0) && Kernel.Itemtypes.ContainsKey(treasure))
                {
                    Point dropLoc = Calculations.Movement.FindItemLoc(this);
                    if (Calculations.Movement.ItemCheck(Map, dropLoc))
@@ -486,7 +503,7 @@ namespace Albetros.Game
                var randomExtra = Kernel.RandomNext(100, 2000);
                ReadyToBeRemoved = DateTime.Now.AddMilliseconds(randomExtra);
                ReadytoBeRevived = DateTime.Now.AddSeconds(RespawnRate).AddMilliseconds(randomExtra);
-               if (Boss && BaseMonster.Id >= 3587 && BaseMonster.Id <= 3589) ReportBoss("fell");
+               if (Boss) ReportBoss("fell");
                // Only the worker takes the corpse away and revives it, and it forgets a monster whose hunters stand outside its
                // ViewRange (10 for many, arrows reach 15). After the timers, so that it never sees those of the last death.
                if (!Kernel.ActiveMonsters.Contains(this)) Kernel.ActiveMonsters.Add(this);
@@ -521,7 +538,7 @@ namespace Albetros.Game
                    newLoc = new Core.Space.Point(Kernel.RND.Next(centerSpawn.X - spread, centerSpawn.X + spread), Kernel.RND.Next(centerSpawn.Y - spread, centerSpawn.Y + spread));
                } 
                if (labyrinth != null && !labyrinth.ReviveAt(this, out newLoc)) return;
-               if (Boss && !BossCell(Map, centerSpawn.X, centerSpawn.Y, 0, 60, this, out newLoc)) return;
+               if (Boss && labyrinth == null && !BossCell(Map, centerSpawn.X, centerSpawn.Y, 0, 60, this, out newLoc)) return;
                if (!Kernel.DmapHandler.Maps[(int)Map.ID].Check(newLoc.X, newLoc.Y)) newLoc = Location;
                if (!Kernel.DmapHandler.Maps[(int) Map.ID].Check(newLoc.X, newLoc.Y)) return;
                BroadcastToScreen(DataPacket.Create(UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), RespawnPublication.Remove);
@@ -533,7 +550,7 @@ namespace Albetros.Game
                Removed = false;
                if (Boss) System.Threading.Interlocked.Exchange(ref deathClaimed, 0);
                StartLife(Difficulty.Percent);
-               if (Boss && BaseMonster.Id >= 3587 && BaseMonster.Id <= 3589) ReportBoss("returned");
+               if (Boss) ReportBoss("returned");
                this.NextAttack = DateTime.Now.AddSeconds(2);
                this.NextMove = DateTime.Now.AddSeconds(2);
                BroadcastToScreen(SpawnPlayerPacket.Create(this), RespawnPublication.Spawn);

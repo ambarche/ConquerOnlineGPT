@@ -1930,6 +1930,11 @@ namespace Albetros.Game
             return Kernel.Monsters.Values.Where(m => m.Boss && !m.SingleFight && m.Map != null &&
                 m.Map.ID == m.Map.DynamicID).OrderBy(m => m.UID);
         }
+        internal static IEnumerable<Monster> SenderBosses()
+        {
+            // Keep Simon's entry fee and the floor token gates intact.
+            return WorldBosses().Where(m => m.Map.ID < 1351 || m.Map.ID > 1354);
+        }
         internal static string BossTime(bool alive, DateTime due, DateTime now)
         {
             if (alive) return "alive";
@@ -1944,7 +1949,7 @@ namespace Albetros.Game
                     Page(user, 183, user.NpcRefusal, "Show bosses.", 0, "Close.", 255);
                 return;
             }
-            var bosses = WorldBosses().ToArray();
+            var bosses = SenderBosses().ToArray();
             int first = option == 0 ? 0 : ((int)option - BossPages) * 2;
             if (first >= bosses.Length) first = 0;
             var page = new Handler.NpcTalk(user, 183);

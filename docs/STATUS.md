@@ -18,7 +18,7 @@
 13. F10/W10 [OPEN] 2220 PK record (date format, kill storage missing), 1067 (window unknown); then check all 164 uses of UsesNative5987Game.
 14. F11 [OPEN] Other normal monster drops, chat reply, keyboard input, away, partial teleport (CP03 step 6).
 15. L13 [OPEN] Launcher beside the game with a shortcut (NewGenerationInstallation.cs, switched off), then a package from src, not from the old v4 launcher.
-- LB1 UNVERIFIED. Simon, AncestorBox, four floors of regular monsters and seven diamond/token drops. BS1/BS2 UNVERIFIED. World notices, /boss and Grotto IV return to III. OPEN Guardian to V, 2055 gate to verify, VI access and boss display evidence.
+- LB1/LB2 UNVERIFIED. Simon, AncestorBox, regular mobs, diamonds, tokens and four 12h bosses with loot. /boss Gibbon and /boss Gibbon go. No 7764 rides inside. BS1/BS2 UNVERIFIED. World notices, /boss and Grotto IV return to III. OPEN Guardian to V, 2055 gate to verify, VI access and boss display evidence.
 # WAITING OWNER
 - L5 [NOW] Play-test: round 1 (shops, warehouse, drop, gates, saving) passed; round 2, gear and fighting, runs. Log: one PLAY line a request; NOTHING_CHANGED = it failed.
 - S6 Which address goes into the player package: VPN, or home address with port 18766 opened by him in router and firewall? Recommended: a VPN first.

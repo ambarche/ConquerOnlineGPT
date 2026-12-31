@@ -1944,6 +1944,40 @@ $gearCO1.WeaponR = Item 4 500009 0 $false $false $false
 Set-Field $heroCO1 _profession ([byte]45)
 Check 'CO1 empty offhand requires two hands for full effect' ($singleCO1 -eq 0x008700e6 -and
     $coolCO1.Invoke($heroCO1,@($nowCO1.AddSeconds(10),$true)) -eq 0x012d00e6)
+$dbLB2 = $game.GetType('Albetros.Game.Database')
+$rowsLB2 = $dbLB2.GetField('LabyrinthBosses',$all).GetValue($null)
+$bossLB2 = $dbLB2.GetMethod('IsLabyrinthBoss',$all)
+$scheduleLB2 = foreach ($iLB2 in 0..3) {
+    if ($bossLB2.Invoke($null,[object[]]@([uint32]$rowsLB2[$iLB2,8]))) {
+        @(foreach ($colLB2 in 0,1,2,5,6,8) { $rowsLB2[$iLB2,$colLB2] }) -join '/'
+    }
+}
+Check 'LB2 one twelve-hour boss per floor and no Minotaur boss' ($rowsLB2.GetLength(0) -eq 4 -and
+    ($scheduleLB2 -join ',') -eq '1351/218/133/1/43200/3143,1352/504/622/1/43200/3146,1353/192/154/1/43200/3149,1354/188/333/1/43200/3156' -and
+    !$bossLB2.Invoke($null,[object[]]@([uint32]3155)))
+$lootLB2 = $game.GetType('Albetros.Game.Monster').GetMethod('LabyrinthBossDrop',$all)
+$itemsLB2 = foreach ($actionLB2 in 1050030,1050045,1050060,1050110) {
+    foreach ($drawLB2 in 0..7) { $lootLB2.Invoke($null,[object[]]@([uint32]$actionLB2,$drawLB2)) }
+}
+Check 'LB2 Canyon boss equipment and token or diamond draws' (($itemsLB2 -join ',') -eq '150076,152086,160076,120086,900006,121086,113016,721537,131036,133026,130036,134036,111046,114046,117046,721538,150097,152107,160097,120097,900027,121097,113027,721539,131057,133037,130057,134057,111057,114057,117057,721536')
+$registryLB2 = $kernel.GetField('Monsters',$all)
+$savedLB2 = $registryLB2.GetValue($null)
+$worldLB2 = [Activator]::CreateInstance($registryLB2.FieldType)
+foreach ($floorLB2 in 1351..1354) {
+    $idLB2 = [uint32]$floorLB2
+    $mobLB2 = New-Raw $monster11
+    $mobLB2.Boss = $true
+    $mobLB2.Map = [Activator]::CreateInstance($floorMap,[object[]]@($idLB2,$idLB2))
+    $worldLB2[$idLB2] = $mobLB2.PSObject.BaseObject
+}
+try {
+    $registryLB2.SetValue($null,$worldLB2)
+    $ridesLB2 = foreach ($optionLB2 in 2..5) { Goes 7764 $optionLB2 }
+    Check 'LB2 /boss lists all four floors but 7764 offers no Labyrinth rides' (
+        @($services.GetMethod('WorldBosses',$all).Invoke($null,@())).Count -eq 4 -and
+        @($services.GetMethod('SenderBosses',$all).Invoke($null,@())).Count -eq 0 -and
+        ($ridesLB2 -join ',') -eq 'nowhere,nowhere,nowhere,nowhere')
+} finally { $registryLB2.SetValue($null,$savedLB2) }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)

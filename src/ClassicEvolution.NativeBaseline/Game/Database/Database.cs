@@ -1413,7 +1413,7 @@ namespace Albetros.Game
                 if (npc == 7764)
                 {
                     if (option == 1) return FreeTravelFor(2002, 10);
-                    var boss = NpcServices.WorldBosses().ElementAtOrDefault((int)option - 2);
+                    var boss = NpcServices.SenderBosses().ElementAtOrDefault((int)option - 2);
                     if (boss == null || !Kernel.DmapHandler.Maps.ContainsKey((int)boss.Map.ID)) return null;
                     var spot = boss.Location;
                     ushort x = (ushort)spot.X, y = (ushort)spot.Y;
@@ -4693,9 +4693,23 @@ namespace Albetros.Game
             };
         }
 
-        static void LoadLabyrinth(HashSet<uint> existing)
+        // Canyon 1124/1302/1348/1453. One resident per floor, not a full rectangle of bosses.
+        internal const ushort LabyrinthBossSeconds = 43200;
+        internal static readonly ushort[,] LabyrinthBosses = {
+            {1351,218,133,30,30,1,LabyrinthBossSeconds,1,3143},
+            {1352,504,622,30,30,1,LabyrinthBossSeconds,1,3146},
+            {1353,192,154,30,30,1,LabyrinthBossSeconds,1,3149},
+            {1354,188,333,30,30,1,LabyrinthBossSeconds,1,3156}
+        };
+        internal static bool IsLabyrinthBoss(uint type)
         {
-            var rows = LabyrinthGenerators();
+            for (int i = 0; i < LabyrinthBosses.GetLength(0); i++)
+                if (LabyrinthBosses[i,8] == type) return true;
+            return false;
+        }
+
+        static void LoadLabyrinth(HashSet<uint> existing, ushort[,] rows)
+        {
             // QueryArea scans the entire map. Index occupied tiles just for startup.
             var occupied = new Dictionary<uint, HashSet<int>>();
             for (int i = 0; i < rows.GetLength(0); i++)
@@ -4751,10 +4765,11 @@ namespace Albetros.Game
                         labyrinthSpawns.Add(((uint)Map << 16) | SpawnID);
                     if (SpawnID == 8500 && Map == 1212) hasWaterLord = true;
                 }
+                LoadLabyrinth(labyrinthSpawns, LabyrinthBosses);
+                LoadLabyrinth(labyrinthSpawns, LabyrinthGenerators());
                 foreach (var entry in Kernel.BaseMonsters.Values.Where(b => b.Boss))
                     if (!Kernel.Monsters.Values.Any(m => m.BaseMonster.Id == entry.Id))
                         Kernel.WriteLine("BOSS {0} id={1} no active world spawn", entry.Name, entry.Id);
-                LoadLabyrinth(labyrinthSpawns);
                 // Canyon generators 500..524. Convert 4x4 top-left bounds to Albetros center +/- 2.
                 if (Handlers.NewTwinCity.Active && Kernel.DmapHandler.Maps.ContainsKey(1040))
                 {
@@ -4828,7 +4843,7 @@ namespace Albetros.Game
                         MagicType = reader.ReadInt32("Magic_Type"),
                         MagicDefense = checked((int)reader.ReadUInt32("magic_def")),
                         Level = reader.ReadByte("Level"),
-                        Boss =reader.ReadByte("Boss") != 0,
+                        Boss = reader.ReadByte("Boss") != 0 || IsLabyrinthBoss(currentMonsterId),
                         AttackRange = reader.ReadInt32("attack_range"),
                         AttackType = 2,//reader.ReadByte("AttackType"),
                         ViewRange = reader.ReadInt32("view_range"),
