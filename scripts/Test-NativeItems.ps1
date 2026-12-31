@@ -6857,5 +6857,7 @@ Check 'JL1 cannot begin with a partial snapshot' ($rememberAS3.Invoke([Activator
 Check 'INTERACT keeps displaced dialogs until cleanup and scopes a decline to its recipient' (
     $handlerPT1.Contains('c.Redirects.Count == 0') -and $handlerPT1.Contains('peer.Redirects.Remove(user.UID)') -and
     -not $handlerPT1.Contains('a.Redirects = null'))
+Check 'D30 VIP refuses a null grant before planning a pack debit' (
+    $player16 -cmatch 'var next = vip\.After\(star, Database\.UnixNow\(\), out refusal\);\s+if \(next == null\) return null;\s+change = new Database\.VipChange\(vip, next\);\s+return new\[\] \{ new Database\.InventoryWrite\(pack,')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -337,8 +337,8 @@ static class VipTimeTest
         Check("a lower pack is refused while the higher level runs and stays in the bag", lower == null && why != null && why.Contains("higher"));
         var higher = After(first, 5, now + day, out why);
         Check("a higher pack gives its level for 30 days from now [the days left of the lower level are not carried, UNVERIFIED]", higher != null && Kept(higher) == 5 && End(higher) == now + day + d30);
-        After(V(6, 0), 6, now, out why);
-        Check("the same level without an end is refused", why != null && why.Contains("without an end"));
+        var permanent = After(V(6, 0), 6, now, out why);
+        Check("the same level without an end is refused", permanent == null && why != null && why.Contains("without an end"));
         var full = After(V(6, uint.MaxValue - 10), 6, now, out why);
         Check("a renewal past the uint limit is refused", full == null && why != null);
         Check("star 0 gives nothing", After(none, 0, now, out why) == null);

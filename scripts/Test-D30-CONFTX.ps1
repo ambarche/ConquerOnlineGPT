@@ -17,10 +17,17 @@ try {
     $code = $LASTEXITCODE
     $src = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\ClassicEvolution.NativeBaseline\Game\Objects\Player.cs'))
     $use = $src.Substring($src.IndexOf('internal void UseConfiscator(uint id, bool redeem)')); $use = $use.Substring(0, $use.IndexOf('internal bool TryNativeGroundDrop('))
+    # Match complete nested blocks so a closing lock brace before payment cannot pass.
+    $flat = $use -replace '\s+', ' '
+    $read = [regex]::Escape('lock (persistenceGate) { try { kept = Database.Detentions("ID={0}", id).FirstOrDefault();')
+    $pay = [regex]::Escape('if (!TryNativePayment(0, c => Database.SettleDetention(c, kept, redeem, UID, bag), cost)) return;')
+    $blocks = '(?:[^{}]|\{[^{}]*\})*?'
+    $scope = 'Action execute = \(\) => \{' + $blocks + $read + '[^{}]*\}' + $blocks + $pay + $blocks +
+        '\} \}; if \(Kernel\.ExclusiveItemWorldBoundaryHeld\) execute\(\); else if \(!Kernel\.TryRunExclusiveItemMutation\(execute\)\)'
     $checks = [ordered]@{
         'a redeem pays the price, a claim of CPs is paid the price and a claim of the item pays nothing' = $use.Contains('long cost = redeem ? kept.Price : kept.Item == 0 ? -(long)kept.Price : 0;')
         'the CPs and the entry change in one payment transaction' = $use.Contains('if (!TryNativePayment(0, c => Database.SettleDetention(c, kept, redeem, UID, bag), cost)) return;')
-        'the entry is read and settled under the persistence gate inside the item world boundary' = ($use.Contains('lock (persistenceGate)') -and $use.Contains('Kernel.TryRunExclusiveItemMutation(execute)'))
+        'the entry is read and settled under the persistence gate inside the item world boundary' = ($flat -cmatch $scope)
         'an item already in the bag is never added twice' = $use.Contains('if (item != null && Inventory.ContainsKey(item.UniqueID)) return;')
         'a session that ended during the payment is disconnected, not told it worked' = $use.Contains('if (!CanAcceptSessionInput()) { Disconnect(false); return; }')
     }

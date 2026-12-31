@@ -8,7 +8,7 @@
 // accept, an item that became locked, a repeated confirmation of the same accept, two settlements at the same moment,
 // a session that ends before the commit, a failed write, a commit that may not have happened and a failed rollback.
 // After every case the whole state (each item UID with owner, place and amount, Silver and CPs of each player) is
-// compared with what it must be, with negative controls; a cancelled offer, a lost acknowledgement with a reload and a replay. The runner adds
+// compared with what it must be, with negative controls; an empty trade, a lost acknowledgement with a reload and a replay. The runner adds
 // source checks for CommitNativeExchange.
 // Not covered: the real InnoDB tables, the trade window packets of 5987 and live disconnects [UNVERIFIED].
 using System;
@@ -31,35 +31,35 @@ sealed class TradeDb : IDbConnection
     internal object Run(string sql, Dictionary<string, object> p, bool reader)
     {
         Func<string, uint> V = n => Convert.ToUInt32(p[n]);
-        if (sql.StartsWith("SELECT COUNT(*) FROM information_schema.TABLES")) return 2L;
+        if (sql == "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('items','characters') AND ENGINE='InnoDB'") return 2L;
         if (C == null) throw new InvalidOperationException("no transaction");
-        if (sql.StartsWith("SELECT Money,CP FROM Characters"))
+        if (sql == "SELECT Money,CP FROM Characters WHERE UID=@owner FOR UPDATE")
         {
             var t = new DataTable(); t.Columns.Add("Money", typeof(uint)); t.Columns.Add("CP", typeof(uint));
             uint[] ch; if (C.TryGetValue(V("@owner"), out ch)) t.Rows.Add(ch[0], ch[1]);
             return t.CreateDataReader();
         }
-        if (sql.StartsWith("SELECT UID,Amount,Free,Locked,Suspicious FROM Items"))
+        if (sql == "SELECT UID,Amount,Free,Locked,Suspicious FROM Items WHERE Owner=@owner AND Position=0 ORDER BY UID FOR UPDATE")
         {
             var t = new DataTable(); foreach (var n in new[] { "UID", "Amount", "Free", "Locked", "Suspicious" }) t.Columns.Add(n, typeof(uint));
             foreach (var it in I.Where(x => x.Value[0] == V("@owner") && x.Value[1] == 0).OrderBy(x => x.Key)) t.Rows.Add(it.Key, it.Value[2], it.Value[3], it.Value[4], it.Value[5]);
             return t.CreateDataReader();
         }
-        if (sql.StartsWith("UPDATE Items SET Owner=@receiver"))
+        if (sql == "UPDATE Items SET Owner=@receiver WHERE Owner=@owner AND UID=@uid AND Position=0 AND Amount=@amount AND Free=0 AND Locked=0 AND Suspicious=0")
         {
             if (++Writes == FailWrite) throw new InvalidOperationException("injected write failure");
             uint[] it; if (!I.TryGetValue(V("@uid"), out it) || it[0] != V("@owner") || it[1] != 0 || it[2] != V("@amount") || it[3] + it[4] + it[5] != 0) return 0;
             it[0] = V("@receiver"); return 1;
         }
-        if (sql.StartsWith("SELECT COUNT(*) FROM Items WHERE Owner=@receiver"))
+        if (sql == "SELECT COUNT(*) FROM Items WHERE Owner=@receiver AND UID=@uid AND Position=0 AND Amount=@amount")
         { uint[] it; return (long)(I.TryGetValue(V("@uid"), out it) && it[0] == V("@receiver") && it[1] == 0 && it[2] == V("@amount") ? 1 : 0); }
-        if (sql.StartsWith("UPDATE Characters SET Money=@money"))
+        if (sql == "UPDATE Characters SET Money=@money,CP=@cp WHERE UID=@owner AND Money=@oldMoney AND CP=@oldCp")
         {
             if (++Writes == FailWrite) throw new InvalidOperationException("injected write failure");
             uint[] ch; if (!C.TryGetValue(V("@owner"), out ch) || ch[0] != V("@oldMoney") || ch[1] != V("@oldCp")) return 0;
             ch[0] = V("@money"); ch[1] = V("@cp"); return 1;
         }
-        if (sql.StartsWith("SELECT COUNT(*) FROM Characters"))
+        if (sql == "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Money=@money AND CP=@cp")
         { uint[] ch; return (long)(C.TryGetValue(V("@owner"), out ch) && ch[0] == V("@money") && ch[1] == V("@cp") ? 1 : 0); }
         throw new InvalidOperationException("unexpected SQL " + sql);
     }
@@ -221,7 +221,14 @@ static class TradeTxTest
         db = Fresh(bExtra: 39); before = State(db);
         Check("a full bag on the receiving side refuses an item that would not fit and nothing changes", !ItemsValid(Side(db, A, 0, 0, Sword), Side(db, B, 0, 0)) &&
             ItemsValid(Side(db, A, 0, 0, Sword), Side(db, B, 0, 0, Gem)) && Settle(db, Side(db, A, 0, 0, Sword), Side(db, B, 0, 0)) == "Rejected" && State(db) == before);
+        Check("a full first bag rejects an incoming item unless it gives one up",
+            !ItemsValid(Side(db, B, 0, 0), Side(db, A, 0, 0, Sword)) &&
+            ItemsValid(Side(db, B, 0, 0, Gem), Side(db, A, 0, 0, Sword)) &&
+            Settle(db, Side(db, B, 0, 0), Side(db, A, 0, 0, Sword)) == "Rejected" && State(db) == before);
         db = Fresh(); before = State(db);
+        Check("both sides offering the same UID are refused",
+            !ItemsValid(Side(db, A, 0, 0, Sword), Side(db, B, 0, 0, Sword)) &&
+            Settle(db, Side(db, A, 0, 0, Sword), Side(db, B, 0, 0, Sword)) == "Rejected" && State(db) == before);
         Check("the same item twice, an item that is not in the bag or the same player on both sides is refused and nothing changes",
             !ItemsValid(Side(db, A, 0, 0, Sword, Sword), Side(db, B, 0, 0)) && !ItemsValid(Side(db, A, 0, 0, Gem), Side(db, B, 0, 0)) &&
             Settle(db, Side(db, A, 0, 0, Sword), Side(db, A, 0, 0)) == "Rejected" && State(db) == before);
@@ -251,11 +258,11 @@ static class TradeTxTest
             results.Count(x => x == "Committed") == 1 && results.Count(x => x == "Rejected") == 1 && db.Commits == 1 && State(db) == expected);
 
         db = Fresh(); before = State(db); int calls = 0;
-        Check("a session that ends before the commit rolls everything back", Settle(db, Side(db, A, 1000, 0, Sword), Side(db, B, 0, 0), () => ++calls < 3) == "Rejected" && State(db) == before);
+        Check("a session that ends before the commit rolls everything back", Settle(db, Side(db, A, 1000, 0, Sword), Side(db, B, 0, 0), () => ++calls < 3) == "Rejected" && db.Writes == 3 && db.Rollbacks == 1 && State(db) == before);
         db = Fresh(); before = State(db);
-        Check("a session that is gone before the start writes nothing", Settle(db, Side(db, A, 1000, 0), Side(db, B, 0, 0), () => false) == "Rejected" && db.Rollbacks == 0 && State(db) == before);
+        Check("a session that is gone before the start writes nothing", Settle(db, Side(db, A, 1000, 0), Side(db, B, 0, 0), () => false) == "Rejected" && db.Writes == 0 && db.Rollbacks == 0 && State(db) == before);
         db = Fresh(); before = State(db); db.FailWrite = 2;
-        Check("a write that fails half way rolls back the first write and the state is exactly as before", Settle(db, Side(db, A, 1000, 0, Sword), Side(db, B, 0, 0, Gem)) == "Rejected" && State(db) == before);
+        Check("a write that fails half way rolls back the first write and the state is exactly as before", Settle(db, Side(db, A, 1000, 0, Sword), Side(db, B, 0, 0, Gem)) == "Rejected" && db.Writes == 2 && db.Rollbacks == 1 && State(db) == before);
         db = Fresh(); before = State(db); db.FailCommit = true;
         Check("a commit that may not have happened is reported as uncertain, never as done", Settle(db, Side(db, A, 1000, 0), Side(db, B, 0, 0)) == "Indeterminate" && State(db) == before);
         db = Fresh(); before = State(db); db.FailWrite = 1; db.FailRollback = true;
