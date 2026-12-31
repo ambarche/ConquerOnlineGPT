@@ -166,11 +166,22 @@ Check 'Disconnect prevents start and releases partner' ((Say $a $b 49 7) -eq 'No
 PairFixture
 $second = Say $a $b 46 9
 Check 'Repeating a pending invite cannot change its action' ($second -eq 'None' -and (Get $b 'Asked') -eq 7 -and (Say $b $a 47 7) -eq 'Screen' -and (Get $a 'Action') -eq 7 -and (Say $a $b 49 9) -eq 'None')
-Check 'An empty start cannot change a named action' ((Say $a $b 49 0) -eq 'None' -and (Say $a $b 49 7) -eq 'Both')
+Check 'An empty start keeps the named action and starts once' ((Say $a $b 49 0) -eq 'Both' -and (Get $a 'Action') -eq 7 -and (Say $a $b 49 7) -eq 'None')
+PairFixture
+Check 'Identical invite is resent and empty replies use the stored action' ((Say $a $b 46 7) -eq 'Other' -and (Say $b $a 47 0) -eq 'Screen' -and (Say $a $b 49 0) -eq 'Both' -and (Get $a 'Action') -eq 7 -and (Get $b 'Action') -eq 7)
 PairFixture
 $otherTarget = Say $a $c 46 8
 $backToFirst = Say $a $b 46 9
 Check 'A B then A C then A B cannot use the delayed empty consent' ($otherTarget -eq 'Other' -and $backToFirst -eq 'Other' -and (Say $b $a 47 0) -eq 'None' -and $null -eq (Get $a 'Partner') -and $null -eq (Get $b 'Asker'))
+PairFixture
+Check 'A competing asker cannot erase the displaced dialog history' (
+    (Say $c $b 46 8) -eq 'Other' -and (Say $a $b 46 9) -eq 'Other' -and
+    (Say $b $a 47 0) -eq 'None' -and $null -eq (Get $a 'Partner'))
+PairFixture
+Check 'A third player declining preserves the first dialog history and explicit consent still works' (
+    (Say $a $c 46 8) -eq 'Other' -and (Say $c $a 48 0) -eq 'Other' -and
+    (Say $a $b 46 9) -eq 'Other' -and (Say $b $a 47 0) -eq 'None' -and
+    (Say $a $b 46 9) -eq 'Other' -and (Say $b $a 47 9) -eq 'Screen')
 PairFixture
 Check 'Declining without Effect is allowed but cannot grant consent' ((Say $b $a 48 0) -eq 'Other' -and (Say $b $a 47 7) -eq 'None')
 PairFixture

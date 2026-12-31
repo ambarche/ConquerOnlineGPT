@@ -1310,6 +1310,7 @@ partial class Program
         internal long PeerVitality;
         internal int WindowLevel;
         internal ulong WindowExperience;
+        long[] windowStats;
         internal int RememberLevel(string stats)
         {
             int rank;
@@ -1317,7 +1318,13 @@ partial class Program
             if(!Int32.TryParse(Regex.Match(stats,@"^state .* level=(\d+) ",RegexOptions.Multiline).Groups[1].Value,out rank) ||
                rank<1 || !UInt64.TryParse(Regex.Match(stats,@"^experience (\d+)",RegexOptions.Multiline).Groups[1].Value,out xp)) return 0;
             // AS3 and TW1 share one offline restore. Keep the first snapshot.
-            if(WindowLevel==0) { WindowLevel=rank; WindowExperience=xp; }
+            if(WindowLevel==0)
+            {
+                windowStats=BotAnswer.Stats(stats);
+                if(windowStats==null) return 0;
+                WindowLevel=rank;
+                WindowExperience=xp;
+            }
             return rank;
         }
         // What AS1, HW1 and DR1 make: knives, bow, blade, katana, spear, shield, arrows, the DragonBalls of the full bag and DeathDress.
@@ -1417,17 +1424,28 @@ partial class Program
             return WindowLevel!=0 && (!skillsSaved || Items==null);
         }
 
+        // LevelUp can replace base attributes or grant free points before AS1 runs.
+        internal string BindAttributes(MySqlCommand q)
+        {
+            var saved=WindowLevel==0 ? Stats : windowStats;
+            for(int i=0;i<5;i++) q.Parameters.AddWithValue("@s"+i,saved[i]);
+            string fields="Strength=@s0,Agility=@s1,Vitality=@s2,Spirit=@s3,StatPoints=@s4";
+            if(WindowLevel==0) return fields;
+            q.Parameters.AddWithValue("@rank",WindowLevel);
+            q.Parameters.AddWithValue("@xp",WindowExperience);
+            return fields+",Level=@rank,Experience=@xp";
+        }
+
         internal void RestoreLevelOnly(MySqlCommand q,uint owner)
         {
             if(WindowLevel==0) return;
             q.Parameters.Clear();
             q.Parameters.AddWithValue("@owner",owner);
-            q.Parameters.AddWithValue("@rank",WindowLevel);
-            q.Parameters.AddWithValue("@xp",WindowExperience);
-            q.CommandText="UPDATE Characters SET Level=@rank,Experience=@xp WHERE UID=@owner";
+            string fields=BindAttributes(q);
+            q.CommandText="UPDATE Characters SET "+fields+" WHERE UID=@owner";
             q.ExecuteNonQuery();
-            q.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Level=@rank AND Experience=@xp";
-            if(Convert.ToInt32(q.ExecuteScalar())!=1) throw new InvalidOperationException("JL1 level restore failed");
+            q.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND "+fields.Replace(","," AND ");
+            if(Convert.ToInt32(q.ExecuteScalar())!=1) throw new InvalidOperationException("JL1 level and attributes restore failed");
         }
 
         internal void Restore(MySqlCommand q,uint owner)
@@ -1437,14 +1455,7 @@ partial class Program
             q.Parameters.AddWithValue("@owner",owner);
             q.Parameters.AddWithValue("@blade",Blade);
             q.Parameters.AddWithValue("@job",Job);
-            for(int i=0;i<5;i++) q.Parameters.AddWithValue("@s"+i,Stats[i]);
-            string attributes="Profession1=@job,Strength=@s0,Agility=@s1,Vitality=@s2,Spirit=@s3,StatPoints=@s4";
-            if(WindowLevel!=0)
-            {
-                q.Parameters.AddWithValue("@rank",WindowLevel);
-                q.Parameters.AddWithValue("@xp",WindowExperience);
-                attributes+=",Level=@rank,Experience=@xp";
-            }
+            string attributes="Profession1=@job,"+BindAttributes(q);
             q.CommandText="UPDATE Characters SET "+attributes+" WHERE UID=@owner";
             q.ExecuteNonQuery();
             q.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND "+attributes.Replace(","," AND ");
@@ -2835,8 +2846,8 @@ partial class Program
                 BotAttributes(players,act,look,note,clock,stop);
                 BotWayBack(players,act,clock,stop);
                 BotMonkZhen(players,act,clock,stop);
-                // Capture the true pre-JL1 XP before /level temporarily changes it.
-                if(!note(knifeState.RememberLevel(players[0].Ask("stats",clock,stop))>0,"JL1 original XP recorded",null))
+                // Capture XP and attributes together before /level changes them.
+                if(!note(knifeState.RememberLevel(players[0].Ask("stats",clock,stop))>0,"JL1 original XP and attributes recorded",null))
                     throw new InvalidOperationException("Missing level snapshot");
                 BotJail(players,act,look,note,jailPoints=>
                 {
@@ -3081,9 +3092,9 @@ partial class Program
                 {
                     if(HasIntegratedChildren) throw new InvalidOperationException("Server still running");
                     BotKnifeSkills(databasePassword,ids[0],null,knifeState,true);
-                    note(true,"JL1 level and XP restored before equipment snapshot",null);
+                    note(true,"JL1 level, XP and attributes restored before equipment snapshot",null);
                 }
-                catch(Exception error) { note(false,"JL1 level and XP restore",StopDiagnostic(error)); }
+                catch(Exception error) { note(false,"JL1 level, XP and attributes restore",StopDiagnostic(error)); }
             }
             if(knifeSkills!=null && mine)
             {

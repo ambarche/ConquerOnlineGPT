@@ -480,6 +480,8 @@ namespace Albetros.Game
         {
             internal Player Asker, Target, Partner;
             internal uint Asked, Action;
+            // Until ClearLinks, displaced dialogs may still answer. Null marks conflicting actions.
+            internal Dictionary<uint, uint?> Redirects;
             internal ushort AskerX, AskerY, OwnX, OwnY;
             internal bool Started;
         }
@@ -493,7 +495,8 @@ namespace Albetros.Game
 
         private static void ReleaseIdle(Player p, CoupleState c)
         {
-            if (c.Asker == null && c.Target == null && c.Partner == null) p.InteractionState = null;
+            if (c.Asker == null && c.Target == null && c.Partner == null &&
+                (c.Redirects == null || c.Redirects.Count == 0)) p.InteractionState = null;
         }
 
         private static void CancelRequest(Player asker, Player target)
@@ -554,8 +557,8 @@ namespace Albetros.Game
             return one != null && other != null && one.Map != null && ReferenceEquals(one.Map, other.Map) && CoupleDistance(one, other) < 18;
         }
 
-        // Effect mapping is UNVERIFIED for 5987. A zero reply cannot authorize a different nonzero request.
-        private static bool CoupleSameAction(uint bound, uint data) { return data == bound; }
+        // 5987 Effect echo is UNVERIFIED. Keep the stored action when the echo is absent.
+        private static bool CoupleSameAction(uint bound, uint data) { return data == 0 || data == bound; }
 
         internal static CoupleRoute CoupleDecide(Player user, Player other, int action, uint data)
         {
@@ -576,12 +579,18 @@ namespace Albetros.Game
                     case InteractAction.InteractRequest:
                         if (!InteractInReach(user, other) || (me != null && me.Partner != null) ||
                             (peer != null && peer.Partner != null)) return CoupleRoute.None;
-                        // An omitted Effect cannot identify which of two actions the peer saw.
-                        // Keep the first invitation until a reply, cancellation or movement.
-                        if (me != null && ReferenceEquals(me.Target, other)) return CoupleRoute.None;
+                        if (me != null && ReferenceEquals(me.Target, other))
+                            return peer != null && ReferenceEquals(peer.Asker, user) && peer.Asked == data
+                                ? CoupleRoute.Other : CoupleRoute.None;
+                        // A -> B, A -> C, A -> B can leave two different dialogs on B.
+                        var requester = Attach(user);
+                        var redirects = requester.Redirects ?? (requester.Redirects = new Dictionary<uint, uint?>());
+                        uint? previous;
+                        redirects[other.UID] = redirects.TryGetValue(other.UID, out previous) && previous != data
+                            ? (uint?)null : data;
                         if (me != null) CancelRequest(user, me.Target);
                         if (peer != null) CancelRequest(peer.Asker, other);
-                        Attach(user).Target = other;
+                        requester.Target = other;
                         var requested = Attach(other);
                         requested.Asker = user;
                         requested.Asked = data;
@@ -594,12 +603,19 @@ namespace Albetros.Game
                         if (me == null || peer == null || !ReferenceEquals(me.Asker, other) || !ReferenceEquals(peer.Target, user))
                             return CoupleRoute.None;
                         uint asked = me.Asked;
+                        uint? prior;
+                        bool ambiguous = data == 0 && (InteractAction)action == InteractAction.InteractConfirm &&
+                            peer.Redirects != null && peer.Redirects.TryGetValue(user.UID, out prior) && !prior.HasValue;
                         CancelRequest(other, user);
-                        bool emptyDecline = (InteractAction)action == InteractAction.Interact && data == 0;
-                        if (!InteractInReach(user, other) || (!emptyDecline && !CoupleSameAction(asked, data)) ||
+                        if (!InteractInReach(user, other) || ambiguous || !CoupleSameAction(asked, data) ||
                             me.AskerX != other.X || me.AskerY != other.Y || me.OwnX != user.X || me.OwnY != user.Y)
                             return CoupleRoute.None;
-                        if ((InteractAction)action == InteractAction.Interact) return CoupleRoute.Other;
+                        if ((InteractAction)action == InteractAction.Interact)
+                        {
+                            if (peer.Redirects != null) peer.Redirects.Remove(user.UID);
+                            ReleaseIdle(other, peer);
+                            return CoupleRoute.Other;
+                        }
                         // Also discard reverse invites and outstanding invitations involving a third player.
                         ClearLinks(user);
                         ClearLinks(other);

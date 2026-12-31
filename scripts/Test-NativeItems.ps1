@@ -5751,8 +5751,8 @@ $snapshotAS3 = $program1.GetNestedType('KnifeState',[Reflection.BindingFlags]'No
 $fixtureAS3 = [Activator]::CreateInstance($snapshotAS3,$true)
 $rememberAS3 = $snapshotAS3.GetMethod('RememberLevel',$all)
 Check 'AS3 and TW1 keep the first level and experience for logout restore' (
-    $rememberAS3.Invoke($fixtureAS3,@("experience 5040`r`nstate TestBot1 class=45 level=11 life=300/300")) -eq 11 -and
-    $rememberAS3.Invoke($fixtureAS3,@("experience 6384`nstate TestBot1 class=45 level=14 life=300/300")) -eq 14 -and
+    $rememberAS3.Invoke($fixtureAS3,@("stats 12 32 4 7 9 300 300 0 0`r`nexperience 5040`r`nstate TestBot1 class=45 level=11 life=300/300")) -eq 11 -and
+    $rememberAS3.Invoke($fixtureAS3,@("stats 20 40 8 3 0 300 300 0 0`nexperience 6384`nstate TestBot1 class=45 level=14 life=300/300")) -eq 14 -and
     $snapshotAS3.GetField('WindowLevel',$all).GetValue($fixtureAS3) -eq 11 -and
     $snapshotAS3.GetField('WindowExperience',$all).GetValue($fixtureAS3) -eq 5040)
 $earlyBT = $snapshotAS3.GetMethod('NeedsLevelOnly',$all)
@@ -5760,7 +5760,7 @@ Check 'JL1 interruption restores the saved level and XP before either snapshot' 
     $earlyBT.Invoke($fixtureAS3,@($false)) -and $earlyBT.Invoke($fixtureAS3,@($true)) -and
     !$earlyBT.Invoke([Activator]::CreateInstance($snapshotAS3,$true),@($false)) -and
     $botAS3.Contains('if(mine && knifeState.NeedsLevelOnly(knifeSkills!=null))') -and
-    $botAS3.Contains('UPDATE Characters SET Level=@rank,Experience=@xp WHERE UID=@owner'))
+    $botAS3.Contains('string fields=BindAttributes(q);'))
 $mapBT = $program1.GetMethod('BotDropMap',$all)
 Check 'CF1 jail return and original drop bind pickup and escrow to the same map' (
     $mapBT.Invoke($null,@($true)) -eq 6000 -and $mapBT.Invoke($null,@($false)) -eq 1004 -and
@@ -6844,5 +6844,18 @@ $lk1 = $game.GetType('Albetros.Game.Lottery',$true)
 $sunLK1,$ladyLK1 = $lk1.GetMethod('Attendants',$all).Invoke($null,@())
 Check 'LK1 Lottery Center attendants off the entrance' ($sunLK1.UID -eq 3953 -and $sunLK1.MapID -eq 700 -and $sunLK1.X -eq 34 -and $sunLK1.Y -eq 47 -and $sunLK1.Mesh -eq 1440 -and $ladyLK1.UID -eq 924 -and $ladyLK1.MapID -eq 700 -and $ladyLK1.X -eq 40 -and $ladyLK1.Y -eq 50 -and $ladyLK1.Mesh -eq 9236)
 Check 'LK1 gem exchange and remaining boxes' ($playerType.GetMethod('IsNativeNpcRecipeOption',$all).Invoke($null,[object[]]@([uint32]3953,[uint32]1)) -and $lk1.GetMethod('Rules',$all).Invoke($null,[object[]]@(7,10)) -match '27 CPs.*3 tries left today')
+$bindJL1 = $snapshotAS3.GetMethod('BindAttributes',$all)
+$cmdJL1 = [Activator]::CreateInstance($bindJL1.GetParameters()[0].ParameterType)
+try {
+    $fieldsJL1 = $bindJL1.Invoke($fixtureAS3,@($cmdJL1))
+    $valuesJL1 = foreach ($keyJL1 in '@s0','@s1','@s2','@s3','@s4','@rank','@xp') { $cmdJL1.Parameters[$keyJL1].Value }
+    Check 'JL1 binds the original attributes, points, level and XP after a later level change' (
+        $fieldsJL1 -eq 'Strength=@s0,Agility=@s1,Vitality=@s2,Spirit=@s3,StatPoints=@s4,Level=@rank,Experience=@xp' -and
+        ($valuesJL1 -join ',') -eq '12,32,4,7,9,11,5040')
+} finally { $cmdJL1.Dispose() }
+Check 'JL1 cannot begin with a partial snapshot' ($rememberAS3.Invoke([Activator]::CreateInstance($snapshotAS3,$true),@("experience 5040`nstate TestBot1 level=11 life=300/300")) -eq 0)
+Check 'INTERACT keeps displaced dialogs until cleanup and scopes a decline to its recipient' (
+    $handlerPT1.Contains('c.Redirects.Count == 0') -and $handlerPT1.Contains('peer.Redirects.Remove(user.UID)') -and
+    -not $handlerPT1.Contains('a.Redirects = null'))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
