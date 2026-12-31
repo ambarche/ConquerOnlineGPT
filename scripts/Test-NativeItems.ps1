@@ -1869,6 +1869,9 @@ try {
     $argsTS1 = [object[]]@([string]$folderTS1,[IO.Path]::GetDirectoryName($server1.Location))
     $stageTS1.Invoke($null,$argsTS1)
     $datTS1 = Join-Path $folderTS1 'files\ini\itemtype.dat'
+    $controlRC1 = Join-Path $folderTS1 'files\ani\Control.Ani'
+    $framesRC1 = [IO.File]::ReadAllText($controlRC1,[Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText($controlRC1,'owner')
     Check 'TS1 staged client table matches the generated gate update' ((Get-FileHash $datTS1).Hash -eq $server1.GetType('GateUpdatePin').GetField('Hash',$all).GetRawConstantValue())
     $currentTS1 = (Get-FileHash $datTS1).Hash
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\$relayOutput\TS1-before-MA1.dat") -Destination $datTS1 -Force
@@ -1884,6 +1887,7 @@ try {
     [IO.File]::WriteAllText($datTS1,'owner')
     $stageTS1.Invoke($null,$argsTS1)
     Check 'TS1 keeps owner changes' ([IO.File]::ReadAllText($datTS1) -ceq 'owner')
+    Check 'RC1 keeps owner shop art' ([IO.File]::ReadAllText($controlRC1) -ceq 'owner')
 } finally { if (Test-Path -LiteralPath $folderTS1) { Remove-Item -LiteralPath $folderTS1 -Recurse -Force } }
 $windowNE3 = $rules.GetMethod('StabilizerWindow',$all)
 Check 'NE3 Albetros 7538 and 7763 plus Canyon 9171860' (
@@ -6970,5 +6974,11 @@ $picRC1 = $portraitRC1.Invoke($null,@([uint16]183))
 $frameRC1 = $encodeRC1.Invoke($null,@($picRC1,[uint32]1))
 Check 'RC1 NPC portrait travels in Data with no answer option' ($frameRC1 -and [BitConverter]::ToUInt16($frameRC1,12) -eq 183 -and $frameRC1[14] -eq 255 -and $frameRC1[15] -eq 4)
 Check 'RC1 no request for NpcFace/0.dds' ($null -eq $portraitRC1.Invoke($null,@([uint16]0)))
+$missingRC1 = foreach ($buttonRC1 in 'AllBtn','OtherBtn') {
+    $patternRC1 = "(?m)^\[Xinshop_$buttonRC1\](\r?\nFrameAmount=3(?:\r?\nFrame\d=[^\r\n]+){3})"
+    $sourceRC1 = [regex]::Match($framesRC1,$patternRC1)
+    if (!$sourceRC1.Success -or !$framesRC1.Contains("[Shop_$buttonRC1]" + $sourceRC1.Groups[1].Value)) { $buttonRC1 }
+}
+Check 'RC1 both legacy shop buttons use all three 5987 frames' (!$missingRC1)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

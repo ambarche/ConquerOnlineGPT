@@ -82,4 +82,4 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - LK1 UNVERIFIED map 700 gem exchange, box rules and Market exit. OPEN FG2 Gems-only window.
 Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do not transfer unverified 5517 packet layouts to Native5987.
 - CT1 UNVERIFIED Socket, Upgrade, Blessed, steed, mall space and Auto-Hunt. OPEN other fields, FG2 recipes and selector, GF1 frame at 422-2731.
-- RC1 UNVERIFIED NPC pages request only assigned portraits. OPEN second figure, error squares, P2 and remaining client images.
+- RC1 UNVERIFIED assigned NPC portraits and signed update for All and Other shop buttons. OPEN second figure, error squares, P2 and remaining images.

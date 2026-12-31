@@ -80,23 +80,30 @@ internal sealed class UpdateServer : IDisposable
     // Seed the owner's folder only. Signing and serving still require the usual buttons.
     internal static void StageCityGates(string folder,string runtime)
     {
-        string source=Source(folder),ini=Path.Combine(source,"ini"),target=Path.Combine(ini,"itemtype.dat");
+        StageFile(folder,runtime,"ani","Control.Ani","ShopControl.Ani",GateUpdatePin.Shop,
+            "662AA007239621B37DB53711962BFE971D9DE4463D11F663BAF894C99CD94268");
+        StageFile(folder,runtime,"ini","itemtype.dat","CityGateItemtype.dat",GateUpdatePin.Hash,
+            "148A02131DE729CC198DE08130A7F50D592DCC0AD22B21E3F47A152FEADED298");
+    }
+
+    static void StageFile(string folder,string runtime,string subdir,string name,string seed,string expected,string previous)
+    {
+        string source=Source(folder),directory=Path.Combine(source,subdir),target=Path.Combine(directory,name);
         Directory.CreateDirectory(folder); Ordinary(folder);
         Directory.CreateDirectory(source); Ordinary(source);
-        Directory.CreateDirectory(ini); Ordinary(ini);
-        const string ts1Hash="148A02131DE729CC198DE08130A7F50D592DCC0AD22B21E3F47A152FEADED298";
+        Directory.CreateDirectory(directory); Ordinary(directory);
         try
         {
             if((File.GetAttributes(target)&(FileAttributes.ReparsePoint|FileAttributes.Directory))!=0 ||
-                Hash(target)!=ts1Hash) return;
+                Hash(target)!=previous) return;
         }
         catch(FileNotFoundException) { } // first install or removed during inspection
         string temp=Path.Combine(folder,Guid.NewGuid().ToString("N")+".tmp");
         string prior=temp+".prior";
         try
         {
-            File.Copy(Path.Combine(runtime,"Misc","CityGateItemtype.dat"),temp);
-            if(Hash(temp)!=GateUpdatePin.Hash) throw new InvalidDataException("The city gate update is damaged.");
+            File.Copy(Path.Combine(runtime,"Misc",seed),temp);
+            if(Hash(temp)!=expected) throw new InvalidDataException("Damaged update file: "+name);
             // Claim the actual file before deciding to discard it. Never replace a raced-in path.
             try { File.Move(target,prior); }
             catch(FileNotFoundException) { File.Move(temp,target); return; }
@@ -107,7 +114,7 @@ internal sealed class UpdateServer : IDisposable
                 using(var file=File.Open(prior,FileMode.Open,FileAccess.Read,FileShare.None))
                 using(var sha=SHA256.Create())
                 {
-                    if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","")!=ts1Hash) return;
+                    if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","")!=previous) return;
                     File.Move(temp,target);
                     installed=true;
                 }

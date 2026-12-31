@@ -349,6 +349,19 @@ def gate_update(data):
 plain=mall_drill(plain)
 gate_file=out/'Misc'/'CityGateItemtype.dat'
 gate_file.write_bytes(gate_update(plain))
+# RC1: 5987 Control.Ani comments name the legacy keys requested by Conquer.exe.
+# Accept the original or our exact append after the owner installs the update.
+control=(staged_client/'ani'/'Control.Ani').read_bytes()
+aliases=b'\r\n'
+for button in (b'AllBtn',b'OtherBtn'):
+    block=re.findall(rb'(?m)^\[Xinshop_'+button+rb'\](\r?\nFrameAmount=3\r?\nFrame0=[^\r\n]+\r?\nFrame1=[^\r\n]+\r?\nFrame2=[^\r\n]+\r?\n)',control)
+    if len(block)!=1:raise RuntimeError('Unexpected 5987 shop frames')
+    aliases+=b'[Shop_'+button+b']'+block[0]+b'\r\n'
+base=control.removesuffix(aliases)
+if hashlib.sha256(base).hexdigest().upper()!=pinned[r'ani\control.ani']:
+    raise RuntimeError('Unexpected 5987 Control.Ani')
+shop_art=out/'Misc'/'ShopControl.Ani'
+shop_art.write_bytes(base+aliases)
 kinds={138,139,144,145,148,511,611,612,613,617}
 wanted={i for v in more.values() for i in v}
 wanted.update(forge_types)  # FG3 offers do not automatically become mall stock.
@@ -602,7 +615,7 @@ subprocess.run([str(bot_window_exe),'--check'],cwd=bot_window_out,timeout=60,che
 # The server program starts exactly these test players and no other file (Bot/BotStart.cs).
 bot_start=tree/'Bot'/'BotStart.cs';bot_pin=out/'BotTestPin.Generated.cs'
 bot_pin.write_text('internal static class BotTestPin { internal const string Bot="'+sha(bot_exe)+'",Window="'+sha(bot_window_exe)+'"; }\n'
-                   'internal static class GateUpdatePin { internal const string Hash="'+sha(gate_file)+'"; }\n',encoding='ascii')
+                   'internal static class GateUpdatePin { internal const string Hash="'+sha(gate_file)+'", Shop="'+sha(shop_art)+'"; }\n',encoding='ascii')
 warn_server=compile_program('Server',server_exe,server_shared,[(r'^/main:Launcher$','/main:ServerWindow')],['"'+str(pins)+'"','"'+str(server_window)+'"',
     '"'+str(update_list)+'"','"'+str(update_server)+'"','"'+str(passage)+'"','"'+str(server_door)+'"','"'+str(bot_start)+'"','"'+str(tree/'Bot'/'BotPlan.cs')+'"','"'+str(tree/'Bot'/'BotAccountRule.cs')+'"','"'+str(bot_pin)+'"',
     '/reference:"C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Security.dll"'])
