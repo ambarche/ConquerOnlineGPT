@@ -14799,3 +14799,4 @@ QA,D30-VIPTIME,scripts/Test-D30-VIPTIME.cs,CP03,Grant and reload all six packs w
 QA,D31-DEATH,scripts/Test-NativeItems.ps1,CP03,Albetros Player and Experience level rewards preserve dead HP and flags. Isolated reward and revive eligibility checks passed. Live team and death penalties UNVERIFIED,OPEN
 QA,D31-LOGIN1004,scripts/Test-NativeItems.ps1,CP03,Owner QA 1004 tile 47 53 retained over three spawn validations. Invalid tile and RecordDisable elsewhere still recover. Live relog UNVERIFIED,OPEN
 QA,D31-CLANLOGIN,scripts/Test-D31-ClanLogin.cs,CP03,Owner T067 and observed native 97 251 132 sequence. Reuse 1312 Publish for existing members. C# checks 12/12 including source binding. Live UI UNVERIFIED,OPEN
+QA,D30-COMBAT,scripts/Test-D30-COMBAT.ps1 + AttackProcessor.AccuracyCheck + Damage.MeleeDamage + Entity.AbsorbAzure + Canyon BattleSystem.cs 770-814,CP03,Seeded hits and damage for three Agility values and exact Azure Shield under concurrent hits,UNVERIFIED
