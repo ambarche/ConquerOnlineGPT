@@ -14793,3 +14793,6 @@ QA,D29-INTERACT,scripts/Test-D29-INTERACT.ps1 and PacketHandler.cs Entity.cs Pla
 QA,D29-GUILDUI,scripts/Test-D29-GUILDUI.ps1,CP03,Guild class mask round-trip and per-class join; eight class pairs in both ini files; hiding closed boxes needs a signed client update,PARTIAL
 QA,FG3-MA1,5987 equipguideshop.ini and emoneyshopv2.ini plus Albetros Shops.cs,CP03,Forge CP pricing and VIP validated across 12 pages. Staged ToughDrill 1890. Real window refresh UNVERIFIED,PARTIAL
 QA,D30R4,Test-D29-INTERACT.ps1 and Test-NativeItems.ps1,CP03,Named action consent and disconnect serialization. Early XP restore and map-bound escrow. Real client and isolated MySQL pending,PARTIAL
+QA,D30-TRADETX,scripts/Test-D30-TRADETX.cs,CP03,Trade snapshot and replay with lost acknowledgement and full ownership checks. Live MySQL UNVERIFIED,OPEN
+QA,D30-CONFTX,scripts/Test-D30-CONFTX.cs,CP03,Isolated payment rollback and replay with 100 competing redemption and claim attempts. Live DB UNVERIFIED,OPEN
+QA,D30-VIPTIME,scripts/Test-D30-VIPTIME.cs,CP03,Grant and reload all six packs with isolated inventory transactions. Live 5987 Warehouse and sale text UNVERIFIED,OPEN
