@@ -2729,6 +2729,16 @@ Check 'FX12 waiting room login after Guild War uses the safe return point' ((Tes
 Check 'P1 unknown map and blocked tile recover' ((Test-LoginPlaceP1 4294967295 1 1 0) -eq 'moved 1002 300 278' -and
     (Test-LoginPlaceP1 1015 192 212 0) -eq 'moved 1002 300 278')
 Check 'P1 valid login stays put without a notice' ((Test-LoginPlaceP1 1002 300 278 1011) -eq '1002 300 278')
+# D31-LOGIN1004. Replay the saved Job Center position through all three validations.
+Check 'D31 Job Center retains the reported logout tile' ((Test-LoginPlaceP1 1004 47 53 1015) -eq '1004 47 53')
+Check 'D31 Job Center invalid tile still takes WayBack' ((Test-LoginPlaceP1 1004 65535 65535 1015) -eq "moved $(Find-FX12 1015)")
+$strictD31 = $handlerFX14.GetMethod('InvalidLoginPlace',$all)
+Check 'D31 record restriction still applies outside saved login' ($strictD31.Invoke($null,[object[]]@([uint32]1004,[uint16]47,[uint16]53,$false)) -eq 'record-disabled')
+$otherD31 = [uint32]40001004
+$mapsFX12.Add($otherD31,$mapsFX12[[uint32]1004])
+try {
+    Check 'D31 other record-disabled map still rejected' ($strictD31.Invoke($null,[object[]]@($otherD31,[uint16]47,[uint16]53,$true)) -eq 'record-disabled')
+} finally { [void]$mapsFX12.Remove($otherD31) }
 # JL1: a prisoner in the Training Ground belongs to the jail; everybody else keeps the rule of FX12.
 function May-JL1([uint32]$map, [uint32]$previous, [uint32]$to) { [bool]$wayFX12.GetMethod('MayGo', $all).Invoke($null, [object[]]@($map, $previous, $to)) }
 function Out-JL1([uint32]$map, [uint32]$previous) { $a = [object[]]@($map, $previous, [uint16]0, [uint16]0); $to = $wayFX12.GetMethod('Out', $all).Invoke($null, $a); "$to $($a[2]) $($a[3])" }
@@ -3027,6 +3037,42 @@ try {
 Check 'EX1 idle stop is refused' ($stopEX1.Invoke($null,$null) -eq 'No event is running.')
 $allowedEX1 = $playerType.GetMethod('NativeCityReviveAllowed',$all)
 $afterEX1 = $deathFX14.AddSeconds(21)
+# D31-DEATH. Isolate the real refill at the end of level-up from the DB writes.
+& {
+    $p = New-Raw $playerType
+    $refill = $playerType.GetMethod('RefillAfterLevelUp',$all)
+    (Find-Field $playerType '_maxLife').SetValue($p,[int]549)
+    (Find-Field $playerType '_maxMana').SetValue($p,[int]210)
+    $ghost = Find-Field $playerType '_transformation'
+    $flags = $playerType.GetMethod('NativeDeathFlags',$all).Invoke($null,[object[]]@([uint64]0))
+    $p.Health = [uint32]540
+    $p.Health = [uint32]0
+    [void]$refill.Invoke($p,$null)
+    Check 'D31 zero HP before death flags cannot be refilled' (!$p.Alive -and $p.Health -eq 0)
+    $p._stateff1 = $flags
+    foreach ($mesh in 0,98,99) {
+        $ghost.SetValue($p,[uint16]$mesh)
+        1..3 | ForEach-Object { [void]$refill.Invoke($p,$null) }
+        Check "D31 pending or ghost $mesh cannot take a second lethal hit" (!$p.Alive -and $p._stateff1 -eq $flags -and $p.Mana -eq 0 -and $p.Transformation -eq $mesh)
+        if ($mesh) {
+            Check "D31 ghost $mesh city revive remains eligible after cooldown" ($allowedEX1.Invoke($null,[object[]]@([uint32]$p.Health,$true,$true,[uint16]$mesh,$deathFX14,$afterEX1)))
+        }
+    }
+    $p.Health = [uint32]1
+    [void]$refill.Invoke($p,$null)
+    Check 'D31 flagged HP is never topped up during revive' ($p.Health -eq 1)
+    $p._stateff1 = [uint64]0
+    $ghost.SetValue($p,[uint16]0)
+    [void]$refill.Invoke($p,$null)
+    Check 'D31 living level-up still fills both resources' ($p.Alive -and $p.Health -eq 549 -and $p.Mana -eq 210)
+    foreach ($signature in 'void PublishItemExperience(', 'void LevelUp()', 'void LevelUp(byte level)') {
+        $start = $playerFX1.IndexOf($signature)
+        $end = $playerFX1.IndexOf('update.AddUpdate(UpdateType.HP, Health);',$start)
+        $body = $playerFX1.Substring($start,$end-$start)
+        Check "D31 guarded refill in $signature" ($body.Contains('RefillAfterLevelUp();') -and $body -notmatch 'Health\s*=\s*MaxHealth')
+    }
+}
+
 foreach ($meshEX1 in 98,99) {
     Check "EX1 eligible ghost $meshEX1 cannot use a delayed Revive after event return" (
         $allowedEX1.Invoke($null,[object[]]@([uint32]0,$true,$true,[uint16]$meshEX1,$deathFX14,$afterEX1)) -and

@@ -14796,3 +14796,5 @@ QA,D30R4,Test-D29-INTERACT.ps1 and Test-NativeItems.ps1,CP03,Named action consen
 QA,D30-TRADETX,scripts/Test-D30-TRADETX.cs,CP03,Trade snapshot and replay with lost acknowledgement and full ownership checks. Live MySQL UNVERIFIED,OPEN
 QA,D30-CONFTX,scripts/Test-D30-CONFTX.cs,CP03,Isolated payment rollback and replay with 100 competing redemption and claim attempts. Live DB UNVERIFIED,OPEN
 QA,D30-VIPTIME,scripts/Test-D30-VIPTIME.cs,CP03,Grant and reload all six packs with isolated inventory transactions. Live 5987 Warehouse and sale text UNVERIFIED,OPEN
+QA,D31-DEATH,scripts/Test-NativeItems.ps1,CP03,Albetros Player and Experience level rewards preserve dead HP and flags. Isolated reward and revive eligibility checks passed. Live team and death penalties UNVERIFIED,OPEN
+QA,D31-LOGIN1004,scripts/Test-NativeItems.ps1,CP03,Owner QA 1004 tile 47 53 retained over three spawn validations. Invalid tile and RecordDisable elsewhere still recover. Live relog UNVERIFIED,OPEN

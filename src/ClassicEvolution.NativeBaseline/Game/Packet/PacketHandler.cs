@@ -1839,19 +1839,22 @@ namespace Albetros.Game
             return true;
         }
 
-        private static string InvalidLoginPlace(uint mapId, ushort x, ushort y)
+        private static string InvalidLoginPlace(uint mapId, ushort x, ushort y, bool savedLogin = false)
         {
             if (mapId == 1616) return "waiting-room";
             if (mapId == 2060 || Kernel.EventMaps.Any(e => e.MapID == mapId)) return "event";
             Structures.MapStatus info;
             if (!Kernel.CQMAP.TryGetValue(mapId, out info)) return "unknown-map";
-            if (info.ContainsFlag(MapTypeFlags.RecordDisable)) return "record-disabled";
+            if (info.ContainsFlag(MapTypeFlags.RecordDisable) && !(savedLogin && mapId == 1004))
+                return "record-disabled";
             return IsNativeRecoveryTile(mapId, x, y) ? null : "unwalkable";
         }
 
         private static bool ResolveLoginPlace(ref uint mapId, ref ushort x, ref ushort y, uint previous, out string reason)
         {
-            reason = InvalidLoginPlace(mapId, x, y);
+            // D31-LOGIN1004. Only the saved login tile may override RecordDisable on 1004.
+            // Death recovery runs first. Event exits and fallback destinations stay strict.
+            reason = InvalidLoginPlace(mapId, x, y, true);
             if (reason == null) return true;
             if (Handlers.WayBack.Prisoner(mapId, previous))
             {
@@ -1909,7 +1912,7 @@ namespace Albetros.Game
                             ushort x = Convert.ToUInt16(reader[2]), y = Convert.ToUInt16(reader[3]);
                             string reason;
                             bool valid = ResolveLoginPlace(ref map, ref x, ref y, Convert.ToUInt32(reader[4]), out reason)
-                                && InvalidLoginPlace(map, x, y) == null;
+                                && InvalidLoginPlace(map, x, y, reason == null) == null;
                             if (!valid) failed++;
                             else if (reason != null) recovered++;
                             if (!valid || Convert.ToUInt32(reader[0]) == 10000044)

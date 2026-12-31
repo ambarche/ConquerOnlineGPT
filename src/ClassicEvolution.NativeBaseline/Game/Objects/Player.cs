@@ -1307,14 +1307,31 @@ namespace Albetros.Game
                 var form = shape;
                 return form != null ? form.Life : _health;
             }
-            set
+            set { SetHealth(value, false); }
+        }
+
+        // D31-DEATH. Team experience can level a player between a lethal hit and ToGhost.
+        // Keep the earned XP and stats, but never turn a level reward into a revive.
+        // Serialize the check and write with lethal HP changes. Send outside this lock.
+        private object healthGate;
+        private bool SetHealth(uint value, bool levelReward)
+        {
+            lock (System.Threading.LazyInitializer.EnsureInitialized(ref healthGate))
             {
+                if (levelReward && (!Alive || ContainsFlag1(Effect1.Dead) || ContainsFlag1(Effect1.Ghost) ||
+                    Transformation == 98 || Transformation == 99)) return false;
                 if (value > MaxHealth && FinishedLogin)
                     value = MaxHealth;
                 var form = shape;
                 if (form != null) form.Life = value; else _health = value;
-                SetUpdate(UpdateType.HP, value, SynchroType.True);
             }
+            SetUpdate(UpdateType.HP, Health, SynchroType.True);
+            return true;
+        }
+
+        private void RefillAfterLevelUp()
+        {
+            if (SetHealth(MaxHealth, true)) Mana = MaxMana;
         }
         internal static void SendGarmentChange(Structures.ItemInfo old, Structures.ItemInfo overlay,
             Structures.ItemInfo own, Action<byte[]> send)
@@ -2657,8 +2674,7 @@ namespace Albetros.Game
                 update.AddUpdate(UpdateType.Agility, Agility);
                 update.AddUpdate(UpdateType.Spirit, Spirit);
                 update.AddUpdate(UpdateType.Vitality, Vitality);
-                Health = MaxHealth;
-                Mana = MaxMana;
+                RefillAfterLevelUp();
                 update.AddUpdate(UpdateType.HP, Health);
                 update.AddUpdate(UpdateType.Mana, Mana);
                 Send(update);
@@ -5852,8 +5868,7 @@ namespace Albetros.Game
             update.AddUpdate(UpdateType.Spirit, Spirit);
             update.AddUpdate(UpdateType.Vitality, Vitality);
 
-            Health = MaxHealth;
-            Mana = MaxMana;
+            RefillAfterLevelUp();
 
             update.AddUpdate(UpdateType.HP, Health);
             update.AddUpdate(UpdateType.Mana, Mana);
@@ -5925,8 +5940,7 @@ namespace Albetros.Game
             update.AddUpdate(UpdateType.Spirit, Spirit);
             update.AddUpdate(UpdateType.Vitality, Vitality);
 
-            Health = MaxHealth;
-            Mana = MaxMana;
+            RefillAfterLevelUp();
 
             update.AddUpdate(UpdateType.HP, Health);
             update.AddUpdate(UpdateType.Mana, Mana);
