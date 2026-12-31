@@ -111,6 +111,13 @@ namespace Albetros.Game
         }
 
         // Returns false when the item is not used up.
+        // AncestorBox 721540, Canyon actions 1050120-1050135.
+        internal static uint[] AncestorPrize(int draw)
+        {
+            if (draw == 0 || draw == 1) return Enumerable.Repeat(1088001u, draw == 0 ? 3 : 5).ToArray();
+            return new[] { new uint[] { 1088000, 700031, 700001, 700011, 700062, 700022 }[draw - 2] };
+        }
+
         private static bool ApplyItemEffect(Structures.ItemInfo item, Player user, Player.ItemRewards rewards)
         {
             if (item.StaticID >= 723713 && item.StaticID <= 723723)
@@ -134,6 +141,16 @@ namespace Albetros.Game
             bool remove = true;//All handled items that do NOT specify are removed from inventory.
             switch (item.StaticID)
             {
+                case 721540:
+                    if (!user.UsesNative5987Game) return false;
+                    if (user.Inventory.Count > 36)
+                    {
+                        user.SendMessage("SYSTEM", user.Name, "Make four free slots before opening the AncestorBox.", 0xffffff, ChatType.Talk);
+                        return false;
+                    }
+                    foreach (uint prize in AncestorPrize(Kernel.RandomNext(8)))
+                        rewards.AddItem(prize, bound: item.Free);
+                    return true;
                 #region Noob potions
                 case 721624://15m def pot
                     rewards.Effect(() => { user.AttachStatus(StatusType.DefensePotion, 30, 15 * 60);

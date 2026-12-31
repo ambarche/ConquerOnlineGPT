@@ -6907,5 +6907,15 @@ try {
     }
     Check 'BS2 named and all summons stand five steps away on 1762, 1000, 1011 and 1002' ($summonsBS2.Count -eq 12 -and $summonsBS2 -notcontains $false)
 } finally { $socketBS2.Dispose() }
+$simonLB = $game.GetType('Albetros.Game.Player').GetMethod('SimonReward',$all)
+$boxLB = $game.GetType('Albetros.Game.Handler').GetMethod('AncestorPrize',$all)
+$gemsLB = foreach ($drawLB in 0..7) { $simonLB.Invoke($null,[object[]]@([uint32]13,$drawLB)) }
+Check 'LB1 Simon gives 2 or 4 Meteors, a weighted normal gem or an AncestorBox' (
+    ($simonLB.Invoke($null,@([uint32]11,0)) -join ',') -eq '1088001,1088001' -and
+    ($simonLB.Invoke($null,@([uint32]12,0)) -join ',') -eq '1088001,1088001,1088001,1088001' -and
+    ($gemsLB -join ',') -eq '700051,700061,700031,700041,700001,700011,700021,700051' -and
+    ($simonLB.Invoke($null,@([uint32]14,0)) -join ',') -eq '721540')
+$prizesLB = foreach ($drawLB in 0..7) { $boxLB.Invoke($null,[object[]]@($drawLB)) -join ',' }
+Check 'LB1 AncestorBox has all eight Canyon draws' (($prizesLB -join '|') -eq '1088001,1088001,1088001|1088001,1088001,1088001,1088001,1088001|1088000|700031|700001|700011|700062|700022')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

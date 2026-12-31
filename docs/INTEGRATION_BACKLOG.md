@@ -35,6 +35,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 | 17 | Server program and Launcher | UNVERIFIED | L12, S1-S6, M1 in use; L13 OPEN; second PC, first full package run; S6 address WAITING OWNER. |
 | 18 | Custom features | N/A (parked) | Only after original parity and approval of the owner. |
 ## Open units
+- LB1 UNVERIFIED. Simon and AncestorBox rewards. OPEN Labyrinth monsters and diamond/token drops.
 - BS1/BS2 UNVERIFIED. Boss placement, HP, notices, GM summon/go/kill, four-map summons and Grotto IV return. V and VI access open.
 - VP2 UNVERIFIED. 35 mapped cuts and VIP4 portraits. OPEN ordinary portraits (0x683041). Canyon 70-74 lack 5987 mappings.
 - VP3 UNVERIFIED. Server clock expiry and notices share the lock with packs 723745-723750 and online /vip. Offline /vip supported. Bots check use, refusal, relogin and end. VW1 UNVERIFIED. Native 1128, VIP1 notice and NPC 12 refresh. OPEN warehouse and repair clicks. VT1 UNVERIFIED. VIP Rights reports remaining time and local end or permanent status, login reminder under 3 days.

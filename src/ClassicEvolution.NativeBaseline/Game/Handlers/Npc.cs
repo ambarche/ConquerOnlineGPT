@@ -3019,7 +3019,7 @@ namespace Albetros.Game
 
         internal static bool NativeTravelReadOnly(uint npc,uint option)
         {
-            if(npc==1152) return option<=5 || (option>=9 && option<=14);
+            if(npc==1152) return option<=5 || option==9 || option==10;
             if(npc==950 || npc==6701 || npc==6702) return option==0;
             // Into the waiting room of the events; Teleport itself checks the place and that one is about to start.
             if(npc==8588) return option<=GuideHome; // only 2 travels, the others are pages of MatchPage
@@ -3188,6 +3188,13 @@ namespace Albetros.Game
                             else if (option != null)
                                 NpcServices.Page(user, 7, "What would you like to do?", "Enter the Guild House", 1,
                                     option, 2, "Just passing by", 255);
+                            return;
+                        }
+                        if (npcID == 1152 && linkBack >= 11 && linkBack <= 14)
+                        {
+                            bool exchanged = user.TrySimonExchange(linkBack);
+                            if (user.CanAcceptSessionInput())
+                                NpcServices.Page(user, 63, exchanged ? "Thank you for the 17 diamonds. Here is your reward." : user.NpcRefusal, "Thanks", 255);
                             return;
                         }
                         if(npcID==1152 && (linkBack==5 || linkBack==8))

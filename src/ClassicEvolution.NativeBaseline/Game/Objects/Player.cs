@@ -3937,6 +3937,41 @@ namespace Albetros.Game
             }));
         }
 
+        // Albetros 1152.npc links 11-14, Canyon tasks 1040080/85/90/95.
+        // Action 1020859 lists 1020860 twice. Keep both draws.
+        internal static uint[] SimonReward(uint option, int draw)
+        {
+            switch (option)
+            {
+                case 11: return new uint[] { 1088001, 1088001 };
+                case 12: return new uint[] { 1088001, 1088001, 1088001, 1088001 };
+                case 13: return new[] { new uint[] { 700051, 700061, 700031, 700041, 700001, 700011, 700021, 700051 }[draw] };
+                case 14: return new uint[] { 721540 };
+                default: return null;
+            }
+        }
+
+        internal bool TrySimonExchange(uint option)
+        {
+            if (option < 11 || option > 14) return false;
+            return RunNativeNpcItemMutation(1152, () => CommitNativeInventoryWrites(() =>
+            {
+                var writes = new List<Database.InventoryWrite>();
+                if (!AppendNativeMaterials(writes, 721533u + (option - 11), 17, 0))
+                {
+                    NpcRefusal = "Bring me 17 usable " + new[] { "Sun", "Moon", "Star", "Cloud" }[option - 11] + "Diamonds.";
+                    return null;
+                }
+                bool bound = writes.Any(w => w.Item.Free);
+                foreach (uint reward in SimonReward(option, option == 13 ? Kernel.RandomNext(8) : 0))
+                {
+                    string refusal;
+                    if (!PlanCanyonReward(writes, reward, out refusal, bound)) { NpcRefusal = refusal; return null; }
+                }
+                return writes.ToArray();
+            }));
+        }
+
         internal bool TryFieldExchange(uint npc)
         {
             return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
@@ -4015,10 +4050,10 @@ namespace Albetros.Game
             return rows;
         }
 
-        private bool PlanCanyonReward(List<Database.InventoryWrite> writes, uint type, out string refusal)
+        private bool PlanCanyonReward(List<Database.InventoryWrite> writes, uint type, out string refusal, bool bound = false)
         {
             // AppendNativeNpcReward fails only for a missing or unusable item definition; it does not check room.
-            refusal = AppendNativeNpcReward(writes, type) ? null : CanyonRewardUnavailable;
+            refusal = AppendNativeNpcReward(writes, type, bound) ? null : CanyonRewardUnavailable;
             if (refusal == null && !QuestRewardFits(NativeBagCountAfter(Inventory.Count, writes)))
                 refusal = "Make room in your bag for " + CanyonItemName(type) + ".";
             return refusal == null;
