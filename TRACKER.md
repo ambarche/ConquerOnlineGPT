@@ -1,5 +1,5 @@
-# TRACKER - updated 2026-12-30 20:50
-Format: T<n> | what | reported | owner | unit/fix. Claim: write your name in owner. Only owner (Nick) confirms TESTED OK. Installed build fe9880bf; items marked (main) need a new build from main a252eb98 or later. Details: docs/OWNER-QA-20261228.md, OWNER-X29.md, D30 file.
+# TRACKER - updated 2026-12-31 04:51
+Format: T<n> | what | reported | owner | unit/fix. Claim: write your name in owner. Only owner (Nick) confirms TESTED OK. Installed build fe9880bf; items marked (main) need a new build from main a252eb98 or later. Details: docs/OWNER-QA-20261228.md, OWNER-X29.md, D30 file. QA31 on fe9880bf in .worker-state/QA-fe9880bf-20261231/ (52 records, 20 OK, 22 partial, 4 errors, 4 untested, 2 comments only). QA codes use three digits. QA T092 maps to T55. Retest only after installation.
 ## FIXED-UNTESTED
 T35 | AT1 Status attribute clicks and healing | 28 Dec | - | AT1
 T36 | FT1 Fan and Tower immediate Status | 28 Dec | - | FT1
@@ -47,6 +47,13 @@ T62 | X29-11 silver cannot be dropped, waits real packet | 29 Dec | Duet | D29-S
 T66 | D30 Spear and shield equip, new in-game try needed | 30 Dec | Duet | D30-EQUIP
 T67 | D30 guild war pole takes no damage, not reproduced | 30 Dec | Duet | D30
 ## PLANNED
+T68 | QA T067 Clan missing after relog but still at ClanManager, T068 disband, T099 invite/join, T100 chat/kick, T101 alliances/enemies (comment only) | 30-31 Dec | - | QA31 Clan
+T69 | QA T087 friend delete delay, info/gear and Friend/Mentor/Partner tabs (comment only, separate from T21), T088 whisper history, details, avatar and labels | 31 Dec | - | QA31 Social
+T70 | QA T017 no weapon wear, T125 Archer dual knives to 2H fails (reverse OK, related T66), T041 black dye coverage, T042 War Cry exact 1M, T122 Gems-only view, T123 trade while vending request | 30-31 Dec | - | QA31 Items
+T71 | QA T083 team options, auto-reject, rookie/spouse XP, leader virtue and follow, T098 HealingRain/Nectar on teammates, T112 first rebirth skills/proficiency (T113 OK), T114 Lucky Time sharing/actions, T116 Market exception | 31 Dec | - | QA31 Party and skills
+T72 | QA T057 move practice to ArenaGuard and review 1-99 Monthly PK Tower/Fan/rank rules, T060 T061 T062 T063 boss access, map 1762 and drops untested, T103 quiz reward missing | 30-31 Dec | - | QA31 Events
+T73 | QA T089 Nobility sex, badges, requirements and CP donation, T111 requested fresh 20000 guild exit payment, T124 monster difficulty without fluctuating HP | 31 Dec | - | QA31 Rules
+T74 | QA T106 XP bar progress and direction, T107 empty bulletin, T108 All and missing flags, T121 Clan class text (Guild tracked T56, shop OK) | 31 Dec | - | QA31 UI
 T7 | GW2 announcement received by all players | 28 Dec | - | GW2
 T16 | GW3 after restart pole name, ownership, title | 28 Dec | - | GW3
 T19 | TDM relog with garment, ordinary team outside event | 28 Dec | - | TDM
