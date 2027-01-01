@@ -16,6 +16,22 @@ namespace Albetros.Game
             return null;
         }
 
+        // 5987 Conquer.exe (2108607E), file 0x39DBCF header and fields,
+        // 0x39DC76 dispatches request 5, event 9 to the statue window.
+        // Canyon action 401: task 150060 and sort 35 stay server-side.
+        internal static byte[] StatueLayFrame()
+        {
+            var frame = new byte[20 + 8];
+            frame[0] = 20;
+            BitConverter.GetBytes((ushort)2031).CopyTo(frame, 2);
+            BitConverter.GetBytes(Environment.TickCount).CopyTo(frame, 4);
+            BitConverter.GetBytes(3u).CopyTo(frame, 8); // guild region
+            BitConverter.GetBytes(1130u).CopyTo(frame, 12);
+            frame[16] = 5; // LayNpc
+            frame[18] = 9; // STATUARY_NPC
+            return frame;
+        }
+
         public static bool UseItem(ItemPacket itemPacket, Player user)
         {
             if (user.UsesNative5987Game && !Kernel.ExclusiveItemWorldBoundaryHeld)
@@ -44,8 +60,13 @@ namespace Albetros.Game
             if (user.UsesNative5987Game && item.StaticID == 720020)
             {
                 string refusal = StatueUseRefusal(user.MapID, user.Guild == null ? GuildRank.None : user.GuildRank);
-                user.SendSystemMsg(refusal ?? "Statue placement is not available yet. You keep the scroll.");
-                return false; // Action 150061 consumes it only after successful placement.
+                if (refusal != null)
+                {
+                    user.SendSystemMsg(refusal);
+                    return false;
+                }
+                user.Send(StatueLayFrame());
+                return true; // Action 150061 consumes it only after successful placement.
             }
             if(user.UsesNative5987Game && GuildTeleporter.Number(item.StaticID)!=0)
                 return user.TryNativePlaceTeleporter(item);

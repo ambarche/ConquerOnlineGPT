@@ -7012,5 +7012,9 @@ Check 'SU1 checks guild map and rank before placement' (
     $useSU1.Invoke($null,@([uint32]1002,$rankSU1::GuildLeader)) -like '*guild map*' -and
     $useSU1.Invoke($null,@([uint32]1038,$rankSU1::None)) -like '*Guild Leader*' -and
     $null -eq $useSU1.Invoke($null,@([uint32]1038,$rankSU1::GuildLeader)))
+$laySU1 = $useSU1.DeclaringType.GetMethod('StatueLayFrame',$all).Invoke($null,@())
+Check 'SU1 5987 LayNpc opens the statue window with region 3 and look 1130' (
+    $laySU1.Length -eq 28 -and [BitConverter]::ToString($laySU1,0,4) -eq '14-00-EF-07' -and
+    [BitConverter]::ToString($laySU1,8,12) -eq '03-00-00-00-6A-04-00-00-05-00-09-00')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
