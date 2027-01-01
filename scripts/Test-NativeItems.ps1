@@ -7592,5 +7592,9 @@ try {
     $playerType::RevokeAccount($uidLG2)
     Check 'LG2 revocation reaches both account handles' ($signalLG2.WaitOne(0) -and $secondLG2.WaitOne(0))
 } finally { $signalLG2.Dispose(); $secondLG2.Dispose() }
+$shiftNB1 = $manager63.GetMethod('Displaced',$all)
+$titleNB1 = $manager63.GetMethod('TitleFor',$all)
+Check 'NB1 a donor passes the old tie but only joins the new tie' ($shiftNB1.Invoke($null,@(3000000L,3000000L,6000000L)) -and !$shiftNB1.Invoke($null,@(6000000L,3000000L,6000000L)))
+Check 'NB1 zero-based places demote King to Prince and Duke to Earl with current BP' ((2,3,14,15,49,50 | ForEach-Object { [int]$titleNB1.Invoke($null,@(200000000L,[int]$_)) }) -join ',' -eq '12,9,9,7,7,5')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

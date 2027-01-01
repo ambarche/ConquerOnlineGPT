@@ -78,6 +78,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - CA3 UNVERIFIED hostess and floor spins at four base stakes. OPEN native window and DragonPearl modifiers. CA4 UNVERIFIED shared practice rounds and spectators. OPEN native roulette, chip limits, timed stakes, payouts and recovery. CA5 UNVERIFIED guides, Poker Room dice, shared odds and settlement-only stakes. Verify concurrent spins and restart.
 - CW1 UNVERIFIED poker Warehouseman 7762 shares Market items and silver with local range checks. TS1 UNVERIFIED city gates stack to five in shops and staged 5987 itemtype.dat. OPEN transfers, splitting and other scrolls.
 - GC7 UNVERIFIED GM /irc status and stop, start refused without an owner channel, no auto-connect.
+- NB1 UNVERIFIED Refresh displaced donors, spawn icons, BP and 2064 list and requirements. Offline looks from Characters. OPEN figure effects and Soc. window.
 - GC6 UNVERIFIED eight GM trials including ArenaQualifier 2205 and /nobility with private 2064 info rank and remaining silver.
 - FX13 UNVERIFIED Water 132-135 buys one or five at 100 silver each. All classes can return, including to 10033 at 776,483.
 - ST1 UNVERIFIED stable displays, CP sales and keeper breeding. OPEN native window, rare coats, riding and race parity.

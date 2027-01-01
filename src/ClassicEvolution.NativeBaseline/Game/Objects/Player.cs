@@ -1806,6 +1806,9 @@ namespace Albetros.Game
         {
             SpawnPlayerPacket spawn = SpawnPlayerPacket.Create(this);
             target.Send(spawn);
+            var standing = nobilityStanding;
+            if (target.UsesNative5987Game && standing != null && standing.Info.Donation > 0)
+                target.Send(Nobility2Packet.CreateInfo(standing.Info));
             if (Shop != null && Shop.Vending && Shop.HawkMsg.Words.Length > 1)
                 target.Send(Shop.HawkMsg);
         }
@@ -5717,7 +5720,23 @@ namespace Albetros.Game
             }
         }
 
-        public NobilityType Nobility { get { return NobilityManager.GetRankType(NobilityDonation); } }
+        private sealed class Standing
+        {
+            internal readonly NobilityInfoString Info;
+            internal Standing(Player player) { Info = new NobilityInfoString(player); }
+        }
+
+        private volatile Standing nobilityStanding;
+        private readonly object nobilityRefresh = new object();
+
+        public NobilityType Nobility
+        {
+            get
+            {
+                var standing = nobilityStanding;
+                return standing == null ? NobilityManager.GetRankType(NobilityDonation) : standing.Info.Nobility;
+            }
+        }
 
         // The donation is already saved together with its payment.
         internal void TakePaidDonation(long total) { _nobilityDonation = total; }
@@ -5767,18 +5786,12 @@ namespace Albetros.Game
 
         public void SendNobilityIconToScreen(bool sendSelf = true)
         {
-            NobilityInfoString info;
-            if (NobilityRecord != null)
+            lock (nobilityRefresh)
             {
-                info = new NobilityInfoString(NobilityRecord);
+                var standing = new Standing(this);
+                nobilityStanding = standing;
+                SendToScreen(Nobility2Packet.CreateInfo(standing.Info), sendSelf);
             }
-            else
-            {
-                info = new NobilityInfoString(this);
-            }
-
-            var packet = Nobility2Packet.CreateInfo(info);
-            SendToScreen(packet, sendSelf);
         }
 
         #endregion
@@ -8458,7 +8471,10 @@ namespace Albetros.Game
             get
             {
                 var guild = GuildAttribute == null ? null : Guild;
-                return _battlePower + (guild == null ? 0 : guild.ArsenalShare(GuildRank));
+                // Canyon CharacterBattle adds the numeric nobility title to BP.
+                var standing = nobilityStanding;
+                int bonus = UsesNative5987Game && standing != null ? (int)standing.Info.Nobility : 0;
+                return _battlePower + bonus + (guild == null ? 0 : guild.ArsenalShare(GuildRank));
             }
         }
 

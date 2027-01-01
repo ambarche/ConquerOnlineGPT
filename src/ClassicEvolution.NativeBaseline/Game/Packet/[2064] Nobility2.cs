@@ -16,9 +16,9 @@ namespace Albetros.Game.Packet
         public NobilityInfoString(Player user)
         {
             UserId = user.UID;
-            Donation = 0;
-            Nobility = NobilityType.Serf;
-            Rank = -1;
+            Donation = user.NobilityDonation;
+            Rank = Donation > 0 ? NobilityManager.GetRank(Donation) : -1;
+            Nobility = NobilityManager.TitleFor(Donation, Rank);
         }
 
         public NobilityInfoString(Structures.NobilityRecord record)
@@ -65,12 +65,12 @@ namespace Albetros.Game.Packet
 
         public NobilityInfoStruct(DbNobilityRecord record)
         {
-            Id = record.Id;
+            Id = record.UserId;
             IsOnline = false;
             Lookface = 0;
 
             Player user;
-            if (Kernel.Clients.TryGetValue(record.Id, out user))
+            if (Kernel.Clients.TryGetValue(record.UserId, out user))
             {
                 IsOnline = true;
                 Lookface = user.Mesh;
@@ -79,18 +79,18 @@ namespace Albetros.Game.Packet
             Name = record.UserName;
             Unknown = 0;
             Donation = record.Value;
-            NobilityType = NobilityManager.GetRankType(record.Value);
             Rank = NobilityManager.GetRank(record.Value);
+            NobilityType = NobilityManager.TitleFor(record.Value, Rank);
         }
 
         public NobilityInfoStruct(Structures.NobilityRecord record)
         {
-            Id = record.Id;
+            Id = record.UserId;
             IsOnline = false;
             Lookface = 0;
 
             Player user;
-            if (Kernel.Clients.TryGetValue(record.Id, out user))
+            if (Kernel.Clients.TryGetValue(record.UserId, out user))
             {
                 IsOnline = true;
                 Lookface = user.Mesh;
@@ -99,8 +99,8 @@ namespace Albetros.Game.Packet
             Name = record.UserName;
             Unknown = 0;
             Donation = record.Value;
-            NobilityType = NobilityManager.GetRankType(record.Value);
             Rank = NobilityManager.GetRank(record.Value);
+            NobilityType = NobilityManager.TitleFor(record.Value, Rank);
         }
 
         public unsafe void Append(byte* ptr)
@@ -312,10 +312,14 @@ namespace Albetros.Game.Packet
             System.Buffer.BlockCopy(System.BitConverter.GetBytes((ushort)(frame.Length - 8)), 0, frame, 0, 2);
             System.Buffer.BlockCopy(legacy, 2, frame, 2, 30);
             System.Buffer.BlockCopy(legacy, 32, frame, 120, legacy.Length - 40);
+            // MsgPeerage sends the character mesh in both appearance fields.
+            if (action == NobilityAction.List)
+                for (int row = 120; row + NobilityInfoStruct.SIZE <= frame.Length - 8; row += NobilityInfoStruct.SIZE)
+                    System.Buffer.BlockCopy(frame, row + 8, frame, row + 4, 4);
             return frame;
         }
 
-        // 0x7A5E65: six entries of 16 bytes from 8: silver still needed (64 bits), 4 bytes, days.
+        // 0x7A5E65: six entries of 16 bytes from 8. Canyon MsgPeerage writes remaining silver, uint.MaxValue and Position.
         // The order knight to king is the order of the ranks; not seen in the game yet.
         internal static byte[] NativeRemaining(long donation)
         {
@@ -328,7 +332,8 @@ namespace Albetros.Game.Packet
                 for (var i = 0; i < ranks.Length; i++)
                 {
                     *((long*)(ptr + 8 + 16 * i)) = NobilityManager.GetSilverRemaining(ranks[i], donation);
-                    *((uint*)(ptr + 20 + 16 * i)) = 60;
+                    *((uint*)(ptr + 16 + 16 * i)) = uint.MaxValue;
+                    *((uint*)(ptr + 20 + 16 * i)) = (uint)ranks[i];
                 }
             }
             return frame;

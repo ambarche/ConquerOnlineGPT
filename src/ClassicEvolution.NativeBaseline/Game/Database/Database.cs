@@ -4150,6 +4150,30 @@ namespace Albetros.Game
             return count != null && count != DBNull.Value && Convert.ToInt64(count) == 1L;
         }
 
+        // One page at a time. Match Player.Face with no temporary transformation.
+        internal static Dictionary<uint, uint> NobilityLooks(IEnumerable<uint> owners)
+        {
+            var looks = new Dictionary<uint, uint>();
+            using (var connection = new MySql.Data.MySqlClient.MySqlConnection(MySqlHandler.Connections.ConnectionString))
+            using (var command = connection.CreateCommand())
+            {
+                var keys = new List<string>();
+                foreach (uint owner in owners)
+                {
+                    string key = "@uid" + keys.Count;
+                    keys.Add(key);
+                    command.Parameters.AddWithValue(key, owner);
+                }
+                if (keys.Count == 0) return looks;
+                command.CommandText = "SELECT UID,Avatar,Mesh FROM Characters WHERE UID IN (" + string.Join(",", keys.ToArray()) + ")";
+                connection.Open();
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read())
+                        looks[Convert.ToUInt32(reader[0])] = Convert.ToUInt32(reader[1]) * 10000u + Convert.ToUInt32(reader[2]);
+            }
+            return looks;
+        }
+
         internal static void VerifyShutdownOffline(uint[] uids)
         {
             var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);

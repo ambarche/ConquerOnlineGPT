@@ -71,7 +71,7 @@ namespace Albetros.Game.Managers
                     return false;
             }
 
-            user.SendNobilityIconToScreen();
+            RefreshRanks(user, user.NobilityDonation - amount);
 
             return true;
         }
@@ -99,8 +99,40 @@ namespace Albetros.Game.Managers
             }
             user.TakePaidDonation(after);
             user.SyncNobilityRecord();
-            user.SendNobilityIconToScreen();
+            RefreshRanks(user, before);
             return true;
+        }
+
+        // GetNobilityRank counts strictly higher donations. A tie at the old
+        // total falls one place, a tie at the new total stays where it was.
+        internal static bool Displaced(long total, long before, long after)
+        {
+            return total > 0 && total >= before && total < after;
+        }
+
+        private static void RefreshRanks(Player donor, long before)
+        {
+            donor.SendNobilityIconToScreen();
+            foreach (var other in Kernel.Clients.Values)
+            {
+                if (other == donor || !other.FinishedLogin ||
+                    !Displaced(other.NobilityDonation, before, donor.NobilityDonation)) continue;
+                try { other.SendNobilityIconToScreen(); }
+                catch (Exception error) { Console.WriteLine("NOBILITY_REFRESH_FAIL " + Kernel.Failure(error)); }
+            }
+        }
+
+        // Equivalent to NobilityRepository.GetRankType using the zero-based
+        // count already read for the icon, including ties at each cutoff.
+        internal static NobilityType TitleFor(long donation, int rank)
+        {
+            if (donation < DONATE_MIN) return NobilityType.Serf;
+            if (rank < 3) return NobilityType.King;
+            if (rank < 15) return NobilityType.Prince;
+            if (rank < 50) return NobilityType.Duke;
+            if (donation >= 200000000) return NobilityType.Earl;
+            if (donation >= 100000000) return NobilityType.Baron;
+            return donation >= 30000000 ? NobilityType.Knight : NobilityType.Serf;
         }
 
         public static bool SendNobilityPage(Player user, ushort page)
@@ -108,9 +140,16 @@ namespace Albetros.Game.Managers
             var packet = Nobility2Packet.CreateList(page, (ushort) GetPageMax());
 
             var results = ServerDatabase.Context.NobilityRecords.GetPage(page, MAX_PER_PAGE);
+            Dictionary<uint, uint> looks = null;
+            if (user.UsesNative5987Game)
+            {
+                try { looks = Database.NobilityLooks(results.Where(r => !Kernel.Clients.ContainsKey(r.UserId)).Select(r => r.UserId)); }
+                catch (Exception error) { Console.WriteLine("NOBILITY_LOOKS_FAIL " + Kernel.Failure(error)); }
+            }
             foreach (var res in results)
             {
                 var info = new NobilityInfoStruct(res);
+                if (!info.IsOnline && looks != null) looks.TryGetValue(info.Id, out info.Lookface);
                 packet.AddInfo(info);
             }
 
