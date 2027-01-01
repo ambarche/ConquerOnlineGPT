@@ -7768,5 +7768,23 @@ try {
         (Hit-JL8 1002 100 Capture -knife) -and !(Hit-JL8 1002 99 Pk -knife) -and
         !(Hit-JL8 1002 100 Pk -knife -dead) -and !(Hit-JL8 1011 100 Pk -knife))
 } finally { $mapTableJL8.SetValue($null,$oldMapsJL8.PSObject.BaseObject) }
+$handlerFB1 = $game.GetType('Albetros.Game.PacketHandler',$true)
+$requestFB1 = $handlerFB1.GetMethod('FriendShareRequest',$all)
+$wordsFB1 = (Select-String -LiteralPath "$iniB5\Cn_Res.ini" -Pattern '^STR_SUGGEST_BACEBOOK_BIND=' | Select-Object -First 1).Line.Split('=')[1]
+Check 'FB1 only the exact 5987 friend prompt opens sharing' ($requestFB1.Invoke($null,@($wordsFB1)) -and !$requestFB1.Invoke($null,@("$wordsFB1 Hi")))
+$reserveFB1 = $handlerFB1.GetMethod('ReserveFriendShare',$all)
+$nowFB1 = [datetime]::UtcNow
+Check 'FB1 share cooldown is per sender and ends at 30 seconds' (
+    $reserveFB1.Invoke($null,@([uint32]101,$nowFB1)) -and !$reserveFB1.Invoke($null,@([uint32]101,$nowFB1.AddSeconds(29))) -and
+    $reserveFB1.Invoke($null,@([uint32]102,$nowFB1)) -and $reserveFB1.Invoke($null,@([uint32]101,$nowFB1.AddSeconds(30))))
+$dialogFB1 = New-Raw $handlerFB1
+Set-Field $dialogFB1 'nativeNpcGate' (New-Object object)
+Set-Field $dialogFB1 'shareFriend' ([uint32]101)
+[void]$handlerFB1.GetMethod('HandleNativeNpcAnswer',$all).Invoke($dialogFB1.PSObject.BaseObject,[object[]]@(, $close))
+Check 'FB1 closing sharing clears the selected friend' ((Find-Field $handlerFB1 'shareFriend').GetValue($dialogFB1.PSObject.BaseObject) -eq 0)
+$releaseFB1 = $handlerFB1.GetMethod('ReleaseFriendShare',$all)
+[void]$releaseFB1.Invoke($null,@([uint32]102,$nowFB1))
+[void]$releaseFB1.Invoke($null,@([uint32]101,$nowFB1))
+Check 'FB1 failed delivery permits retry without clearing a newer share' ($reserveFB1.Invoke($null,@([uint32]102,$nowFB1)) -and !$reserveFB1.Invoke($null,@([uint32]101,$nowFB1.AddSeconds(31))))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

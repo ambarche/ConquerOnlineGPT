@@ -14843,3 +14843,4 @@ WH1,Whisper portraits and labels and rank 1004/1015,Talk.cs Strings.cs,10,Build-
 Bot,AS1,Build-Original Attack Handler.cs 25+75 and Threads/Attack.cs 22-26 + bot-fail-20270101-204846,5,Wait for the same positive Scatter hit before cleanup without recasting,UNVERIFIED
 Game,JL7,Owner T27 + Duet 1b447ab8 + Canyon 31006/31011/31020,6,Warden 140 to native 1002 (300 268) at minutes 00-05 and 30-35 in every running war,UNVERIFIED
 Game,JL8,Owner Jan 1 overrides Build-Original Kernel.NoPkMap and Attack.ValidTarget,6,Twin City black targets only including Mortal Wound PkDisable fixture. Relay pending,UNVERIFIED
+Game,FB1,5987 Cn_Res STR_SUGGEST_BACEBOOK_BIND + Build-Original PacketHandler whisper + owner Dec25,2,2032 menu shares location or level and nobility to mutual friends with cancel and 30s cooldown on delivery. Relay pending,UNVERIFIED

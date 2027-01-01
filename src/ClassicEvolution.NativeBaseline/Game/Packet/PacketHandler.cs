@@ -167,6 +167,121 @@ namespace Albetros.Game
                 Console.WriteLine("NATIVE_WHISPER_REPLY result={0}", sent ? "transport_complete" : "not_completed");
         }
 
+        // 5987 Cn_Res.ini STR_SUGGEST_BACEBOOK_BIND, emitted after the friend confirms.
+        internal static bool FriendShareRequest(string words)
+        {
+            return words == "Bind your account to Facebook.";
+        }
+
+        private uint shareFriend, shareOpened;
+        private static readonly Dictionary<uint, DateTime> shareUntil = new Dictionary<uint, DateTime>();
+
+        internal static bool ReserveFriendShare(uint uid, DateTime now)
+        {
+            lock (shareUntil)
+            {
+                DateTime until;
+                if (shareUntil.TryGetValue(uid, out until) && now < until) return false;
+                if (shareUntil.Count >= 1024)
+                    foreach (var key in shareUntil.Where(p => p.Value <= now).Select(p => p.Key).ToArray())
+                        shareUntil.Remove(key);
+                shareUntil[uid] = now.AddSeconds(30);
+                return true;
+            }
+        }
+
+        private static void ReleaseFriendShare(uint uid, DateTime started)
+        {
+            lock (shareUntil)
+            {
+                DateTime until;
+                if (shareUntil.TryGetValue(uid, out until) && until == started.AddSeconds(30))
+                    shareUntil.Remove(uid);
+            }
+        }
+
+        private void OpenFriendShare(string name)
+        {
+            lock (nativeNpcGate)
+            {
+                shareFriend = 0;
+                for (int i = 0; i < user.GetFriendAmount(); i++)
+                {
+                    var friend = user.GetFriendByIndex(i);
+                    if (friend == null || !String.Equals(friend.FriendName, name, StringComparison.OrdinalIgnoreCase)) continue;
+                    nativeNpcOptions.Clear();
+                    nativeNpcReady = false;
+                    nativeDialogNpc = null;
+                    user.LastNPC = 0;
+                    user.Send(NpcReply.Create(255, DialogAction.Text, "Share by whisper with " + friend.FriendName +
+                        " or all online friends. You can share once every 30 seconds."));
+                    user.Send(NpcReply.Create(231, DialogAction.Link, "My location"));
+                    user.Send(NpcReply.Create(232, DialogAction.Link, "My level and rank"));
+                    user.Send(NpcReply.Create(233, DialogAction.Link, "Location to all friends"));
+                    user.Send(NpcReply.Create(234, DialogAction.Link, "Level and rank to all"));
+                    user.Send(NpcReply.Create(255, DialogAction.Link, "Cancel"));
+                    Handler.Finish(user);
+                    shareOpened = Native.timeGetTime();
+                    shareFriend = friend.FriendId;
+                    return;
+                }
+                SendNativeWhisperReply("Select someone on your friend list to share.");
+            }
+        }
+
+        private void AnswerFriendShare(byte option)
+        {
+            uint selected = shareFriend;
+            shareFriend = 0;
+            if (option < 231 || option > 234 || !NativeRegistered() || !user.FinishedLogin || !user.Alive ||
+                unchecked(Native.timeGetTime() - shareOpened) >= 30000 || user.GetFriend(selected) == null)
+            {
+                SendNativeWhisperReply("Please open sharing again from your friend list.");
+                return;
+            }
+            string words = option == 231 || option == 233
+                ? "I am on map " + user.MapID + " at (" + user.X + ", " + user.Y + ")."
+                : "Level " + user.Level + " | Nobility: " + user.Nobility;
+            int sent = 0;
+            bool reserved = false;
+            DateTime started = default(DateTime);
+            try
+            {
+                foreach (Player role in Kernel.Clients.Values)
+                {
+                    Player current;
+                    if (role == null || role.UID == user.UID || (option < 233 && role.UID != selected) ||
+                        !role.FinishedLogin || role.Client == null || !role.Client.Connected ||
+                        !Kernel.Clients.TryGetValue(role.UID, out current) || !Object.ReferenceEquals(role, current) ||
+                        user.GetFriend(role.UID) == null || role.GetFriend(user.UID) == null) continue;
+                    if (!reserved) started = DateTime.UtcNow;
+                    if (!reserved && !ReserveFriendShare(user.UID, started))
+                    {
+                        SendNativeWhisperReply("You can share once every 30 seconds.");
+                        return;
+                    }
+                    reserved = true;
+                    var message = new TalkPacket(user.Name, role.Name, words, string.Empty, 0xffffffu, ChatType.Whisper);
+                    message.SpeakerLookface = user.Mesh;
+                    message.HearerLookface = role.Mesh;
+                    if (role.UsesNative5987Game)
+                    {
+                        if (!role.TrySendNativeWhisperDelivery(message)) continue;
+                    }
+                    else role.Send(message);
+                    sent++;
+                    try { Database.LogChat(message); }
+                    catch (Exception ex) { Kernel.WriteLine("Share chat log failure: {0}", Kernel.Failure(ex)); }
+                }
+            }
+            finally
+            {
+                if (reserved && sent == 0) ReleaseFriendShare(user.UID, started);
+            }
+            SendNativeWhisperReply(sent == 0 ? "No online friend could receive this share." :
+                "Friends reached: " + sent + ". " + words);
+        }
+
         private void HandleNativeWhisper(TalkPacket received)
         {
             uint now = Native.timeGetTime();
@@ -1276,6 +1391,7 @@ namespace Albetros.Game
         {
             lock (nativeNpcGate)
             {
+                shareFriend = 0;
                 nativeNpcOptions.Clear();
                 nativeNpcReady = false;
                 nativeDialogNpc = null;
@@ -1599,6 +1715,7 @@ namespace Albetros.Game
                 string input;
                 if (NpcReply.TryDecodeNativeInvitation(frame, out option))
                 {
+                    shareFriend = 0;
                     // Only the invitation to an event is open here; its script (8589) checks that one is about to start.
                     Handler.PlayJournal.Write(user, "invitation", "npc=" + user.LastNPC + " option=" + option + " event=" + Kernel.EventInProgress);
                     Handler.DispatchMatchInvitation(user, option, () =>
@@ -1622,9 +1739,17 @@ namespace Albetros.Game
                 if (!NpcReply.TryDecodeNativeAnswer(frame, out option, out input))
                 { Console.WriteLine("NATIVE_NPC answer_not_understood size={0} {1}", frame.Length, BitConverter.ToString(frame, 0, Math.Min(17, frame.Length))); return; }
                 // The client sends 255 after every answer, before it has the next page, and when a page is closed.
-                // As in the original it changes nothing: until 2026-12-23 it wiped the options of the page that was
-                // just sent, so no NPC got past its first page.
-                if (option == 255) return;
+                // Sharing has only one page. Preserve any newly offered NPC page.
+                if (option == 255)
+                {
+                    shareFriend = 0;
+                    return;
+                }
+                if (shareFriend != 0)
+                {
+                    AnswerFriendShare(option);
+                    return;
+                }
                 Console.WriteLine("NATIVE_NPC answer uid={0} option={1} offered={2}", user.LastNPC, option,
                     nativeNpcReady && nativeNpcOptions.Contains(option));
                 if (!NativeNpcNearby(nativeDialogNpc) ||
@@ -2564,6 +2689,12 @@ namespace Albetros.Game
                                     }
                                 }
 
+                                if (user.UsesNative5987Game && received.Type == ChatType.Whisper && FriendShareRequest(received.Words))
+                                {
+                                    if (user.Alive) OpenFriendShare(received.Hearer);
+                                    else SendNativeWhisperReply("Revive before sharing with friends.");
+                                    return;
+                                }
                                 if (user.Health == 0 && received.Type != ChatType.Team && received.Type != ChatType.Service) // ghost
                                 {
                                     received.Type = ChatType.Ghost;
