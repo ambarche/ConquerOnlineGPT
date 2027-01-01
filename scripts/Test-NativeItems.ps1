@@ -7628,7 +7628,7 @@ function Get-PlacesNB2([long[]]$totals) {
         for ($j = 0; $j -lt $totals.Length; $j++) {
             if ($ahead.Invoke($null,@($totals[$j],[uint32]($j+1),$totals[$i],[uint32]($i+1)))) { $position++ }
         }
-        [pscustomobject]@{ Id=$i+1; Place=$position+1; Title=[int]$titleNB1.Invoke($null,@($totals[$i],$position)) }
+        [pscustomobject]@{ Id=$i+1; Place=$position+1; Total=$totals[$i]; Title=[int]$titleNB1.Invoke($null,@($totals[$i],$position)) }
     }
 }
 $rowsNB2 = Get-PlacesNB2 (1000000000,30000000,30000000,5000000,5000000,5000000,4000000,4000000,3000001,3000000,3000000,3000000,3000000,3000000,3000000,3000000) | Sort-Object Place
@@ -7846,5 +7846,22 @@ $priorNB2 = $manager63.GetMethod('RankedTotal',$all).Invoke($null,(, $null))
 Check 'NB2 a first ranked row displaces unlisted players tied at or below the old 4M donation' (
     $shiftNB1.Invoke($null,@(4000000L,$priorNB2,7000000L,[uint32]0,[uint32]61)) -and
     $shiftNB1.Invoke($null,@(3000000L,$priorNB2,7000000L,[uint32]0,[uint32]61)))
+$linesNB3 = $manager63.GetMethod('RankLines',$all)
+$fourNB3 = $linesNB3.Invoke($null,@([long[]]$rowsNB2.Total,5000000L,3,$false))
+$newNB3 = $linesNB3.Invoke($null,@([long[]]$rowsNB2.Total,0L,-1,$true))
+$outNB3 = $linesNB3.Invoke($null,@([long[]]($tiesNB2.Total[0..49]),40000000L,50,$false))
+$emptyNB3 = $linesNB3.Invoke($null,@([long[]]@(),0L,-1,$true))
+$unlistedNB3 = $linesNB3.Invoke($null,@([long[]]($tiesNB2.Total[0..49]),40000000L,-1,$false))
+Check 'NB3 public /ranks (Unavailable before NB3) shows live cutoffs and personal progress' (
+    (Ask-Gm '/ranks' Player) -eq 'Allowed' -and (Ask-Gm '/nobility 3000000 60 -1' Player) -eq 'Denied' -and
+    $fourNB3[0] -like '*place 4, donated 5,000,000*' -and $fourNB3[1] -like 'King +12 BP #1-3: 30,000,001 total, 25,000,001 more*' -and
+    $fourNB3[2] -like 'Prince +9 BP #4-15:*yours*' -and $fourNB3[3] -like 'Duke *passed*' -and
+    $newNB3[0] -like '*not in the list*' -and $newNB3[2] -like 'Princess *3,000,001 more*' -and $newNB3[3] -like 'Duchess +7 BP #16-50: 3,000,000 total*')
+Check 'NB3 full and empty lists, fixed titles and NpcTalk line limits' (
+    $unlistedNB3[0] -like '*not in the list*' -and $unlistedNB3[6] -like 'Knight *yours*' -and
+    $outNB3[0] -like '*not in the list*' -and $outNB3[3] -like '*200,000,001 total, 160,000,001 more*' -and $outNB3[6] -like 'Knight *yours*' -and
+    $emptyNB3.Count -eq 7 -and $emptyNB3[1] -like 'Queen *3,000,000 total*' -and $emptyNB3[4] -like 'Countess +5 BP: 200,000,000 total*' -and
+    $emptyNB3[5] -like 'Baroness +3 BP: 100,000,000 total*' -and $emptyNB3[6] -like 'Lady +1 BP: 30,000,000 total*' -and
+    !@($fourNB3 + $newNB3 + $outNB3 + $emptyNB3 | Where-Object { !$_.Length -or $_.Length -ge 255 }))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

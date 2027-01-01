@@ -14846,3 +14846,4 @@ Game,JL7,Owner T27 + Duet 1b447ab8 + Canyon 31006/31011/31020,6,Warden 140 to na
 Game,JL8,Owner Jan 1 overrides Build-Original Kernel.NoPkMap and Attack.ValidTarget,6,Twin City black targets only including Mortal Wound PkDisable fixture. Relay pending,UNVERIFIED
 Game,FB1,5987 Cn_Res STR_SUGGEST_BACEBOOK_BIND + Build-Original PacketHandler InviteJoin 1518-1525 + owner Dec25,2,2032 location or rank shares and single friend 1107 invite or matching application acceptance after CanJoin with 30s cooldown on success,UNVERIFIED
 Game,SK9,Packet/PacketHandler.cs,8,Canyon MsgGodExp 1036 query and claims + Build-Original Player.cs 2498 direct online XP,UNVERIFIED
+Game,NB3,Build-Original NobilityRepository and NobilityManager + NB2 Ahead/TitleFor + 5987 peerage gender,10,Public /ranks six totals and gaps with fixed titles for unlisted donors,UNVERIFIED

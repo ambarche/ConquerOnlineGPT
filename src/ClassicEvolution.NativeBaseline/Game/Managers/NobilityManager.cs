@@ -150,15 +150,57 @@ namespace Albetros.Game.Managers
         }
 
         // Use the same zero-based position for the title and the icon.
+        private static readonly NobilityType[] Titles = { NobilityType.King, NobilityType.Prince,
+            NobilityType.Duke, NobilityType.Earl, NobilityType.Baron, NobilityType.Knight };
+        private static readonly string[] FemaleTitles = { "Queen", "Princess", "Duchess", "Countess", "Baroness", "Lady" };
+        private static readonly int[] LastPlaces = { 3, 15, 50 };
+        private static readonly long[] FixedTotals = { 200000000, 100000000, 30000000 };
+
         internal static NobilityType TitleFor(long donation, int rank)
         {
             if (donation < DONATE_MIN) return NobilityType.Serf;
-            if (rank < 3) return NobilityType.King;
-            if (rank < 15) return NobilityType.Prince;
-            if (rank < 50) return NobilityType.Duke;
-            if (donation >= 200000000) return NobilityType.Earl;
-            if (donation >= 100000000) return NobilityType.Baron;
-            return donation >= 30000000 ? NobilityType.Knight : NobilityType.Serf;
+            for (int i = 0; i < LastPlaces.Length; i++)
+                if (rank >= 0 && rank < LastPlaces[i]) return Titles[i];
+            for (int i = 0; i < FixedTotals.Length; i++)
+                if (donation >= FixedTotals[i]) return Titles[LastPlaces.Length + i];
+            return NobilityType.Serf;
+        }
+
+        internal static string[] RankDialog(Player user)
+        {
+            // Use one NB2 snapshot for both the player's position and the three cutoffs.
+            var rows = Database.NobilityLeaders(MAX_PAGE * MAX_PER_PAGE);
+            long donation = user.NobilityDonation;
+            uint id = user.NobilityRecord == null ? 0u : user.NobilityRecord.Id;
+            int rank = donation <= 0 ? -1 : rows.Count(r => Ahead(r.Value, r.Id, donation, id));
+            return RankLines(rows.Select(r => r.Value).ToArray(), donation, rank, user.Mesh % 10000 / 1000 == 2);
+        }
+
+        internal static string[] RankLines(long[] leaders, long donation, int rank, bool female)
+        {
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            var lines = new string[Titles.Length + 1];
+            var current = TitleFor(donation, rank);
+            string place = rank < 0 || rank >= MAX_PAGE * MAX_PER_PAGE ? "not in the list" : "place " + (rank + 1);
+            lines[0] = "Nobility: " + place + ", donated " + donation.ToString("N0", culture) + ".   ";
+            for (int i = 0; i < Titles.Length; i++)
+            {
+                string name = female ? FemaleTitles[i] : Titles[i].ToString();
+                string range = "";
+                decimal total;
+                if (i < LastPlaces.Length)
+                {
+                    int last = LastPlaces[i];
+                    range = " #" + (i == 0 ? 1 : LastPlaces[i - 1] + 1) + "-" + last;
+                    total = leaders.Length < last ? DONATE_MIN : Math.Max(DONATE_MIN, leaders[last - 1] + 1m);
+                }
+                else total = FixedTotals[i - LastPlaces.Length];
+                string progress = current == Titles[i] ? "yours" : (int)current > (int)Titles[i] ? "passed" :
+                    Math.Max(0m, total - donation).ToString("N0", culture) + " more";
+                lines[i + 1] = string.Format(culture, "{0} +{1} BP{2}: {3:N0} total, {4}.   ",
+                    name, (int)Titles[i], range, total, progress);
+            }
+            return lines;
         }
 
         public static bool SendNobilityPage(Player user, ushort page)

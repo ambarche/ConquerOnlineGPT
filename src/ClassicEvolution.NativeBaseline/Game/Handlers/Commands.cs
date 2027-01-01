@@ -119,7 +119,7 @@ namespace Albetros.Game
         internal static readonly string[][] NativeGmCommands = {
             new[]{"/test","magicID or spell SpellID"}, new[]{"/up1","type value"}, new[]{"/option"},
             new[]{"/offset","number"}, new[]{"/sob","mesh flag type"}, new[]{"/activate","number"},
-            new[]{"/arena","dialog option"}, new[]{"/nobility","silver days rank"},
+            new[]{"/arena","dialog option"}, new[]{"/nobility","silver days rank"}, new[]{"/ranks"},
             new[]{"/testnpc","mesh"}, new[]{"/testmob","monsterID"},
             new[]{"/npc","[next|back|UID|name]"},
             new[]{"/mob","mesh name"},
@@ -146,7 +146,7 @@ namespace Albetros.Game
             "Trials: /test magicID, /test spell SpellID, /up1 type value, /option, /offset number, /sob mesh flag type, /activate number, /arena dialog option, /nobility silver days rank.   ",
             "NPC tour: /npc [next|back|UID|name].   Private previews: /testnpc mesh, /testmob monsterID.   ",
             "Boss list: /boss. Summon: /boss name or /mob mesh name.   ",
-            "Server: /dc, /bp, /rates, /systime, /irc status|stop|start, /report text, /chat 2000.   ",
+            "Server: /dc, /bp, /rates, /systime, /irc status|stop|start, /report text, /chat 2000.   Everyone: /ranks.   ",
             "Character: /expball 600, /effect 0-63 or off, /disguise garmentID or 0, /drop (CTF), /statustest.   ",
             "Super sets: /gear warrior 12 7 255, /weapons, /weapons all.   ",
             "Equipment: /loweritem 4, /reborn (lowers worn gear only, no rebirth), /steed 255 128 0.   ",
@@ -179,6 +179,7 @@ namespace Albetros.Game
             {"rates", "/rates shows drop percentages since restart."},
             {"irc", "/irc status checks the relay. /irc stop requests a disconnect. /irc start is unavailable because no owner channel is configured."},
             {"systime", "/systime shows the current server timestamp."},
+            {"ranks", "/ranks shows your donation and the silver needed for each nobility title. Donate in the Nobility window."},
             {"report", "/report text saves a bug report. Example: /report Gate is stuck"},
             {"expball", "/expball 600 grants 600 units of ExpBall experience."},
             {"effect", "/effect 12 replaces the first status mask with bit 12 (0-63). /effect off clears that mask."},
@@ -250,6 +251,8 @@ namespace Albetros.Game
                 return NativeGmAction.Unavailable;
             string command = data[0].ToLowerInvariant();
             if (!NativeGmCommands.Any(c => c[0] == command)) return NativeGmAction.Unavailable;
+            if (command == "/ranks")
+                return data.Length == 1 ? NativeGmAction.Allowed : NativeGmAction.Usage;
             if (command == "/permission")
                 return data.Length == 1 ? NativeGmAction.Permission : NativeGmAction.Usage;
             if (permission != PlayerPermission.GM) return NativeGmAction.Denied;
@@ -951,6 +954,12 @@ namespace Albetros.Game
         {
             switch (command)
             {
+                case "/ranks":
+                    var ranks = new NpcTalk(user, 6);
+                    foreach (var line in Managers.NobilityManager.RankDialog(user)) ranks.AddTextLine(line);
+                    ranks.AddOption("OK", 255);
+                    ranks.SendFinal();
+                    return true;
                 case "/boss": return BossCommand(user, data);
                 case "/offset":
                     Kernel.offset = int.Parse(data[1], CultureInfo.InvariantCulture);
