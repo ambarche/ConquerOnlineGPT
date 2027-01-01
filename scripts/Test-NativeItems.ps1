@@ -7431,5 +7431,19 @@ foreach ($v in @('Uid',[uint32]78), @('Name','7777'), @('Rank',[uint16]100)) { (
 Check 'CL2 both offline members remain listed with new leader first and former leader donation intact' (
     $listCL4[16] -eq 2 -and [Text.Encoding]::ASCII.GetString($listCL4,20,4) -eq '7777' -and
     $listCL4[40] -eq 100 -and $listCL4[76] -eq 10 -and $listCL4[78] -eq 0 -and [BitConverter]::ToUInt32($listCL4,88) -eq 250000)
+function Test-ClanProtectionCL2([uint32]$flags, $targetClan) {
+    $zoneCL2 = [Activator]::CreateInstance($rowFX12)
+    (Find-Field $rowFX12 'Type').SetValue($zoneCL2,$flags)
+    $attackV1.GetMethod('ProtectedClanTarget',$all).Invoke($null,[object[]]@($zoneCL2.PSObject.BaseObject,$house.PSObject.BaseObject,$targetClan.PSObject.BaseObject))
+}
+$otherCL2 = [Activator]::CreateInstance($clanType,$true)
+(Find-Field $clanType 'Id').SetValue($otherCL2,[uint32]6)
+[void](Find-Field $clanType 'Enemies').GetValue($house).TryAdd([uint32]6,$true)
+Check 'CL2 family map protects own members but not declared enemies' (
+    (Test-ClanProtectionCL2 1024 $house) -and -not (Test-ClanProtectionCL2 1024 $otherCL2))
+(Find-Field $clanType 'Enemies').GetValue($house).Clear()
+[void](Find-Field $clanType 'Allies').GetValue($house).TryAdd([uint32]6,$true)
+Check 'CL2 Team mode protects allied clans only on family maps' (
+    (Test-ClanProtectionCL2 1024 $otherCL2) -and -not (Test-ClanProtectionCL2 0 $otherCL2))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

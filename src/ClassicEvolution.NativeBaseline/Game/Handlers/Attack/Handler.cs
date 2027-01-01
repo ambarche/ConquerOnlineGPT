@@ -3302,6 +3302,14 @@ namespace Albetros.Game
         }
 
         internal const PkMode PkRevenge = (PkMode)4, PkGuild = (PkMode)5; // as the 5987 client counts them
+        // Canyon CharacterBattle, Team mode only. Enemy clans get no exemption
+        // from the ordinary friend, spouse, team or guild protections.
+        internal static bool ProtectedClanTarget(Structures.MapStatus map, Clan own, Clan target)
+        {
+            return map.ContainsFlag(MapTypeFlags.Family) && own != null && target != null &&
+                (own.Id == target.Id || own.Allies.ContainsKey(target.Id));
+        }
+
         public static bool ValidTarget(Entity attacker, Entity attacked)
         {
             try
@@ -3404,6 +3412,10 @@ namespace Albetros.Game
                                 }
                             case PkMode.Team:
                                 {
+                                    Structures.MapStatus zone;
+                                    if (Kernel.CQMAP.TryGetValue(main.MapID, out zone) &&
+                                        ProtectedClanTarget(zone, Clans.Of(main.UID), Clans.Of(minor.UID)))
+                                        return false;
                                     var canPk = true;
 
                                     var mainTeam = main.Team; if (mainTeam != null && mainTeam == minor.Team) canPk = false;
