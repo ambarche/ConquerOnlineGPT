@@ -7080,5 +7080,14 @@ $adGU = $openGU.Invoke($null,[object[]]@($reqGU,[uint32]6))
 Check 'GU2 Recruit opens the new notice for guild 6 only' (
     $adGU.Length -eq 292 -and [BitConverter]::ToUInt16($adGU,2) -eq 2225 -and
     [BitConverter]::ToUInt32($adGU,4) -eq 6 -and $null -eq $openGU.Invoke($null,[object[]]@($reqGU,[uint32]7)))
+$costGU = $guildGU.GetMethod('ArsenalCost',$all)
+Check 'GU3 Canyon unlock tiers and duplicate rejection' (
+    ($costGU.Invoke($null,[object[]]@(0,7)) -eq 5000000) -and ($costGU.Invoke($null,[object[]]@(129,2)) -eq 10000000) -and
+    ($costGU.Invoke($null,[object[]]@(31,5)) -eq 15000000) -and ($costGU.Invoke($null,[object[]]@(127,7)) -eq 20000000) -and
+    ($costGU.Invoke($null,[object[]]@(128,7)) -eq 0))
+$polesGU = $guildGU.GetMethod('ArsenalInfo',$all).Invoke($null,[object[]]@(129,0))
+Check 'GU3 GU4 empty headgear and tower open with zero shared BP' (
+    $polesGU.Length -eq 224 -and [BitConverter]::ToUInt16($polesGU,2) -eq 2201 -and [BitConverter]::ToInt32($polesGU,16) -eq 0 -and
+    $polesGU[20] -eq 8 -and $polesGU[44] -eq 1 -and $polesGU[68] -eq 0 -and $polesGU[192] -eq 7 -and $polesGU[212] -eq 1)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

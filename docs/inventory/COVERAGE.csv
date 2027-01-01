@@ -14808,3 +14808,4 @@ Game,RC1,Albetros Handlers/Npc.cs Face 1122 and Canyon GameAction.cs 104 plus 59
 Launcher,RC1,5987 Conquer.exe Shop_AllBtn and Shop_OtherBtn plus Control.Ani 9245 and 9264,2,Stage original Xinshop frames under both legacy keys for signed updates,UNVERIFIED
 Game,DY1,5987 armor/armet/weapon + 3dtexture and ItemMinIcon via Measure-DyeArt + Albetros SpawnPlayer 215-229,237,Black guard and pre-fee warnings for unresolved coats and 10 room gaps,UNVERIFIED
 Game,GU1/GU2,Albetros GuildAttr + Canyon ProcessPkAsync/MsgFactionRankInfo + Fox5517 SyndicateMember 318 + 5987 76F645/7BA31B,11,2101 and Member signed PK and received flowers + 2227 preview,UNVERIFIED
+Game,GU3/GU4,Albetros DbGuild + Canyon MsgTotemPole and UnlockTotemPolePrice + 5987 775441/725DD5/7CB7F1,11,2203 daily unlock and 2201 empty poles via Add-GuildTables.cmd,UNVERIFIED

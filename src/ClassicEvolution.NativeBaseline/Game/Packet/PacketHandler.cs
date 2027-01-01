@@ -4468,6 +4468,16 @@ namespace Albetros.Game
                             }
                             break;
 
+                        case 2203:
+                            if (user.UsesNative5987Game && user.FinishedLogin && packet.Length == 36 &&
+                                BitConverter.ToUInt16(packet, 0) == 28)
+                            {
+                                var guild = user.Guild;
+                                if (guild != null)
+                                    guild.Arsenal(user, BitConverter.ToUInt16(packet, 4), BitConverter.ToInt32(packet, 8));
+                            }
+                            break;
+
                         case 2227:
                             if (user.UsesNative5987Game && user.FinishedLogin && user.Guild != null)
                             {

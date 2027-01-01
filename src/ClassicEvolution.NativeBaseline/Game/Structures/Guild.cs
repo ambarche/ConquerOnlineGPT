@@ -135,7 +135,103 @@ namespace Albetros.Game
             internal static Action<DbGuild> Writer = data => ServerDatabase.Context.Guilds.Update(data);
             public void SaveInfo()
             {
-                Writer(_data);
+                lock (_funds) Writer(_data);
+            }
+
+            // Canyon UnlockTotemPolePrice, in order of purchase, independent of the chosen slot.
+            internal static int ArsenalCost(int mask, int slot)
+            {
+                if (slot < 0 || slot >= 8 || (mask & (1 << slot)) != 0) return 0;
+                int count = 0;
+                for (int bits = mask; bits != 0; bits &= bits - 1) count++;
+                return count < 2 ? 5000000 : count < 5 ? 10000000 : count < 7 ? 15000000 : 20000000;
+            }
+
+            // 5987 MsgTotemPoleInfo 7CB7F1. Empty poles have no donation, enhancement or shared BP.
+            internal static byte[] ArsenalInfo(int mask, int donation)
+            {
+                var frame = new byte[24 + 8 * 24 + 8];
+                BitConverter.GetBytes((ushort)(frame.Length - 8)).CopyTo(frame, 0);
+                BitConverter.GetBytes((ushort)2201).CopyTo(frame, 2);
+                BitConverter.GetBytes(donation).CopyTo(frame, 12);
+                frame[20] = 8;
+                for (int i = 0; i < 8; i++)
+                {
+                    frame[24 + 24 * i] = (byte)i;
+                    frame[44 + 24 * i] = (byte)((mask >> i) & 1);
+                }
+                return frame;
+            }
+
+            // 5987 775441 writes the action at +4 and the unlock slot at +8 (725DD5).
+            internal void Arsenal(Player user, int action, int slot)
+            {
+                if (action != 0 && action != 4)
+                {
+                    if (action >= 1 && action <= 3)
+                        user.SendSystemMsg("Arsenal equipment and enhancements are unavailable. Nothing was charged.");
+                    return;
+                }
+                int mask = 0;
+                string notice = null;
+                bool paid = false;
+                try
+                {
+                    lock (_funds)
+                    {
+                        if (user.Guild != this || _data.DeleteFlag) return;
+                        using (var connection = Database.OpenGroundConnection())
+                        using (var command = connection.CreateCommand())
+                        {
+                            connection.Open();
+                            command.CommandTimeout = 5;
+                            if (Convert.ToInt32(Database.Ask(command, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='guild' AND column_name IN ('arsenal_mask','arsenal_day')")) != 2)
+                                notice = "The guild Arsenal is not set up yet.";
+                            else
+                            {
+                                object value = Database.Ask(command, "SELECT arsenal_mask FROM guild WHERE id={0} AND del_flag=0", Id);
+                                if (value == null) return;
+                                mask = Convert.ToInt32(value);
+                                if (action == 0)
+                                {
+                                    var rank = user.GuildRank;
+                                    int cost = ArsenalCost(mask, slot);
+                                    if (rank != GuildRank.GuildLeader && rank != GuildRank.DeputyLeader &&
+                                        rank != GuildRank.HonoraryDeputyLeader && rank != GuildRank.LeaderSpouse)
+                                        notice = "Your guild rank cannot unlock an Arsenal.";
+                                    else if (cost == 0) notice = "Choose a locked Arsenal.";
+                                    else if (Pending != null) notice = "A guild payment is in progress.";
+                                    else if (_data.Money < cost) notice = "The guild needs " + cost + " silver to open this Arsenal.";
+                                    else
+                                    {
+                                        // Original guild is nontransactional. Change all three fields in one guarded row write.
+                                        int next = mask | (1 << slot);
+                                        if (user.Guild != this || user.GuildRank != rank) return;
+                                        if (Database.Run(command, "UPDATE guild SET money=money-{0},arsenal_mask={1},arsenal_day=CURDATE() " +
+                                            "WHERE id={2} AND del_flag=0 AND money={3} AND arsenal_mask={4} AND (arsenal_day IS NULL OR arsenal_day<CURDATE())",
+                                            cost, next, Id, _data.Money, mask) == 1)
+                                        {
+                                            _data.Money -= cost;
+                                            mask = next;
+                                            paid = true;
+                                        }
+                                        else notice = "Unlock failed. Only one Arsenal can open per day. Check the guild fund.";
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                catch (Exception error)
+                {
+                    Console.WriteLine("GUILD_ARSENAL_FAIL " + Kernel.Failure(error));
+                    user.SendSystemMsg("Could not refresh the guild Arsenal. Please try again.");
+                    return;
+                }
+                if (user.Guild != this) return;
+                user.Send(ArsenalInfo(mask, user.GuildAttribute.ArsenalDonation));
+                if (notice != null) user.SendSystemMsg(notice);
+                if (paid) user.GuildAttribute.SendInfoToClient();
             }
 
             internal void Delete() { ServerDatabase.Context.Guilds.Remove(_data); }
