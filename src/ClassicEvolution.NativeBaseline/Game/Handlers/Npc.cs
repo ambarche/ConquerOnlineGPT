@@ -1094,6 +1094,7 @@ namespace Albetros.Game
                     {
                         cancelledElite = EliteOpening(now);
                         foreach (var final in eliteFinals) final.Cancelled = true;
+                        Array.Clear(eliteDraws, 0, eliteDraws.Length);
                     }
                 }
                 manualElite = start ? now : DateTime.MinValue;
@@ -1110,14 +1111,14 @@ namespace Albetros.Game
                 DateTime opened = EliteOpening(now);
                 DateTime next = FridayOpening(now);
                 if (next <= now) next = next.AddDays(7);
-                string status = "Elite PK. Two-player finals only. ";
+                string status = "Elite PK. Draws for 2 to 16 players. ";
                 lock (monthlyRooms)
                     if (opened == DateTime.MinValue && eliteFinals.Any(f => !f.Cancelled)) return status + "Finals in progress.";
                 if (opened == DateTime.MinValue) return status + "Closed. Next signup " + next.ToString("ddd HH:mm") + ".";
                 if (level == 0) return status + "Signup open. Last room closes at " + opened.AddMinutes(11).ToString("HH:mm") + ".";
                 if (level < 70) return status + "You need level 70.";
                 DateTime end = opened.AddMinutes(EliteMinutes(level));
-                return status + (now < end ? "Join before " + end.ToString("HH:mm") + ". Two entrants fight at closing."
+                return status + (now < end ? "Join before " + end.ToString("HH:mm") + ". Draw at closing."
                     : "Your bracket is closed. Next signup " + next.ToString("ddd HH:mm") + ".");
             }
         }
@@ -1139,7 +1140,7 @@ namespace Albetros.Game
         {
             lock (eliteClock)
             lock (monthlyRooms)
-                return InDraw(user) || user.EliteOpeningTime == EliteOpening(now) && EliteRoom(user.Level, now) == user.EliteWaitingRoom;
+                return AdvancingElite(user) || user.EliteOpeningTime == EliteOpening(now) && EliteRoom(user.Level, now) == user.EliteWaitingRoom;
         }
 
         // Albetros ArenaQualifier's isolated Duelist map and damage scoring.
@@ -1147,18 +1148,20 @@ namespace Albetros.Game
         internal sealed class EliteFinal : MonthlyRoom
         {
             internal readonly Player A, B;
+            internal int Slot;
+            internal string Stage;
             internal readonly int RankGroup;
             internal readonly DateTime Draw;
             internal DateTime Deadline;
             internal volatile bool Cancelled;
             internal long ScoreA, ScoreB;
-            internal EliteFinal(Player a, Player b, DateTime now) : base(a.UID, MonthlyPkGroup(a.Level))
+            internal EliteFinal(Player a, Player b, DateTime now, int level) : base(a.UID, MonthlyPkGroup(level))
             {
                 A = a;
                 B = b;
-                RankGroup = EliteGroup(a.Level);
+                RankGroup = EliteGroup(level);
                 Draw = now.AddSeconds(10); // ElitePkGroupTournament.WAGES_TIMEOUT
-                ExitMessage = "Elite PK final cancelled.";
+                ExitMessage = "Elite PK match cancelled.";
             }
         }
 
@@ -1171,6 +1174,13 @@ namespace Albetros.Game
         {
             if (a != b) return a > b;
             return powerA != powerB ? powerA > powerB : idA < idB;
+        }
+
+        internal static uint EliteWinnerId(bool first, bool second, long a, long b, int powerA, int powerB, uint idA, uint idB)
+        {
+            // A sole fighter advances. Double forfeits use the same ordering as timeouts.
+            if (first != second) return first ? idA : idB;
+            return EliteFirstWins(a, b, powerA, powerB, idA, idB) ? idA : idB;
         }
 
         internal static void EliteDamage(EliteFinal final, Player attacker, uint damage)
@@ -1194,8 +1204,126 @@ namespace Albetros.Game
             return eliteFinals.Any(f => !f.Cancelled && (f.A == p || f.B == p));
         }
 
+        // Canyon GameTournamentEvent.GenerateMatches. Eight qualifier pairs cover
+        // up to sixteen entrants. Larger groups also require three-way matches.
+        internal sealed class EliteBracket
+        {
+            internal uint[] Seeds, Winners, Losers;
+            internal readonly List<uint> Places = new List<uint>();
+            internal uint[] Finalists;
+            internal string Stage;
+
+            public EliteBracket(uint[] entrants)
+            {
+                if (entrants.Length < 2 || entrants.Length > 16) throw new ArgumentException();
+                Start(entrants);
+            }
+
+            private void Start(uint[] entrants)
+            {
+                int pairs = entrants.Length > 8 ? 8 : entrants.Length > 4 ? 4 : entrants.Length > 2 ? 2 : 1;
+                Stage = Finalists != null ? "third place" : pairs == 8 ? "qualifier" :
+                    pairs == 4 ? "quarterfinal" : pairs == 2 ? "semifinal" : "final";
+                Seeds = new uint[2 * pairs];
+                Winners = new uint[pairs];
+                Losers = new uint[pairs];
+                var pool = entrants.ToList();
+                int[] quarter = { 0, 2, 1, 3 };
+                for (int i = 0; pool.Count > 0; i++)
+                {
+                    int pick = pairs >= 4 ? Kernel.RandomNext(pool.Count) : 0;
+                    int slot = pairs == 4 && i >= pairs ? pairs + quarter[i - pairs] : i;
+                    Seeds[slot] = pool[pick];
+                    pool.RemoveAt(pick);
+                }
+                for (int i = 0; i < pairs; i++)
+                    if (Seeds[i + pairs] == 0) Winners[i] = Seeds[i];
+            }
+
+            // Keep bracket order even when the fights finish out of order.
+            internal bool Settle(int slot, uint winner)
+            {
+                int pairs = Winners.Length;
+                Winners[slot] = winner;
+                Losers[slot] = Seeds[slot] == winner ? Seeds[slot + pairs] : Seeds[slot];
+                if (Winners.Contains(0u)) return false;
+                if (pairs == 1)
+                {
+                    Places.InsertRange(0, new[] { winner, Losers[0] });
+                    if (Finalists == null) return true;
+                    var last = Finalists;
+                    Finalists = null;
+                    Start(last);
+                }
+                else if (pairs == 2 && !Losers.Contains(0u))
+                {
+                    Finalists = Winners;
+                    Start(Losers);
+                }
+                else
+                {
+                    if (pairs <= 4) Places.InsertRange(0, Losers.Where(id => id != 0));
+                    Start(Winners);
+                }
+                return false;
+            }
+
+            internal bool Remaining(uint id)
+            {
+                return Winners.Contains(id) || Finalists != null && Finalists.Contains(id) ||
+                    Winners.Length == 2 && Losers.Contains(id) && Seeds[3] != 0;
+            }
+        }
+
+        private sealed class EliteDraw
+        {
+            internal readonly Dictionary<uint, Player> Players;
+            internal readonly EliteBracket Bracket;
+            private readonly int level;
+            internal EliteDraw(Player[] players)
+            {
+                level = players[0].Level;
+                Players = players.ToDictionary(p => p.UID);
+                Bracket = new EliteBracket(players.Select(p => p.UID).ToArray());
+            }
+
+            internal void Schedule(DateTime now, List<EliteFinal> notices)
+            {
+                int pairs = Bracket.Winners.Length;
+                for (int i = 0; i < pairs; i++)
+                {
+                    if (Bracket.Winners[i] != 0) continue;
+                    var match = new EliteFinal(Players[Bracket.Seeds[i]], Players[Bracket.Seeds[i + pairs]], now, level)
+                        { Slot = i, Stage = Bracket.Stage };
+                    eliteFinals.Add(match);
+                    notices.Add(match);
+                }
+            }
+        }
+
+        private static readonly EliteDraw[] eliteDraws = new EliteDraw[4];
+
+        internal static bool AdvancingElite(Player p)
+        {
+            lock (monthlyRooms)
+                return InDraw(p) || eliteDraws.Any(d => d != null && d.Players.ContainsKey(p.UID) &&
+                    d.Players[p.UID] == p && d.Bracket.Remaining(p.UID));
+        }
+
+        private static void AnnounceElite(List<EliteFinal> notices)
+        {
+            foreach (var match in notices)
+            {
+                string message = "Elite PK " + match.Stage + " in 10 seconds. " + match.A.Name + " vs " + match.B.Name;
+                match.A.SendSystemMsg(message);
+                match.B.SendSystemMsg(message);
+            }
+            notices.Clear();
+        }
+
         internal static void TickElite(DateTime now)
         {
+            var notices = new List<EliteFinal>();
             // Freeze each closing group before Floor returns nonparticipants.
             var closing = Kernel.Clients.Values.Where(p => ElitePresent(p) &&
                 now >= p.EliteOpeningTime.AddMinutes(EliteMinutes(p.Level)))
@@ -1208,10 +1336,11 @@ namespace Albetros.Game
                     uint index = group.Key.EliteWaitingRoom - 2075;
                     if (group.Key.EliteOpeningTime == cancelledElite || eliteDrawn[index] == group.Key.EliteOpeningTime) continue;
                     eliteDrawn[index] = group.Key.EliteOpeningTime;
-                    if (pair.Length != 2) continue;
-                    eliteFinals.Add(new EliteFinal(pair[0], pair[1], now));
+                    if (pair.Length < 2 || pair.Length > 16 || eliteDraws[index] != null) continue;
+                    eliteDraws[index] = new EliteDraw(pair);
+                    eliteDraws[index].Schedule(now, notices);
                 }
-                foreach (Player p in pair) p.SendSystemMsg("Elite PK final in 10 seconds. " + pair[0].Name + " vs " + pair[1].Name);
+                AnnounceElite(notices);
             }
 
             EliteFinal[] current;
@@ -1219,20 +1348,23 @@ namespace Albetros.Game
             foreach (var final in current)
             {
                 Player a = final.A, b = final.B;
+                Player[] standings = null;
                 if (!final.Cancelled && final.Fighters == null && now >= final.Draw && ElitePresent(a) && ElitePresent(b))
                 {
                     // Never take player persistence locks under the combat lock.
-                    if (a.EnterEliteFinal(final) && b.EnterEliteFinal(final) && !final.Cancelled)
+                    var entered = new HashSet<Player>();
+                    if (a.EnterEliteFinal(final)) entered.Add(a);
+                    if (!final.Cancelled && b.EnterEliteFinal(final)) entered.Add(b);
+                    lock (monthlyRooms)
                     {
-                        lock (monthlyRooms)
-                        {
-                            final.Deadline = now.AddSeconds(300);
-                            final.Fighters = new HashSet<Player> { a, b };
-                        }
-                        a.SendSystemMsg("Elite PK final! Five minutes. Highest damage wins on timeout.");
-                        b.SendSystemMsg("Elite PK final! Five minutes. Highest damage wins on timeout.");
+                        final.Deadline = now.AddSeconds(300);
+                        final.Fighters = entered;
                     }
-                    else final.Cancelled = true;
+                    if (entered.Count == 2 && !final.Cancelled)
+                    {
+                        a.SendSystemMsg("Elite PK " + final.Stage + "! Five minutes. Highest damage wins on timeout.");
+                        b.SendSystemMsg("Elite PK " + final.Stage + "! Five minutes. Highest damage wins on timeout.");
+                    }
                 }
                 lock (monthlyRooms)
                 {
@@ -1243,26 +1375,33 @@ namespace Albetros.Game
                         bool first = waiting ? ElitePresent(a) : final.Fighters.Contains(a) && MonthlyEligible(a, final);
                         bool second = waiting ? ElitePresent(b) : final.Fighters.Contains(b) && MonthlyEligible(b, final);
                         if (first && second && (waiting || now < final.Deadline)) continue;
-                        if (first || second)
-                        {
-                            final.Winner = !second || (first && EliteFirstWins(final.ScoreA, final.ScoreB,
-                                a.BattlePower, b.BattlePower, a.UID, b.UID)) ? a : b;
-                            final.ExitMessage = final.Winner.Name + " won the Elite PK final! " +
-                                a.Name + " " + final.ScoreA + " vs " + b.Name + " " + final.ScoreB;
-                        }
+                        uint winner = EliteWinnerId(first, second, final.ScoreA, final.ScoreB,
+                            a.BattlePower, b.BattlePower, a.UID, b.UID);
+                        final.Winner = winner == a.UID ? a : b;
+                        final.ExitMessage = final.Winner.Name + " won the Elite PK " + final.Stage + "! " +
+                            a.Name + " " + final.ScoreA + " vs " + b.Name + " " + final.ScoreB;
                     }
                     if (!eliteFinals.Remove(final)) continue;
+                    var draw = eliteDraws[final.RankGroup];
+                    if (!final.Cancelled && draw != null)
+                    {
+                        if (draw.Bracket.Settle(final.Slot, final.Winner.UID))
+                        {
+                            standings = draw.Bracket.Places.Select(id => draw.Players[id]).ToArray();
+                            eliteDraws[final.RankGroup] = null;
+                        }
+                        else if (!eliteFinals.Any(m => m.RankGroup == final.RankGroup))
+                            draw.Schedule(now, notices);
+                    }
                 }
-                // Publish only a decided final, outside the combat lock. Logout can clear the room ID.
-                if (final.Winner != null)
+                AnnounceElite(notices);
+                if (standings != null)
                 {
-                    var winner = final.Winner;
-                    var runnerUp = winner == a ? b : a;
                     try
                     {
                         PacketHandler.SaveEliteStandings(AppDomain.CurrentDomain.BaseDirectory, final.RankGroup,
-                            new[] { winner.UID, runnerUp.UID }, new[] { winner.Mesh, runnerUp.Mesh },
-                            new[] { winner.Name, runnerUp.Name });
+                            standings.Select(p => p.UID).ToArray(), standings.Select(p => (uint)p.Mesh).ToArray(),
+                            standings.Select(p => p.Name).ToArray());
                     }
                     catch (Exception error) { Console.WriteLine("ELITE_RANK_SAVE_FAIL " + Kernel.Failure(error)); }
                 }

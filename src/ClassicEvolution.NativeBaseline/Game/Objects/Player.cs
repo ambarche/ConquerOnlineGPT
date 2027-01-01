@@ -8594,6 +8594,14 @@ namespace Albetros.Game
             {
                 if (Map != room || !CanAcceptSessionInput()) return;
                 string reason = Alive || room is NpcServices.EliteFinal ? room.ExitMessage : "You were eliminated from Monthly PK.";
+                Structures.MapStatus waiting;
+                if (room is NpcServices.EliteFinal && NpcServices.AdvancingElite(this) &&
+                    Kernel.CQMAP.TryGetValue(EliteWaitingRoom, out waiting) &&
+                    ChangeMapCore(waiting.StartX, waiting.StartY, EliteWaitingRoom, false, false, true))
+                {
+                    SendSystemMsg(reason + " Wait here for your next match.");
+                    return;
+                }
                 if (ChangeMapToRecordedPlace(monthlyX, monthlyY, 1002))
                     SendSystemMsg(reason + " You are back in Twin City.");
             }
@@ -8641,10 +8649,10 @@ namespace Albetros.Game
 
         // Paid service publication must not repeat the committed position write.
         // A committed journey was checked before it was paid; byCommand is the command of a GM.
-        private bool ChangeMapCore(ushort x, ushort y, uint map, bool positionCommitted, bool byCommand = false)
+        private bool ChangeMapCore(ushort x, ushort y, uint map, bool positionCommitted, bool byCommand = false, bool eliteReturn = false)
         {
             bool leavingMonthly = Map is NpcServices.MonthlyRoom;
-            if (leavingMonthly && !positionCommitted && !byCommand)
+            if (leavingMonthly && !positionCommitted && !byCommand && !eliteReturn)
             {
                 map = 1002;
                 x = monthlyX;

@@ -7196,5 +7196,36 @@ try {
     [IO.File]::Delete([IO.Path]::Combine($dirD3,'ElitePk-2.rank'))
     [IO.Directory]::Delete($dirD3)
 }
+$drawD3 = $game.GetType('Albetros.Game.NpcServices+EliteBracket',$true)
+$resultD3 = $services.GetMethod('EliteWinnerId',$all)
+Check 'D3 sole entrant advances despite lower power or score' (
+    $resultD3.Invoke($null,@($false,$true,[long]9,[long]0,5,1,[uint32]1,[uint32]2)) -eq 2 -and
+    $resultD3.Invoke($null,@($true,$false,[long]0,[long]9,1,5,[uint32]1,[uint32]2)) -eq 1)
+foreach ($sizeD3 in 2..16) {
+    $bD3 = [Activator]::CreateInstance($drawD3,[object[]]@(,([uint32[]](1..$sizeD3))))
+    $doneD3 = $false
+    $podiumD3 = @()
+    for ($roundD3=0; !$doneD3 -and $roundD3 -lt 5; $roundD3++) {
+        $seedsD3 = $drawD3.GetField('Seeds',$all).GetValue($bD3)
+        $halfD3 = [int]($seedsD3.Length / 2)
+        if ($halfD3 -eq 1) { $podiumD3 = @($seedsD3) + $podiumD3 }
+        for ($iD3=$halfD3-1; $iD3 -ge 0; $iD3--) {
+            if ($seedsD3[$iD3+$halfD3]) {
+                $winD3 = $seedsD3[$iD3]
+                if ($halfD3 -eq 1 -and $podiumD3.Count -eq 2 -and $sizeD3 -ge 4) {
+                    # Both semifinal losers absent. Higher battle power decides and the final still runs.
+                    $winD3 = $resultD3.Invoke($null,@($false,$false,[long]0,[long]0,1,2,$seedsD3[1],$seedsD3[0]))
+                }
+                $doneD3 = $drawD3.GetMethod('Settle',$all).Invoke($bD3,@($iD3,$winD3))
+            }
+        }
+    }
+    $placesD3 = $drawD3.GetField('Places',$all).GetValue($bD3)
+    Check "D3 $sizeD3 entrants reverse finish order and playoff" ($doneD3 -and
+        $placesD3.Count -eq [Math]::Min(8,$sizeD3) -and ($placesD3 -notcontains 0) -and
+        @($placesD3 | Sort-Object -Unique).Count -eq $placesD3.Count -and
+        $podiumD3.Count -eq $(if ($sizeD3 -ge 4) {4} else {2}) -and
+        ($placesD3[0..($podiumD3.Count-1)] -join ',') -eq ($podiumD3 -join ','))
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
