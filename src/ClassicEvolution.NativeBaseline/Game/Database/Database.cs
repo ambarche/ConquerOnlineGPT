@@ -1806,6 +1806,17 @@ namespace Albetros.Game
         {
             // Canyon Shelby 300013-300015. Keep the balance used to plan the Meteor.
             internal const uint MeteorPrice = 5000;
+            // Canyon 300024-29, 300058 -> 300016-17. One server-day claim.
+            internal const uint ShelbyExpPrice = 15000;
+            internal const int ShelbyExpTime = 600;
+            internal const string ShelbyClaim = "shelbyexp:";
+            internal static ClassNpcChange ForShelbyExp(byte job, byte level, uint balance, string name)
+            {
+                if (level >= 130 || balance < ShelbyExpPrice) return null;
+                return new ClassNpcChange(job, job, level, new ushort[0], 0, null) {
+                    ShelbyBalance = balance, Journal = new JournalEntry(name, ShelbyClaim, "600", 1, Lottery.Today())
+                };
+            }
             internal uint? ShelbyBalance { get; private set; }
             internal static ClassNpcChange ForMeteor(byte job, byte level, uint balance)
             {
@@ -2206,7 +2217,12 @@ namespace Albetros.Game
             if (change.Journal != null)
             {
                 WriteJournal(c, change.Journal.Recipient == 0 ? owner : change.Journal.Recipient, change.Journal);
-                if (change.Skills.Length == 0) return;
+                if (change.ShelbyBalance.HasValue)
+                {
+                    if (change.ExperienceReward == null || change.Journal.Since != Lottery.Today())
+                        throw new InvalidOperationException("Expired Shelby exchange");
+                }
+                else if (change.Skills.Length == 0) return;
             }
             c.Parameters.Clear();
             BindItemParameter(c,"@owner",owner);
@@ -2217,10 +2233,10 @@ namespace Albetros.Game
             if (change.ShelbyBalance.HasValue)
             {
                 BindItemParameter(c, "@before", change.ShelbyBalance.Value);
-                BindItemParameter(c, "@after", change.ShelbyBalance.Value - ClassNpcChange.MeteorPrice);
+                BindItemParameter(c, "@after", change.ShelbyBalance.Value - (change.Journal == null ? ClassNpcChange.MeteorPrice : ClassNpcChange.ShelbyExpPrice));
                 c.CommandText = "UPDATE Characters SET VirtuePoints=@after WHERE UID=@owner AND VirtuePoints=@before";
                 if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Shelby balance changed");
-                return;
+                if (change.Journal == null) return;
             }
             if (change.DivorceMate != null)
             {
@@ -2421,6 +2437,11 @@ namespace Albetros.Game
                         (classChange.Skills.Length != 0 || (classChange.NextProgress.HasValue && !classChange.IsProficiency)));
                     bool proficiency = classChange != null && classChange.NextProgress.HasValue && classChange.IsProficiency;
                     bool history = classChange != null && classChange.PastJobs != null;
+                    if (classChange != null && classChange.Journal != null)
+                    {
+                        c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='bugs' AND ENGINE='InnoDB'";
+                        if (Convert.ToInt64(c.ExecuteScalar()) != 1) return ItemMoveResult.Rejected;
+                    }
                     bool hands = history && classChange.HandMoves.Length != 0;
                     if (hands && (classChange.HandMoves.Length > 2 ||
                         !classChange.InvalidPureSkills().Contains(Structures.Equipment.Perseverance) ||

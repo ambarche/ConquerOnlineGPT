@@ -1039,9 +1039,25 @@ namespace Albetros.Game
     {
         internal const uint Shelby = 300000;
         // Keep Albetros 300000.npc option 1. Canyon 30010-16 supplies the missing prize.
-        internal static void TalkShelby(Player user, uint option, bool offered)
+        internal static void TalkShelby(Player user, uint option, int offer)
         {
             if (option == 255) return;
+            if (option == 7)
+            {
+                System.Threading.Interlocked.Exchange(ref user.ShelbyOffer, 2);
+                Page(user, 156, "Below level 130 you can spend 15,000 Virtue Points for EXP once a day. You have " + user.VirtuePoints + ".",
+                    "Yes, give me EXP.", 8, "Go back.", 0, "No thanks.", 255);
+                return;
+            }
+            if (option == 8)
+            {
+                bool done = offer == 2 && user.TryShelbyExp();
+                if (user.CanAcceptSessionInput())
+                    Page(user, 156, offer != 2 ? "Please choose your prize again." : done ?
+                        "You received EXP. You have " + user.VirtuePoints + " Virtue Points left." : user.NpcRefusal,
+                        "Go back.", 0, "Thanks.", 255);
+                return;
+            }
             // Canyon 300005, 300030-36 and 300022, with Albetros Player.LevelUp conditions.
             if (option == 4)
             {
@@ -1058,7 +1074,7 @@ namespace Albetros.Game
             if (option == 6)
             {
                 Page(user, 156, "I give one Meteor for 5,000 Virtue Points. At level 70 or above you can also visit Simon in Twin City to enter the Labyrinth for 2,000 points.",
-                    "Exchange points for a Meteor.", 2, "Go back.", 0, "Thanks.", 255);
+                    "Exchange points for a Meteor.", 2, "Exchange points for EXP.", 7, "Go back.", 0, "Thanks.", 255);
                 return;
             }
             if (option == 2)
@@ -1070,6 +1086,7 @@ namespace Albetros.Game
             }
             if (option == 3)
             {
+                bool offered = offer == 1;
                 bool done = offered && user.TryShelbyMeteor();
                 if (user.CanAcceptSessionInput())
                     Page(user, 156, !offered ? "Please choose your prize again." : done ?
@@ -1079,10 +1096,10 @@ namespace Albetros.Game
             }
             if (option == 1)
                 Page(user, 156, "You currently have " + user.VirtuePoints + " virtue points",
-                    "Exchange points for a Meteor.", 2, "Go back.", 0, "Cool!", 255);
+                    "Exchange points for a Meteor.", 2, "Exchange points for EXP.", 7, "Go back.", 0, "Cool!", 255);
             else
                 Page(user, 156, "I help those who help others! If you have extra virtue points I can help transfer them into useful items!",
-                    "Check my Virtue Points.", 1, "Meteor for 5,000 points.", 2, "Tell me more.", 4, "No Thanks", 255);
+                    "Check my Virtue Points.", 1, "Meteor for 5,000 points.", 2, "EXP for 15,000 points.", 7, "Tell me more.", 4, "No Thanks", 255);
         }
 
         internal const uint Alex = 3600, Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923, GuildDirector = 10003, ClanMan = 5533, CloudSaint = 2000;
@@ -3806,7 +3823,7 @@ namespace Albetros.Game
                 // RM1: the closed Monk teacher answers nobody, GM included, and leaves no trace of the click.
                 if (Structures.ClosedClasses.Teacher(npcID)) return;
                 var spinOffer = System.Threading.Interlocked.Exchange(ref user.SpinOffer, null);
-                bool shelbyOffer = System.Threading.Interlocked.Exchange(ref user.ShelbyOffer, 0) == 1;
+                int shelbyOffer = System.Threading.Interlocked.Exchange(ref user.ShelbyOffer, 0);
                 user.LastNPC = npcID;
                 if (user.UsesNative5987Game && npcID == NpcServices.Shelby)
                 {

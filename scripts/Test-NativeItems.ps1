@@ -7626,5 +7626,15 @@ Check 'NE10 Shelby accepts exactly 5000 VP and rejects 4999' (
 Check 'NE10 one confirmation grants a Meteor through the inventory transaction' (
     $npcFX12.Contains('Exchange(ref user.ShelbyOffer, 0)') -and $npcFX12.Contains('offered && user.TryShelbyMeteor()') -and
     $playerFX1 -match 'TryShelbyMeteor\(\)[^}]+CommitNativeInventoryWrites[\s\S]{1,500}AppendNativeNpcReward\(writes, 1088001\)')
+$expNE10 = $shelbyNE10.GetMethod('ForShelbyExp',$all)
+$planNE10 = $expNE10.Invoke($null,@([byte]10,[byte]129,[uint32]15000,'Test'))
+Check 'NE10 Shelby EXP requires 15000 VP below level 130' (
+    $null -ne $planNE10 -and $null -eq $expNE10.Invoke($null,@([byte]10,[byte]130,[uint32]15000,'Test')) -and
+    $null -eq $expNE10.Invoke($null,@([byte]10,[byte]129,[uint32]14999,'Test')))
+$claimNE10 = $shelbyNE10.GetProperty('Journal',$all).GetValue($planNE10,$null)
+Check 'NE10 Shelby EXP confirmation has its own one-per-day claim' (
+    $npcFX12.Contains('offer == 2 && user.TryShelbyExp()') -and
+    $claimNE10.GetType().GetField('Limit',$all).GetValue($claimNE10) -eq 1 -and
+    $claimNE10.GetType().GetField('Since',$all).GetValue($claimNE10) -eq [uint32]([DateTime]::Today.ToUniversalTime() - [datetime]'1970-01-01').TotalSeconds)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

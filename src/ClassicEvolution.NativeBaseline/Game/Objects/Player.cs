@@ -975,7 +975,7 @@ namespace Albetros.Game
         private void PublishClassChange(Database.ClassNpcChange classChange)
         {
             if (classChange.Rebirth != null) { PublishRebirth(classChange.Rebirth); return; }
-            if ((classChange.Journal != null && classChange.Skills.Length == 0) || classChange.Vip != null) return;
+            if ((classChange.Journal != null && classChange.Skills.Length == 0 && !classChange.ShelbyBalance.HasValue) || classChange.Vip != null) return;
             if (classChange.PastJobs != null)
             {
                 FirstProfession = classChange.PastJobs[0];
@@ -992,7 +992,9 @@ namespace Albetros.Game
             }
             if (classChange.ShelbyBalance.HasValue)
             {
-                _virtuePoints = classChange.ShelbyBalance.Value - Database.ClassNpcChange.MeteorPrice;
+                var xp = classChange.ExperienceReward;
+                _virtuePoints = xp == null ? classChange.ShelbyBalance.Value - Database.ClassNpcChange.MeteorPrice : xp.Virtue;
+                if (xp != null) PublishItemExperience(xp, true, Database.ClassNpcChange.ShelbyExpTime);
                 return;
             }
             if (classChange.NextStats != null)
@@ -4085,6 +4087,32 @@ namespace Albetros.Game
                 }
                 return writes.ToArray();
             }));
+        }
+
+        internal bool TryShelbyExp()
+        {
+            return RunNativeNpcItemMutation(NpcServices.Shelby, () =>
+            {
+                lock (persistenceGate)
+                {
+                    var change = Database.ClassNpcChange.ForShelbyExp(Profession, Level, VirtuePoints, Name);
+                    if (change == null)
+                    {
+                        NpcRefusal = Level >= 130 ? "Only players below level 130 can exchange points for EXP." :
+                            "You need 15,000 Virtue Points for EXP.";
+                        return false;
+                    }
+                    int claims = Database.JournalCount(UID, change.Journal.Kind, change.Journal.Since);
+                    if (claims < 0) return false;
+                    if (claims > 0) { NpcRefusal = "You received EXP today. Come back tomorrow."; return false; }
+                    var xp = PlanItemExperience(true, Database.ClassNpcChange.ShelbyExpTime);
+                    if (xp == null) return false;
+                    // Preserve any virtue earned by leveling up during the exchange.
+                    xp.Virtue -= Database.ClassNpcChange.ShelbyExpPrice;
+                    change.ExperienceReward = xp;
+                    return CommitNativeCurrency(_money, _cp, null, change) == Database.ItemMoveResult.Committed;
+                }
+            });
         }
 
         internal bool TryShelbyMeteor()
