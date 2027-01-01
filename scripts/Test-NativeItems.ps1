@@ -7364,5 +7364,14 @@ $backCA4 = ReadWheelCA4 3 50 31000
 Check 'CA4 late bet refused and spectator sees same ball as returning player' (
     $lateCA4.MsgLines[0] -match 'not placed' -and $watchCA4.MsgLines[1] -match 'Last ball: .*Winners: [01]/3\.' -and
     $backCA4.MsgLines[1].StartsWith($watchCA4.MsgLines[1]) -and $backCA4.MsgLines[1] -match 'Your 00 returned (0|36) practice chips')
+$roomCA5 = ReadPokerGuideCA1 6298 52
+$vipCA5 = ReadPokerGuideCA1 6299 52
+Check 'CA5 both hostesses route to lessons and quote their own floor stakes' (
+    ($roomCA5.Options.Option -join ',') -eq '3,7,12,53,255' -and
+    ($roomCA5.MsgLines -join '') -match '40000.*10000 silver' -and ($vipCA5.MsgLines -join '') -match '3, 10 and 100 CPs')
+$gamesCA5 = ReadPokerGuideCA1 6299 53
+Check 'CA5 free roulette and Market dice have distinct limits and a way back' (
+    ($gamesCA5.Options.Option -join ',') -eq '21,50,52,255' -and
+    ($gamesCA5.MsgLines -join '') -match 'one chip.*36 chips.*Market.*4-10.*11-17.*Triples')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

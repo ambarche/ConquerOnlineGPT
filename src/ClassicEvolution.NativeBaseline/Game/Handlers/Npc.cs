@@ -3618,10 +3618,26 @@ namespace Albetros.Game
         internal static NpcTalk? PokerGuide(Player user, uint npc, uint option)
         {
             if (npc != 6298 && npc != 6299) return null;
-            if (option >= 21) return RoulettePractice(user, npc, (int)option);
+            if (option >= 21 && option != 52 && option != 53) return RoulettePractice(user, npc, (int)option);
             var page = new NpcTalk(user, 175);
             switch (option)
             {
+                case 52:
+                    page.AddTextLine("Poker tables start at (62,68). Practice here with me for free. Blinds are 5000 and 10000 chips. You start with 40000. ");
+                    page.AddTextLine("For a paid spin, ask me or visit the machines by the entrance. " +
+                        (npc == 6298 ? "(64,61) costs 10000 silver." : "(64,61), (69,61) and (74,61) cost 3, 10 and 100 CPs respectively."));
+                    page.AddOption("Poker rules and limits", 3);
+                    page.AddOption("Play a practice hand", 7);
+                    page.AddOption("Spin to Win", 12);
+                    page.AddOption("Roulette and dice", 53);
+                    break;
+                case 53:
+                    page.AddTextLine("Play roulette here for free. Bet one chip per spin or once per 30-second shared round. Exact numbers return 36 chips, dozens and columns 3, other groups 2. ");
+                    page.AddTextLine("Visit DiceKing in the Market. Bet 100, 1000 or 10000 silver per chip. Small (4-10) and Big (11-17) pay even money. Triples lose both. Keep enough silver for all bets and room for your winnings.");
+                    page.AddOption("Practice roulette", 21);
+                    page.AddOption("Shared table / watch", 50);
+                    page.AddOption("Poker and slots", 52);
+                    break;
                 case 3:
                     page.AddTextLine(npc == 6298 ? "The Poker Room uses silver. " : "The VIP Hall uses CPs. ");
                     page.AddTextLine("Texas Hold'em takes 2 to 9 players. Only you see your two pocket cards. Everyone shares five community cards. Make the best five-card hand from those seven. ");
@@ -5243,7 +5259,7 @@ namespace Albetros.Game
                     {
                         if (user.UsesNative5987Game && (npcID == 6298 || npcID == 6299) && linkBack == 0 && option == 255)
                         {
-                            user.Send(NpcReply.Create(3, DialogAction.Link, "Poker rules and limits"));
+                            user.Send(NpcReply.Create(52, DialogAction.Link, "Casino games and limits"));
                             user.Send(NpcReply.Create(12, DialogAction.Link, "Spin to Win"));
                             user.Send(NpcReply.Create(21, DialogAction.Link, "Practice roulette"));
                         }
