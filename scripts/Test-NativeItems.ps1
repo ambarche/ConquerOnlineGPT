@@ -7089,5 +7089,15 @@ $polesGU = $guildGU.GetMethod('ArsenalInfo',$all).Invoke($null,[object[]]@(129,0
 Check 'GU3 GU4 empty headgear and tower open with zero shared BP' (
     $polesGU.Length -eq 224 -and [BitConverter]::ToUInt16($polesGU,2) -eq 2201 -and [BitConverter]::ToInt32($polesGU,16) -eq 0 -and
     $polesGU[20] -eq 8 -and $polesGU[44] -eq 1 -and $polesGU[68] -eq 0 -and $polesGU[192] -eq 7 -and $polesGU[212] -eq 1)
+$boostGU = $guildGU.GetMethod('BoostCost',$all)
+Check 'GU4 open slot, full upgrade price, duplicate and locked refusal' (
+    $boostGU.Invoke($null,[object[]]@(1,0,0,1)) -eq 60000000 -and $boostGU.Invoke($null,[object[]]@(1,0,1,2)) -eq 100000000 -and
+    $boostGU.Invoke($null,[object[]]@(1,0,2,2)) -eq 0 -and $boostGU.Invoke($null,[object[]]@(1,1,0,1)) -eq 0)
+$slotsGU = $guildGU.GetMethod('DecodeBoosts',$all).Invoke($null,[object[]]@('1:20,2:20,2:20,2:20,2:20,2:20,2:10,0:0',127))
+$totalGU = $guildGU.GetMethod('ActivePower',$all).Invoke($null,[object[]]@($slotsGU,[long]10,$polesGU))
+$shareGU = $guildGU.GetMethod('RankShare',$all)
+Check 'GU4 strongest five, expiry and rank fractions' (
+    $totalGU -eq 10 -and $polesGU[32] -eq 1 -and $polesGU[56] -eq 2 -and $polesGU[176] -eq 0 -and
+    $shareGU.Invoke($null,[object[]]@($totalGU,990)) -eq 9 -and $shareGU.Invoke($null,[object[]]@($totalGU,210)) -eq 1)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -11,7 +11,8 @@ $create = (([IO.File]::ReadAllText($sql) -split "`r?`n") | Where-Object { $_ -no
 $parts = @($create -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 if ($parts.Count -ne 3 -or $parts[0] -notmatch '^CREATE TABLE clan \(' -or $parts[1] -notmatch '^CREATE TABLE clanmember \(' -or $parts[2] -notmatch '^CREATE TABLE clanrelation \(') { throw 'Clan.sql is not the expected three statements' }
 if ($GuildArsenal) {
-    $alterGuild = 'ALTER TABLE guild ADD COLUMN arsenal_mask TINYINT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN arsenal_day DATE NULL;'
+    $boost = "ADD COLUMN arsenal_boost VARCHAR(192) NOT NULL DEFAULT ''"
+    $alterGuild = "ALTER TABLE guild ADD COLUMN arsenal_mask TINYINT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN arsenal_day DATE NULL, $boost;"
     if ($Plan) { "PLAN backup of $schema; $alterGuild"; exit 0 }
 } elseif ($Plan) { "PLAN backup of $schema; CREATE TABLE clan, clanmember, clanrelation"; exit 0 }
 if (Get-Process Albetros.Game, Albetros.Login -ErrorAction SilentlyContinue) { 'The servers are running. Press Stop Server in the launcher first, then start this again.'; exit 1 }
@@ -40,8 +41,11 @@ try {
     if ($GuildArsenal) {
         $columns = "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='guild' AND column_name IN ('arsenal_mask','arsenal_day');"
         $existing = Ask $columns
-        if ($existing -eq '2') { 'Arsenal columns already exist. Nothing changed.'; exit 0 }
-        if ($existing -ne '0') { throw 'Incomplete Arsenal schema. Nothing changed.' }
+        $columns = $columns.Replace("'arsenal_day'", "'arsenal_day','arsenal_boost'")
+        $total = Ask $columns
+        if ($total -eq '3') { 'Arsenal columns already exist. Nothing changed.'; exit 0 }
+        if ($existing -eq '2') { $alterGuild = "ALTER TABLE guild $boost;" }
+        elseif ($total -ne '0') { throw 'Incomplete Arsenal schema. Nothing changed.' }
     } elseif ($have.Count -eq 3) { 'The tables of the clans are there already. Nothing was changed.'; exit 0 }
     $tables = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) NOT IN ('grounditemescrow','clan','clanmember','clanrelation','detaineditem');"
     if ((Ask $tables) -ne '42') { throw 'This is not the test realm that was expected (42 tables).' }
@@ -52,7 +56,7 @@ try {
     "Backup ready: $copy"
     if ($GuildArsenal) {
         [void](Ask $alterGuild)
-        if ((Ask $columns) -ne '2') { throw 'Guild Arsenal columns not ready.' }
+        if ((Ask $columns) -ne '3') { throw 'Guild Arsenal columns not ready.' }
         'DONE. Guild Arsenal is ready. Start the server from the launcher.'
         exit 0
     }

@@ -8154,7 +8154,11 @@ namespace Albetros.Game
 
         public int BattlePower
         {
-            get { return _battlePower; }
+            get
+            {
+                var guild = GuildAttribute == null ? null : Guild;
+                return _battlePower + (guild == null ? 0 : guild.ArsenalShare(GuildRank));
+            }
         }
 
         public override uint MaxHealth

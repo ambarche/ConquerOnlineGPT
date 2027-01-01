@@ -73,6 +73,7 @@ namespace Albetros.Game
 
                 if (_data.DeleteFlag) return false;
 
+                LoadBoosts();
                 _members = new List<MemberInfo>();
                 foreach (var info in ServerDatabase.Context.Guilds.GetMemberInfo(Id))
                 {
@@ -147,7 +148,95 @@ namespace Albetros.Game
                 return count < 2 ? 5000000 : count < 5 ? 10000000 : count < 7 ? 15000000 : 20000000;
             }
 
-            // 5987 MsgTotemPoleInfo 7CB7F1. Empty poles have no donation, enhancement or shared BP.
+            // Publish all eight slots together. The original guild table is nontransactional,
+            // so the fund and the complete enhancement schedule share one guarded row write.
+            private struct Boost
+            {
+                internal int Power;
+                internal long UntilUtc;
+            }
+            private volatile Boost[] _boosts = new Boost[8];
+
+            private static Boost[] DecodeBoosts(string saved, int mask)
+            {
+                var result = new Boost[8];
+                if (saved == "") return result;
+                var rows = saved.Split(',');
+                if (rows.Length != 8) throw new FormatException();
+                for (int i = 0; i < 8; i++)
+                {
+                    var pair = rows[i].Split(':');
+                    if (pair.Length != 2 || !int.TryParse(pair[0], out result[i].Power) ||
+                        !long.TryParse(pair[1], out result[i].UntilUtc) || result[i].Power < 0 ||
+                        result[i].Power > 2 || result[i].UntilUtc < 0 || result[i].UntilUtc > DateTime.MaxValue.Ticks ||
+                        (result[i].Power != 0 && (mask & (1 << i)) == 0)) throw new FormatException();
+                }
+                return result;
+            }
+
+            private static bool HasBoosts(System.Data.IDbCommand command)
+            {
+                return Convert.ToInt32(Database.Ask(command, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='guild' AND column_name='arsenal_boost'")) == 1;
+            }
+
+            private void LoadBoosts()
+            {
+                try
+                {
+                    using (var connection = Database.OpenGroundConnection())
+                    using (var command = connection.CreateCommand())
+                    {
+                        connection.Open();
+                        command.CommandTimeout = 5;
+                        if (!HasBoosts(command)) return;
+                        int mask = Convert.ToInt32(Database.Ask(command, "SELECT arsenal_mask FROM guild WHERE id={0}", Id));
+                        _boosts = DecodeBoosts(Convert.ToString(Database.Ask(command, "SELECT arsenal_boost FROM guild WHERE id={0}", Id)), mask);
+                    }
+                }
+                catch (Exception error) { Console.WriteLine("GUILD_BOOST_LOAD_FAIL " + Kernel.Failure(error)); }
+            }
+
+            // Canyon GetSharedBattlePower, using the original Albetros GuildRank groups.
+            internal static int RankShare(int total, int rank)
+            {
+                if (rank == 1000) return total;
+                if (rank == 920 || rank == 990 || rank == 980) return total * 9 / 10;
+                if (rank == 890 || rank == 880) return total * 8 / 10;
+                if (rank == 840 || (rank >= 850 && rank <= 859)) return total * 7 / 10;
+                if (rank == 690 || rank == 620 || rank == 610 || rank == 611) return total / 2;
+                if (rank == 650) return total * 4 / 10;
+                if ((rank >= 590 && rank <= 599) || rank == 520 || rank == 521 || rank == 510 || rank == 511) return total * 3 / 10;
+                if ((rank >= 490 && rank <= 499) || rank == 420) return total / 5;
+                if (rank == 210) return total * 15 / 100;
+                return rank == 200 ? total / 10 : 0;
+            }
+
+            private static int ActivePower(Boost[] slots, long now, byte[] frame)
+            {
+                int ones = 0, twos = 0;
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    if (slots[i].UntilUtc <= now) continue;
+                    if (slots[i].Power == 2) twos++;
+                    else if (slots[i].Power == 1) ones++;
+                    if (frame != null) frame[32 + 24 * i] = (byte)slots[i].Power;
+                }
+                // Canyon UpdateBattlePower counts only the five strongest open poles.
+                return Math.Min(5, twos) + Math.Min(5, twos + ones);
+            }
+
+            internal int ArsenalShare(GuildRank rank)
+            {
+                return RankShare(ActivePower(_boosts, DateTime.UtcNow.Ticks, null), (int)rank);
+            }
+
+            internal static int BoostCost(int mask, int slot, int current, int power)
+            {
+                if (slot < 0 || slot >= 8 || (mask & (1 << slot)) == 0 || current >= power) return 0;
+                return power == 1 ? 60000000 : power == 2 ? 100000000 : 0;
+            }
+
+            // 5987 MsgTotemPoleInfo 7CB7F1.
             internal static byte[] ArsenalInfo(int mask, int donation)
             {
                 var frame = new byte[24 + 8 * 24 + 8];
@@ -164,12 +253,13 @@ namespace Albetros.Game
             }
 
             // 5987 775441 writes the action at +4 and the unlock slot at +8 (725DD5).
-            internal void Arsenal(Player user, int action, int slot)
+            // 725FF0 passes power 1..2 as argument four, written at +16 by 775441.
+            internal void Arsenal(Player user, int action, int slot, int power)
             {
-                if (action != 0 && action != 4)
+                if (action != 0 && action != 3 && action != 4)
                 {
-                    if (action >= 1 && action <= 3)
-                        user.SendSystemMsg("Arsenal equipment and enhancements are unavailable. Nothing was charged.");
+                    if (action == 1 || action == 2)
+                        user.SendSystemMsg("Arsenal equipment is unavailable. Nothing was charged.");
                     return;
                 }
                 int mask = 0;
@@ -192,6 +282,42 @@ namespace Albetros.Game
                                 object value = Database.Ask(command, "SELECT arsenal_mask FROM guild WHERE id={0} AND del_flag=0", Id);
                                 if (value == null) return;
                                 mask = Convert.ToInt32(value);
+                                bool ready = HasBoosts(command);
+                                if (ready)
+                                {
+                                    string saved = Convert.ToString(Database.Ask(command, "SELECT arsenal_boost FROM guild WHERE id={0}", Id));
+                                    var slots = DecodeBoosts(saved, mask);
+                                    _boosts = slots;
+                                    if (action == 3)
+                                    {
+                                        DateTime now = DateTime.Now;
+                                        int current = slot >= 0 && slot < 8 && slots[slot].UntilUtc > now.ToUniversalTime().Ticks ? slots[slot].Power : 0;
+                                        int cost = BoostCost(mask, slot, current, power);
+                                        if (user.GuildRank != GuildRank.GuildLeader || LeaderId != user.UID)
+                                            notice = "Only the Guild Leader can enhance an Arsenal.";
+                                        else if (cost == 0) notice = "Choose an open Arsenal and a higher enhancement.";
+                                        else if (Pending != null) notice = "A guild donation is pending. Please try again.";
+                                        else if (_data.Money < cost) notice = "The guild needs " + cost + " silver for this enhancement.";
+                                        else
+                                        {
+                                            var next = (Boost[])slots.Clone();
+                                            next[slot] = new Boost { Power = power, UntilUtc = now.AddDays(30).ToUniversalTime().Ticks };
+                                            string schedule = string.Join(",", Array.ConvertAll(next, x => x.Power + ":" + x.UntilUtc));
+                                            if (user.Guild != this || user.GuildRank != GuildRank.GuildLeader || LeaderId != user.UID) return;
+                                            if (Database.Run(command, "UPDATE guild SET money=money-{0},arsenal_boost={1} " +
+                                                "WHERE id={2} AND del_flag=0 AND money={3} AND arsenal_mask={4} AND arsenal_boost={5}",
+                                                cost, schedule, Id, _data.Money, mask, saved) == 1)
+                                            {
+                                                _data.Money -= cost;
+                                                _boosts = next;
+                                                paid = true;
+                                                notice = "Arsenal enhanced for 30 days.";
+                                            }
+                                            else notice = "Enhancement failed. Refresh the Arsenal and try again.";
+                                        }
+                                    }
+                                }
+                                else if (action == 3) notice = "Guild Arsenal enhancements are not set up yet.";
                                 if (action == 0)
                                 {
                                     var rank = user.GuildRank;
@@ -229,7 +355,11 @@ namespace Albetros.Game
                     return;
                 }
                 if (user.Guild != this) return;
-                user.Send(ArsenalInfo(mask, user.GuildAttribute.ArsenalDonation));
+                var frame = ArsenalInfo(mask, user.GuildAttribute.ArsenalDonation);
+                int total = ActivePower(_boosts, DateTime.UtcNow.Ticks, frame);
+                frame[8] = (byte)total;
+                frame[16] = (byte)RankShare(total, (int)user.GuildRank);
+                user.Send(frame);
                 if (notice != null) user.SendSystemMsg(notice);
                 if (paid) user.GuildAttribute.SendInfoToClient();
             }

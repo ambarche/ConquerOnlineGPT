@@ -14809,3 +14809,4 @@ Launcher,RC1,5987 Conquer.exe Shop_AllBtn and Shop_OtherBtn plus Control.Ani 924
 Game,DY1,5987 armor/armet/weapon + 3dtexture and ItemMinIcon via Measure-DyeArt + Albetros SpawnPlayer 215-229,237,Black guard and pre-fee warnings for unresolved coats and 10 room gaps,UNVERIFIED
 Game,GU1/GU2,Albetros GuildAttr + Canyon ProcessPkAsync/MsgFactionRankInfo + Fox5517 SyndicateMember 318 + 5987 76F645/7BA31B,11,2101 and Member signed PK and received flowers + 2227 preview,UNVERIFIED
 Game,GU3/GU4,Albetros DbGuild + Canyon MsgTotemPole and UnlockTotemPolePrice + 5987 775441/725DD5/7CB7F1,11,2203 daily unlock and 2201 empty poles via Add-GuildTables.cmd,UNVERIFIED
+Game,GU4,Albetros GuildRank + Canyon EnhanceTotemPoleAsync/UpdateBattlePower/GetSharedBattlePower + 5987 725FF0/775441,11,30-day guild fund enhancement and top five rank BP in Arsenal and Player.BattlePower,UNVERIFIED

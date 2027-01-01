@@ -4474,7 +4474,8 @@ namespace Albetros.Game
                             {
                                 var guild = user.Guild;
                                 if (guild != null)
-                                    guild.Arsenal(user, BitConverter.ToUInt16(packet, 4), BitConverter.ToInt32(packet, 8));
+                                    guild.Arsenal(user, BitConverter.ToUInt16(packet, 4), BitConverter.ToInt32(packet, 8),
+                                        BitConverter.ToInt32(packet, 16));
                             }
                             break;
 
