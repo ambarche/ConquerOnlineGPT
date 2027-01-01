@@ -3125,6 +3125,47 @@ namespace Albetros.Game
         }
     }
 
+    // CA3: 5987 SlotNpc.ini Data0/1/2 and SlotMachine.ini Data (one base bet).
+    internal sealed class SpinMachine
+    {
+        internal static readonly SpinMachine[] Machines = {
+            new SpinMachine(9817, 10000, true), new SpinMachine(9826, 3, false),
+            new SpinMachine(9827, 10, false), new SpinMachine(9828, 100, false)
+        };
+        internal readonly uint Id, Stake;
+        internal readonly bool Silver;
+        internal string Unit { get { return Silver ? " silver" : " CPs"; } }
+        internal string Price { get { return Stake + Unit; } }
+        internal bool InHall(uint npc) { return npc == (Silver ? 6298u : 6299u); }
+        private SpinMachine(uint id, uint stake, bool silver) { Id = id; Stake = stake; Silver = silver; }
+
+        // Server choice, not client odds. Per 100000 tickets the jackpot returns 3000 stakes
+        // and the other six tiers return 94000 combined. All remaining tickets lose.
+        private static readonly int[] Counts = { 200, 300, 600, 1200, 3000, 15500 };
+        private static readonly uint[] Factors = { 60, 40, 20, 10, 5, 2 };
+        internal uint Prize(int ticket)
+        {
+            if (ticket < 0 || ticket >= 100000) throw new ArgumentOutOfRangeException("ticket");
+            ticket -= Silver ? 3 : 1;
+            if (ticket < 0) return Stake * (Silver ? 1000u : 3000u);
+            for (int i = 0; i < Counts.Length; i++)
+                if ((ticket -= Counts[i]) < 0) return Stake * Factors[i];
+            return 0;
+        }
+
+        internal static int Draw()
+        {
+            using (var random = System.Security.Cryptography.RandomNumberGenerator.Create())
+            {
+                byte[] bytes = new byte[4];
+                uint value;
+                do { random.GetBytes(bytes); value = BitConverter.ToUInt32(bytes, 0); }
+                while (value >= 4294900000u);
+                return (int)(value % 100000);
+            }
+        }
+    }
+
     public partial class Handler
     {
         // Common.ini [Playerface], FirstFaceIDOfVip and FaceAmountOfVip.
@@ -3487,6 +3528,7 @@ namespace Albetros.Game
             {
                 // RM1: the closed Monk teacher answers nobody, GM included, and leaves no trace of the click.
                 if (Structures.ClosedClasses.Teacher(npcID)) return;
+                var spinOffer = System.Threading.Interlocked.Exchange(ref user.SpinOffer, null);
                 user.LastNPC = npcID;
                 if (DecorationStatue(npcID)) return; // ST0: city statues are client furniture, a click does nothing
                 if ((npcID == 6701 || npcID == 6702) && !GuildWar.CanMoveGate(user)) return;
@@ -3651,6 +3693,39 @@ namespace Albetros.Game
                         }
                         if (npcID == 6298 || npcID == 6299)
                         {
+                            if (linkBack >= 12 && linkBack <= 20)
+                            {
+                                var slots = new NpcTalk(user, 175);
+                                if (linkBack == 12)
+                                {
+                                    slots.AddTextLine("SPIN TO WIN. Choose a stake. The average return is 97% over many spins.");
+                                    for (int i = 0; i < SpinMachine.Machines.Length; i++)
+                                        if (SpinMachine.Machines[i].InHall(npcID))
+                                            slots.AddOption(SpinMachine.Machines[i].Price, (byte)(13 + i));
+                                }
+                                else
+                                {
+                                    var machine = SpinMachine.Machines[(linkBack - 13) % 4];
+                                    if (!machine.InHall(npcID)) return;
+                                    if (linkBack <= 16)
+                                    {
+                                        slots.AddTextLine("One spin costs " + machine.Price + ". Win 2, 5, 10, 20, 40 or 60 times your stake or hit the jackpot of " +
+                                            machine.Prize(0) + machine.Unit + ". A loss costs the full stake.");
+                                        slots.AddOption("Spin for " + machine.Price, (byte)(linkBack + 4));
+                                        System.Threading.Interlocked.Exchange(ref user.SpinOffer, machine);
+                                    }
+                                    else
+                                    {
+                                        string result = spinOffer == machine ? user.SpinOnce(npcID, machine) : "Choose your stake again.";
+                                        if (!user.CanAcceptSessionInput()) return;
+                                        slots.AddTextLine(result);
+                                    }
+                                    slots.AddOption("Choose a stake", 12);
+                                }
+                                slots.AddOption("Stay here", 255);
+                                slots.SendFinal();
+                                return;
+                            }
                             var guide = PokerGuide(user, npcID, linkBack);
                             if (guide.HasValue) { guide.Value.SendFinal(); return; }
                         }
@@ -4952,7 +5027,10 @@ namespace Albetros.Game
                     scope.SetVariable("Link", new Func<string, byte, int>(delegate(string text, byte option)
                     {
                         if (user.UsesNative5987Game && (npcID == 6298 || npcID == 6299) && linkBack == 0 && option == 255)
+                        {
                             user.Send(NpcReply.Create(3, DialogAction.Link, "Poker rules and limits"));
+                            user.Send(NpcReply.Create(12, DialogAction.Link, "Spin to Win"));
+                        }
                         user.Send(NpcReply.Create(option, DialogAction.Link, text));
                         return 0;
                     }));

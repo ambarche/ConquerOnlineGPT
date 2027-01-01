@@ -21,6 +21,7 @@ namespace Albetros.Game
     public sealed class Player : Entity, IClientWrapper
     {
         internal Holdem.Lesson PokerLesson;
+        internal SpinMachine SpinOffer;
 
         // Fixed public protocol seed, qualified against the pinned 5987 image and Canyon reference.
         // Only explicit local 5987 mode selects it; legacy clients retain Common.GameKey.
@@ -1065,6 +1066,39 @@ namespace Albetros.Game
             }
             foreach(ushort id in classChange.Skills) Send(Packet.SendSpell.Create(Skills[id]));
         }
+        internal string SpinOnce(uint npc, SpinMachine machine)
+        {
+            string message = null;
+            bool paid = RunNativeNpcItemMutation(npc, () =>
+            {
+                lock (persistenceGate)
+                {
+                    if (!machine.InHall(npc) || !Database.PaidNpcService.FreeTravelSource(npc, Map.ID, Map.DynamicID, UID)
+                        || !nativeCurrencyLoaded || !OwnsSession() || !object.ReferenceEquals(Map.Search(UID), this)) return false;
+                    uint funds = machine.Silver ? _money : _cp;
+                    if (funds < machine.Stake) return RefuseNpc(machine.Silver ?
+                        "You don't have enough Silver." : "You don't have enough CPs.");
+                    uint left = funds - machine.Stake;
+                    // Check the largest possible payout before drawing so a win is never clipped or rerolled.
+                    ulong maximum = (ulong)left + machine.Prize(0);
+                    if (maximum > uint.MaxValue || !Database.ValidNativeCurrency(
+                        machine.Silver ? (uint)maximum : _money, machine.Silver ? _cp : (uint)maximum))
+                        return RefuseNpc("Make room for the jackpot before you spin.");
+                    int ticket = SpinMachine.Draw();
+                    uint prize = machine.Prize(ticket);
+                    uint balance = left + prize;
+                    var result = CommitNativeCurrency(machine.Silver ? balance : _money, machine.Silver ? _cp : balance);
+                    Albetros.Game.Handler.PlayJournal.Write(this, "slots", "machine=" + machine.Id + " stake=" +
+                        machine.Stake + " ticket=" + ticket + " prize=" + prize + " result=" + result);
+                    if (result != Database.ItemMoveResult.Committed) return false;
+                    message = "Stake: " + machine.Price + ". " + (prize == 0 ? "No win." :
+                        "You won " + prize + machine.Unit + "!") + " Balance: " + balance + machine.Unit + ".";
+                    return true;
+                }
+            });
+            return paid ? message : NpcRefusal;
+        }
+
         internal bool SettleDice(uint small, uint big, int first, int second, int third)
         {
             return SettleDiceResult(small, big, first, second, third) == Database.ItemMoveResult.Committed;

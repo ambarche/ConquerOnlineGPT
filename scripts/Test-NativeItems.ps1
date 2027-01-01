@@ -7299,5 +7299,16 @@ $expiredSave = $false
 try { $null = $talkSave.GetMethod('Answer',$all).Invoke($peerSave,[object[]]@($clockSave.PSObject.BaseObject,[Threading.CancellationToken]::None)) }
 catch { $expiredSave = $_.Exception.GetBaseException() -is [TimeoutException] }
 Check 'BOT saved compares the completed move and still fails the expired step' ($expiredSave -and $script:seenSave -eq '1002 310 413 4000 0')
+$typeCA3 = $game.GetType('Albetros.Game.SpinMachine',$true)
+$machinesCA3 = $typeCA3.GetField('Machines',$all).GetValue($null)
+$pricesCA3 = foreach ($mCA3 in $machinesCA3) { $typeCA3.GetProperty('Price',$all).GetValue($mCA3,$null) }
+Check 'CA3 SlotNpc base stakes' (($pricesCA3 -join ',') -eq '10000 silver,3 CPs,10 CPs,100 CPs')
+$returnsCA3 = foreach ($mCA3 in $machinesCA3) {
+    $payCA3 = [Delegate]::CreateDelegate([Func[int,uint32]],$mCA3,$typeCA3.GetMethod('Prize',$all))
+    [long]$totalCA3 = 0
+    for ($iCA3 = 0; $iCA3 -lt 100000; $iCA3++) { $totalCA3 += $payCA3.Invoke($iCA3) }
+    "$($payCA3.Invoke(0))/$totalCA3"
+}
+Check 'CA3 jackpot and 97% gross return over every ticket' (($returnsCA3 -join ',') -eq '10000000/970000000,9000/291000,30000/970000,300000/9700000')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -55,4 +55,4 @@
 - 30006-10/16-20/26-30/36-40/46-50 StageGuard 1040 arenas exchange Pass Tokens for retries or a final prize chance and offer exit. Canyon 400011/401010-30/400422-405 SP1 UNVERIFIED.
 - 30054 GodCloud 1040 83,184 offers confirmed Twin City exit using Canyon 3591224. SP1 UNVERIFIED rewards OPEN.
 - 7764 Bosses Sender 2054 387,460 lists registered bosses and revive times, free rides by captain area level or back to Twin City. NE8 interpretation from Albetros mobspawns and Monster.ReadytoBeRevived, UNVERIFIED.
-- 6298 Poker Room 1858 and 6299 VIP 1860 offer Market and hall travel, silver/CP rules, practice showdown (6) and playable practice hand (7-11) per 5987 ShowHandRule.ini and Cn_Res.ini. Tables 101942-101981 use poker02.DMap rugs and 2172. CA1/CA2 UNVERIFIED.
+- 6298 Poker Room 1858 and 6299 VIP 1860 offer Market and hall travel, silver/CP rules, practice showdown (6) and playable practice hand (7-11) per 5987 ShowHandRule.ini and Cn_Res.ini. Tables 101942-101981 use poker02.DMap rugs and 2172. CA1/CA2 UNVERIFIED. CA3 UNVERIFIED Spin to Win (12-20) confirms 10000 silver or 3/10/100 CP per SlotNpc.ini and SlotMachine.ini.
