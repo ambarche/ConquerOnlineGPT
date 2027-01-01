@@ -1995,6 +1995,17 @@ Check 'CA1 each hostess explains her currency and leaves travel to the verified 
 Check 'CA1 blind sizes, limits, fold timer and side pots' (
     ((ReadPokerGuideCA1 6298 4).MsgLines -join '') -match 'half.*full minimum.*Fixed Limit.*No Limit' -and
     ((ReadPokerGuideCA1 6299 5).MsgLines -join '') -match '30 seconds.*side pot')
+$studentCA2 = New-Raw $playerType
+function PlayLessonCA2([uint32]$choice) {
+    $guideCA1.Invoke($null,[object[]]@($studentCA2,[uint32]6298,$choice)).MsgLines -join ''
+}
+Check 'CA2 practice call, bet and checks reach showdown' (
+    (PlayLessonCA2 7) -match 'Pre-flop.*Pot 15000' -and (PlayLessonCA2 8) -match 'Flop.*Pot 30000' -and
+    (PlayLessonCA2 9) -match 'Turn.*Pot 60000' -and (PlayLessonCA2 8) -match 'River' -and
+    (PlayLessonCA2 8) -match 'showdown.*Main pot 60000' -and -not (PlayLessonCA2 8))
+Check 'CA2 practice fold and fresh all-in with capped blind' (
+    (PlayLessonCA2 7) -and (PlayLessonCA2 9) -match 'Flop' -and (PlayLessonCA2 11) -match 'folded.*20000' -and
+    (PlayLessonCA2 7) -and (PlayLessonCA2 10) -match 'Main pot 60000.*Side pot 40000')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)

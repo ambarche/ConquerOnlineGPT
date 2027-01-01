@@ -20,6 +20,8 @@ namespace Albetros.Game
 {
     public sealed class Player : Entity, IClientWrapper
     {
+        internal Holdem.Lesson PokerLesson;
+
         // Fixed public protocol seed, qualified against the pinned 5987 image and Canyon reference.
         // Only explicit local 5987 mode selects it; legacy clients retain Common.GameKey.
         private static readonly bool Native5987GameBootstrap = String.Equals(

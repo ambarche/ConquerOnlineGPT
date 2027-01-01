@@ -79,7 +79,7 @@ namespace Albetros.Game
             return pots;
         }
 
-        internal static IEnumerable<string> Practice()
+        static string[] Deal()
         {
             var deck = (from face in Faces from suit in "cdhs" select face.ToString() + suit).ToArray();
             for (int i = 0; i < 11; i++)
@@ -87,24 +87,100 @@ namespace Albetros.Game
                 int j = i + Kernel.RandomNext(deck.Length - i);
                 string card = deck[i]; deck[i] = deck[j]; deck[j] = card;
             }
+            return deck;
+        }
+
+        internal static IEnumerable<string> Practice()
+        {
+            var deck = Deal();
             string[] board = deck.Skip(6).Take(5).ToArray();
             yield return "Practice only. A is all-in for 10000. B and C bet 20000 each. Board: " + string.Join(" ", board) + ". ";
+            foreach (string line in Results(deck, new uint[] { 10000, 20000, 20000 }, new[] { "A", "B", "C" }))
+                yield return line;
+        }
+
+        static IEnumerable<string> Results(string[] deck, uint[] stakes, string[] seats, bool folded = false)
+        {
+            var board = deck.Skip(6).Take(5);
             int[] scores = new int[3];
             for (int i = 0; i < 3; i++)
             {
+                if (i == 2 && folded) continue;
                 string[] pocket = new[] { deck[i], deck[i + 3] };
                 scores[i] = Best(board.Concat(pocket).ToArray());
-                yield return "ABC"[i] + ": " + string.Join(" ", pocket) + " (" + Names[scores[i] >> 20] + "). ";
+                yield return seats[i] + ": " + string.Join(" ", pocket) + " (" + Names[scores[i] >> 20] + "). ";
             }
-            var pots = Showdown(scores, new uint[] { 10000, 20000, 20000 }, new bool[3]);
+            var pots = Showdown(scores, stakes, new[] { false, false, folded });
             for (int i = 0; i < pots.Count; i++)
             {
                 Pot pot = pots[i];
-                string winners = string.Join(" and ", pot.Winners.Select(w => "ABC"[w].ToString()).ToArray());
+                string winners = string.Join(" and ", pot.Winners.Select(w => seats[w]).ToArray());
                 yield return (i == 0 ? "Main" : "Side") + " pot " + pot.Amount + ": " + winners +
                     (pot.Winners.Length == 1 ? " wins." : " split it (" + pot.Amount / pot.Winners.Length + " each).") + " ";
             }
             yield return "Amounts shown before commission.";
+        }
+
+        // A training scenario only. The player has the button. Both blinds check
+        // or call up to their stacks, so the player always closes the action.
+        internal sealed class Lesson
+        {
+            static readonly string[] Streets = { "Pre-flop", "Flop", "Turn", "River" };
+            readonly string[] deck = Deal();
+            readonly uint[] stakes = { 5000, 10000, 0 };
+            readonly uint hall;
+            int street;
+            long started;
+
+            internal Lesson(uint npc) { hall = npc; }
+
+            void Finish(Handler.NpcTalk page, bool folded)
+            {
+                page.AddTextLine("Practice showdown. Board: " + string.Join(" ", deck.Skip(6).Take(5).ToArray()) + ". ");
+                foreach (string line in Results(deck, stakes, new[] { "A", "B", "Your hand" }, folded))
+                    page.AddTextLine(line);
+            }
+
+            internal bool Play(Handler.NpcTalk page, uint npc, uint action, long now)
+            {
+                if (npc != hall) return false;
+                if (action != 7)
+                {
+                    bool expired = now - started >= 30L * System.Diagnostics.Stopwatch.Frequency;
+                    if (expired || action == 11)
+                    {
+                        page.AddTextLine((expired ? "Time ran out. " : "") + "You folded and gave up " + stakes[2] + " practice chips. ");
+                        if (street == 0) stakes[0] = stakes[1]; // A completes the blind.
+                        Finish(page, true);
+                        return false;
+                    }
+                    uint target = stakes[1];
+                    if (action == 9) target += 10000;
+                    else if (action == 10) target = 40000;
+                    else if (action != 8) return false;
+                    stakes[0] = Math.Min(20000u, target);
+                    stakes[1] = stakes[2] = target;
+                    street = target == 40000 ? 4 : street + 1;
+                }
+                if (street == 4)
+                {
+                    Finish(page, false);
+                    return false;
+                }
+                started = now;
+                page.AddTextLine("Practice only. " + Streets[street] + ". You deal. Pocket: " + deck[2] + " " + deck[5] + ". ");
+                if (street == 0)
+                    page.AddTextLine("A posts 5000, B posts 10000. They check or call up to 20000 and 40000 respectively. ");
+                else
+                    page.AddTextLine("Board: " + string.Join(" ", deck.Skip(6).Take(street + 2).ToArray()) +
+                        (stakes[0] == 20000 ? ". A is all-in. B checks. " : ". Both check. "));
+                page.AddTextLine("Pot " + stakes.Sum(s => (long)s) + ". You have " + (40000 - stakes[2]) + " left. Act within 30 seconds.");
+                page.AddOption(street == 0 ? "Call 10000" : "Check", 8);
+                if (stakes[1] < 30000) page.AddOption(street == 0 ? "Raise to 20000" : "Bet 10000", 9);
+                page.AddOption("All-in", 10);
+                page.AddOption("Fold", 11);
+                return true;
+            }
         }
     }
 
