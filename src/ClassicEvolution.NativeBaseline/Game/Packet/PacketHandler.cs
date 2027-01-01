@@ -2007,6 +2007,11 @@ namespace Albetros.Game
         {
             Structures.MapStatus source, target;
             var maps = Kernel.CQMAP;
+            if (sourceMap == 1010)
+            {
+                mapId = 1002; x = 300; y = 278;
+                return maps.ContainsKey(mapId) && IsNativeRecoveryTile(mapId, x, y);
+            }
             if (maps.TryGetValue(sourceMap, out source) && source.RebornMap != 0 &&
                 maps.TryGetValue(source.RebornMap, out target) && target.MapID == source.RebornMap &&
                 !target.ContainsFlag(MapTypeFlags.RecordDisable) &&

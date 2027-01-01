@@ -2774,6 +2774,7 @@ namespace Albetros.Game
             internal bool Travel(uint type, ushort x, ushort y, uint map)
             {
                 if (!player.UsesNative5987Game) return player.ChangeMap(x,y,map);
+                StarterExit(player.MapID, ref map, ref x, ref y);
                 if (!Kernel.CQMAP.ContainsKey(map) || player.RefuseJailed()) return false;
                 uint previous = global::Albetros.Game.Handlers.WayBack.Next(player.PreviousMap, player.MapID, map, player.PkPoints);
                 destination = Database.PaidNpcService.Scroll(map,x,y,previous,type);
@@ -3456,6 +3457,7 @@ namespace Albetros.Game
                     if((npc==6701 || npc==6702) && !GuildWar.CanMoveGate(this)) return RefuseNpc(GateRefusal);
                     var service=npc==45 || npc==600075 ? Database.PaidNpcService.PreviousMapFor(npc,option,PreviousMap) :
                         Database.PaidNpcService.FreeTravelFor(npc,option);
+                    service = StarterNpcExit(service);
                     if(service!=null && !MayTravel(service.Map)) return RefuseNpc(JailMessage);
                     if (npc == 7764 && service != null && Level < Database.PaidNpcService.BossAreaLevel(service.Map))
                         return RefuseNpc("You must reach level " + Database.PaidNpcService.BossAreaLevel(service.Map) + " first.");
@@ -3503,6 +3505,7 @@ namespace Albetros.Game
                     }
                     else
                     {
+                        service = StarterNpcExit(service);
                         uint map = service.Map;
                         if (Map == null || Map.DynamicID != Map.ID) return RefuseNpc("This way is not open from here.");
                         if (npc == NpcServices.WarWarden)
@@ -3649,7 +3652,7 @@ namespace Albetros.Game
                 lock (persistenceGate)
                 {
                     if (!OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
-                    var service = Database.PaidNpcService.TokenTravelFor(npc, option);
+                    var service = StarterNpcExit(Database.PaidNpcService.TokenTravelFor(npc, option));
                     uint map = service.Map;
                     if (!MayTravel(map)) return RefuseNpc(JailMessage);
                     if (Map == null || Map.DynamicID != Map.ID ||
@@ -8695,8 +8698,24 @@ namespace Albetros.Game
 
         // Paid service publication must not repeat the committed position write.
         // A committed journey was checked before it was paid; byCommand is the command of a GM.
+        private Database.PaidNpcService StarterNpcExit(Database.PaidNpcService service)
+        {
+            if (service == null || MapID != 1010 || service.Map == 1010 || service.Map == 0) return service;
+            return service.LeadTo(1002, 300, 278);
+        }
+
+        internal static void StarterExit(uint from, ref uint map, ref ushort x, ref ushort y)
+        {
+            if (from != 1010 || map == 1010) return;
+            map = 1002;
+            x = 300;
+            y = 278;
+        }
+
         private bool ChangeMapCore(ushort x, ushort y, uint map, bool positionCommitted, bool byCommand = false, bool eliteReturn = false)
         {
+            // Scrolls and NPCs must choose the landing before their transaction commits.
+            if (!positionCommitted && !byCommand) StarterExit(MapID, ref map, ref x, ref y);
             bool leavingMonthly = Map is NpcServices.MonthlyRoom;
             if (leavingMonthly && !positionCommitted && !byCommand && !eliteReturn)
             {
@@ -8815,10 +8834,9 @@ namespace Albetros.Game
             var style = Kernel.RandomNext(30, UsesNative5987Game ? 52 : 56);
             Hair = (ushort) (color * 100 + style);
 
-            // TODO: real values <.<
             string levString = "";
             Profession = (byte)packet.Job;
-            Level = 5;
+            Level = 1;
             switch (ProfessionSort)
             {
                 case ProfessionSort.Archer:
@@ -8848,9 +8866,7 @@ namespace Albetros.Game
                 Agility = ushort.Parse(data[2]);
                 Spirit = ushort.Parse(data[3]);
             }
-            catch { }
-
-            //Character.UID = packet.AccountId; // 
+            catch { return false; }
 
             Recalculate();
 

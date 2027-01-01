@@ -87,3 +87,4 @@ Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do n
 - CT1 UNVERIFIED Socket, Upgrade, Blessed, steed, mall space and Auto-Hunt. OPEN other fields, FG2 recipes and selector, GF1 frame at 422-2731.
 - RC1 UNVERIFIED assigned NPC portraits and signed update for All and Other shop buttons. OPEN second figure, error squares, P2 and remaining images.
 - DY1 UNVERIFIED Warn on unresolved black coats and 10 limited room coats. OPEN model lookup, packed and signed art, helmet/shield black and refresh.
+- P3 UNVERIFIED Level 1 class stats and plain coat 132005 at 1010 (61,109), Twin City exit (300,278).

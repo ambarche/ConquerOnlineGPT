@@ -1478,7 +1478,7 @@ namespace Albetros.Game
             internal string Price { get { return "You need " + (allowExactBalance ? "" : "more than ") + Cost.ToString("n0", System.Globalization.CultureInfo.InvariantCulture) + " silver."; } }
             internal static PaidNpcService NovicePackFor(uint npc, uint option)
             {
-                return npc == 10010 && option == 1 ? new PaidNpcService(1002,402,391,0,0,false,0,727026) : null;
+                return npc == 10010 && option == 1 ? new PaidNpcService(1002,300,278,0,0,false,0,727026) : null;
             }
             internal static PaidNpcService TokenTravelFor(uint npc, uint option)
             {
@@ -1562,9 +1562,8 @@ namespace Albetros.Game
 
         internal static bool ValidNovicePackTravel(PaidNpcService service, InventoryWrite[] writes)
         {
-            ushort x = 402, y = 391; Handlers.NewTwinCity.Arrive(1002, ref x, ref y);
             if (service == null || !service.Valid || service.GrantType != 727026 || service.TokenType != 0 ||
-                service.Skill != 0 || service.Cost != 0 || service.Map != 1002 || service.X != x || service.Y != y ||
+                service.Skill != 0 || service.Cost != 0 || service.Map != 1002 || service.X != 300 || service.Y != 278 ||
                 writes == null || writes.Length != 1) return false;
             var w = writes[0];
             return w != null && w.Item != null && w.Insert && w.Position == 0 && w.Expected == 0 &&
@@ -4206,7 +4205,8 @@ namespace Albetros.Game
             Structures.ItemInfo coat, Func<bool> owns)
         {
             if(connection==null || player==null || player.UID==0 || coat==null || coat.UniqueID==0 ||
-                coat.StaticID!=132006 || coat.Location!=3 || owns==null || !owns())return ItemMoveResult.Rejected;
+                player.Level!=1 || coat.StaticID!=132005 || coat.Location!=3 || coat.Plus!=0 || coat.Gem1!=0 ||
+                coat.Gem2!=0 || coat.Bless!=0 || coat.Enchant!=0 || owns==null || !owns())return ItemMoveResult.Rejected;
             uint owner=player.UID;
             System.Data.IDbTransaction tx=null;
             bool committing=false;
@@ -4244,9 +4244,10 @@ namespace Albetros.Game
                     for(int i=0;i<v.Length;i++)BindItemParameter(c,"@p"+i,v[i]);
                     if(markerCount==2)BindItemParameter(c,"@marker",marker);
                     c.CommandText="INSERT INTO Characters (UID,Name,Spouse,Profession1,Level,Strength,Vitality,Agility,Spirit,Health,Mana,Mesh,Avatar,Reborns,Hair,ExpTimeExpires"+
-                        (markerCount==2?",NovicePackClaimed":"")+") VALUES (@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15"+(markerCount==2?",@marker":"")+")";
+                        ",Map,X,Y"+(markerCount==2?",NovicePackClaimed":"")+") VALUES (@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,1010,61,109"+(markerCount==2?",@marker":"")+")";
                     if(c.ExecuteNonQuery()!=1)throw new InvalidOperationException("Character insert failed");
                     c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@p0 AND Name=@p1 AND Profession1=@p3 AND Level=@p4"+
+                        " AND Map=1010 AND X=61 AND Y=109 AND Strength=@p5 AND Vitality=@p6 AND Agility=@p7 AND Spirit=@p8 AND Health=@p9 AND Mana=@p10"+
                         (markerCount==2?(marker==DBNull.Value?" AND NovicePackClaimed IS NULL":" AND NovicePackClaimed=0"):"");
                     if(Convert.ToInt64(c.ExecuteScalar())!=1)throw new InvalidOperationException("Character readback failed");
                     c.Parameters.Clear();
@@ -4272,8 +4273,10 @@ namespace Albetros.Game
         {
             try
             {
-                if(player==null || !Kernel.Itemtypes.ContainsKey(132006))return false;
-                var coat=new Structures.ItemInfo(132006);
+                if(player==null || !Kernel.Itemtypes.ContainsKey(132005))return false;
+                var coat=new Structures.ItemInfo(132005);
+                coat.Plus=coat.Gem1=coat.Gem2=coat.Bless=coat.Enchant=0;
+                coat.AdditionData=null;
                 coat.Location=3;
                 using(var connection=OpenGroundConnection())
                 {

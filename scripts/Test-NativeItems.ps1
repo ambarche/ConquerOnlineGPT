@@ -7409,5 +7409,12 @@ function Find-StopNG1([uint32]$uid,[string]$query) {
 Check 'NG1 skips flags, statues and hidden teachers and resumes by UID' ($routeNG1.Count -eq 3 -and
     (Find-StopNG1 1 next) -eq 1 -and (Find-StopNG1 1 back) -eq 2 -and (Find-StopNG1 2000 '') -eq 1 -and
     (Find-StopNG1 0 '2000') -eq 1 -and (Find-StopNG1 0 cloudsaint) -eq 1)
+$exitP3 = [object[]]@([uint32]1010,[uint32]1015,[uint16]714,[uint16]578)
+[void]$playerType.GetMethod('StarterExit',$all).Invoke($null,$exitP3)
+$packP3 = $game.GetType('Albetros.Game.Database+PaidNpcService').GetMethod('NovicePackFor',$all).Invoke($null,[object[]]@([uint32]10010,[uint32]1))
+Check 'P3 level one with a normal coat on a walkable starter tile' ($newMaps[1010].Check(61,109) -and
+    $playerP2 -match 'Profession = \(byte\)packet.Job;\s+Level = 1;' -and $loadW9.Contains('coat.StaticID!=132005') -and $loadW9.Contains('@p15,1010,61,109'))
+Check 'P3 scroll and novice pack land on the same open Twin City tile' (($exitP3[1..3] -join ' ') -eq '1002 300 278' -and
+    (('Map','X','Y' | ForEach-Object { $packP3.GetType().GetField($_,$all).GetValue($packP3) }) -join ' ') -eq '1002 300 278' -and $newMaps[1002].Check(300,278))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
