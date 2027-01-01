@@ -84,24 +84,39 @@ partial class Program
     internal static void GiveClientAddress(string address,CancellationToken stop)
     {
         string script=System.IO.Path.Combine(Runtime,"Client-Address.ps1");
-        // This program is 32-bit; Sysnative is the 64-bit system folder.
-        string windows=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        string system=System.IO.Path.Combine(windows,System.IO.Directory.Exists(System.IO.Path.Combine(windows,"Sysnative"))?"Sysnative":"System32");
         string request="ClassicEvolutionAddress"+Guid.NewGuid().ToString("N");
         using(var active=new EventWaitHandle(true,EventResetMode.ManualReset,request))
         using(stop.Register(()=>active.Reset()))
         {
             stop.ThrowIfCancellationRequested();
-            var info=new ProcessStartInfo(System.IO.Path.Combine(system,@"WindowsPowerShell\v1.0\powershell.exe"),
-                AddressArguments(script,RuntimePins.ClientAddressps1,request)) {
-                    UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=system };
+            var info=AddressCommand(script,request);
             try {
-                if(!AskWindows(info,script,RuntimePins.ClientAddressps1,()=>PrivateEndpoint.IsAddressOfThisPc(address),130000,stop))
-                    throw new InvalidOperationException("Windows did not give "+address+" to this PC. Press Start Server again and answer Yes.");
+                string failure;
+                if(!AskWindows(info,script,RuntimePins.ClientAddressps1,()=>PrivateEndpoint.IsAddressOfThisPc(address),130000,stop,out failure))
+                    throw new InvalidOperationException(failure ?? ("Windows did not give "+address+" to this PC. Press Start Server again and answer Yes."));
             }
             finally { active.Reset(); }
         }
         Log("CLIENT_ADDRESS_ON");
+    }
+
+    static ProcessStartInfo AddressCommand(string script,string request)
+    {
+        // Both paths must also resolve in the Windows elevation service.
+        string system=Environment.SystemDirectory;
+        return new ProcessStartInfo(System.IO.Path.Combine(system,@"WindowsPowerShell\v1.0\powershell.exe"),
+            AddressArguments(script,RuntimePins.ClientAddressps1,request)) {
+                UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=system };
+    }
+
+    static string AddressFailure(Exception error)
+    {
+        var native=error as System.ComponentModel.Win32Exception;
+        if(native==null) return error.GetType().Name+": Windows could not run the address helper.";
+        // Use the system message alone. Process exceptions can include the command or path.
+        int code=native.NativeErrorCode;
+        return (code==1223?"You cancelled the Windows permission request. ":"")+
+            error.GetType().Name+" "+code+": "+new System.ComponentModel.Win32Exception(code).Message;
     }
 
     // Consent can outlive this program. Check the live request after verifying the pin.
@@ -119,13 +134,14 @@ partial class Program
     }
 
     // Runs the checked script and goes on as soon as there() is true, also while the script is still open.
-    static bool AskWindows(ProcessStartInfo info,string script,string hash,Func<bool> there,int limit,CancellationToken stop)
+    static bool AskWindows(ProcessStartInfo info,string script,string hash,Func<bool> there,int limit,CancellationToken stop,out string failure)
     {
         // Held open: nobody can replace the checked script before Windows runs it as administrator.
         var held=new System.IO.FileStream(script,System.IO.FileMode.Open,System.IO.FileAccess.Read,System.IO.FileShare.Read);
         try { RequireHash(script,hash); }
         catch { held.Dispose(); throw; }
         var ended=new TaskCompletionSource<bool>();
+        string reason=null;
         // Own the elevated process directly. The caller can leave during consent or execution.
         var worker=new Thread(()=>
         {
@@ -148,12 +164,14 @@ partial class Program
                     ended.TrySetResult(process.ExitCode==0);
                 }
             }
-            catch(Exception) { ended.TrySetResult(false); }
+            catch(Exception error) { reason=AddressFailure(error); ended.TrySetResult(false); }
             finally { held.Dispose(); }
         }) { IsBackground=true };
         try { worker.Start(); }
         catch { held.Dispose(); throw; }
-        return Passage.AwaitAddresses(there,ended.Task,limit,stop);
+        bool ready=Passage.AwaitAddresses(there,ended.Task,limit,stop);
+        failure=ready?null:reason;
+        return ready;
     }
 
     internal static bool StopServerPair(bool force=false)

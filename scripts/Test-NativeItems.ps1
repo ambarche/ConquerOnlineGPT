@@ -4343,18 +4343,28 @@ Check 'AS3 the bot reads two rebirths from the login' ($worldSK11.GetMethod('Nam
 # SV1: a script that does its work and then stays open stands in for Client-Address.ps1. Windows is asked for nothing.
 $folderSV1 = [string](Join-Path ([IO.Path]::GetTempPath()) ('ce-ask-' + [Guid]::NewGuid().ToString('N'))); [void][IO.Directory]::CreateDirectory($folderSV1)
 $askSV1 = $program1.GetMethod('AskWindows', $all); $hashSV1 = $program1.GetMethod('FileHash', $all)
-function Ask-SV1([string]$name, [string]$text, [int]$limit, [Func[bool]]$there, $stop = [Threading.CancellationToken]::None, [string]$hash = '') {
+function Ask-SV1([string]$name, [string]$text, [int]$limit, [Func[bool]]$there, $stop = [Threading.CancellationToken]::None, [string]$hash = '', [switch]$missing) {
     $file = "$folderSV1\$name.ps1"; [IO.File]::WriteAllText($file, $text)
     if (-not $hash) { $hash = [string]$hashSV1.Invoke($null, [object[]]@($file)) }
     $info = New-Object Diagnostics.ProcessStartInfo "$PSHOME\powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File `"$file`"" -Property @{ UseShellExecute = $false; CreateNoWindow = $true }
     $time = [Diagnostics.Stopwatch]::StartNew()
-    try { $answer = [string]$askSV1.Invoke($null, [object[]]@($info.PSObject.BaseObject, $file, $hash, $there, $limit, $stop.PSObject.BaseObject)) } catch { $answer = $_.Exception.GetBaseException().GetType().Name }
-    [pscustomobject]@{ Answer = $answer; Time = $time.ElapsedMilliseconds; File = $file }
+    if ($missing) { $info.FileName = "$folderSV1\missing.exe" }
+    $call = [object[]]@($info.PSObject.BaseObject, $file, $hash, $there, $limit, $stop.PSObject.BaseObject, $null)
+    try { $answer = [string]$askSV1.Invoke($null, $call) } catch { $answer = $_.Exception.GetBaseException().GetType().Name }
+    [pscustomobject]@{ Answer = $answer; Time = $time.ElapsedMilliseconds; File = $file; Failure = $call[6] }
 }
 function Free-SV1([string]$file) { try { [IO.File]::Open($file, 'Open', 'ReadWrite', 'None').Dispose(); $true } catch { $false } }
 function Freed-SV1([string]$file) { for ($i = 0; $i -lt 40; $i++) { if (Free-SV1 $file) { return $true }; Start-Sleep -Milliseconds 250 }; $false }
 $sleepSV1 = '[IO.File]::WriteAllText("$PSCommandPath.pid", "$PID"); Start-Sleep 90'
 try {
+    $yes1 = $program1.GetMethod('AddressCommand',$all).Invoke($null,[object[]]@('sample.ps1','sample'))
+    $nativeYES1 = $yes1.FileName
+    if ([Environment]::Is64BitOperatingSystem -and ![Environment]::Is64BitProcess) { $nativeYES1 = $nativeYES1 -replace '\\System32\\','\Sysnative\' }
+    Check 'YES1 both elevation paths resolve for Windows' ($yes1.Verb -eq 'runas' -and $yes1.UseShellExecute -and
+        $yes1.WorkingDirectory -eq [Environment]::SystemDirectory -and $yes1.FileName -eq "$([Environment]::SystemDirectory)\WindowsPowerShell\v1.0\powershell.exe" -and
+        $yes1.FileName -notmatch 'Sysnative' -and [IO.File]::Exists($nativeYES1))
+    $failedYES1 = Ask-SV1 'missing' 'exit 0' 5000 { $false } -missing
+    Check 'YES1 missing program preserves the Windows error without elevation' ($failedYES1.Answer -eq 'False' -and $failedYES1.Failure -match '^Win32Exception [23]: .+' -and !$failedYES1.Failure.Contains($folderSV1))
     $doneSV1 = Ask-SV1 'done' $sleepSV1 60000 { (Test-Path "$folderSV1\done.ps1.pid") -and (Get-Item "$folderSV1\done.ps1.pid").Length -gt 0 }
     $idSV1 = [int][IO.File]::ReadAllText("$folderSV1\done.ps1.pid")
     Check 'SV1 the start goes on when the address is there, although the script stays open' ($doneSV1.Answer -eq 'True' -and $doneSV1.Time -lt 50000 -and (Get-Process -Id $idSV1 -ErrorAction SilentlyContinue))
