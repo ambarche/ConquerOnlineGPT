@@ -4222,6 +4222,37 @@ namespace Albetros.Game
         }
 
         // One page at a time. Match Player.Face with no temporary transformation.
+        internal static int NobilityRank(long donation, uint id)
+        {
+            using (var connection = new MySql.Data.MySqlClient.MySqlConnection(MySqlHandler.Connections.ConnectionString))
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT COUNT(*) FROM dyna_rank_rec WHERE value > @total OR (value = @total AND (@id = 0 OR id < @id))";
+                command.Parameters.AddWithValue("@total", donation);
+                command.Parameters.AddWithValue("@id", id);
+                connection.Open();
+                return Convert.ToInt32(command.ExecuteScalar());
+            }
+        }
+
+        internal static List<Albetros.Core.Database.Domain.DbNobilityRecord> NobilityLeaders(int limit)
+        {
+            var rows = new List<Albetros.Core.Database.Domain.DbNobilityRecord>();
+            using (var connection = new MySql.Data.MySqlClient.MySqlConnection(MySqlHandler.Connections.ConnectionString))
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT id,user_id,user_Name,value FROM dyna_rank_rec ORDER BY value DESC,id ASC LIMIT " + limit;
+                connection.Open();
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read())
+                        rows.Add(new Albetros.Core.Database.Domain.DbNobilityRecord {
+                            Id = Convert.ToUInt32(reader[0]), UserId = Convert.ToUInt32(reader[1]),
+                            UserName = Convert.ToString(reader[2]), Value = Convert.ToInt64(reader[3])
+                        });
+            }
+            return rows;
+        }
+
         internal static Dictionary<uint, uint> NobilityLooks(IEnumerable<uint> owners)
         {
             var looks = new Dictionary<uint, uint>();

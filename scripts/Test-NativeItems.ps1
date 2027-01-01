@@ -7620,7 +7620,31 @@ try {
 } finally { $signalLG2.Dispose(); $secondLG2.Dispose() }
 $shiftNB1 = $manager63.GetMethod('Displaced',$all)
 $titleNB1 = $manager63.GetMethod('TitleFor',$all)
-Check 'NB1 a donor passes the old tie but only joins the new tie' ($shiftNB1.Invoke($null,@(3000000L,3000000L,6000000L)) -and !$shiftNB1.Invoke($null,@(6000000L,3000000L,6000000L)))
+Check 'NB1 a later donor passes the old tie but only joins the new tie' ($shiftNB1.Invoke($null,@(3000000L,3000000L,6000000L,[uint32]1,[uint32]2)) -and !$shiftNB1.Invoke($null,@(6000000L,3000000L,6000000L,[uint32]1,[uint32]2)))
+function Get-PlacesNB2([long[]]$totals) {
+    $ahead = $manager63.GetMethod('Ahead',$all)
+    for ($i = $totals.Length - 1; $i -ge 0; $i--) {
+        $position = 0
+        for ($j = 0; $j -lt $totals.Length; $j++) {
+            if ($ahead.Invoke($null,@($totals[$j],[uint32]($j+1),$totals[$i],[uint32]($i+1)))) { $position++ }
+        }
+        [pscustomobject]@{ Id=$i+1; Place=$position+1; Title=[int]$titleNB1.Invoke($null,@($totals[$i],$position)) }
+    }
+}
+$rowsNB2 = Get-PlacesNB2 (1000000000,30000000,30000000,5000000,5000000,5000000,4000000,4000000,3000001,3000000,3000000,3000000,3000000,3000000,3000000,3000000) | Sort-Object Place
+$sizeNB2 = $manager63.GetMethod('PageSize',$all)
+$idsNB2 = foreach ($pageNB2 in 0,1) { $rowsNB2 | Select-Object -Skip ($pageNB2*10) -First ($sizeNB2.Invoke($null,@(16,$pageNB2))) -ExpandProperty Id }
+Check 'NB2 screenshot has sixteen distinct places over two pages and 3/12/1 titles' (($idsNB2 -join ',') -eq (1..16 -join ',') -and
+    ($rowsNB2.Place -join ',') -eq (1..16 -join ',') -and ($rowsNB2.Title -join ',') -eq ((@(12)*3 + @(9)*12 + @(7)) -join ','))
+$tiesNB2 = Get-PlacesNB2 (@(200000000)*51) | Sort-Object Place
+$joinNB2 = Get-PlacesNB2 (30000000,30000000,6000000,6000000) | Sort-Object Place
+$passNB2 = Get-PlacesNB2 (30000000,30000000,6000000,6000001) | Sort-Object Place
+Check 'NB2 tied cutoffs, five pages, earlier row wins ties until passed by one silver' (($tiesNB2.Id -join ',') -eq (1..51 -join ',') -and
+    ($tiesNB2.Title[2,3,14,15,49,50] -join ',') -eq '12,9,9,7,7,5' -and $manager63.GetMethod('GetPageMax',$all).Invoke($null,@(51)) -eq 5 -and
+    $sizeNB2.Invoke($null,@(51,5)) -eq 0 -and $joinNB2[2].Id -eq 3 -and $joinNB2[2].Title -eq 12 -and $joinNB2[3].Title -eq 9 -and
+    $passNB2[2].Id -eq 4 -and $passNB2[2].Title -eq 12 -and $passNB2[3].Title -eq 9 -and
+    !$shiftNB1.Invoke($null,@(3000000L,3000000L,6000000L,[uint32]2,[uint32]1)) -and $shiftNB1.Invoke($null,@(6000000L,3000000L,6000000L,[uint32]2,[uint32]1)) -and
+    $shiftNB1.Invoke($null,@(6000000L,3000000L,6000001L,[uint32]1,[uint32]2)))
 Check 'NB1 zero-based places demote King to Prince and Duke to Earl with current BP' ((2,3,14,15,49,50 | ForEach-Object { [int]$titleNB1.Invoke($null,@(200000000L,[int]$_)) }) -join ',' -eq '12,9,9,7,7,5')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $ranksNB1 = foreach ($rankNB1 in 12,9,7,5,0) {
@@ -7817,5 +7841,10 @@ Check 'FB1 only the requested recruiter can accept a pending guild application o
     !$takeFB1.Invoke($null,@($applicantFB1.PSObject.BaseObject,[uint32]102)) -and
     $takeFB1.Invoke($null,@($applicantFB1.PSObject.BaseObject,[uint32]101)) -and
     !$takeFB1.Invoke($null,@($applicantFB1.PSObject.BaseObject,[uint32]101)))
+if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
+$priorNB2 = $manager63.GetMethod('RankedTotal',$all).Invoke($null,(, $null))
+Check 'NB2 a first ranked row displaces unlisted players tied at or below the old 4M donation' (
+    $shiftNB1.Invoke($null,@(4000000L,$priorNB2,7000000L,[uint32]0,[uint32]61)) -and
+    $shiftNB1.Invoke($null,@(3000000L,$priorNB2,7000000L,[uint32]0,[uint32]61)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

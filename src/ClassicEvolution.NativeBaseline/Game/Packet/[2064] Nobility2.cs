@@ -17,7 +17,7 @@ namespace Albetros.Game.Packet
         {
             UserId = user.UID;
             Donation = user.NobilityDonation;
-            Rank = Donation > 0 ? NobilityManager.GetRank(Donation) : -1;
+            Rank = NobilityManager.GetRank(user);
             Nobility = NobilityManager.TitleFor(Donation, Rank);
         }
 
@@ -25,8 +25,8 @@ namespace Albetros.Game.Packet
         {
             UserId = record.UserId;
             Donation = record.Value;
-            Nobility = NobilityManager.GetRankType(record.Value);
-            Rank = NobilityManager.GetRank(record.Value);
+            Rank = Database.NobilityRank(record.Value, record.Id);
+            Nobility = NobilityManager.TitleFor(record.Value, Rank);
         }
 
         //public static bool TryParse(string data, out NobilityInfoString info)
@@ -64,6 +64,9 @@ namespace Albetros.Game.Packet
         public int Rank;
 
         public NobilityInfoStruct(DbNobilityRecord record)
+            : this(record, Database.NobilityRank(record.Value, record.Id)) { }
+
+        internal NobilityInfoStruct(DbNobilityRecord record, int rank)
         {
             Id = record.UserId;
             IsOnline = false;
@@ -79,7 +82,7 @@ namespace Albetros.Game.Packet
             Name = record.UserName;
             Unknown = 0;
             Donation = record.Value;
-            Rank = NobilityManager.GetRank(record.Value);
+            Rank = rank;
             NobilityType = NobilityManager.TitleFor(record.Value, Rank);
         }
 
@@ -99,7 +102,7 @@ namespace Albetros.Game.Packet
             Name = record.UserName;
             Unknown = 0;
             Donation = record.Value;
-            Rank = NobilityManager.GetRank(record.Value);
+            Rank = Database.NobilityRank(record.Value, record.Id);
             NobilityType = NobilityManager.TitleFor(record.Value, Rank);
         }
 
@@ -227,13 +230,13 @@ namespace Albetros.Game.Packet
             return new byte[][] { CreateInfo(ownInfo), remaining };
         }
 
-        public static Nobility2Packet CreateRemaining(NobilityType type, long donation)
+        public static Nobility2Packet CreateRemaining(NobilityType type, Player user)
         {
             var packet = new Nobility2Packet();
             packet.Action = NobilityAction.QueryRemainingSilver;
-            packet.Data1 = NobilityManager.GetSilverRemaining(type, donation);
+            packet.Data1 = NobilityManager.GetSilverRemaining(type, user.NobilityDonation);
             packet.Unknown20 = 60;
-            packet.Unknown24 = NobilityManager.GetRank(donation);
+            packet.Unknown24 = NobilityManager.GetRank(user);
 
             return packet;
         }

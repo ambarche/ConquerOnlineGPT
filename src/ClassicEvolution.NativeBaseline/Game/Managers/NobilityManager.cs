@@ -17,14 +17,19 @@ namespace Albetros.Game.Managers
         private const uint DONATE_MIN = 3000000;
         private const uint DONATE_MAX = uint.MaxValue;
 
-        public static int GetPageMax()
+        internal static int GetPageMax(int count)
         {
-            return ServerDatabase.Context.NobilityRecords.GetPageMax();
+            return Math.Min(MAX_PAGE, (count + MAX_PER_PAGE - 1) / MAX_PER_PAGE);
         }
 
-        public static NobilityType GetRankType(long donation)
+        internal static int PageSize(int count, int page)
         {
-            return ServerDatabase.Context.NobilityRecords.GetRankType(donation);
+            return page >= GetPageMax(count) ? 0 : Math.Min((int)MAX_PER_PAGE, count - page * MAX_PER_PAGE);
+        }
+
+        public static NobilityType GetRankType(Player user)
+        {
+            return user.NobilityDonation < DONATE_MIN ? NobilityType.Serf : TitleFor(user.NobilityDonation, GetRank(user));
         }
 
         public static long GetDonation(int rank)
@@ -32,9 +37,11 @@ namespace Albetros.Game.Managers
             return ServerDatabase.Context.NobilityRecords.GetDonation(rank);
         }
 
-        public static int GetRank(long donation)
+        public static int GetRank(Player user)
         {
-            return ServerDatabase.Context.NobilityRecords.GetRank(donation);
+            if (user.NobilityDonation <= 0) return -1;
+            var record = user.NobilityRecord;
+            return Database.NobilityRank(user.NobilityDonation, record == null ? 0u : record.Id);
         }
 
         public static bool PlayerDonate(Player user, uint amount, bool useCP)
@@ -56,6 +63,7 @@ namespace Albetros.Game.Managers
 
             if (user.Money < amount) return false;
 
+            long before = RankedTotal(user.NobilityRecord);
             user.Money -= amount;
             user.NobilityDonation += amount;
 
@@ -71,7 +79,7 @@ namespace Albetros.Game.Managers
                     return false;
             }
 
-            RefreshRanks(user, user.NobilityDonation - amount);
+            RefreshRanks(user, before);
 
             return true;
         }
@@ -97,33 +105,51 @@ namespace Albetros.Game.Managers
                 user.SendSystemMsg("The donation was not made.");
                 return false;
             }
+            long rankedBefore = RankedTotal(user.NobilityRecord);
             user.TakePaidDonation(after);
             user.SyncNobilityRecord();
-            RefreshRanks(user, before);
+            RefreshRanks(user, rankedBefore);
             return true;
         }
 
-        // GetNobilityRank counts strictly higher donations. A tie at the old
-        // total falls one place, a tie at the new total stays where it was.
-        internal static bool Displaced(long total, long before, long after)
+        // As in LoadNobility, a missing row counted ahead of nobody before insertion.
+        internal static long RankedTotal(Structures.NobilityRecord record)
         {
-            return total > 0 && total >= before && total < after;
+            return record == null ? 0L : record.Value;
+        }
+
+        // Match the database order. An unlisted donor has no priority over a saved row.
+        internal static bool Ahead(long value, uint id, long other, uint otherId)
+        {
+            return value > other || (value == other && id != 0 && (otherId == 0 || id < otherId));
+        }
+
+        internal static bool Displaced(long total, long before, long after, uint otherId, uint donorId)
+        {
+            return total > 0 && !Ahead(before, donorId, total, otherId) && Ahead(after, donorId, total, otherId);
         }
 
         private static void RefreshRanks(Player donor, long before)
         {
             donor.SendNobilityIconToScreen();
+            RefreshOthers(donor, before);
+        }
+
+        internal static void RefreshOthers(Player donor, long before)
+        {
+            if (donor.NobilityRecord == null) return;
+            uint donorId = donor.NobilityRecord.Id;
             foreach (var other in Kernel.Clients.Values)
             {
                 if (other == donor || !other.FinishedLogin ||
-                    !Displaced(other.NobilityDonation, before, donor.NobilityDonation)) continue;
+                    !Displaced(other.NobilityDonation, before, donor.NobilityDonation,
+                        other.NobilityRecord == null ? 0u : other.NobilityRecord.Id, donorId)) continue;
                 try { other.SendNobilityIconToScreen(); }
                 catch (Exception error) { Console.WriteLine("NOBILITY_REFRESH_FAIL " + Kernel.Failure(error)); }
             }
         }
 
-        // Equivalent to NobilityRepository.GetRankType using the zero-based
-        // count already read for the icon, including ties at each cutoff.
+        // Use the same zero-based position for the title and the icon.
         internal static NobilityType TitleFor(long donation, int rank)
         {
             if (donation < DONATE_MIN) return NobilityType.Serf;
@@ -137,9 +163,10 @@ namespace Albetros.Game.Managers
 
         public static bool SendNobilityPage(Player user, ushort page)
         {
-            var packet = Nobility2Packet.CreateList(page, (ushort) GetPageMax());
-
-            var results = ServerDatabase.Context.NobilityRecords.GetPage(page, MAX_PER_PAGE);
+            var rows = Database.NobilityLeaders(MAX_PAGE * MAX_PER_PAGE);
+            var packet = Nobility2Packet.CreateList(page, (ushort)GetPageMax(rows.Count));
+            int rank = page * MAX_PER_PAGE;
+            var results = rows.Skip(rank).Take(PageSize(rows.Count, page));
             Dictionary<uint, uint> looks = null;
             if (user.UsesNative5987Game)
             {
@@ -148,7 +175,7 @@ namespace Albetros.Game.Managers
             }
             foreach (var res in results)
             {
-                var info = new NobilityInfoStruct(res);
+                var info = new NobilityInfoStruct(res, rank++);
                 if (!info.IsOnline && looks != null) looks.TryGetValue(info.Id, out info.Lookface);
                 packet.AddInfo(info);
             }

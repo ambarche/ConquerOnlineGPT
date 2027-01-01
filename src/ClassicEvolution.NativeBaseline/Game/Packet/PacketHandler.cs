@@ -6061,7 +6061,7 @@ namespace Albetros.Game
                 case NobilityAction.QueryRemainingSilver:
                     {
                         if (user.UsesNative5987Game) { user.Send(Nobility2Packet.NativeRemaining(user.NobilityDonation)); break; }
-                        user.Send(Nobility2Packet.CreateRemaining((NobilityType)packet.Data1Low, user.NobilityDonation));
+                        user.Send(Nobility2Packet.CreateRemaining((NobilityType)packet.Data1Low, user));
                         break;
                     }
             }

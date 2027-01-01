@@ -5805,7 +5805,7 @@ namespace Albetros.Game
             get
             {
                 var standing = nobilityStanding;
-                return standing == null ? NobilityManager.GetRankType(NobilityDonation) : standing.Info.Nobility;
+                return standing == null ? NobilityManager.GetRankType(this) : standing.Info.Nobility;
             }
         }
 
@@ -5837,7 +5837,11 @@ namespace Albetros.Game
             var record = ServerDatabase.Context.NobilityRecords.GetById(UID);
             if (record == null)
             {
-                if (UsesNative5987Game && NobilityDonation > 0) SyncNobilityRecord();
+                if (UsesNative5987Game && NobilityDonation > 0)
+                {
+                    SyncNobilityRecord();
+                    NobilityManager.RefreshOthers(this, 0);
+                }
                 return true;
             }
 
@@ -5847,7 +5851,13 @@ namespace Albetros.Game
             if (NobilityRecord != null)
             {
                 // A paid donation that the ranks missed, see NobilityManager.NativeDonate.
-                if (UsesNative5987Game && NobilityDonation > NobilityRecord.Value) { SyncNobilityRecord(); return true; }
+                if (UsesNative5987Game && NobilityDonation > NobilityRecord.Value)
+                {
+                    long before = NobilityRecord.Value;
+                    SyncNobilityRecord();
+                    NobilityManager.RefreshOthers(this, before);
+                    return true;
+                }
                 NobilityDonation = NobilityRecord.Value;
                 return true;
             }
