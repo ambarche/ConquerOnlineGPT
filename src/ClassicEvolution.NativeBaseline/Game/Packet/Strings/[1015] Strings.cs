@@ -143,8 +143,12 @@ namespace Albetros.Game.Packet
         // The fields of the original answer; the original left battle power, guild, clan and nobility open, their places are those of Canyon and zf5517.
         internal static string WhisperDetails(uint uid, uint level, int battlePower, string guild, string clan, string spouse, uint nobility, uint mesh)
         {
-            return string.Join(" ", uid, level, battlePower, "#" + guild, "#" + clan,
-                string.IsNullOrEmpty(spouse) ? "None" : spouse, nobility, mesh % 10 < 3 ? "1" : "0");
+            // Chat.dll strips the prefix and leaves a bare # blank. The two labels are Guild and Family.
+            // 5987 looks up rank * 10 + gender in peerage.ini (Canyon Character.Gender).
+            uint gender = mesh % 10000 / 1000;
+            return string.Join(" ", uid, level, battlePower, "#" + (string.IsNullOrEmpty(guild) ? "None" : guild),
+                "#" + (string.IsNullOrEmpty(clan) ? "None" : clan),
+                string.IsNullOrEmpty(spouse) ? "None" : spouse, nobility, gender);
         }
 
         // The 5987 client reads a tick at 4 and everything else 4 bytes later (0x7A7281).

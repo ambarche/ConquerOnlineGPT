@@ -1223,8 +1223,8 @@ function Ask-Whisper([string]$name, [int]$action = 26, [int]$said = -1) {
 $strings63 = $game.GetType('Albetros.Game.Packet.StringPacket', $true); $nobility63 = $game.GetType('Albetros.Game.Packet.Nobility2Packet', $true); $manager63 = $game.GetType('Albetros.Game.Managers.NobilityManager', $true)
 Check 'F63 the whisper window asks by name' ((Ask-Whisper 'Tester') -eq 'Tester' -and (Ask-Whisper 'Tester' 16) -eq 'refused' -and (Ask-Whisper 'Tester' 26 12) -eq 'refused' -and (Ask-Whisper 'Tester' 26 0) -eq 'refused')
 $details63 = $strings63.GetMethod('WhisperDetails', $all)
-Check 'F63 the whisper window gets the eight original fields' ($details63.Invoke($null, [object[]]@([uint32]1000002, [uint32]130, 210, 'MyGuild', 'MyClan', 'Ana', [uint32]9, [uint32]2012002)) -eq '1000002 130 210 #MyGuild #MyClan Ana 9 1' -and
-    $details63.Invoke($null, [object[]]@([uint32]1000002, [uint32]15, 15, '', '', '', [uint32]0, [uint32]11003)) -eq '1000002 15 15 # # None 0 0')
+Check 'F63 the whisper window gets the eight original fields' ($details63.Invoke($null, [object[]]@([uint32]1000002, [uint32]130, 210, 'MyGuild', 'MyClan', 'Ana', [uint32]9, [uint32]2012002)) -eq '1000002 130 210 #MyGuild #MyClan Ana 9 2' -and
+    $details63.Invoke($null, [object[]]@([uint32]1000002, [uint32]15, 15, '', '', '', [uint32]0, [uint32]11003)) -eq '1000002 15 15 #None #None None 0 1')
 function Ask-Nobility([int]$action, [long]$data, [uint32]$mode = 0, [int]$body = 124) {
     [byte[]]$f = New-Object byte[] ($body + 8); [BitConverter]::GetBytes([uint16]$body).CopyTo($f, 0); [BitConverter]::GetBytes([uint16]2064).CopyTo($f, 2); $f[4] = $action
     [BitConverter]::GetBytes($data).CopyTo($f, 8); if ($body -ge 108) { [BitConverter]::GetBytes($mode).CopyTo($f, 104) }
@@ -7670,5 +7670,9 @@ Check 'WH1 whisper preserves hearer and speaker portraits' (
 $scatterAS1 = '"^hit "+own+" to "+stake+" action=24 skill=8001 damage=[1-9]",cast("skill 8001 "+stake).Concat(new[]{"wait 1800"}).ToArray()'
 Check 'AS1 both post-form Scatter casts allow delayed damage on the same stake without recasting' (
     ([regex]::Matches($botAS3,[regex]::Escape($scatterAS1))).Count -eq 2)
+$rankWH1 = $details63.Invoke($null,[object[]]@([uint32]1,[uint32]125,130,'','Oak','Ana',[uint32]9,[uint32]2140011004))
+Check 'WH1 transformed prince keeps family and mate with no guild' ($rankWH1 -eq '1 125 130 #None #Oak Ana 9 1' -and
+    (Select-String -Quiet -LiteralPath "$stageAS\ini\peerage.ini" -Pattern '^\[91\]$') -and
+    (Select-String -Quiet -LiteralPath "$stageAS\ini\peerage.ini" -Pattern '^\[92\]$'))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
