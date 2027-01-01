@@ -195,8 +195,9 @@ namespace Albetros.Game.Packet
             System.Buffer.BlockCopy(legacy, 4, frame, 8, 4);
             System.Buffer.BlockCopy(System.BitConverter.GetBytes((ushort)type), 0, frame, 12, 2);
             System.Buffer.BlockCopy(System.BitConverter.GetBytes(clock), 0, frame, 16, 4);
-            // Unknown ancillary/portrait semantics are not mapped from unverified fields.
-            // Zero is used for the ordinary text-only channels selected above.
+            // Albetros and Canyon put the hearer before the speaker. 5987 reads the speaker at +24 (0x79DA75).
+            if (type == ChatType.Whisper)
+                System.Buffer.BlockCopy(legacy, 16, frame, 20, 8);
             frame[28] = 7;
             int pos = 29;
             foreach (var value in strings)

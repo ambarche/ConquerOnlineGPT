@@ -7660,5 +7660,12 @@ Check 'FL1 self and inspection pair lifetime and today for all four kinds' (
 $leadersFL1 = $game.GetType('Albetros.Game.Handler',$true).GetMethod('FlowerLeaders',$all)
 Check 'FL1 OrchidGoddess final partial page keeps overall places' (
     $leadersFL1.Invoke($null,@($listW10.PSObject.BaseObject,10)) -ceq '11. Rose11 (12989)   12. Rose12 (12988)')
+[byte[]]$legacyWH1 = [Client1022]::Text('hello', 2001)
+[BitConverter]::GetBytes([uint32]2012002).CopyTo($legacyWH1,16)
+[BitConverter]::GetBytes([uint32]11003).CopyTo($legacyWH1,20)
+$encodeWH1 = $game.GetType('Albetros.Game.Packet.TalkPacket',$true).GetMethod('EncodeNativeGameplayChat',$all)
+[byte[]]$wireWH1 = $encodeWH1.Invoke($null,[object[]]@($legacyWH1,[uint32]1,[uint32]1234))
+Check 'WH1 whisper preserves hearer and speaker portraits' (
+    [BitConverter]::ToUInt32($wireWH1,20) -eq 2012002 -and [BitConverter]::ToUInt32($wireWH1,24) -eq 11003 -and $wireWH1[28] -eq 7)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
