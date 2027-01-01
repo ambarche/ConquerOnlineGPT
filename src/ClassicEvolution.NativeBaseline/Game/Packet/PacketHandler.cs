@@ -173,7 +173,28 @@ namespace Albetros.Game
             return words == "Bind your account to Facebook.";
         }
 
-        private uint shareFriend, shareOpened;
+        private uint shareFriend, shareOpened, shareGuild;
+
+        private static bool CanShareGuild(uint offered, uint current, GuildRank rank)
+        {
+            return offered != 0 && offered == current && rank >= GuildRank.HonorarySupervisor;
+        }
+
+        private static bool FriendShareRecipient(byte option, uint selected, uint uid)
+        {
+            return option == 233 || option == 234 || selected == uid;
+        }
+
+        private static bool TakeGuildApplication(Player applicant, uint recruiter)
+        {
+            return applicant.FetchApply(ApplyType.JoinGuild, recruiter);
+        }
+
+        private void SendGuildInvitation(Player target)
+        {
+            user.SetApply(ApplyType.InviteJoinGuild, target.UID);
+            target.Send(GuildPacket.Create(GuildAction.InviteJoin, user.UID, 0));
+        }
         private static readonly Dictionary<uint, DateTime> shareUntil = new Dictionary<uint, DateTime>();
 
         internal static bool ReserveFriendShare(uint uid, DateTime now)
@@ -219,6 +240,11 @@ namespace Albetros.Game
                     user.Send(NpcReply.Create(232, DialogAction.Link, "My level and rank"));
                     user.Send(NpcReply.Create(233, DialogAction.Link, "Location to all friends"));
                     user.Send(NpcReply.Create(234, DialogAction.Link, "Level and rank to all"));
+                    // Albetros SetApply holds one target. Never broadcast this invitation.
+                    shareGuild = user.GuildId;
+                    if (CanShareGuild(shareGuild, user.GuildId, user.GuildRank))
+                        user.Send(NpcReply.Create(235, DialogAction.Link, "Invite friend to my guild"));
+                    else shareGuild = 0;
                     user.Send(NpcReply.Create(255, DialogAction.Link, "Cancel"));
                     Handler.Finish(user);
                     shareOpened = Native.timeGetTime();
@@ -233,7 +259,7 @@ namespace Albetros.Game
         {
             uint selected = shareFriend;
             shareFriend = 0;
-            if (option < 231 || option > 234 || !NativeRegistered() || !user.FinishedLogin || !user.Alive ||
+            if (option < 231 || option > 235 || !NativeRegistered() || !user.FinishedLogin || !user.Alive ||
                 unchecked(Native.timeGetTime() - shareOpened) >= 30000 || user.GetFriend(selected) == null)
             {
                 SendNativeWhisperReply("Please open sharing again from your friend list.");
@@ -250,10 +276,25 @@ namespace Albetros.Game
                 foreach (Player role in Kernel.Clients.Values)
                 {
                     Player current;
-                    if (role == null || role.UID == user.UID || (option < 233 && role.UID != selected) ||
+                    if (role == null || role.UID == user.UID || !FriendShareRecipient(option, selected, role.UID) ||
                         !role.FinishedLogin || role.Client == null || !role.Client.Connected ||
                         !Kernel.Clients.TryGetValue(role.UID, out current) || !Object.ReferenceEquals(role, current) ||
                         user.GetFriend(role.UID) == null || role.GetFriend(user.UID) == null) continue;
+                    if (option == 235)
+                    {
+                        var guild = user.Guild;
+                        if (guild == null || guild.Id != shareGuild || !CanShareGuild(shareGuild, user.GuildId, user.GuildRank))
+                        {
+                            SendNativeWhisperReply("You cannot invite friends to that guild.");
+                            return;
+                        }
+                        if (role.GuildId != 0 || !guild.CanJoin(role))
+                        {
+                            SendNativeWhisperReply("Your friend already has a guild or cannot join this guild.");
+                            return;
+                        }
+                        words = "Join my guild, " + guild.Name + "!";
+                    }
                     if (!reserved) started = DateTime.UtcNow;
                     if (!reserved && !ReserveFriendShare(user.UID, started))
                     {
@@ -261,6 +302,16 @@ namespace Albetros.Game
                         return;
                     }
                     reserved = true;
+                    if (option == 235 && TakeGuildApplication(role, user.UID))
+                    {
+                        if (role.GuildAttribute.JoinGuild(shareGuild))
+                        {
+                            sent++;
+                            SendNativeWhisperReply(role.Name + " joined your guild.");
+                        }
+                        else SendNativeWhisperReply("Your friend could not join your guild.");
+                        return;
+                    }
                     var message = new TalkPacket(user.Name, role.Name, words, string.Empty, 0xffffffu, ChatType.Whisper);
                     message.SpeakerLookface = user.Mesh;
                     message.HearerLookface = role.Mesh;
@@ -270,6 +321,7 @@ namespace Albetros.Game
                     }
                     else role.Send(message);
                     sent++;
+                    if (option == 235) SendGuildInvitation(role);
                     try { Database.LogChat(message); }
                     catch (Exception ex) { Kernel.WriteLine("Share chat log failure: {0}", Kernel.Failure(ex)); }
                 }
@@ -4168,10 +4220,9 @@ namespace Albetros.Game
                                                 return;
                                             }
 
-                                            if (!target.FetchApply(ApplyType.JoinGuild, user.UID))
+                                            if (!TakeGuildApplication(target, user.UID))
                                             {
-                                                user.SetApply(ApplyType.InviteJoinGuild, target.UID);
-                                                target.Send(GuildPacket.Create(GuildAction.InviteJoin, user.UID, 0));
+                                                SendGuildInvitation(target);
                                                 return;
                                             }
 

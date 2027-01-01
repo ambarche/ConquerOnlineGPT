@@ -7786,5 +7786,20 @@ $releaseFB1 = $handlerFB1.GetMethod('ReleaseFriendShare',$all)
 [void]$releaseFB1.Invoke($null,@([uint32]102,$nowFB1))
 [void]$releaseFB1.Invoke($null,@([uint32]101,$nowFB1))
 Check 'FB1 failed delivery permits retry without clearing a newer share' ($reserveFB1.Invoke($null,@([uint32]102,$nowFB1)) -and !$reserveFB1.Invoke($null,@([uint32]101,$nowFB1.AddSeconds(31))))
+$guildFB1 = $handlerFB1.GetMethod('CanShareGuild',$all)
+Check 'FB1 invite requires the offered guild and recruiting rank' (
+    $guildFB1.Invoke($null,@([uint32]7,[uint32]7,$rankSU1::HonorarySupervisor)) -and
+    !$guildFB1.Invoke($null,@([uint32]7,[uint32]7,$rankSU1::Member)) -and !$guildFB1.Invoke($null,@([uint32]7,[uint32]8,$rankSU1::GuildLeader)))
+$recipientFB1 = $handlerFB1.GetMethod('FriendShareRecipient',$all)
+Check 'FB1 guild invite reaches only the selected friend while location can reach all' (
+    $recipientFB1.Invoke($null,@([byte]235,[uint32]1,[uint32]1)) -and !$recipientFB1.Invoke($null,@([byte]235,[uint32]1,[uint32]2)) -and
+    $recipientFB1.Invoke($null,@([byte]233,[uint32]1,[uint32]2)))
+$applicantFB1 = New-Raw $playerType
+$applicantFB1.SetApply('JoinGuild',[uint32]101)
+$takeFB1 = $handlerFB1.GetMethod('TakeGuildApplication',$all)
+Check 'FB1 only the requested recruiter can accept a pending guild application once' (
+    !$takeFB1.Invoke($null,@($applicantFB1.PSObject.BaseObject,[uint32]102)) -and
+    $takeFB1.Invoke($null,@($applicantFB1.PSObject.BaseObject,[uint32]101)) -and
+    !$takeFB1.Invoke($null,@($applicantFB1.PSObject.BaseObject,[uint32]101)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
