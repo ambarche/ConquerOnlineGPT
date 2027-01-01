@@ -1644,6 +1644,42 @@ namespace Albetros.Game
         }
 
 
+        // Canyon MsgRank.QueryInfo -> MsgFlower.Encode, with the receiver's UID.
+        internal static byte[] ReceivedFlowerFrame(uint owner, uint[] totals)
+        {
+            var data = new byte[68];
+            BitConverter.GetBytes((ushort)60).CopyTo(data, 0);
+            BitConverter.GetBytes((ushort)1150).CopyTo(data, 2);
+            BitConverter.GetBytes(2u).CopyTo(data, 4);
+            BitConverter.GetBytes(owner).CopyTo(data, 8);
+            Buffer.BlockCopy(totals, 0, data, 16, 32);
+            Packets.WriteString("TQServer", 60, data);
+            return data;
+        }
+
+        internal static string FlowerSummary(string name, uint[] totals)
+        {
+            return name + " received (total/today): red roses " + totals[0] + "/" + totals[1] +
+                ", white roses " + totals[2] + "/" + totals[3] + ", orchids " + totals[4] + "/" + totals[5] +
+                ", tulips " + totals[6] + "/" + totals[7] + ".";
+        }
+
+        private uint flowerView;
+        private DateTime flowerViewUntil;
+
+        private void ShowReceivedFlowers(Player target)
+        {
+            if (target.Body / 1000 != 2) return;
+            // Gear and status requests may accompany the same inspection.
+            if (flowerView == target.UID && DateTime.UtcNow < flowerViewUntil) return;
+            flowerView = target.UID;
+            flowerViewUntil = DateTime.UtcNow.AddSeconds(2);
+            var totals = Database.ReceivedFlowers(target.UID);
+            if (totals == null) { user.TellAlways("Flower totals are unavailable. Please try again."); return; }
+            if (target == user) user.Send(ReceivedFlowerFrame(target.UID, totals));
+            else user.TellAlways(FlowerSummary(target.Name, totals));
+        }
+
         internal static byte[] BouquetNotice(uint recipient, uint item, string from, string to, uint amount, uint kind)
         {
             // Canyon MsgFlower.Encode, SendFlower mode.
@@ -1705,7 +1741,10 @@ namespace Albetros.Game
             byte[] notice = BouquetNotice(recipient, item, user.Name, target.Name, amount, kind);
             target.Send(notice);
             user.Send((byte[])notice.Clone());
-            long total = Database.FlowerCount(recipient, "flower:" + kind + ":");
+            Database.RefreshFlowerRank((int)kind);
+            var totals = Database.ReceivedFlowers(recipient);
+            if (totals != null) target.Send(ReceivedFlowerFrame(recipient, totals));
+            long total = totals == null ? Database.FlowerCount(recipient, "flower:" + kind + ":") : totals[kind * 2];
             target.SendSystemMsg(user.Name + " sent you " + amount + " " + name + (total >= amount ? ". Total " + name + ": " + total : "."));
             user.TellAlways("Sent " + amount + " " + name + " to " + target.Name + ".");
             if (item != 0)
@@ -3567,9 +3606,9 @@ namespace Albetros.Game
                                 {
                                     Player seen;
                                     if (!NativeRegistered() || !StatWindow.TryDecodeNativeRequest(packet, out targ)) return;
-                                    if (targ == 0 || targ == user.UID) user.Send(StatWindow.Create(user));
+                                    if (targ == 0 || targ == user.UID) { user.Send(StatWindow.Create(user)); ShowReceivedFlowers(user); }
                                     else if (Kernel.Clients.TryGetValue(targ, out seen) && seen.FinishedLogin && object.ReferenceEquals(seen.Map, user.Map))
-                                        user.Send(StatWindow.Create(seen));
+                                    { user.Send(StatWindow.Create(seen)); ShowReceivedFlowers(seen); }
                                     break;
                                 }
                                 targ = BitConverter.ToUInt32(packet, 4);
@@ -4522,6 +4561,7 @@ namespace Albetros.Game
                             if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered())
                             {
                                 var ranks = FlowerRankReplies(packet, user.UID, Database.FlowerRanking);
+                                if (ranks.Count != 0 && packet[4] == 2) ShowReceivedFlowers(user);
                                 foreach (var reply in ranks) user.Send(reply);
                                 if (ranks.Count == 0) Handler.PlayJournal.Unknown(user, type, packet);
                             }
@@ -5216,6 +5256,7 @@ namespace Albetros.Game
                                             }
 
                                             user.Send(StringPacket.Create(StringAction.QueryMate, target.Spouse));
+                                            if (user.UsesNative5987Game) ShowReceivedFlowers(target);
 
                                             //StringPacket sp = new StringPacket();
                                             //sp.Strings = new NetStringPacker();

@@ -14575,7 +14575,7 @@ F66,Event exit and Labyrinth and winning guild gates,Npc.cs Player.cs Database.c
 F67,Skill and weapon proficiency removal,Player.cs Database.cs Test-NativeItems.ps1,4,Build-Original Player.RemoveSkill and RemoveProf plus DataAction.DropMagic and DropSkill using rebirth packet fields,UNVERIFIED
 F68,Guild War pole scores and six leaders,Attack/Handler.cs Events/GuildWar.cs Test-NativeItems.ps1,14,Build-Original Handler.cs 1612-1618 and 1769-1775 plus GuildWar.UpdateScoreTable,UNVERIFIED
 Server source file inventory (logic ownership candidates),Handler,Albetros/Albetros.Game/Packet/PacketHandler.cs,3,F70 Build-Original SendFlowers enum only + Canyon6090 MsgFlower durability and per-kind totals Test-NativeItems 5987 wire pending,UNVERIFIED
-Game,FL1,Import-Albetros itemtype + Canyon MsgFlower + 5987 3DEffect.ini,3,Four sizes / nearby RoleEffect rain / owner 999 center notice,UNVERIFIED
+Game,FL1,Import-Albetros itemtype + 4610 / Canyon MsgFlower + MsgRank / 5987 3DEffect.ini + NpcType415,3,Sizes rain 999 notice / 1150 totals / inspect chat / top 100,UNVERIFIED
 Server source file inventory (logic ownership candidates),Handler,Albetros/Albetros.Game/Packet/[1312] Clan.cs,11,F71 original empty + Canyon 6090 actions 5022611-5022732 NPC 5533 tower costs and gates plus inactive BP sharing warning pending Relay,UNVERIFIED
 Game,CL3,Packet/[1312] Clan.cs,11,Albetros flag 31 + 5987 7713DE/771473 1313/6 window and /0 identity + Canyon MsgFamilyOccupy age and zero fee rejection cq_dynanpc 10126-10135 + FamilyWar schedule at 5533,UNVERIFIED
 Server source file inventory (logic ownership candidates),Kernel,Albetros/Albetros.Game/Kernel.cs,381,K1 original save loop plus CP03 snapshot retry and owner stop prompt pending Relay,UNVERIFIED

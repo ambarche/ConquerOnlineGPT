@@ -3530,6 +3530,36 @@ namespace Albetros.Game
                 return String.Equals(expected, BitConverter.ToString(sha.ComputeHash(script)).Replace("-", ""), StringComparison.Ordinal);
         }
 
+        // Albetros NPC 4610, mesh 4150 (5987 NpcType415). Read-only choices.
+        internal static string FlowerLeaders(Database.FlowerRank list, int first)
+        {
+            if (list == null) return "Rankings are unavailable. Please try again.";
+            if (first >= list.Ids.Length) return "No entries on this page.";
+            var rows = new List<string>();
+            for (int i = first; i < Math.Min(first + 5, list.Ids.Length); i++)
+                rows.Add((i + 1) + ". " + list.Names[i] + " (" + list.Amounts[i] + ")");
+            return string.Join("   ", rows.ToArray());
+        }
+
+        private static void OrchidGoddess(Player user, uint option)
+        {
+            if (option >= 1 && option <= 80)
+            {
+                int kind = ((int)option - 1) / 20, first = ((int)option - 1) % 20 * 5;
+                var list = Database.FlowerRanking(kind);
+                var links = new List<object>();
+                if (first > 0) { links.Add("Previous"); links.Add(option - 1); }
+                if (list != null && first + 5 < list.Ids.Length) { links.Add("Next"); links.Add(option + 1); }
+                links.Add("All rankings"); links.Add(0);
+                links.Add("Close"); links.Add(255);
+                string title = new[] { "Red roses", "White roses", "Orchids", "Tulips" }[kind];
+                NpcServices.Page(user, 2, title + " received: " + FlowerLeaders(list, first), links.ToArray());
+                return;
+            }
+            NpcServices.Page(user, 2, "Choose a flower to see the top 100 recipients. The character reset test is not available.",
+                "Red roses", 1, "White roses", 21, "Orchids", 41, "Tulips", 61, "Close", 255);
+        }
+
         internal static bool IsUnqualifiedTestResetNpc(uint npcID)
         {
             // No verified test-account/session/realm identity owner in this legacy path.
@@ -3867,6 +3897,7 @@ namespace Albetros.Game
                 {
                     if (linkBack!=255)
                     {
+                        if (user.UsesNative5987Game) { OrchidGoddess(user, linkBack); return; }
                         var resetPage=new NpcTalk(user,2);
                         resetPage.AddTextLine("The character reset test is not available.");
                         resetPage.AddOption("Thanks",255); resetPage.SendFinal();

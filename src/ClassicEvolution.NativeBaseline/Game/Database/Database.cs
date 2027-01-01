@@ -3549,6 +3549,39 @@ namespace Albetros.Game
         {
             return AskAlone("SELECT COALESCE(SUM(CAST(SUBSTRING(bug,{0}) AS UNSIGNED)),0) FROM bugs WHERE user_id={1} AND bug LIKE {2}", kind.Length + 1, owner, kind + "%");
         }
+        // MsgFlower.QueryFlower pairs each lifetime total with today's receipts.
+        internal static uint[] ReceivedFlowers(uint owner)
+        {
+            var totals = new uint[8];
+            try
+            {
+                using (var connection = OpenGroundConnection())
+                using (var c = connection.CreateCommand())
+                {
+                    connection.Open();
+                    c.CommandTimeout = 5;
+                    BindItemParameter(c, "@owner", owner);
+                    BindItemParameter(c, "@today", Lottery.Today());
+                    c.CommandText = "SELECT kind,SUM(amount),SUM(IF(time>=@today,amount,0)) FROM " +
+                        "(SELECT SUBSTRING(bug,8,1) AS kind,CAST(SUBSTRING(bug,10) AS UNSIGNED) AS amount,time " +
+                        "FROM bugs WHERE user_id=@owner AND bug REGEXP '^flower:[0-3]:[0-9]+$') AS receipts GROUP BY kind";
+                    using (var r = c.ExecuteReader()) while (r.Read())
+                    {
+                        int at = 2 * Convert.ToInt32(r.GetValue(0));
+                        totals[at] = Convert.ToUInt32(r.GetValue(1));
+                        totals[at + 1] = Convert.ToUInt32(r.GetValue(2));
+                    }
+                }
+                return totals;
+            }
+            catch (Exception error) { Console.WriteLine("NATIVE_FLOWER_TOTAL_FAIL " + Albetros.Game.Kernel.Failure(error)); return null; }
+        }
+
+        internal static void RefreshFlowerRank(int kind)
+        {
+            lock (flowerRanks) flowerRanks[kind] = null;
+        }
+
         internal sealed class FlowerRank
         {
             internal uint[] Ids = new uint[0]; internal long[] Amounts = new long[0]; internal string[] Names = new string[0];

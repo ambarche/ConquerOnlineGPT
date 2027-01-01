@@ -7650,5 +7650,15 @@ $effectsFL1 = foreach ($sizeFL1 in 1,9,99,999) {
         [Text.Encoding]::ASCII.GetString($frameFL1,15,$frameFL1[14]) -ceq 'tulip-flower-rain') { $sizeFL1 }
 }
 Check 'FL1 native tulip rain on the visible character' (($effectsFL1 -join ',') -eq '9,99,999')
+$totalsFL1 = [uint32[]](10,1,20,2,30,3,40,4)
+$viewFL1 = $handlerW10.GetMethod('ReceivedFlowerFrame',$all).Invoke($null,@([uint32]1003,$totalsFL1))
+$textFL1 = $handlerW10.GetMethod('FlowerSummary',$all).Invoke($null,@('Rose3',$totalsFL1))
+Check 'FL1 self and inspection pair lifetime and today for all four kinds' (
+    $viewFL1.Length -eq 68 -and (U16 $viewFL1 2) -eq 1150 -and (U32 $viewFL1 4) -eq 2 -and (U32 $viewFL1 8) -eq 1003 -and
+    ((0..7 | ForEach-Object { U32 $viewFL1 (16 + 4 * $_) }) -join ',') -eq '10,1,20,2,30,3,40,4' -and
+    $textFL1 -like 'Rose3 *red roses 10/1, white roses 20/2, orchids 30/3, tulips 40/4.')
+$leadersFL1 = $game.GetType('Albetros.Game.Handler',$true).GetMethod('FlowerLeaders',$all)
+Check 'FL1 OrchidGoddess final partial page keeps overall places' (
+    $leadersFL1.Invoke($null,@($listW10.PSObject.BaseObject,10)) -ceq '11. Rose11 (12989)   12. Rose12 (12988)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
