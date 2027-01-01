@@ -1539,8 +1539,9 @@ namespace Albetros.Game
                 if (npc == 102113 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
                 if (npc == NpcServices.WarWarden && option == 2)
                 {
-                    // Canyon 31020. Use the city landing if the replacement map blocks that tile.
+                    // Canyon 31020 for the old city, T27 for the client's Twin City.
                     ushort x = 410, y = 354;
+                    if (Handlers.NewTwinCity.Active) { x = 300; y = 268; }
                     if (!Kernel.DmapHandler.Maps.ContainsKey(1002) || !Handlers.NewTwinCity.Free(1002, x, y))
                         Handlers.WayBack.Find(0, out x, out y);
                     return new PaidNpcService(1002,x,y,0,0,true);

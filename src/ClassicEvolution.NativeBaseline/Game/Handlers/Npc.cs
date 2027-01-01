@@ -1113,11 +1113,10 @@ namespace Albetros.Game
 
         // Canyon cq_npc 140 and actions 31010, 31006, 31011 (inclusive server minutes).
         internal const uint WarWarden = 140, CpAdmin = 1000, PrizeOfficer = 1001;
-        internal const string PardonHours = "During Guild War on Saturday from 12:00 to 14:59 server time, I release prisoners at minutes 00-05 and 30-35 each hour. At all other times, including after the war, you may leave.";
+        internal const string PardonHours = "While Guild War is running, you may leave only at minutes 00-05 and 30-35 of each hour, server time. When the war ends, you may leave at any time.";
         internal static bool WarPardon(bool running, DateTime now)
         {
-            return !running || !GuildWar.Scheduled(now) ||
-                now.Minute <= 5 || (now.Minute >= 30 && now.Minute <= 35);
+            return !running || now.Minute <= 5 || (now.Minute >= 30 && now.Minute <= 35);
         }
 
         internal const uint FlameTaoist = 4452, FirstFlameStone = 4453, LastFlameStone = 4462, FirstRune = 729960, LastRune = 729970;

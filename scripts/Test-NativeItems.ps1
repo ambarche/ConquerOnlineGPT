@@ -2885,9 +2885,9 @@ $satJL3 = [datetime]::new(2026,12,26)
 foreach ($minuteJL3 in 719,720,725,726,749,750,755,756,899,900) {
     $whenJL3 = $satJL3.AddMinutes($minuteJL3)
     Check "JL3 Saturday minute $minuteJL3 and immediate pardon on stop" (
-        $pardonJL3.Invoke($null, [object[]]@($true, $whenJL3)) -eq ($minuteJL3 -in 719,720,725,750,755,900) -and
+        $pardonJL3.Invoke($null, [object[]]@($true, $whenJL3)) -eq ($minuteJL3 -in 720,725,750,755,900) -and
         $pardonJL3.Invoke($null, [object[]]@($false, $whenJL3)) -and
-        $pardonJL3.Invoke($null, [object[]]@($true, $whenJL3.AddDays(1))))
+        $pardonJL3.Invoke($null, [object[]]@($true, $whenJL3.AddDays(1))) -eq ($minuteJL3 -in 720,725,750,755,900))
 }
 $exitJL3 = $service.GetMethod('For', $all).Invoke($null, [object[]]@([uint32]140, [uint32]2, [int16]150))
 $landingJL3 = @('Map','X','Y','Cost' | ForEach-Object { $service.GetField($_, $all).GetValue($exitJL3) })
@@ -7707,5 +7707,12 @@ try {
         $allowedEX1.Invoke($null,@([uint32]0,$deadJL6.ContainsFlag1('Dead'),$deadJL6.ContainsFlag1('Ghost'),[uint16]98,$deathFX14,$afterEX1)) -and
         $hpJL6 -eq 540 -and !$allowedEX1.Invoke($null,@([uint32]$hpJL6,$false,$false,[uint16]0,$deathFX14,$afterEX1)))
 } finally { if ($null -eq $oldJL6) { [void]$mapsFX12.Remove([uint32]6000) } else { $mapsFX12[[uint32]6000] = $oldJL6 } }
+Check 'JL7 Warden 140 releases to the requested native city tile for free' (($landingJL3 -join ' ') -eq '1002 300 268 0')
+$manualJL7 = [datetime]::new(2027,1,1,21,0,0)
+$wrongJL7 = foreach ($minuteJL7 in 0,5,6,29,30,35,36,59) {
+    $lastJL7 = $manualJL7.AddMinutes($minuteJL7 + 1).AddTicks(-1)
+    if ($pardonJL3.Invoke($null,[object[]]@($true,$lastJL7)) -ne ($minuteJL7 -in 0,5,30,35)) { $minuteJL7 }
+}
+Check 'JL7 manual war includes the entire last minute of both pardons' ($null -eq $wrongJL7)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
