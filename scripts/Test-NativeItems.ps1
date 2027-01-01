@@ -7240,5 +7240,19 @@ foreach ($sizeD3 in 2..16) {
         $podiumD3.Count -eq $(if ($sizeD3 -ge 4) {4} else {2}) -and
         ($placesD3[0..($podiumD3.Count-1)] -join ',') -eq ($podiumD3 -join ','))
 }
+foreach ($hallCA1 in [uint32[]]@(1858,1860)) {
+    $roomCA1 = [Activator]::CreateInstance($floorMap,[object[]]@($hallCA1,$hallCA1))
+    $currencyCA1 = [int]($hallCA1 -eq 1860)
+    $badCA1 = @(0..19 | Where-Object {
+        $indexCA1 = 20 * $currencyCA1 + $_
+        $tableCA1 = $roomCA1.Search([uint32](101942 + $indexCA1))
+        $wireCA1 = $rules.GetMethod('TrialTableFrame',$all).Invoke($null,@($tableCA1.PSObject.BaseObject))
+        [BitConverter]::ToUInt16($wireCA1,16) -ne (62 + 17 * ($_ % 5)) -or
+        [BitConverter]::ToUInt16($wireCA1,18) -ne (68 + 16 * [Math]::Floor($_ / 5)) -or
+        [BitConverter]::ToUInt32($wireCA1,26) -ne $indexCA1 -or [BitConverter]::ToUInt32($wireCA1,34) -ne $currencyCA1 -or
+        [BitConverter]::ToUInt32($wireCA1,38) -ne 10000 -or $wireCA1[51] -ne 0
+    })
+    Check "CA1 hall $hallCA1 has 20 empty tables in its currency" ($roomCA1.Objects.Count -eq 20 -and !$badCA1.Count)
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

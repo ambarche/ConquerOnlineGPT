@@ -1764,7 +1764,7 @@ namespace Albetros.Game
                 return false;
             if (Map == null) return false;
             var newEntityList = new List<Player>();
-            var newNpcList = new List<Npc>();
+            var newNpcList = new List<ILocatableObject>();
             var newMobList = new List<Monster>();
             var newItemList = new List<GroundItem>();
             var newSobList = new List<SOB>();
@@ -1799,6 +1799,8 @@ namespace Albetros.Game
                             if (roleplayer.UID != UID)                            
                                 newEntityList.Add(roleplayer);                            
                         }
+                        else if (UsesNative5987Game && target is Table)
+                            newNpcList.Add(target);
                         else if (target is Npc)
                         {
                             rolenpc = target as Npc;
@@ -2111,13 +2113,13 @@ namespace Albetros.Game
                 Send(Packet.SpawnPlayerPacket.Create(client));
             }
         }
-        private bool NativeNpcSpawnEligible(Npc npc)
+        private bool NativeNpcSpawnEligible(ILocatableObject npc)
         {
             var map = Map;
             return UsesNative5987Game && !Exchanging && FinishedLogin && CanAcceptSessionInput() &&
                 Client != null && Client.Connected && map != null && npc != null &&
                 object.ReferenceEquals(map, npc.Map) && object.ReferenceEquals(map.Search(npc.UID), npc) &&
-                Math.Abs((long)npc.X - X) <= 18 && Math.Abs((long)npc.Y - Y) <= 18;
+                Math.Abs((long)npc.Location.X - X) <= 18 && Math.Abs((long)npc.Location.Y - Y) <= 18;
         }
 
         public void AddToScreenNpcList(uint id, bool sendMsg)
@@ -2126,9 +2128,12 @@ namespace Albetros.Game
             {
                 var map = Map;
                 if (map == null || _screenNpc.Contains(id)) return;
-                var npc = map.Search(id) as Npc;
+                var npc = map.Search(id);
                 if (!NativeNpcSpawnEligible(npc)) return;
-                var frame = SpawnNpc.EncodeNative(SpawnNpc.Create(npc));
+                byte[] frame;
+                if (npc is Table) frame = SpawnTable.Create((Table)npc);
+                else if (npc is Npc) frame = SpawnNpc.EncodeNative(SpawnNpc.Create((Npc)npc));
+                else return;
                 if (frame == null) { TraceNativeEntity("encode_rejected", 2030, 0); return; }
                 if (!NativeNpcSpawnEligible(npc) || _screenNpc.Contains(id)) return;
                 if (SendWire(frame) && NativeNpcSpawnEligible(npc) && !_screenNpc.Contains(id))

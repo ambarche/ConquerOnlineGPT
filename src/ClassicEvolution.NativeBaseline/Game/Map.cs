@@ -68,6 +68,7 @@ namespace Albetros.Game
             //dmap information
 
             Objects = new Albetros.Core.Util.ThreadSafeList<ILocatableObject>();
+            Table.PlaceInHall(this);
         }
 
         public IEnumerable<ILocatableObject> QueryScreen(ILocatableObject objCenter)
@@ -220,8 +221,7 @@ namespace Albetros.Game
                             if (!player.UsesNative5987Game || !player.FinishedLogin) continue;
                             var mob = nearby as Monster;
                             if (mob != null) player.AddToScreenMobList(mob.UID, true);
-                            var nearbyNpc = nearby as Npc;
-                            if (nearbyNpc != null) player.AddToScreenNpcList(nearbyNpc.UID, true);
+                            if (nearby is Npc || nearby is Table) player.AddToScreenNpcList(nearby.UID, true);
                         }
                     }
                     else if (npc != null)

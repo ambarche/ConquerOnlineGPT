@@ -11,6 +11,27 @@ namespace Albetros.Game
 {
     public class Table: ILocatableObject
     {
+        // 5987 poker02.DMap has 20 pairs of 8x8 blanket tiles. The same
+        // footprints are open in poker.DMap. Use Albetros /table command's
+        // no-limit minimum in each hall's currency and reserve 101941 for GM.
+        internal static void PlaceInHall(Map hall)
+        {
+            if (hall.DynamicID != hall.ID || (hall.ID != 1858 && hall.ID != 1860)) return;
+            bool vip = hall.ID == 1860;
+            uint index = vip ? 21u : 1u;
+            for (int y = 68; y <= 116; y += 16)
+                for (int x = 62; x <= 130; x += 17)
+                {
+                    hall.Insert(new Table {
+                        UID = 101941u + index, ID = index,
+                        Location = new Point(x, y),
+                        CurrencyType = vip ? PokerCurrency.CP : PokerCurrency.Gold,
+                        BetType = PokerBetType.NoLimit
+                    });
+                    index++;
+                }
+        }
+
         public Table()
         {
             Mesh = 0x6e232f;
