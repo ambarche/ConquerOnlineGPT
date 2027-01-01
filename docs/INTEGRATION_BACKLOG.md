@@ -83,4 +83,4 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do not transfer unverified 5517 packet layouts to Native5987.
 - CT1 UNVERIFIED Socket, Upgrade, Blessed, steed, mall space and Auto-Hunt. OPEN other fields, FG2 recipes and selector, GF1 frame at 422-2731.
 - RC1 UNVERIFIED assigned NPC portraits and signed update for All and Other shop buttons. OPEN second figure, error squares, P2 and remaining images.
-- DY1 UNVERIFIED Guard 237 coat IDs before payment. OPEN unresolved models, signed art, headgear, shields, room colors and refresh.
+- DY1 UNVERIFIED Warn on unresolved black coats and 10 limited room coats. OPEN model lookup, packed and signed art, helmet/shield black and refresh.

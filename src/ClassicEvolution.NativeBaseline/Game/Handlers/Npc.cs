@@ -2740,14 +2740,46 @@ namespace Albetros.Game
             }
         }
 
+        // DY1: staged armor.ini and 3dtexture.ini. Keep uncertain models selectable.
+        internal static bool BlackCoatMapped(uint id)
+        {
+            uint family = id / 1000;
+            return (family == 130 || family == 131 || family == 133 || family == 134) &&
+                id % 1000 < 110 && !Player.MissingBlackCoat(id);
+        }
+
+        internal static bool LimitedRoomColors(uint id)
+        {
+            return id == 137000 || id == 137003 || id == 137010 || id == 137013 ||
+                id == 137050 || id == 137053 || id == 137060 || id == 137063 || id == 137070 || id == 137073;
+        }
+
         private static void TalkDyeShop(Player user, uint option)
         {
             const byte face = 7;
             if (option == 0) Page(user, face, "Our shop is famous for dyeing. If you want to have your equipment dyed, please wear them before you enter. You have a wide choice of colors. " +
                 "One meteor will be charged before you try the colors. Do you want a try?", "Yes, here is a meteor.", 1, "Can you dye my armor black?", 2, "Just passing by.", 255);
-            else if (option == 1) Page(user, face, "Are you sure you would like to spend one meteor?", "Please let me in.", 3, "No!", 255);
-            else if (option == 2) Page(user, face, "Sure. Once your armor is dyed black, it will never fade no matter how it is updated, unless I dye it to other colors. " +
-                "I will charge 1 DragonBall to do it.", "Yes. Here`s a DragonBall.", 4, "Let me think it over.", 255);
+            else if (option == 1)
+            {
+                var coat = user.NativeDyeable(3);
+                Page(user, face, (coat != null && LimitedRoomColors(coat.StaticID) ?
+                    "Only Color 1 may show on this armor. You can also dye a helmet or shield. " : "") +
+                    "Are you sure you would like to spend one meteor?", "Please let me in.", 3, "No!", 255);
+            }
+            else if (option == 2)
+            {
+                var coat = user.NativeDyeable(3);
+                if (coat == null || Player.MissingBlackCoat(coat.StaticID))
+                {
+                    Page(user, face, coat == null ? "Please wear the armor you want dyed first." :
+                        "This armor cannot show black correctly yet. I have not taken a DragonBall.", "I see.", 255);
+                    return;
+                }
+                Page(user, face, (BlackCoatMapped(coat.StaticID) ?
+                    "The black dye will last through upgrades unless you choose another color. " :
+                    "Black may not show on this armor. You will still pay for the dye. ") +
+                    "I will charge 1 DragonBall to do it.", "Yes. Here`s a DragonBall.", 4, "Let me think it over.", 255);
+            }
             else if (option == 3)
             {
                 bool done = user.TryNativeTokenTravel(DyeShop, 3);
@@ -2782,7 +2814,9 @@ namespace Albetros.Game
             {
                 var links = new List<object>();
                 for (int i = 1; i <= 7; i++) { links.Add("Color " + i); links.Add((int)slot * 10 + 2 + i); }
-                Page(user, face, "There are seven colors for you to choose. You can try all the colors for no more charges. What color do you like best?", links.ToArray()); return;
+                Page(user, face, slot == 3 && LimitedRoomColors(item.StaticID) ?
+                    "Only Color 1 may show on this armor. You can try all seven colors for free." :
+                    "There are seven colors for you to choose. You can try all the colors for no more charges. What color do you like best?", links.ToArray()); return;
             }
             bool done = item.Color == color || user.TryNativeDye(Tinter, slot, (byte)color, 0, item);
             if (!user.CanAcceptSessionInput()) return;

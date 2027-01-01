@@ -6986,5 +6986,17 @@ Check 'DY1 starter coat lacks black art while 133015 has all four textures and i
 Check 'DY1 payment guard matches known 5987 coat gaps' ($artDY1.Count -gt 0 -and !@($artDY1 | Where-Object {
     $coatDY1.Invoke($null,@([uint32]$_.Id)) -ne (!$_.Icon -or $_.Missing -like '*texture*')
 }).Count)
+$shopDY1 = $game.GetType('Albetros.Game.NpcServices',$true)
+$mappedDY1 = $shopDY1.GetMethod('BlackCoatMapped',$all)
+$limitedDY1 = $shopDY1.GetMethod('LimitedRoomColors',$all)
+Check 'DY1 black offer warns on unresolved coats' (!@($artDY1 | Where-Object {
+    $mappedDY1.Invoke($null,@([uint32]$_.Id)) -ne ($_.Icon -and !$_.Missing)
+}).Count)
+$roomDY1 = & "$PSScriptRoot\Measure-DyeArt.ps1" -Slot Armor,Helmet,Shield -Color (3..9)
+Check 'DY1 room warnings match mapped coat gaps and all seven helmet and shield samples resolve' (
+    @($roomDY1 | Where-Object { $_.Id -in 111003,900003,900113 -and $_.Icon -and !$_.Missing }).Count -eq 21 -and
+    !@($roomDY1 | Where-Object { $_.Slot -eq 'Armor' -and
+        ($_.Missing -like '*texture*') -ne ($_.Color -gt 3 -and $limitedDY1.Invoke($null,@([uint32]$_.Id)))
+    }).Count)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
