@@ -3476,6 +3476,25 @@ namespace Albetros.Game
             });
         }
 
+        // zf actions 30720/30730 charge the buyer's silver.
+        private const uint StatuePrice = 50000;
+        internal static string StatueSaleRefusal(uint silver, int slots)
+        {
+            if (slots >= 40) return "Your bag is full. Please make room first.";
+            return silver < StatuePrice ? "Sorry, you do not have 50000 silver." : null;
+        }
+
+        internal bool TryNativeBuyStatueScroll()
+        {
+            return RunNativeNpcItemMutation(380, () =>
+            {
+                if (Map.ID != 1002) return false;
+                string refusal = StatueSaleRefusal(_money, Inventory.Count);
+                if (refusal != null) return RefuseNpc(refusal);
+                return TryNativeShopBuy(720020, 1, false, StatuePrice, 0);
+            });
+        }
+
         // The leader of the winner buys it from the fund of the guild.
         internal bool TryNativeBuyTeleporter(uint npc, uint option)
         {

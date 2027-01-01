@@ -3274,6 +3274,20 @@ namespace Albetros.Game
                                 return;
                             }
                         }
+                        // 380.npc offers option 2. The native dispatcher consumes each page's links once.
+                        if (npcID == 380 && linkBack == 2)
+                        {
+                            NpcServices.Page(user, 123, "You cannot place statues yet. Buy a StatueScroll for 50,000 silver anyway?",
+                                "Yeah.", 3, "No, thanks.", 255);
+                            return;
+                        }
+                        if (npcID == 380 && linkBack == 3)
+                        {
+                            bool bought = user.TryNativeBuyStatueScroll();
+                            if (user.CanAcceptSessionInput())
+                                NpcServices.Page(user, 123, bought ? "You received a StatueScroll. You cannot place statues yet." : user.NpcRefusal, "I see.", 255);
+                            return;
+                        }
                         if(Database.PaidNpcService.FreeTravelOption(npcID,linkBack))
                         {
                             bool done=user.TryNativeFreeTravel(npcID,linkBack);

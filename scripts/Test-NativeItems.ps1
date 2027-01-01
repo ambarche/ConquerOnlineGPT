@@ -6998,5 +6998,19 @@ Check 'DY1 room warnings match mapped coat gaps and all seven helmet and shield 
     !@($roomDY1 | Where-Object { $_.Slot -eq 'Armor' -and
         ($_.Missing -like '*texture*') -ne ($_.Color -gt 3 -and $limitedDY1.Invoke($null,@([uint32]$_.Id)))
     }).Count)
+$saleSU1 = $playerType.GetMethod('StatueSaleRefusal', $all)
+Check 'SU1 StatueScroll needs 50000 personal silver and a free slot' (
+    $saleSU1.Invoke($null,@([uint32]49999,39)) -like '*50000 silver*' -and
+    $null -eq $saleSU1.Invoke($null,@([uint32]50000,39)) -and
+    $saleSU1.Invoke($null,@([uint32]50000,40)) -like '*bag is full*' -and
+    $playerP2.Contains('TryNativeShopBuy(720020, 1, false, StatuePrice, 0)'))
+Check 'SU1 warns before offering the paid choice' (
+    $npcFX12 -match 'npcID == 380 && linkBack == 2\)\s*\{\s*NpcServices.Page\(user, 123, "You cannot place statues yet\. Buy a StatueScroll for 50,000 silver anyway\?",\s*"Yeah\.", 3, "No, thanks\.", 255')
+$useSU1 = $game.GetType('Albetros.Game.Handler',$true).GetMethod('StatueUseRefusal',$all)
+$rankSU1 = $useSU1.GetParameters()[1].ParameterType
+Check 'SU1 checks guild map and rank before placement' (
+    $useSU1.Invoke($null,@([uint32]1002,$rankSU1::GuildLeader)) -like '*guild map*' -and
+    $useSU1.Invoke($null,@([uint32]1038,$rankSU1::None)) -like '*Guild Leader*' -and
+    $null -eq $useSU1.Invoke($null,@([uint32]1038,$rankSU1::GuildLeader)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

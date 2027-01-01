@@ -8,6 +8,14 @@ namespace Albetros.Game
 {
     public partial class Handler
     {
+        internal static string StatueUseRefusal(uint map, GuildRank rank)
+        {
+            if (map != 1038) return "Please place the statue in the guild map.";
+            if (rank != GuildRank.GuildLeader && rank != GuildRank.DeputyLeader && rank != GuildRank.Manager)
+                return "Only the Guild Leader, Deputy Guild Leader and Branch Manager can place the statue.";
+            return null;
+        }
+
         public static bool UseItem(ItemPacket itemPacket, Player user)
         {
             if (user.UsesNative5987Game && !Kernel.ExclusiveItemWorldBoundaryHeld)
@@ -33,6 +41,12 @@ namespace Albetros.Game
                 return user.TryNativeNovicePackOpen(item.UniqueID);
             if(user.UsesNative5987Game && Database.VipLine.Star(item.StaticID)!=0)
                 return user.TryNativeVipPack(item);
+            if (user.UsesNative5987Game && item.StaticID == 720020)
+            {
+                string refusal = StatueUseRefusal(user.MapID, user.Guild == null ? GuildRank.None : user.GuildRank);
+                user.SendSystemMsg(refusal ?? "Statue placement is not available yet. You keep the scroll.");
+                return false; // Action 150061 consumes it only after successful placement.
+            }
             if(user.UsesNative5987Game && GuildTeleporter.Number(item.StaticID)!=0)
                 return user.TryNativePlaceTeleporter(item);
             bool native = user.UsesNative5987Game;
