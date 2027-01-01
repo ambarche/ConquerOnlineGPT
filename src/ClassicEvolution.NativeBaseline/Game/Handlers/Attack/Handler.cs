@@ -293,6 +293,7 @@ namespace Albetros.Game
                     if (user.ContainsFlag2(Effect2.CaryingFlag))
                     { CombatDiagnostic.Mark("VALIDATE", "carrying_flag"); return; }
                     Player role = user as Player;
+                    role.ExpireShape(DateTime.Now);
                     if (role.NextAttack > DateTime.Now)
                     {
                         CombatDiagnostic.Mark("VALIDATE", "cooldown_queued");
@@ -346,7 +347,10 @@ namespace Albetros.Game
                         break;
                     case InteractAction.Shoot:
                         CombatDiagnostic.Mark("DECODE", "legacy_archer_branch_out_of_scope");
-                        if (UsesNativeKnife(user as Player))
+                        // Keep the client's ranged action on the shape's hit and repeats, without consuming arrows.
+                        if (user is Player && ((Player)user).Shaped)
+                            ProcessMeleeAttack(packet, user);
+                        else if (UsesNativeKnife(user as Player))
                         {
                             packet.Action = InteractAction.Attack;
                             ProcessMeleeAttack(packet, user);
@@ -2904,7 +2908,8 @@ namespace Albetros.Game
                         dist = KnifeRange(right.ItemtypeData.Value.AttackRange,
                             left != null && left.StaticID / 1000 == 613 ? left.ItemtypeData.Value.AttackRange : 0);
                     }
-                    if (attacker.ContainsFlag1(Effect1.FatalStrike) && targ is Monster)
+                    if (attacker.Shaped) dist = attacker.AttackRange;
+                    else if (attacker.ContainsFlag1(Effect1.FatalStrike) && targ is Monster)
                     {
                         packet.Action = InteractAction.FatalStrike;
                         dist = 18;
@@ -3000,14 +3005,14 @@ namespace Albetros.Game
                 if (missed)
                 {
                     CombatDiagnostic.Mark("VALIDATE", "accuracy_miss");
-                    packet.Action = InteractAction.Attack;
+                    if (packet.Action != InteractAction.Shoot) packet.Action = InteractAction.Attack;
                     dmg = 0;
                     packet.ActivationType = 0;
                 }
                 else if (user is Player) ((Player)user).ConsumeFocus(); // Canyon BattleSystem 253: a miss keeps it
                 CombatDiagnostic.Mark("CALC", "after_accuracy", dmg);
                 packet.Effect = dmg;
-                if (user.ContainsFlag1(Effect1.FatalStrike))
+                if (user.ContainsFlag1(Effect1.FatalStrike) && (!(user is Player) || !((Player)user).Shaped))
                     packet.Action = InteractAction.FatalStrike;
                
                 CombatDiagnostic.Mark("TX", "melee_broadcast_begin");
@@ -3017,11 +3022,7 @@ namespace Albetros.Game
                 #region Player Rates/Attack lockon
                 if (user is Player)
                 {                   
-                    (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(800, 1000));
-                    if (user.ContainsFlag1(Effect1.Cyclone))
-                        (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(300, 500));
-                    if (user.ContainsFlag1(Effect1.Superman))
-                        (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(650, 850));
+                    (user as Player).NextAttack = DateTime.Now.AddMilliseconds(((Player)user).MeleeDelay());
                     (user as Player).AttackPacket = packet;
                     if (dmg > 0) // the original took packet.Damage, only 16 bits, so a hit of 65536 gave no experience at all
                     {

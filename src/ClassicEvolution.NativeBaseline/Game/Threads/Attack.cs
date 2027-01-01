@@ -14,25 +14,31 @@ namespace Albetros.Game.Threads
             while (true)
             {
                 if (!Kernel.TryEnterCombatActivity()) break;
+                int sleep = 150;
                 try
                 {
                     AttackProcessor.ProcessToxicFogs();
                     AttackProcessor.ProcessDaggerStorms();
                     if (Kernel.Clients.Count > 0)
                     {
-                        var players =
-                    from I in Kernel.Clients.Values
-                    where (DateTime.Now > I.NextAttack && I.AttackPacket.HasValue && I.Client.Connected)
-                    select I;
-                        if (players.Count() > 0)
-                            foreach (Player role in players)
-                                if (DateTime.Now > role.NextAttack && role.AttackPacket.HasValue)
-                                    AttackProcessor.ProcessAttackPacket(role.AttackPacket.Value, role);
+                        foreach (Player role in Kernel.Clients.Values)
+                        {
+                            var attack = role.AttackPacket;
+                            if (!attack.HasValue || !role.Client.Connected) continue;
+                            if (DateTime.Now >= role.NextAttack)
+                                AttackProcessor.ProcessAttackPacket(attack.Value, role);
+                            // Avoid rounding every 500 ms shape swing up to four 150 ms ticks.
+                            if (role.Shaped && role.AttackPacket.HasValue)
+                            {
+                                double remaining = (role.NextAttack - DateTime.Now).TotalMilliseconds;
+                                if (remaining > 0 && remaining < sleep) sleep = (int)Math.Ceiling(remaining);
+                            }
+                        }
                     }
                 }
                 catch { }
                 finally { Kernel.ExitCombatActivity(); }
-                Thread.Sleep(150);
+                Thread.Sleep(sleep);
             }
         }
     }

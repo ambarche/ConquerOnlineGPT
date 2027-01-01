@@ -1629,8 +1629,17 @@ namespace Albetros.Game
         public TeamClass Team = null;
         public override int AttackRange
         {
-            get { return 2; }
+            get { var form = shape; return form == null ? 2 : form.Info.AttackRange; }
         }           
+        internal int MeleeDelay()
+        {
+            var form = shape;
+            // SK12: the shape's interval is also its floor, even during Cyclone.
+            if (form != null && form.Info.AttackSpeed > 0) return form.Info.AttackSpeed;
+            if (ContainsFlag1(Effect1.Superman)) return Kernel.RandomNext(650, 850);
+            if (ContainsFlag1(Effect1.Cyclone)) return Kernel.RandomNext(300, 500);
+            return Kernel.RandomNext(800, 1000);
+        }
         private readonly IList<PlayerTitle> _titles;
         public uint LastNPC = 0;
         public bool JustCreated = false;
@@ -6974,6 +6983,7 @@ namespace Albetros.Game
             StopPasswordWatch();
             Kernel.SessionLifecycle.EndCreation(UID, this);
             if (!OwnsSession()) { CleanupStep("socket", () => Client.Close()); return false; }
+            if (Shaped) CleanupStep("logout_shape", () => Transformation = 0);
             if (UsesNative5987Game) CleanupStep("logout_garment", () => SetDisguiseGarment(0));
             var elimination = Event as Handlers.Events.EliminationMatch;
             if (elimination != null) CleanupStep("event_leave", () => elimination.Leave(this));
@@ -8877,9 +8887,11 @@ namespace Albetros.Game
                         Data4 = 0,
                         Data5 = 0,
                     });
+                    bool changingInstance = MapID != map || Map != dynamicmap;
                     Map.Remove(this, true);
                     DetachNativeMonsterTracking();
                     ClearDepartingScreen();
+                    if (Shaped && changingInstance) Transformation = 0;
                     MapID = map;
                     X = x;
                     Y = y;
@@ -9107,6 +9119,8 @@ namespace Albetros.Game
                         (map >= 2075 && map <= 2078) || Kernel.EventMaps.Any(e => e.MapID == map) ||
                         visitInstance is NpcServices.MonthlyRoom || visitInstance != null && visitInstance.DynamicID != map);
                     uint leftMap = MapID;
+                    bool changingInstance = leftMap != map || (visitInstance != null
+                        ? Map != visitInstance : !Kernel.Maps.ContainsKey(map) || Map != Kernel.Maps[map]);
                     if (!Map.Remove(this, true) && positionCommitted) return false;
                     // Publish before MapID so signup cannot see an entrant during the transfer.
                     if (spectator)
@@ -9121,6 +9135,7 @@ namespace Albetros.Game
                     }
                     DetachNativeMonsterTracking();
                     ClearDepartingScreen();
+                    if (Shaped && changingInstance) Transformation = 0;
                     MapID = map;
                     X = x;
                     Y = y;

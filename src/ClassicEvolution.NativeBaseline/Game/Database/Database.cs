@@ -4968,6 +4968,7 @@ namespace Albetros.Game
                         Level = reader.ReadByte("Level"),
                         Boss = reader.ReadByte("Boss") != 0 || IsLabyrinthBoss(currentMonsterId),
                         AttackRange = reader.ReadInt32("attack_range"),
+                        AttackSpeed = reader.ReadInt32("attack_speed"),
                         AttackType = 2,//reader.ReadByte("AttackType"),
                         ViewRange = reader.ReadInt32("view_range"),
                         Wander = true,//reader.ReadByte("Wander") > 0,

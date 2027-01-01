@@ -22,7 +22,7 @@ namespace Albetros.Game
             public uint MaxHp;
             public bool Boss, Wander;
             public byte Accuracy, Dodge, Level, ExtraExp, BattleLev;
-            public int Mdmg, Defence, MinAtk, MaxAtk, AttackRange, ViewRange, AttackType, SkillID;
+            public int Mdmg, Defence, MinAtk, MaxAtk, AttackRange, AttackSpeed, ViewRange, AttackType, SkillID;
             public string Name;
             public int MagicType, MagicAccuracy;
             public List<ushort> Skills;
@@ -38,6 +38,7 @@ namespace Albetros.Game
                 ExtraExp = 100;
                 BattleLev = 0;
                 AttackRange = 1;
+                AttackSpeed = 0;
                 ViewRange = 18;
                 AttackType = 2;
                 SkillID = 0;

@@ -7674,5 +7674,14 @@ $rankWH1 = $details63.Invoke($null,[object[]]@([uint32]1,[uint32]125,130,'','Oak
 Check 'WH1 transformed prince keeps family and mate with no guild' ($rankWH1 -eq '1 125 130 #None #Oak Ana 9 1' -and
     (Select-String -Quiet -LiteralPath "$stageAS\ini\peerage.ini" -Pattern '^\[91\]$') -and
     (Select-String -Quiet -LiteralPath "$stageAS\ini\peerage.ini" -Pattern '^\[92\]$'))
+$devilSK12 = [Activator]::CreateInstance($golemV1.GetType(), [object[]]@([uint32]217, [uint32]4000, [byte]80, 'NightDevil'))
+$devilSK12.AttackRange = 7; $devilSK12.AttackSpeed = 500
+$manSK12 = New-ManV1 1500
+$delaySK12 = $playerType.GetMethod('MeleeDelay', $all)
+$castSK12 = $beginV1.Invoke($manSK12.PSObject.BaseObject, [object[]]@($devilSK12.PSObject.BaseObject, 35))
+Check 'SK12 Night Devil 2030 reaches seven tiles every 500 ms' ($castSK12 -and $manSK12.AttackRange -eq 7 -and $delaySK12.Invoke($manSK12.PSObject.BaseObject,$null) -eq 500)
+[void]$expireV1.Invoke($manSK12.PSObject.BaseObject, [object[]]@([DateTime]::Now.AddSeconds(36)))
+$normalSK12 = $delaySK12.Invoke($manSK12.PSObject.BaseObject,$null)
+Check 'SK12 expiry restores ordinary reach and speed' ($manSK12.AttackRange -eq 2 -and $normalSK12 -ge 800 -and $normalSK12 -lt 1000)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
