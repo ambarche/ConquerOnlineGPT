@@ -44,7 +44,8 @@ internal static partial class Launcher
         }
         public Passage Listen(IPAddress address,int port,int wanted)
         {
-            return new Passage(address,port,64,64,async client=>
+            // Only the games of this PC come in here, and their number has no limit (docs/DECISION.md).
+            return new Passage(address,port,int.MaxValue,int.MaxValue,async client=>
             {
                 using(var way=await Passage.Through(Find(),Port,wanted).ConfigureAwait(false))
                     if(way!=null) await Passage.Join(client,way).ConfigureAwait(false);
