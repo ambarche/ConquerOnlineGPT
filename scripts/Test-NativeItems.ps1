@@ -7254,5 +7254,21 @@ foreach ($hallCA1 in [uint32[]]@(1858,1860)) {
     })
     Check "CA1 hall $hallCA1 has 20 empty tables in its currency" ($roomCA1.Objects.Count -eq 20 -and !$badCA1.Count)
 }
+$holdCA2 = $game.GetType('Albetros.Game.Holdem',$true)
+function RankCA2([string]$cards) {
+    $holdCA2.GetMethod('Best',$all).Invoke($null,(,[string[]]($cards -split ' ')))
+}
+$scoresCA2 = @('Ac Kd 9h 7s 5d 3c 2h','Ac Ad 9h 7s 5d 3c 2h','Ac Ad 9h 9s 5d 3c 2h',
+    'Ac Ad Ah 7s 5d 3c 2h','Ac 4d 9h 7s 5d 3c 2h','Ac Kc 9c 7c 5c 3d 2h','Ac Ad Ah 7s 7d 7c 2h',
+    'Ac Ad Ah As 5d 3c 2h','Ac 4c 9h 7s 5c 3c 2c','Ac Kc Qc Jc Tc 3d 2h') | ForEach-Object { RankCA2 $_ }
+Check 'CA2 best five of seven, wheel below six, suits equal' (
+    (($scoresCA2 | ForEach-Object { $_ -shr 20 }) -join '') -eq '0123456789' -and
+    $scoresCA2[4] -lt (RankCA2 '6c 4d 9h Ks 5d 3c 2h') -and $scoresCA2[9] -eq (RankCA2 '2c 3c As Ks Qs Js Ts'))
+$potsCA2 = $holdCA2.GetMethod('Showdown',$all).Invoke($null,[object[]]@([int[]](8,5,5,9),[uint32[]](10,20,20,20),[bool[]](0,0,0,1)))
+Check 'CA2 all-in wins main, tied side split excludes fold, hostess deals practice only' (
+    $potsCA2.Count -eq 2 -and $potsCA2[0].Amount -eq 40 -and ($potsCA2[0].Winners -join ',') -eq '0' -and
+    $potsCA2[1].Amount -eq 30 -and ($potsCA2[1].Winners -join ',') -eq '1,2' -and
+    (ReadPokerGuideCA1 6298 5).Options.Option -contains 6 -and
+    ((ReadPokerGuideCA1 6299 6).MsgLines -join '') -match 'Practice only.*Main pot 30000.*Side pot 20000')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

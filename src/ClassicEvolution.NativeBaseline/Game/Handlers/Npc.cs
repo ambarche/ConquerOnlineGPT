@@ -3404,8 +3404,14 @@ namespace Albetros.Game
                 case 5:
                     page.AddTextLine("Check if you owe nothing. Call to match a bet, raise to increase it, or fold to give up the hand and your bets. If you do nothing for 30 seconds, you fold. ");
                     page.AddTextLine("Going all-in puts all your chips in play. You can win the pot you contributed to, but later bets go into a side pot for the others.");
+                    page.AddOption("Practice showdown", 6);
                     page.AddOption("How do I win?", 3);
                     page.AddOption("Blinds and limits", 4);
+                    break;
+                case 6:
+                    foreach (string line in Holdem.Practice()) page.AddTextLine(line);
+                    page.AddOption("Deal again", 6);
+                    page.AddOption("How do I bet?", 5);
                     break;
                 default: return null;
             }
