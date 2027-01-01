@@ -7454,7 +7454,6 @@ Check 'FX5 NewGeneration title list covers 11-19 and identifies unlisted GM titl
 Check 'FX3 visit closes trade before moving into the target instance and FX4 refresh follows login' (
     $playerP2 -match '(?s)bool TryNativeVisit.*?NativeTradeWindow\(0, \(int\)TradeType.Close\).*?ChangeMapCore\(x, y, map, false, true, false, instance, true\)' -and
     $completionGW3 -match '(?s)action == 132.*?RefreshGuildDisplay\(\).*?Clans.Publish\(user\).*?ReplayTitle\(\)')
-if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $eventsFX3 = foreach ($modeFX3 in 'Capture The Flag','Freeze War','Infection','TDM') {
     Get-Content -LiteralPath (Join-Path $PSScriptRoot "../src/ClassicEvolution.NativeBaseline/Game/Handlers/Events/$modeFX3/Handler.cs") | Select-String 'I.MapID == 1616'
 }
@@ -7462,4 +7461,12 @@ Check 'FX3 visitors stay out of all team draws and Monthly PK and have a Twin Ci
     $eventsFX3.Count -eq 5 -and !($eventsFX3 -notmatch '!I.NativeVisitor') -and
     $npcFX12.Contains('p.Map == room && !p.NativeVisitor') -and
     $playerP2 -match '(?s)NativeVisitor = true;.*?monthlyX = EliteReturnX = 300;\s+monthlyY = EliteReturnY = 278;.*?MapID = map;.*?NativeVisitor = false;')
+$selectFX5 = $game.GetType('Albetros.Game.Packet.TitlePacket').GetMethod('Selection',[Reflection.BindingFlags]'Static,NonPublic')
+$wireFX5 = $selectFX5.Invoke($null,[object[]]@([uint32]1234567,[Enum]::Parse($titleFX5,'19')))
+Check 'FX5 5987 title selection identifies the visible actor and follows spawn' (
+    $wireFX5.Length -eq 20 -and [BitConverter]::ToUInt16($wireFX5,0) -eq 12 -and
+    [BitConverter]::ToUInt16($wireFX5,2) -eq 1130 -and [BitConverter]::ToUInt32($wireFX5,4) -eq 1234567 -and
+    ($wireFX5[8..11] -join ',') -eq '19,3,0,0' -and
+    $playerP2 -match '(?s)if \(SendWire\(packet\)\).*?Send\(TitlePacket.Selection\(seen, worn\)\)')
+if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

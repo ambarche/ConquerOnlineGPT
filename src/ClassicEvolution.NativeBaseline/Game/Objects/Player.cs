@@ -5362,7 +5362,8 @@ namespace Albetros.Game
 
         public void SendAllTitles()
         {
-            if (_titles.Count == 0) return;
+            // 5987 action 4 clears the previous character's list before adding entries.
+            if (_titles.Count == 0 && !UsesNative5987Game) return;
 
             TitlePacket msg;
             if (TitlePacket.Create(TitleAction.QueryTitle, UID, out msg))
@@ -5420,12 +5421,10 @@ namespace Albetros.Game
         internal void ReplayTitle()
         {
             SendAllTitles();
-            TitlePacket msg;
-            if (Title != PlayerTitle.None && HasTitle(Title) && TitlePacket.Create(TitleAction.SelectTitle, UID, out msg))
-            {
-                msg.Title = Title;
-                Send(msg);
-            }
+            var worn = Title;
+            byte[] selection = TitlePacket.Selection(UID, HasTitle(worn) ? worn : PlayerTitle.None);
+            Send(selection);
+            if (worn != PlayerTitle.None) SendToScreen(selection, false);
         }
 
         public bool SelectTitle(PlayerTitle title, bool synchro = true)
@@ -5436,15 +5435,9 @@ namespace Albetros.Game
 
             if (synchro)
             {
-                TitlePacket msg;
-                if (TitlePacket.Create(out msg))
-                {
-                    msg.Id = UID;
-                    msg.Title = title;
-                    msg.Action = TitleAction.SelectTitle;
-                    Send(msg);
-                }
-                SendToScreen(Packet.SpawnPlayerPacket.Create(this), false);
+                byte[] selection = TitlePacket.Selection(UID, title);
+                SendToScreen(UsesNative5987Game ? selection : (byte[])Packet.SpawnPlayerPacket.Create(this), false);
+                Send(selection);
             }
 
             return true;
@@ -7678,6 +7671,10 @@ namespace Albetros.Game
                         {
                             other.ShowCountryTo(this);
                             SendGuildName(other.GuildId);
+                            // Native 10014 omits the legacy title. Action 3 needs the actor first.
+                            var worn = other.Title;
+                            if (worn != PlayerTitle.None && other.HasTitle(worn))
+                                Send(TitlePacket.Selection(seen, worn));
                         }
                     }
                     Clans.Tag(this, seen); return;

@@ -29,6 +29,16 @@ namespace Albetros.Game.Packet
             return true;
         }
 
+        // 5987 Conquer.exe file offsets 35B0A8 (builder), 35B151 (reader).
+        // Action 3 at 35B1D1 resolves other players by UID as well as self.
+        internal static byte[] Selection(uint uid, PlayerTitle title)
+        {
+            TitlePacket packet;
+            Create(TitleAction.SelectTitle, uid, out packet);
+            packet.Title = title;
+            return packet;
+        }
+
         public bool AddTitle(PlayerTitle title)
         {
             if (Action != TitleAction.QueryTitle) return false;
@@ -36,7 +46,7 @@ namespace Albetros.Game.Packet
             if (_titles.Contains(title)) _titles.Remove(title);
 
             _titles.Add(title);
-            Amount++;
+            Amount = (byte)_titles.Count;
 
             return true;
         }
