@@ -904,7 +904,10 @@ namespace Albetros.Game
             var ranks = SpellTable.SpellInformations[1051];
             byte rank = (byte)user.Skills[1051].Level;
             var spell = ranks == null ? null : ranks.ContainsKey(rank) ? ranks[rank] : ranks[0];
-            if (spell == null || !Calculations.Damage.CanUseSkill(spell, user)) return;
+            if (spell == null) return;
+            if (user.MapID != 1039 && user.Stamina < spell.UseStamina)
+            { RefuseKnife(user, 1051, "You do not have enough stamina."); return; }
+            if (!Calculations.Damage.CanUseSkill(spell, user)) return;
             int direction = (int)packet.TargetId, stepX = Common.DeltaX[direction], stepY = Common.DeltaY[direction];
             int toX = user.X + stepX, toY = user.Y + stepY;
             if (!DashFree(user.MapID, toX, toY)) return;
@@ -912,7 +915,9 @@ namespace Albetros.Game
                 role.X == toX && role.Y == toY && role.Alive && !role.ContainsFlag1(Effect1.Fly) && ValidTarget(user, role));
             // A hit wears the left hand by 3, but not on the training map (MagicData.cs:1365). First, so that a refusal takes no stamina.
             if (target != null && user.MapID != 1039 && !user.TryWearLeftHand(3)) return;
+            byte stamina = user.Stamina;
             if (!Calculations.Damage.TakeCost(spell, user)) return;
+            int taken = stamina - user.Stamina;
 
             var hurt = target as Player; var beast = target as Monster;
             bool pushed = false;
@@ -929,7 +934,11 @@ namespace Albetros.Game
                 }
             }
             if ((target == null || pushed) &&
-                !(user.UsesNative5987Game ? user.TryTranslateNative(new Point(toX, toY)) : user.Map.Translate(user, new Point(toX, toY)))) return;
+                !(user.UsesNative5987Game ? user.TryTranslateNative(new Point(toX, toY)) : user.Map.Translate(user, new Point(toX, toY))))
+            {
+                if (taken > 0) user.Stamina = (byte)Math.Min(user.MaxStamina, user.Stamina + taken); // no Dash, no cost
+                return;
+            }
 
             uint damage = 0; bool critical = false;
             if (target != null)

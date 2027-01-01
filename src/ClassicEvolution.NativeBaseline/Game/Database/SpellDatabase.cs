@@ -362,6 +362,15 @@ namespace Albetros.Game
             ranks.Add(level, spell);
         }
 
+        // The stamina of a skill: that of its row, but for two.
+        internal static byte StaminaOf(ushort skill, byte row)
+        {
+            if (skill == 6002) return 35; // 5987 MagicEffect 60020-4
+            // Dash costs nothing in the row of the client, of Albetros and of Canyon. Owner, 24 Dec: it costs stamina, "for the balance";
+            // as much as FastBlade and ScentSword in the client.
+            return skill == 1051 ? (byte)20 : row;
+        }
+
         public static void Load()
         {
             MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
@@ -378,8 +387,7 @@ namespace Albetros.Game
                 spell.Target = reader.ReadByte("target");
                 spell.Level = reader.ReadByte("level");
                 spell.UseMana = reader.ReadUInt16("use_mp");
-                spell.UseStamina = reader.ReadByte("use_ep");
-                if (spell.ID == 6002) spell.UseStamina = 35; // 5987 MagicEffect 60020-4
+                spell.UseStamina = StaminaOf(spell.ID, reader.ReadByte("use_ep"));
                 if (spell.ID == 9000) spell.NativeIntone = reader.ReadInt32("intone_speed");
                 if(reader.ReadByte("use_item") == 50)
                     spell.UseArrows = reader.ReadByte("use_item_num");
