@@ -73,7 +73,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - GC4 UNVERIFIED previews and /mob with unique IDs and one reward pass. OPEN /addnpc /deletenpc /addspawn with backup in Commands.cs.
 - GC5 UNVERIFIED CTF restart and early start, empty /table 2172. OPEN /tablestat /runpoker in Commands.cs pending native seating and round layouts.
 - CA1/CA2 UNVERIFIED guides, 2172 tables at 10000 silver or CP and four practice rounds against two callers. OPEN seating, watching, release, native betting rounds and settlement.
-- CA3 UNVERIFIED hostess and floor spins at four base stakes. OPEN native window and DragonPearl modifiers. CA4 UNVERIFIED practice spins. OPEN native tables, chips, shared rounds, watchers and settlement.
+- CA3 UNVERIFIED hostess and floor spins at four base stakes. OPEN native window and DragonPearl modifiers. CA4 UNVERIFIED shared practice rounds and spectators. OPEN native roulette, chip limits, timed stakes, payouts and recovery.
 - CW1 UNVERIFIED poker Warehouseman 7762 shares Market items and silver with local range checks. TS1 UNVERIFIED city gates stack to five in shops and staged 5987 itemtype.dat. OPEN transfers, splitting and other scrolls.
 - GC7 UNVERIFIED GM /irc status and stop, start refused without an owner channel, no auto-connect.
 - GC6 UNVERIFIED eight GM trials including ArenaQualifier 2205 and /nobility with private 2064 info rank and remaining silver.

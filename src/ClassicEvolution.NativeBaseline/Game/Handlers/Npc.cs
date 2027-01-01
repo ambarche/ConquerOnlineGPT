@@ -3477,40 +3477,134 @@ namespace Albetros.Game
             }
         }
 
-        static NpcTalk? RoulettePractice(Player user, uint npc, int choice)
+        // Free hostess game only. The 30-second practice clock is local to this
+        // dialog, not evidence of the native table timer or currency limits.
+        internal sealed class PracticeWheel
         {
-            var page = new NpcTalk(user, 175);
+            readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+            readonly HashSet<uint> choosing = new HashSet<uint>();
+            Dictionary<uint, int> bets = new Dictionary<uint, int>();
+            Dictionary<uint, int> last = new Dictionary<uint, int>();
+            long closes;
+            int ball = -1, winners;
+
+            internal NpcTalk Open(Player user, int choice)
+            {
+                lock (this) return ReadTable(user, user.UID, choice, clock.ElapsedMilliseconds);
+            }
+
+            internal NpcTalk ReadTable(Player user, uint uid, int choice, long now)
+            {
+                if (closes != 0 && now >= closes)
+                {
+                    if (bets.Count != 0)
+                    {
+                        ball = Kernel.RandomNext(38);
+                        last = bets;
+                        bets = new Dictionary<uint, int>();
+                        winners = last.Values.Count(a => RouletteReturn(a, ball) > 0);
+                    }
+                    choosing.Clear();
+                    closes = 0;
+                }
+                var page = new NpcTalk(user, 175);
+                if (choice == 51 && !bets.ContainsKey(uid))
+                {
+                    if (closes == 0) closes = now + 30000;
+                    choosing.Add(uid);
+                }
+                if (choosing.Contains(uid) && (choice == 51 || (choice >= 36 && choice <= 49)))
+                {
+                    page.AddTextLine("Shared practice. Pick one free chip bet within " +
+                        ((closes - now + 999) / 1000) + "s. Refresh the table for the result.");
+                    RouletteMenu(ref page, choice == 51 ? 21 : choice - 14, true);
+                    page.AddOption("Watch table", 50);
+                    return page;
+                }
+                if (choice != 50 && !bets.ContainsKey(uid))
+                {
+                    int area = choice - 98;
+                    if (((area >= 0 && area <= 37) || Array.IndexOf(RouletteAreas, area) >= 0)
+                        && choosing.Remove(uid)) bets.Add(uid, area);
+                    else page.AddTextLine("Bet not placed. Choose again. ");
+                }
+                int mine;
+                string status = closes == 0 ? "Ready for a new round." :
+                    bets.Count + " bets, " + ((closes - now + 999) / 1000) + "s left.";
+                if (bets.TryGetValue(uid, out mine)) status += " Your bet: " + RouletteLabel(mine) + ".";
+                page.AddTextLine("Shared practice. " + status + " ");
+                if (ball >= 0)
+                {
+                    string result = "Last ball: " + RoulettePocket(ball) + ". Winners: " + winners + "/" + last.Count + ".";
+                    if (last.TryGetValue(uid, out mine))
+                        result += " Your " + RouletteLabel(mine) + " returned " + RouletteReturn(mine, ball) + " practice chips.";
+                    page.AddTextLine(result);
+                }
+                if (!bets.ContainsKey(uid)) page.AddOption("Bet one free chip", 51);
+                page.AddOption("Refresh table", 50);
+                page.AddOption("Solo practice", 21);
+                page.AddOption("Stay here", 255);
+                return page;
+            }
+        }
+
+        static readonly PracticeWheel SilverPractice = new PracticeWheel(), VipPractice = new PracticeWheel();
+
+        static string RouletteLabel(int area)
+        {
+            return area <= 37 ? RoulettePocket(area) : RouletteGroups[Array.IndexOf(RouletteAreas, area)];
+        }
+
+        static void RouletteMenu(ref NpcTalk page, int choice, bool shared)
+        {
+            int menu = shared ? 14 : 0, bet = shared ? 98 : 60;
             if (choice == 21)
             {
-                page.AddTextLine("Roulette practice. Pick a bet to spin one free chip. No " +
-                    (npc == 6298 ? "silver" : "CPs") + " change hands. Returns include the chip. Only exact bets win on 0 or 00.");
-                page.AddOption("Color or parity x2", 22);
-                page.AddOption("Small or big x2", 23);
-                page.AddOption("Dozens or lines x3", 24);
-                page.AddOption("One number x36", 26);
+                page.AddOption("Color or parity x2", (byte)(22 + menu));
+                page.AddOption("Small or big x2", (byte)(23 + menu));
+                page.AddOption("Dozens or lines x3", (byte)(24 + menu));
+                page.AddOption("One number x36", (byte)(26 + menu));
             }
             else if (choice >= 22 && choice <= 25)
             {
-                page.AddTextLine(choice == 25 ? "Lines start at 1, 2 or 3 and take every third number up to 36. Pick one to spin." : "Choose a practice bet to spin.");
+                if (!shared) page.AddTextLine(choice == 25 ? "Lines start at 1, 2 or 3 and take every third number up to 36. Pick one to spin." : "Choose a practice bet to spin.");
                 int[] groups = choice == 22 ? new int[] { 10,11,0,1 } : choice == 23 ? new int[] { 8,9 } :
                     choice == 24 ? new int[] { 2,3,4 } : new int[] { 5,6,7 };
-                foreach (int i in groups) page.AddOption(RouletteGroups[i], (byte)(60 + RouletteAreas[i]));
-                if (choice == 24) page.AddOption("Choose a line", 25);
+                foreach (int i in groups) page.AddOption(RouletteGroups[i], (byte)(bet + RouletteAreas[i]));
+                if (choice == 24) page.AddOption("Choose a line", (byte)(25 + menu));
             }
             else if (choice >= 26 && choice <= 35)
             {
                 int start = (choice - 26) * 4;
-                page.AddTextLine("Pick a number to spin. An exact match returns 36 practice chips.");
+                if (!shared) page.AddTextLine("Pick a number to spin. An exact match returns 36 practice chips.");
                 for (int i = start; i < start + 4 && i < 38; i++)
-                    page.AddOption(RoulettePocket(i), (byte)(60 + i));
-                if (choice < 35) page.AddOption("Next numbers", (byte)(choice + 1));
+                    page.AddOption(RoulettePocket(i), (byte)(bet + i));
+                if (choice < 35) page.AddOption("Next numbers", (byte)(choice + 1 + menu));
+            }
+        }
+
+        static NpcTalk? RoulettePractice(Player user, uint npc, int choice)
+        {
+            if ((choice >= 36 && choice <= 51) || (choice >= 98 && choice <= 135) ||
+                Array.IndexOf(RouletteAreas, choice - 98) >= 0)
+                return user == null ? (NpcTalk?)null : (npc == 6298 ? SilverPractice : VipPractice).Open(user, choice);
+            var page = new NpcTalk(user, 175);
+            if (choice >= 21 && choice <= 35)
+            {
+                if (choice == 21)
+                {
+                    page.AddTextLine("Roulette practice. Pick a bet to spin one free chip. No " +
+                        (npc == 6298 ? "silver" : "CPs") + " change hands. Returns include the chip. Only exact bets win on 0 or 00.");
+                    page.AddOption("Shared table / watch", 50);
+                }
+                RouletteMenu(ref page, choice, false);
             }
             else
             {
                 int area = choice - 60;
                 int index = Array.IndexOf(RouletteAreas, area);
                 if (index < 0 && (area < 0 || area > 37)) return null;
-                string bet = index < 0 ? RoulettePocket(area) : RouletteGroups[index];
+                string bet = RouletteLabel(area);
                 int ball = Kernel.RandomNext(38);
                 page.AddTextLine("Practice bet: " + bet + ". Ball: " + RoulettePocket(ball) +
                     ". You staked one practice chip and got " + RouletteReturn(area, ball) + " back.");

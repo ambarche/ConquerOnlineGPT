@@ -7340,5 +7340,29 @@ $betsCA4 = foreach ($menuCA4 in 22..35) {
 Check 'CA4 both hostess practice menus and double zero spin' (
     (ReadPokerGuideCA1 6298 21).MsgLines[0] -match 'silver' -and (ReadPokerGuideCA1 6299 21).MsgLines[0] -match 'CPs' -and
     $betsCA4.Count -eq 50 -and !(Compare-Object $areasCA4 $betsCA4) -and (ReadPokerGuideCA1 6299 97).MsgLines[0] -match '00\. Ball')
+$wheelTypeCA4 = $game.GetType('Albetros.Game.Handler+PracticeWheel',$true)
+$wheelCA4 = [Activator]::CreateInstance($wheelTypeCA4,$true)
+$readCA4 = $wheelTypeCA4.GetMethod('ReadTable',$all)
+function ReadWheelCA4([uint32]$whoCA4,[int]$choiceCA4,[long]$timeCA4) {
+    $readCA4.Invoke($wheelCA4,[object[]]@($null,$whoCA4,$choiceCA4,$timeCA4))
+}
+foreach ($idCA4 in 1..4) { $null = ReadWheelCA4 $idCA4 51 0 }
+$linksCA4 = foreach ($menuCA4 in 36..49) {
+    foreach ($linkCA4 in (ReadWheelCA4 1 $menuCA4 1).Options) {
+        if ($linkCA4.Option -ge 98) { $linkCA4.Option - 98 }
+    }
+}
+$null = ReadWheelCA4 1 249 2
+$null = ReadWheelCA4 2 250 3
+$null = ReadWheelCA4 3 135 4
+Check 'CA4 shared menu covers all areas and locks the first bet' (
+    $linksCA4.Count -eq 50 -and !(Compare-Object $areasCA4 $linksCA4) -and
+    (ReadWheelCA4 1 250 29999).MsgLines[0] -match '3 bets, 1s left.*Your bet: Red')
+$lateCA4 = ReadWheelCA4 4 98 30000
+$watchCA4 = ReadWheelCA4 5 50 30001
+$backCA4 = ReadWheelCA4 3 50 31000
+Check 'CA4 late bet refused and spectator sees same ball as returning player' (
+    $lateCA4.MsgLines[0] -match 'not placed' -and $watchCA4.MsgLines[1] -match 'Last ball: .*Winners: [01]/3\.' -and
+    $backCA4.MsgLines[1].StartsWith($watchCA4.MsgLines[1]) -and $backCA4.MsgLines[1] -match 'Your 00 returned (0|36) practice chips')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
