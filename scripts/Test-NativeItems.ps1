@@ -7319,5 +7319,26 @@ $floorCA3 = foreach ($hallCA3 in [uint32[]]@(1858,1860)) {
     }
 }
 Check 'CA3 dialog machines by hall, model and aisle' (($floorCA3 -join ',') -eq '1858/9817/19770/2/64/61,1860/9826/19780/2/64/61,1860/9827/19790/2/69/61,1860/9828/19800/2/74/61')
+$returnCA4 = $game.GetType('Albetros.Game.Handler',$true).GetMethod('RouletteReturn',$all)
+$areasCA4 = @(0..37) + @(111,112,121,122,123,131,132,133,141,142,151,152)
+$badCA4 = foreach ($areaCA4 in $areasCA4) {
+    $sumCA4 = 0
+    foreach ($ballCA4 in 0..37) {
+        $winCA4 = $returnCA4.Invoke($null,[object[]]@($areaCA4,$ballCA4))
+        $sumCA4 += $winCA4
+        if ($winCA4 -and ($ballCA4 -in 0,37) -and $areaCA4 -ne $ballCA4) { $areaCA4 }
+    }
+    if ($sumCA4 -ne 36) { $areaCA4 }
+}
+Check 'CA4 every area returns 36 over 38 pockets and both zeros are exact only' ($null -eq $badCA4 -and
+    $returnCA4.Invoke($null,@(151,12)) -eq 2 -and $returnCA4.Invoke($null,@(132,35)) -eq 3)
+$betsCA4 = foreach ($menuCA4 in 22..35) {
+    foreach ($linkCA4 in (ReadPokerGuideCA1 6298 $menuCA4).Options) {
+        if ($linkCA4.Option -ge 60 -and $linkCA4.Option -lt 255) { $linkCA4.Option - 60 }
+    }
+}
+Check 'CA4 both hostess practice menus and double zero spin' (
+    (ReadPokerGuideCA1 6298 21).MsgLines[0] -match 'silver' -and (ReadPokerGuideCA1 6299 21).MsgLines[0] -match 'CPs' -and
+    $betsCA4.Count -eq 50 -and !(Compare-Object $areasCA4 $betsCA4) -and (ReadPokerGuideCA1 6299 97).MsgLines[0] -match '00\. Ball')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

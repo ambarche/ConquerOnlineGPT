@@ -3450,9 +3450,81 @@ namespace Albetros.Game
         internal static bool CanEnterLabyrinth(byte level) { return level >= 70; }
 
         // 5987 ShowHandRule.ini and Cn_Res.ini STR_TEXAS_GAME_INFO. Stakes vary by table.
+        // CA4. Area numbers from 5987 Cn_Res.ini, gross returns from RouletteRule.ini.
+        static readonly string[] RouletteGroups = {
+            "Even", "Odd", "Front (1-12)", "Middle (13-24)", "Back (25-36)",
+            "Line 1", "Line 2", "Line 3", "Small (1-18)", "Big (19-36)", "Red", "Black"
+        };
+        static readonly int[] RouletteAreas = { 111,112,121,122,123,131,132,133,141,142,151,152 };
+
+        static string RoulettePocket(int ball) { return ball == 37 ? "00" : ball.ToString(); }
+
+        internal static int RouletteReturn(int area, int ball)
+        {
+            if (ball < 0 || ball > 37) return 0;
+            if (area == ball) return 36;
+            if (ball == 0 || ball == 37) return 0;
+            switch (area)
+            {
+                case 111: case 112: return area == 111 + ball % 2 ? 2 : 0;
+                case 121: case 122: case 123: return area == 121 + (ball - 1) / 12 ? 3 : 0;
+                case 131: case 132: case 133: return area == 131 + (ball - 1) % 3 ? 3 : 0;
+                case 141: case 142: return area == 141 + (ball - 1) / 18 ? 2 : 0;
+                case 151: case 152:
+                    bool red = Array.IndexOf(new int[] { 1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36 }, ball) >= 0;
+                    return area == (red ? 151 : 152) ? 2 : 0;
+                default: return 0;
+            }
+        }
+
+        static NpcTalk? RoulettePractice(Player user, uint npc, int choice)
+        {
+            var page = new NpcTalk(user, 175);
+            if (choice == 21)
+            {
+                page.AddTextLine("Roulette practice. Pick a bet to spin one free chip. No " +
+                    (npc == 6298 ? "silver" : "CPs") + " change hands. Returns include the chip. Only exact bets win on 0 or 00.");
+                page.AddOption("Color or parity x2", 22);
+                page.AddOption("Small or big x2", 23);
+                page.AddOption("Dozens or lines x3", 24);
+                page.AddOption("One number x36", 26);
+            }
+            else if (choice >= 22 && choice <= 25)
+            {
+                page.AddTextLine(choice == 25 ? "Lines start at 1, 2 or 3 and take every third number up to 36. Pick one to spin." : "Choose a practice bet to spin.");
+                int[] groups = choice == 22 ? new int[] { 10,11,0,1 } : choice == 23 ? new int[] { 8,9 } :
+                    choice == 24 ? new int[] { 2,3,4 } : new int[] { 5,6,7 };
+                foreach (int i in groups) page.AddOption(RouletteGroups[i], (byte)(60 + RouletteAreas[i]));
+                if (choice == 24) page.AddOption("Choose a line", 25);
+            }
+            else if (choice >= 26 && choice <= 35)
+            {
+                int start = (choice - 26) * 4;
+                page.AddTextLine("Pick a number to spin. An exact match returns 36 practice chips.");
+                for (int i = start; i < start + 4 && i < 38; i++)
+                    page.AddOption(RoulettePocket(i), (byte)(60 + i));
+                if (choice < 35) page.AddOption("Next numbers", (byte)(choice + 1));
+            }
+            else
+            {
+                int area = choice - 60;
+                int index = Array.IndexOf(RouletteAreas, area);
+                if (index < 0 && (area < 0 || area > 37)) return null;
+                string bet = index < 0 ? RoulettePocket(area) : RouletteGroups[index];
+                int ball = Kernel.RandomNext(38);
+                page.AddTextLine("Practice bet: " + bet + ". Ball: " + RoulettePocket(ball) +
+                    ". You staked one practice chip and got " + RouletteReturn(area, ball) + " back.");
+                page.AddOption("Spin again", (byte)choice);
+            }
+            if (choice != 21) page.AddOption("All bets", 21);
+            page.AddOption("Stay here", 255);
+            return page;
+        }
+
         internal static NpcTalk? PokerGuide(Player user, uint npc, uint option)
         {
             if (npc != 6298 && npc != 6299) return null;
+            if (option >= 21) return RoulettePractice(user, npc, (int)option);
             var page = new NpcTalk(user, 175);
             switch (option)
             {
@@ -5079,6 +5151,7 @@ namespace Albetros.Game
                         {
                             user.Send(NpcReply.Create(3, DialogAction.Link, "Poker rules and limits"));
                             user.Send(NpcReply.Create(12, DialogAction.Link, "Spin to Win"));
+                            user.Send(NpcReply.Create(21, DialogAction.Link, "Practice roulette"));
                         }
                         user.Send(NpcReply.Create(option, DialogAction.Link, text));
                         return 0;

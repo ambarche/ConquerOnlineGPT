@@ -14816,5 +14816,6 @@ Game,D2,Albetros Database.cs 415-416 + Canyon ElitePkTournament.WaitingMaps + D1
 Game,D2-final,Albetros ArenaQualifier 505-507 + Canyon ElitePkGroupTournament and SingleTournamentMatch.AssumeWinner,14,Two-player Elite draw and isolated damage final with disconnect exit and timeout ties,UNVERIFIED
 Game,CA1,Albetros 6298/6299.npc + 5987 ShowHandRule.ini and Cn_Res.ini,8,Hostess guides and Albetros /table 2172 on 5987 poker02 blanket grid checked against both DMaps,UNVERIFIED
 Game,CA2,Albetros Table.HandleAction empty + 5987 ShowHandRule.ini blinds through showdown,8,Hostess practice bets against two callers with 30s expiry on reply and gross pot winners,UNVERIFIED
+Game,CA4,Albetros NpcTalk + 5987 RouletteRule.ini and Cn_Res.ini STR_ROULETTE_AREA,2,6298 and 6299 free spins across 50 bets and 38 pockets,UNVERIFIED
 Game,CA3,Albetros NPC dialog + 5987 SlotNpc.ini 9817/9826-9828 and SlotMachine.ini Data + npc.ini 1977-1980,8,Atomic floor and hostess spins with 97% return,UNVERIFIED
 Bot,BOT7,Albetros Player.ChangeMap and Save + bot-fail-20270101-075818,1,Compare final acknowledged coordinates and balances even when AS3 times out,UNVERIFIED
