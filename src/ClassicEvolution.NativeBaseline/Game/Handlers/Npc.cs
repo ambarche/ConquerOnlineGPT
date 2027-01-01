@@ -1087,7 +1087,15 @@ namespace Albetros.Game
         {
             lock (eliteClock)
             {
-                if ((EliteOpening(now) != DateTime.MinValue) == start) return false;
+                lock (monthlyRooms)
+                {
+                    if ((EliteOpening(now) != DateTime.MinValue || eliteFinals.Count != 0) == start) return false;
+                    if (!start)
+                    {
+                        cancelledElite = EliteOpening(now);
+                        foreach (var final in eliteFinals) final.Cancelled = true;
+                    }
+                }
                 manualElite = start ? now : DateTime.MinValue;
                 DateTime friday = FridayOpening(now);
                 if (friday <= now && now < friday.AddMinutes(11)) skipElite = friday;
@@ -1102,12 +1110,14 @@ namespace Albetros.Game
                 DateTime opened = EliteOpening(now);
                 DateTime next = FridayOpening(now);
                 if (next <= now) next = next.AddDays(7);
-                string status = "Elite PK waiting rooms only. ";
+                string status = "Elite PK. Two-player finals only. ";
+                lock (monthlyRooms)
+                    if (opened == DateTime.MinValue && eliteFinals.Any(f => !f.Cancelled)) return status + "Finals in progress.";
                 if (opened == DateTime.MinValue) return status + "Closed. Next signup " + next.ToString("ddd HH:mm") + ".";
                 if (level == 0) return status + "Signup open. Last room closes at " + opened.AddMinutes(11).ToString("HH:mm") + ".";
                 if (level < 70) return status + "You need level 70.";
                 DateTime end = opened.AddMinutes(EliteMinutes(level));
-                return status + (now < end ? "Join before " + end.ToString("HH:mm") + ". You return here at closing."
+                return status + (now < end ? "Join before " + end.ToString("HH:mm") + ". Two entrants fight at closing."
                     : "Your bracket is closed. Next signup " + next.ToString("ddd HH:mm") + ".");
             }
         }
@@ -1128,7 +1138,122 @@ namespace Albetros.Game
         internal static bool StillWaitingElite(Player user, DateTime now)
         {
             lock (eliteClock)
-                return user.EliteOpeningTime == EliteOpening(now) && EliteRoom(user.Level, now) == user.EliteWaitingRoom;
+            lock (monthlyRooms)
+                return InDraw(user) || user.EliteOpeningTime == EliteOpening(now) && EliteRoom(user.Level, now) == user.EliteWaitingRoom;
+        }
+
+        // Albetros ArenaQualifier's isolated Duelist map and damage scoring.
+        // Reuse MonthlyRoom's no-drop, revive and in-flight hit protections, never its prize registry.
+        internal sealed class EliteFinal : MonthlyRoom
+        {
+            internal readonly Player A, B;
+            internal readonly DateTime Draw;
+            internal DateTime Deadline;
+            internal volatile bool Cancelled;
+            internal long ScoreA, ScoreB;
+            internal EliteFinal(Player a, Player b, DateTime now) : base(a.UID, MonthlyPkGroup(a.Level))
+            {
+                A = a;
+                B = b;
+                Draw = now.AddSeconds(10); // ElitePkGroupTournament.WAGES_TIMEOUT
+                ExitMessage = "Elite PK final cancelled.";
+            }
+        }
+
+        private static DateTime cancelledElite;
+        private static readonly DateTime[] eliteDrawn = new DateTime[4];
+        private static readonly List<EliteFinal> eliteFinals = new List<EliteFinal>();
+
+        // Canyon SingleTournamentMatch.AssumeWinner
+        internal static bool EliteFirstWins(long a, long b, int powerA, int powerB, uint idA, uint idB)
+        {
+            if (a != b) return a > b;
+            return powerA != powerB ? powerA > powerB : idA < idB;
+        }
+
+        internal static void EliteDamage(EliteFinal final, Player attacker, uint damage)
+        {
+            if (final == null) return;
+            lock (monthlyRooms)
+            {
+                if (attacker == final.A) final.ScoreA += damage;
+                else if (attacker == final.B) final.ScoreB += damage;
+            }
+        }
+
+        private static bool ElitePresent(Player p)
+        {
+            return p.EliteWaitingRoom != 0 && p.MapID == p.EliteWaitingRoom && p.Level >= 70 &&
+                p.MapID == 2075 + EliteGroup(p.Level) && p.Alive && p.FinishedLogin && p.CanAcceptSessionInput();
+        }
+
+        private static bool InDraw(Player p)
+        {
+            return eliteFinals.Any(f => !f.Cancelled && (f.A == p || f.B == p));
+        }
+
+        internal static void TickElite(DateTime now)
+        {
+            // Freeze each closing group before Floor returns nonparticipants.
+            var closing = Kernel.Clients.Values.Where(p => ElitePresent(p) &&
+                now >= p.EliteOpeningTime.AddMinutes(EliteMinutes(p.Level)))
+                .GroupBy(p => new { p.EliteWaitingRoom, p.EliteOpeningTime });
+            foreach (var group in closing)
+            {
+                var pair = group.ToArray();
+                lock (monthlyRooms)
+                {
+                    uint index = group.Key.EliteWaitingRoom - 2075;
+                    if (group.Key.EliteOpeningTime == cancelledElite || eliteDrawn[index] == group.Key.EliteOpeningTime) continue;
+                    eliteDrawn[index] = group.Key.EliteOpeningTime;
+                    if (pair.Length != 2) continue;
+                    eliteFinals.Add(new EliteFinal(pair[0], pair[1], now));
+                }
+                foreach (Player p in pair) p.SendSystemMsg("Elite PK final in 10 seconds. " + pair[0].Name + " vs " + pair[1].Name);
+            }
+
+            EliteFinal[] current;
+            lock (monthlyRooms) current = eliteFinals.ToArray();
+            foreach (var final in current)
+            {
+                Player a = final.A, b = final.B;
+                if (!final.Cancelled && final.Fighters == null && now >= final.Draw && ElitePresent(a) && ElitePresent(b))
+                {
+                    // Never take player persistence locks under the combat lock.
+                    if (a.EnterEliteFinal(final) && b.EnterEliteFinal(final) && !final.Cancelled)
+                    {
+                        lock (monthlyRooms)
+                        {
+                            final.Deadline = now.AddSeconds(300);
+                            final.Fighters = new HashSet<Player> { a, b };
+                        }
+                        a.SendSystemMsg("Elite PK final! Five minutes. Highest damage wins on timeout.");
+                        b.SendSystemMsg("Elite PK final! Five minutes. Highest damage wins on timeout.");
+                    }
+                    else final.Cancelled = true;
+                }
+                lock (monthlyRooms)
+                {
+                    if (final.Hits != 0) continue;
+                    if (!final.Cancelled)
+                    {
+                        bool waiting = final.Fighters == null;
+                        bool first = waiting ? ElitePresent(a) : final.Fighters.Contains(a) && MonthlyEligible(a, final);
+                        bool second = waiting ? ElitePresent(b) : final.Fighters.Contains(b) && MonthlyEligible(b, final);
+                        if (first && second && (waiting || now < final.Deadline)) continue;
+                        if (first || second)
+                        {
+                            final.Winner = !second || (first && EliteFirstWins(final.ScoreA, final.ScoreB,
+                                a.BattlePower, b.BattlePower, a.UID, b.UID)) ? a : b;
+                            final.ExitMessage = final.Winner.Name + " won the Elite PK final! " +
+                                a.Name + " " + final.ScoreA + " vs " + b.Name + " " + final.ScoreB;
+                        }
+                    }
+                    eliteFinals.Remove(final);
+                }
+                if (a.Map != final && ElitePresent(a)) a.SendSystemMsg(final.ExitMessage);
+                if (b.Map != final && ElitePresent(b)) b.SendSystemMsg(final.ExitMessage);
+            }
         }
 
         private static void EliteSignup(Player user)
@@ -1565,7 +1690,7 @@ namespace Albetros.Game
         }
 
         // As in ArenaQualifier, share a dynamic copy of the original Duelist map.
-        internal sealed class MonthlyRoom : Map
+        internal class MonthlyRoom : Map
         {
             internal readonly string Group;
             internal HashSet<Player> Fighters;
@@ -1743,11 +1868,17 @@ namespace Albetros.Game
             lock (monthlyRooms)
             {
                 MonthlyRoom active;
-                if (room == null || from == to || !monthlyRooms.TryGetValue(room.Group, out active) || active != room ||
-                    room.Fighters == null || !room.Fighters.Contains(from) || !room.Fighters.Contains(to) ||
-                    !MonthlyEligible(from, room) || !MonthlyEligible(to, room) ||
-                    to.StatusSet.ContainsKey(StatusType.ReviveProtection) ||
+                var final = room as EliteFinal;
+                if (room == null || from == to || room.Fighters == null) return false;
+                if (final != null)
+                {
+                    if (final.Cancelled || !eliteFinals.Contains(final) || DateTime.Now >= final.Deadline) return false;
+                }
+                else if (!monthlyRooms.TryGetValue(room.Group, out active) || active != room ||
                     MonthlyPhase(roomOpening, DateTime.Now, true, room.Fighters.Count) != "fight") return false;
+                if (!room.Fighters.Contains(from) || !room.Fighters.Contains(to) ||
+                    !MonthlyEligible(from, room) || !MonthlyEligible(to, room) ||
+                    to.StatusSet.ContainsKey(StatusType.ReviveProtection)) return false;
                 if (beginHit) room.Hits++;
                 return true;
             }
@@ -1758,7 +1889,7 @@ namespace Albetros.Game
             bool finish;
             lock (monthlyRooms) finish = --room.Hits == 0 && room.Fighters.Count == 1;
             // Commit the last elimination before the attack returns, even if the floor thread stops next.
-            if (finish) TickMonthly(DateTime.Now);
+            if (finish && !(room is EliteFinal)) TickMonthly(DateTime.Now);
         }
 
         internal static void MonthlyDeath(MonthlyRoom room, Player loser)
@@ -1784,6 +1915,7 @@ namespace Albetros.Game
             {
                 MonthlyRoom current;
                 if (room.Hits != 0) return;
+                if (room is EliteFinal && eliteFinals.Contains((EliteFinal)room)) return;
                 if (monthlyRooms.TryGetValue(room.Group, out current) && current == room &&
                     MonthlyEligible(user, room) && (room.Fighters == null || room.Fighters.Contains(user))) return;
             }

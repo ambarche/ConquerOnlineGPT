@@ -4034,7 +4034,7 @@ namespace Albetros.Game
                 return;
             }
             // EliteSignup records the Twin City tile before publishing the room.
-            if (map >= 2075 && map <= 2078 && player.EliteWaitingRoom == map)
+            if (player.Map is NpcServices.EliteFinal || (map >= 2075 && map <= 2078 && player.EliteWaitingRoom == map))
             {
                 map = Handlers.NewTwinCity.MapId;
                 x = player.EliteReturnX;

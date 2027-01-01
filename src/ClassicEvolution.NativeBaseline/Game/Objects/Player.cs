@@ -8554,6 +8554,25 @@ namespace Albetros.Game
             }
         }
         private ushort monthlyX, monthlyY;
+        internal bool EnterEliteFinal(NpcServices.EliteFinal room)
+        {
+            lock (persistenceGate)
+            {
+                if (!UsesNative5987Game || !FinishedLogin || !CanAcceptSessionInput() || !Alive ||
+                    MapID != EliteWaitingRoom || EliteWaitingRoom == 0 || Map == null || Trade != null ||
+                    Shop != null && Shop.Vending || Transformation != 0 || QualifierMatch != null ||
+                    Event != null || InEventFight || Tournament != TournamentType.None) return false;
+                monthlyX = EliteReturnX;
+                monthlyY = EliteReturnY;
+                if (!GotoDynamicMap((ushort)Kernel.RandomNext(35, 70), (ushort)Kernel.RandomNext(35, 70), 700, room))
+                    return false;
+                Health = MaxHealth;
+                Mana = MaxMana;
+                Stamina = MaxStamina;
+                return true;
+            }
+        }
+
         internal bool EnterMonthlyRoom(NpcServices.MonthlyRoom room)
         {
             lock (persistenceGate)
@@ -8574,7 +8593,7 @@ namespace Albetros.Game
             lock (persistenceGate)
             {
                 if (Map != room || !CanAcceptSessionInput()) return;
-                string reason = Alive ? room.ExitMessage : "You were eliminated from Monthly PK.";
+                string reason = Alive || room is NpcServices.EliteFinal ? room.ExitMessage : "You were eliminated from Monthly PK.";
                 if (ChangeMapToRecordedPlace(monthlyX, monthlyY, 1002))
                     SendSystemMsg(reason + " You are back in Twin City.");
             }

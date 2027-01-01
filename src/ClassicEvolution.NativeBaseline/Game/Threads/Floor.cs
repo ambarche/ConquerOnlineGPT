@@ -22,16 +22,17 @@ namespace Albetros.Game.Threads
                 {
                     GuildWar.Tick(DateTime.Now);
                     NpcServices.TickMonthly(DateTime.Now);
+                    DateTime eliteNow = DateTime.Now;
+                    NpcServices.TickElite(eliteNow);
                     if (Kernel.Clients.Count > 0)
                     {
-                        // Return waiting players at closing until D2 handles matches.
                         foreach (var entry in Kernel.Clients)
                         {
                             Player player = entry.Value;
                             NpcServices.CheckMonthlyRoom(player, DateTime.Now);
                             uint room = player.EliteWaitingRoom;
-                            if (room == 0) continue;
-                            if (player.MapID != room || (!NpcServices.StillWaitingElite(player, DateTime.Now)
+                            if (room == 0 || player.Map is NpcServices.EliteFinal) continue;
+                            if (player.MapID != room || (!NpcServices.StillWaitingElite(player, eliteNow)
                                 && player.ChangeMap(player.EliteReturnX, player.EliteReturnY, 1002)))
                                 player.EliteWaitingRoom = 0;
                         }

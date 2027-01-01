@@ -7164,5 +7164,15 @@ $pageD6[4] = 1
 $emptyD6 = $listD6.Invoke($null,[object[]]@($pageD6,$null))
 Check 'D6 guild history clears stale counts and explains both EXP awards' (
     [BitConverter]::ToInt64($emptyD6,10) -eq 0 -and [BitConverter]::ToInt32($emptyD6,18) -eq 0 -and $replyGU -like '*1 ExpBall for winners*half*')
+$winnerD2 = $services.GetMethod('EliteFirstWins',$all)
+Check 'D2 timeout uses damage then battle power then lower character ID' (
+    $winnerD2.Invoke($null,@([long]41,[long]40,1,2,[uint32]9,[uint32]8)) -and
+    !$winnerD2.Invoke($null,@([long]40,[long]40,1,2,[uint32]8,[uint32]9)) -and
+    $winnerD2.Invoke($null,@([long]40,[long]40,2,2,[uint32]8,[uint32]9)))
+$entrantD2.Map = New-Raw ($game.GetType('Albetros.Game.NpcServices+EliteFinal',$true))
+$entrantD2.MapID = 700
+$snapshotEX1.Invoke($null,$landingD2)
+Check 'D2 disconnect in the final saves the original signup tile' (
+    $entrantD2.MapID -eq 700 -and ($landingD2[1..3] -join ' ') -eq '1002 300 281')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

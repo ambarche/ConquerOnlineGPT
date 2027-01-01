@@ -3115,6 +3115,7 @@ namespace Albetros.Game
                     if (attacker is Player)
                     {
                         Player role = attacker as Player;
+                        NpcServices.EliteDamage(role.Map as NpcServices.EliteFinal, role, damage);
                         if (role.QualifierMatch != null)
                         {
                             if (role.QualifierMatch.Player1 == role)
