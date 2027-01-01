@@ -1902,7 +1902,7 @@ partial class Program
                         });
                         note(BotGood(answer) && valid,boosted?"AS2 focused RapidFire after form exit":"AS2 RapidFire spends Focus once",answer);
                     }
-                    act(0,"AS1 a bow skill after the form","^hit "+own+" to "+stake+" action=24 skill=8001 damage=[1-9]",cast("skill 8001 "+stake));
+                    act(0,"AS1 a bow skill after the form","^hit "+own+" to "+stake+" action=24 skill=8001 damage=[1-9]",cast("skill 8001 "+stake).Concat(new[]{"wait 1800"}).ToArray());
                 }
             }
         }
@@ -2415,7 +2415,7 @@ partial class Program
         {
             string there=look(0),stake=BotAnswer.Near(there,"stake",1);
             if(note(stake!=null,label+": a stake beside testbot1",there))
-                act(0,label+": a bow skill after the form","^hit "+own+" to "+stake+" action=24 skill=8001 damage=[1-9]",cast("skill 8001 "+stake));
+                act(0,label+": a bow skill after the form","^hit "+own+" to "+stake+" action=24 skill=8001 damage=[1-9]",cast("skill 8001 "+stake).Concat(new[]{"wait 1800"}).ToArray());
         }
         for(int i=0;i<2;i++) act(i,label+": return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
     }

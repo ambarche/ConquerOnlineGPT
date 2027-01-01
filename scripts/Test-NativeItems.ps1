@@ -7667,5 +7667,8 @@ $encodeWH1 = $game.GetType('Albetros.Game.Packet.TalkPacket',$true).GetMethod('E
 [byte[]]$wireWH1 = $encodeWH1.Invoke($null,[object[]]@($legacyWH1,[uint32]1,[uint32]1234))
 Check 'WH1 whisper preserves hearer and speaker portraits' (
     [BitConverter]::ToUInt32($wireWH1,20) -eq 2012002 -and [BitConverter]::ToUInt32($wireWH1,24) -eq 11003 -and $wireWH1[28] -eq 7)
+$scatterAS1 = '"^hit "+own+" to "+stake+" action=24 skill=8001 damage=[1-9]",cast("skill 8001 "+stake).Concat(new[]{"wait 1800"}).ToArray()'
+Check 'AS1 both post-form Scatter casts allow delayed damage on the same stake without recasting' (
+    ([regex]::Matches($botAS3,[regex]::Escape($scatterAS1))).Count -eq 2)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
