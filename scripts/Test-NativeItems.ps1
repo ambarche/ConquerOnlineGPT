@@ -2006,6 +2006,13 @@ Check 'CA2 practice call, bet and checks reach showdown' (
 Check 'CA2 practice fold and fresh all-in with capped blind' (
     (PlayLessonCA2 7) -and (PlayLessonCA2 9) -match 'Flop' -and (PlayLessonCA2 11) -match 'folded.*20000' -and
     (PlayLessonCA2 7) -and (PlayLessonCA2 10) -match 'Main pot 60000.*Side pot 40000')
+function Get-PhoenixNoticeFX8([uint32]$xp) {
+    $prior = [Activator]::CreateInstance($progress, [object[]]@([uint16]5030, [uint16]0, $xp))
+    $values = [object[]]@($prior.PSObject.BaseObject, [uint32]225, [uint32]20240, $false, $null)
+    if (!$playerType.GetMethod('TryAdvanceNativeProgress',$all).Invoke($null,$values)) { throw 'FX8 Phoenix award failed' }
+    $playerType.GetMethod('WeaponRankMessage',$all).Invoke($null,[object[]]@($values[0],$values[4]))
+}
+Check 'FX8 Phoenix announces rank one only at 20240 XP' (!(Get-PhoenixNoticeFX8 20014) -and (Get-PhoenixNoticeFX8 20015) -eq 'Phoenix reached level 1!')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)

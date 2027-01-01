@@ -5886,6 +5886,33 @@ namespace Albetros.Game
                 if(up) SendMessage("SYSTEM",Name,"Congratulations! Your weapon proficiency has just leveled up!",uint.MaxValue,ChatType.System);
             }
         }
+        internal static string WeaponRankMessage(Structures.ProficiencySpellStructure prior,
+            Structures.ProficiencySpellStructure next)
+        {
+            if (next.ID != prior.ID || next.Level <= prior.Level) return null;
+            // Albetros spellinfo calls Phoenix "Unknown". Use the skill book names (UseItem).
+            string skill;
+            switch (next.ID)
+            {
+                case 1250: skill = "Wide Strike"; break;
+                case 1260: skill = "Speed Gun"; break;
+                case 1290: skill = "Penetration"; break;
+                case 1300: skill = "Halt"; break;
+                case 5010: skill = "Snow"; break;
+                case 5020: skill = "Stranded Monster"; break;
+                case 5030: skill = "Phoenix"; break;
+                case 5040: skill = "Boom"; break;
+                case 5050: skill = "Boreas"; break;
+                case 7000: skill = "Seizer"; break;
+                case 7010: skill = "Earthquake"; break;
+                case 7020: skill = "Rage"; break;
+                case 7030: skill = "Celestial"; break;
+                case 7040: skill = "Roamer"; break;
+                default: return null;
+            }
+            return skill + " reached level " + next.Level + "!";
+        }
+
         private void NativeSkillExp(ushort skillId, uint amount)
         {
             lock(persistenceGate)
@@ -5908,7 +5935,9 @@ namespace Albetros.Game
                     next=new Structures.ProficiencySpellStructure(skillId,(ushort)(prior.Level+1),0);
                 else if(!TryAdvanceNativeProgress(prior,scaled,spell.NeedExperience,false,out next)) return;
                 if(!SpellTable.SpellInformations[skillId].ContainsKey((byte)next.Level)) return;
-                CommitNativeProgress(false,prior,next);
+                if (!CommitNativeProgress(false,prior,next)) return;
+                string message = WeaponRankMessage(prior, next);
+                if (message != null) SendMessage("SYSTEM", Name, message, uint.MaxValue, ChatType.System);
             }
         }
         public void ProfExp(ushort profType, uint amount)
