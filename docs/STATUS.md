@@ -46,7 +46,7 @@
 - F35, F37, P8-P10, P5, P15, P16: walls, Training Ground, stands, tinter and poker travel, monster timers, /monsters, /set, logging.
 - L12, L14-L19, M1, M2, S1-S6: repair from the RAR, Play, Forging tabs, own server and launcher, 10 games, hit log, updates, sizes, players, package.
 - F16, F40: skills, names and effects, steed vigour, friend information, nobility list; poker room, VIP hall, LoveStone up to the proposal. VP2 UNVERIFIED. 35 cuts, 70-74 repair to 51 with dye, VIP4 portraits for 500 silver. CA1/CA2 UNVERIFIED hostess rules, 20 tables per hall and playable practice hands. OPEN seating, watching and live hands. CA3 UNVERIFIED hostess and floor slots (dialog), 3% house edge. CA4 UNVERIFIED solo and timed shared practice roulette in both halls, 50 bets and spectators. CA5 UNVERIFIED guides, Poker Room DiceKing 69,61. Unsettled chips stay in wallet, reserved against spins. CasinoOdds slots return 97%. Dice 105/216 per side, house 6/216. Roulette practice 36/38 return. Poker rule 1% of prize.
-- T44-T68: fixture evidence only. F18, F19 and L3, L6, L7 are confirmed by the owner.
+- T44-T68: fixture evidence only. F18, F19 and L3, L6, L7 are confirmed by the owner. FX3/4/5 UNVERIFIED GM visits, guild/clan refresh and title selection. Visitors excluded from PK and team signup. OPEN native title display.
 # Decisions of the owner
 - Albetros1.1.rar, -NewGeneration-.rar and .exe are exactly what he used before AI; every function worked. That is the target.
 - Two programs (docs/DECISION.md): ClassicEvolution.Server.exe only for him, ClassicEvolution.Launcher.exe for players. Outputs are in build\.

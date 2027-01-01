@@ -305,7 +305,7 @@ namespace Albetros.Game
         private static bool MayEarn(Player hitter)
         {
             return OtherPublicAddress(Address(hitter), UserManager.Select(p => p != null && p != hitter && p.Map != null &&
-                p.Map.ID == 1038 && p.GuildId != 0 && p.GuildId != hitter.GuildId).Select(Address));
+                p.Map.ID == 1038 && !p.NativeVisitor && p.GuildId != 0 && p.GuildId != hitter.GuildId).Select(Address));
         }
         internal static System.Net.IPAddress Address(Player who)
         {

@@ -77,9 +77,9 @@ namespace Albetros.Game.Capture_The_Flag
             Kernel.EventInProgress = false;
             bool fourPerson = false;
             ScoreLimit = 5;
-            var query = Kernel.Clients.Values.Where(I => I.MapID == 1616).OrderByDescending(I => I.BattlePower/10).ThenBy(I => I.ProfessionSort);   
+            var query = Kernel.Clients.Values.Where(I => I.MapID == 1616 && !I.NativeVisitor).OrderByDescending(I => I.BattlePower/10).ThenBy(I => I.ProfessionSort);
             if(Kernel.RandomNext(101) > 50)
-               query = Kernel.Clients.Values.Where(I => I.MapID == 1616).OrderBy(I => I.BattlePower / 10).ThenBy(I => I.ProfessionSort);  
+               query = Kernel.Clients.Values.Where(I => I.MapID == 1616 && !I.NativeVisitor).OrderBy(I => I.BattlePower / 10).ThenBy(I => I.ProfessionSort);
             if (query.Count() < 4)
             {
                 Albetros.Game.Handler.ReturnWaitingPlayers();

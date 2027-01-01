@@ -14824,3 +14824,4 @@ Admin,NG1,Albetros PullNpcs and Command_ChangeMap + 5987 npc.ini and NpcX.ini,1,
 Character,P3,Albetros Player.Create + Database.CreatePlayer + Import-Albetros Coat 132005 + owner Dec25,1,Level one class stats and normal coat on 1010 with Twin City exit,UNVERIFIED
 QA,CL4-CL2,Game/Packet/[1312] Clan.cs,CP03,Albetros empty stub + Canyon MsgFamily + 5987 Recruit trace. Refresh panel roster and tags after changes. NativeItems pending,UNVERIFIED
 QA,CL2-PK,Game/Handlers/Attack/Handler.cs,CP03,Albetros ValidTarget Team + Family bit 10 and Canyon CharacterBattle 1356-1367 protect clan and allies on family maps. NativeItems pending,UNVERIFIED
+Game,FX3/4/5,Commands.cs Player.cs PacketHandler.cs Clan.cs,CP03,Albetros Command_Goto and AddTitle plus spectator guards on MonthlyEligible and all five Albetros 1616 queries plus GW3 and D31 clan replay and NewGeneration Title.ini 11-19. NativeItems pending,UNVERIFIED

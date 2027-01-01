@@ -3025,6 +3025,7 @@ namespace Albetros.Game
         private static uint ApplyHit(Packet.InteractPacket packet, Entity attacker, Entity attacked, uint damage,
             string attack, bool critical, bool counter, HashSet<uint> struck = null)
         {
+            if (IsVisitor(attacker) || IsVisitor(attacked)) return 0;
             var monthly = attacker.Map as NpcServices.MonthlyRoom;
             if (monthly != null || attacked.Map is NpcServices.MonthlyRoom)
             {
@@ -3310,10 +3311,16 @@ namespace Albetros.Game
                 (own.Id == target.Id || own.Allies.ContainsKey(target.Id));
         }
 
+        private static bool IsVisitor(Entity entity)
+        {
+            return entity is Player && ((Player)entity).NativeVisitor;
+        }
+
         public static bool ValidTarget(Entity attacker, Entity attacked)
         {
             try
             {
+                if (IsVisitor(attacker) || IsVisitor(attacked)) return false;
                 if (attacker.Map is NpcServices.MonthlyRoom || attacked.Map is NpcServices.MonthlyRoom)
                     return NpcServices.MonthlyTarget(attacker.Map as NpcServices.MonthlyRoom, attacker as Player, attacked as Player, false);
                 if (!GuildWar.Running && attacked.UID == 6700 && attacked is SOB && attacked.Map != null && GuildWar.IsObjective(attacked.Map.ID, attacked.UID))

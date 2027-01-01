@@ -598,7 +598,7 @@ namespace Albetros.Game
             { user.SendSystemMsg("Only the clan leader can do that."); return; }
             switch (RequestAction(action, leads))
             {
-                case 1: Publish(user); return;
+                case 1: user.RefreshGuildDisplay(); Publish(user); return;
                 case 4:
                     if (clan != null) user.Send(Roster(clan));
                     return;

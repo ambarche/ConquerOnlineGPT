@@ -1195,7 +1195,7 @@ namespace Albetros.Game
 
         private static bool ElitePresent(Player p)
         {
-            return p.EliteWaitingRoom != 0 && p.MapID == p.EliteWaitingRoom && p.Level >= 70 &&
+            return !p.NativeVisitor && p.EliteWaitingRoom != 0 && p.MapID == p.EliteWaitingRoom && p.Level >= 70 &&
                 p.MapID == 2075 + EliteGroup(p.Level) && p.Alive && p.FinishedLogin && p.CanAcceptSessionInput();
         }
 
@@ -1966,7 +1966,7 @@ namespace Albetros.Game
 
         private static bool MonthlyEligible(Player p, MonthlyRoom room)
         {
-            return p != null && p.Map == room && p.FinishedLogin && p.Alive && p.CanAcceptSessionInput()
+            return p != null && p.Map == room && !p.NativeVisitor && p.FinishedLogin && p.Alive && p.CanAcceptSessionInput()
                 && MonthlyPkGroup(p.Level) == room.Group;
         }
 
@@ -2071,7 +2071,7 @@ namespace Albetros.Game
                 if (room.Hits != 0) return;
                 if (room is EliteFinal && eliteFinals.Contains((EliteFinal)room)) return;
                 if (monthlyRooms.TryGetValue(room.Group, out current) && current == room &&
-                    MonthlyEligible(user, room) && (room.Fighters == null || room.Fighters.Contains(user))) return;
+                    (user.NativeVisitor || MonthlyEligible(user, room) && (room.Fighters == null || room.Fighters.Contains(user)))) return;
             }
             user.LeaveMonthlyRoom(room);
         }

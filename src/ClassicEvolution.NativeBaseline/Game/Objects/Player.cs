@@ -1757,7 +1757,16 @@ namespace Albetros.Game
         private int _attackMin, _attackMax, _mAtk, _mDef,_physicalDefense;
         private ushort _dodge;
         private double _mdefPct, _dragonPercent, _rainbowPercent, _phoenixPercent,_blessedPercent ,_tortisePercent, _violetPercent, _moonPercent;
-        internal void SendGuildName(uint guildId)
+        internal void RefreshGuildDisplay()
+        {
+            GuildAttribute.SendInfoToClient();
+            var guild = GuildManager.GetGuild(GuildId);
+            if (guild == null || guild.MasterGuild == null) return;
+            guild.MasterGuild.SendInfoToClient(this);
+            SendGuildName(GuildId, true);
+        }
+
+        internal void SendGuildName(uint guildId, bool nearby = false)
         {
             if (guildId == 0) return;
             var guild = GuildManager.GetGuild(guildId);
@@ -1767,6 +1776,7 @@ namespace Albetros.Game
             var msg = StringPacket.Create(StringAction.Guild, master.StringInfo, guildId);
             if (guild.Id != master.Id) msg.Strings.AddString(guild.Name);
             Send(msg);
+            if (nearby) SendToScreen(msg, false);
         }
 
         public void SendSpawn(Player target)
@@ -5407,6 +5417,17 @@ namespace Albetros.Game
             return false;
         }
 
+        internal void ReplayTitle()
+        {
+            SendAllTitles();
+            TitlePacket msg;
+            if (Title != PlayerTitle.None && HasTitle(Title) && TitlePacket.Create(TitleAction.SelectTitle, UID, out msg))
+            {
+                msg.Title = Title;
+                Send(msg);
+            }
+        }
+
         public bool SelectTitle(PlayerTitle title, bool synchro = true)
         {
             if (title != PlayerTitle.None && !_titles.Contains(title)) return false;
@@ -6607,6 +6628,61 @@ namespace Albetros.Game
         }
 
         // /goto and /call, both only for a GM, so they lead into and out of the jail too. Handler.MeetNativePlayer has checked both players inside the exclusive mutation.
+        private static string VisitFile(uint uid)
+        {
+            using (var db = Database.OpenGroundConnection())
+            {
+                string schema = BitConverter.ToString(Encoding.UTF8.GetBytes(db.Database));
+                return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "LastVisits", schema, uid + ".txt");
+            }
+        }
+
+        private void RecordVisit()
+        {
+            if (!UsesNative5987Game || !FinishedLogin || TrainingLoginUtc == DateTime.MinValue) return;
+            var end = DateTime.UtcNow;
+            string path = VisitFile(UID);
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+            System.IO.File.WriteAllText(path, String.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Last logout {0:yyyy-MM-dd HH:mm} UTC. Session: {1:0.00} hours.", end, Math.Max(0, (end - TrainingLoginUtc).TotalHours)));
+        }
+
+        internal static string LastVisit(uint uid)
+        {
+            try
+            {
+                string path = VisitFile(uid);
+                if (System.IO.File.Exists(path)) return System.IO.File.ReadAllText(path);
+            }
+            catch (System.IO.IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return "Last logout and session duration unknown.";
+        }
+
+        internal volatile bool NativeVisitor;
+
+        internal bool TryNativeVisit(uint map, ushort x, ushort y, Map instance)
+        {
+            lock (persistenceGate)
+            {
+                if (!UsesNative5987Game || Permission != PlayerPermission.GM || !FinishedLogin ||
+                    !OwnsSession() || !CanAcceptSessionInput() || Map == null || map == 0 || map > Int32.MaxValue ||
+                    !Kernel.DmapHandler.Maps.ContainsKey((int)map)) return false;
+                Point near;
+                if (instance != null && Monster.BossCell(instance, x, y, 1, 60, null, out near))
+                {
+                    x = (ushort)near.X;
+                    y = (ushort)near.Y;
+                }
+                if (!Handlers.NewTwinCity.Free(map, x, y)) return false;
+                if (Trade != null) NativeTradeWindow(0, (int)TradeType.Close);
+                if (Trade != null || !ChangeMapCore(x, y, map, false, true, false, instance, true)) return false;
+                UpdateBroadcastSet();
+                CleanupStep("native_visit_save", SaveCore);
+                return true;
+            }
+        }
+
         internal bool TryNativeMeet(Player other)
         {
             lock (persistenceGate)
@@ -6748,6 +6824,7 @@ namespace Albetros.Game
                             }
                         }
                         complete &= TryCleanupStep("offline", () => Database.ModifyCharacter(0, "online", UID));
+                        CleanupStep("last_visit", RecordVisit);
                         if (snapshotSaveFailed) complete = false;
                         if ((save || snapshotSaveFailed) && fenced && !complete && FinishedLogin && !JustCreated)
                             PendingShutdownSaves[cleanupUid] = this;
@@ -8555,6 +8632,7 @@ namespace Albetros.Game
                     Y = y;
                     Action = ConquerAction.None;
                     Map = dynamicmap;
+                    NativeVisitor = false;
                     Map.Insert(this);
                     // As after every other map change; without flags, so the client allows the fight.
                     if (UsesNative5987Game) Send(Packet.MapInfoPacket.Create(map, Kernel.CQMAP.ContainsKey(map) ? Kernel.CQMAP[map].DocID : map, 0));
@@ -8712,7 +8790,7 @@ namespace Albetros.Game
             y = 278;
         }
 
-        private bool ChangeMapCore(ushort x, ushort y, uint map, bool positionCommitted, bool byCommand = false, bool eliteReturn = false)
+        private bool ChangeMapCore(ushort x, ushort y, uint map, bool positionCommitted, bool byCommand = false, bool eliteReturn = false, Map visitInstance = null, bool visiting = false)
         {
             // Scrolls and NPCs must choose the landing before their transaction commits.
             if (!positionCommitted && !byCommand) StarterExit(MapID, ref map, ref x, ref y);
@@ -8772,17 +8850,39 @@ namespace Albetros.Game
                         Data4 = 0,
                         Data5 = 0,
                     });
+                    bool spectator = visiting && (map == 1616 || map == 2060 || map == 1038 ||
+                        (map >= 2075 && map <= 2078) || Kernel.EventMaps.Any(e => e.MapID == map) ||
+                        visitInstance is NpcServices.MonthlyRoom || visitInstance != null && visitInstance.DynamicID != map);
                     uint leftMap = MapID;
                     if (!Map.Remove(this, true) && positionCommitted) return false;
+                    // Publish before MapID so signup cannot see an entrant during the transfer.
+                    if (spectator)
+                    {
+                        NativeVisitor = true;
+                        EliteWaitingRoom = 0;
+                        if (visitInstance is NpcServices.MonthlyRoom)
+                        {
+                            monthlyX = EliteReturnX = 300;
+                            monthlyY = EliteReturnY = 278;
+                        }
+                    }
                     DetachNativeMonsterTracking();
                     ClearDepartingScreen();
                     MapID = map;
                     X = x;
                     Y = y;
                     Action = ConquerAction.None;
-                    if (!Kernel.Maps.ContainsKey(MapID))
-                        Kernel.Maps.Add(MapID, new Map(MapID, MapID));
-                    if (!Kernel.Maps[MapID].Insert(this) && positionCommitted) return false;
+                    if (!spectator && (leftMap != map || leavingMonthly)) NativeVisitor = false;
+                    if (visitInstance != null)
+                    {
+                        if (!visitInstance.Insert(this)) return false;
+                    }
+                    else
+                    {
+                        if (!Kernel.Maps.ContainsKey(MapID))
+                            Kernel.Maps.Add(MapID, new Map(MapID, MapID));
+                        if (!Kernel.Maps[MapID].Insert(this) && positionCommitted) return false;
+                    }
                     if (Kernel.CQMAP.ContainsKey(Map.ID))
                     {
                         var toSend = Kernel.CQMAP[Map.ID];

@@ -84,7 +84,7 @@ namespace Albetros.Game.Handlers.Events.TDM
                 Kernel.EventInProgress = false;
                 Map = Kernel.EventMaps[Kernel.RandomNext(0, Kernel.EventMaps.Count - 1)];
                 bool fourTeams = false;
-                var query = Kernel.Clients.Values.Where(I => I.MapID == 1616).OrderByDescending(I => I.ProfessionSort).ThenBy(I => I.BattlePower);
+                var query = Kernel.Clients.Values.Where(I => I.MapID == 1616 && !I.NativeVisitor).OrderByDescending(I => I.ProfessionSort).ThenBy(I => I.BattlePower);
                 if (query.Count() < 2)
                 {
                     Albetros.Game.Handler.ReturnWaitingPlayers();

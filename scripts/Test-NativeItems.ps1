@@ -7445,5 +7445,21 @@ Check 'CL2 family map protects own members but not declared enemies' (
 [void](Find-Field $clanType 'Allies').GetValue($house).TryAdd([uint32]6,$true)
 Check 'CL2 Team mode protects allied clans only on family maps' (
     (Test-ClanProtectionCL2 1024 $otherCL2) -and -not (Test-ClanProtectionCL2 0 $otherCL2))
+$nameFX5 = $game.GetType('Albetros.Game.Handler').GetMethod('NativeTitleName',[Reflection.BindingFlags]'Static,NonPublic')
+$titleFX5 = $nameFX5.GetParameters()[0].ParameterType
+Check 'FX5 NewGeneration title list covers 11-19 and identifies unlisted GM title' (
+    $nameFX5.Invoke($null,@([Enum]::Parse($titleFX5,'11'))) -eq 'Golden Racer' -and
+    $nameFX5.Invoke($null,@([Enum]::Parse($titleFX5,'19'))) -eq 'Elite PK Top 8(High)' -and
+    $nameFX5.Invoke($null,@([Enum]::Parse($titleFX5,'21'))) -like 'GameMaster*not listed*')
+Check 'FX3 visit closes trade before moving into the target instance and FX4 refresh follows login' (
+    $playerP2 -match '(?s)bool TryNativeVisit.*?NativeTradeWindow\(0, \(int\)TradeType.Close\).*?ChangeMapCore\(x, y, map, false, true, false, instance, true\)' -and
+    $completionGW3 -match '(?s)action == 132.*?RefreshGuildDisplay\(\).*?Clans.Publish\(user\).*?ReplayTitle\(\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
+$eventsFX3 = foreach ($modeFX3 in 'Capture The Flag','Freeze War','Infection','TDM') {
+    Get-Content -LiteralPath (Join-Path $PSScriptRoot "../src/ClassicEvolution.NativeBaseline/Game/Handlers/Events/$modeFX3/Handler.cs") | Select-String 'I.MapID == 1616'
+}
+Check 'FX3 visitors stay out of all team draws and Monthly PK and have a Twin City exit' (
+    $eventsFX3.Count -eq 5 -and !($eventsFX3 -notmatch '!I.NativeVisitor') -and
+    $npcFX12.Contains('p.Map == room && !p.NativeVisitor') -and
+    $playerP2 -match '(?s)NativeVisitor = true;.*?monthlyX = EliteReturnX = 300;\s+monthlyY = EliteReturnY = 278;.*?MapID = map;.*?NativeVisitor = false;')
 "NATIVE_ITEMS=$count/$count PASS"

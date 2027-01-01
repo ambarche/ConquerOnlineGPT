@@ -218,10 +218,10 @@ namespace Albetros.Game
             {"createctf", "/createctf ends the current Capture the Flag match without a winner and opens a fresh one-minute signup. Example: /createctf"},
             {"startctf", "/startctf starts Capture the Flag immediately. With fewer than 4 players, signup closes and everyone returns. Example: /startctf"},
             {"event", "/event lists times. Use /event flame start or /event flame stop. Names: flame, elitepk, monthlypk, guildwar, arena, ctf, tdm, freeze, infect. /event stop cancels signup or ends the only active match without a winner."},
-            {"goto", "/goto name takes you to a player, also into the jail, but never into or out of an event or a fight.  Example: /goto Alex"},
+            {"goto", "/goto name takes you beside a player or to their last saved position if offline. Example: /goto Alex"},
             {"call", "/call name brings a player to you, also out of the jail, but never into or out of an event or a fight.  Example: /call Alex"},
             {"broadcast", "/broadcast text shows your text to all players in the middle of the screen.  Example: /broadcast The server stops in 5 minutes"},
-            {"addtitle", "/addtitle number gives you a title. 11 GoldenRacer, 12-15 and 16-19 Elite PK low and high, 20 ProjectMaster, 21 GameMaster, 22 VIP.  Example: /addtitle 21"},
+            {"addtitle", "/addtitle number grants and wears a title. 11 Golden Racer, 12-15 and 16-19 Elite PK low and high. 20-22 are absent from Title.ini. Example: /addtitle 11"},
             {"clearinventory", "/clearinventory deletes everything in your bag. It cannot be taken back."},
             {"permission", "/permission shows your rank. The other commands need GM."} };
         internal static string NativeHelpText(string word)
@@ -782,17 +782,58 @@ namespace Albetros.Game
                 here && (p.Map.DynamicID != p.Map.ID || p.Map.ID != p.MapID || NativeMeetMapClosed(p.MapID) && !Handlers.WayBack.Jail(p.MapID)));
         }
 
+        // NewGeneration ini/Title.ini has entries 11 through 19 only.
+        internal static string NativeTitleName(PlayerTitle title)
+        {
+            string[] names = { "Golden Racer", "Elite PK Champion (Low)", "Elite PK 2nd Place(Low)",
+                "Elite PK 3rd Place(Low)", "Elite PK Top 8 (Low)", "Elite PK Champion(High)",
+                "Elite PK 2nd Place(High)", "Elite PK 3rd Place (High)", "Elite PK Top 8(High)" };
+            int index = (int)title - 11;
+            return index >= 0 && index < names.Length ? names[index] : title + " (not listed in Title.ini)";
+        }
+
+        private static bool VisitOfflinePlayer(Player user, string name)
+        {
+            uint uid, map;
+            ushort x, y;
+            using (var db = Database.OpenGroundConnection())
+            using (var query = db.CreateCommand())
+            {
+                query.CommandText = "SELECT UID, Map, X, Y FROM Characters WHERE Name=@name LIMIT 1";
+                query.Parameters.AddWithValue("@name", name);
+                db.Open();
+                using (var row = query.ExecuteReader())
+                {
+                    if (!row.Read()) { user.TellAlways("No character named " + name + "."); return false; }
+                    uid = Convert.ToUInt32(row[0]);
+                    map = Convert.ToUInt32(row[1]);
+                    x = Convert.ToUInt16(row[2]);
+                    y = Convert.ToUInt16(row[3]);
+                }
+            }
+            if (uid == user.UID) { user.TellAlways("This is your own name."); return false; }
+            user.TellAlways(name + " is offline. " + Player.LastVisit(uid));
+            return user.TryNativeVisit(map, x, y, null);
+        }
+
         private static bool MeetNativePlayer(Player user, string command, string name)
         {
             Player other = null;
             foreach (Player p in Kernel.Clients.Values)
                 if (String.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)) { other = p; break; }
+            if (command == "/goto" && other != user)
+            {
+                if (other == null || !other.FinishedLogin || other.Map == null)
+                    return VisitOfflinePlayer(user, name);
+                var instance = other.Map as Map;
+                return instance != null && user.TryNativeVisit(instance.ID, other.X, other.Y, instance);
+            }
             if (other == null) { user.SendSystemMsg("No player with the name {0} is in the game.", name); return false; }
             if (other == user) { user.SendSystemMsg("This is your own name."); return false; }
             string refusal = NativeMeetRefusal(other);
             if (refusal != null) { user.SendSystemMsg("{0} {1}.", other.Name, refusal); return false; }
             if (NativeMeetRefusal(user) != null) { user.SendSystemMsg("You cannot use {0} from here, in an event or in a fight.", command); return false; }
-            return command == "/goto" ? user.TryNativeMeet(other) : other.TryNativeMeet(user);
+            return other.TryNativeMeet(user);
         }
 
         internal static void HandleNativeGmCommand(Player user, string[] data, bool talk)
@@ -1103,7 +1144,7 @@ namespace Albetros.Game
                         reply = "Report saved.";
                         return;
                     }
-                    if (user.Alive==(command=="/revive") || user.Trade!=null || (user.Shop!=null && user.Shop.Vending)) return;
+                    if (command != "/goto" && (user.Alive==(command=="/revive") || user.Trade!=null || (user.Shop!=null && user.Shop.Vending))) return;
                     var protection = command == "/statustest" ? user.QueryStatus(StatusType.PkProtect) : null;
                     if (command == "/drop")
                     {
@@ -1144,7 +1185,11 @@ namespace Albetros.Game
                     }
                     else if (command == "/gear" || command == "/weapons")
                         committed = GiveNativeKit(user, command, data, out mutationRefusal);
-                    else committed=ApplyNativeGmCommand(user,command,data);
+                    else
+                    {
+                        committed=ApplyNativeGmCommand(user,command,data);
+                        if (committed && command == "/addtitle") reply = "Selected title: " + NativeTitleName(user.Title);
+                    }
                 });
                 if (entered && committed) user.TellAlways(reply ?? command + ": done.");
                 else user.TellAlways(mutationRefusal ?? (command=="/revive" ? "/revive: you are not dead." : command + ": not possible now."));
@@ -1267,9 +1312,10 @@ namespace Albetros.Game
                 case "/goto": case "/call": return MeetNativePlayer(user, command, String.Join(" ", data, 1, data.Length - 1));
                 case "/addtitle":
                     byte title = byte.Parse(data[1]);
-                    if (user.HasTitle((PlayerTitle)title)) { user.SendSystemMsg("You already have this title."); return false; }
-                    if (!Database.CreateTitle(user.UID, title)) return false; // the original's own default time
-                    return user.AddTitle((PlayerTitle)title, true);
+                    var chosen = (PlayerTitle)title;
+                    if (!user.HasTitle(chosen) && (!Database.CreateTitle(user.UID, title) || !user.AddTitle(chosen, true))) return false;
+                    user.SendAllTitles();
+                    return user.SelectTitle(chosen);
                 case "/items":
                     int itemsAsked = int.Parse(data[2]), itemsGiven = 0;
                     while (itemsGiven < itemsAsked && user.Inventory.Count < 40 && Command_ItemID(user, new[] { "/itemid", data[1] })) itemsGiven++;

@@ -117,7 +117,12 @@ namespace Albetros.Game
             // D31-CLANLOGIN. Native login consumes 97 above and never reaches the
             // legacy clan login. Refresh existing membership once the screen is ready.
             // Publish has no marriage reconciliation or database writes.
-            if (action == 132 && Clans.Ready) Clans.Publish(user);
+            if (action == 132)
+            {
+                user.RefreshGuildDisplay();
+                if (Clans.Ready) Clans.Publish(user);
+                user.ReplayTitle();
+            }
             if (action != 132)
             {
                 // Acknowledge only this authenticated session's observed stage.
