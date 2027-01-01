@@ -2014,9 +2014,7 @@ namespace Albetros.Game
                             // Canyon CheckConditionAsync rejects these casts before LaunchAsync spends Focus.
                             if (!Calculations.Damage.CanUseSkill(spell, user))
                             { RefuseKnife(caller5987, spellID, "You do not have enough stamina."); return; }
-                            if (!Target.Alive || ((Target is Player || Target is AI) && Target.UID != user.UID &&
-                                (Kernel.NoPkMap.Contains(user.Map.ID) ||
-                                 (Kernel.CQMAP.ContainsKey(user.MapID) && Kernel.CQMAP[user.MapID].ContainsFlag(MapTypeFlags.PkDisable)))))
+                            if (RejectMortalWoundTarget(user, Target))
                             { RefuseKnife(caller5987, spellID, "You cannot attack this target."); return; }
                             if (!ValidTarget(user, Target))
                             {
@@ -3373,6 +3371,22 @@ namespace Albetros.Game
             return entity is Player && ((Player)entity).NativeVisitor;
         }
 
+        private static bool RejectMortalWoundTarget(Entity user, Entity target)
+        {
+            return !target.Alive || ((target is Player || target is AI) && target.UID != user.UID &&
+                !TwinCityBlackTarget(user, target) && (Kernel.NoPkMap.Contains(user.Map.ID) ||
+                (Kernel.CQMAP.ContainsKey(user.MapID) && Kernel.CQMAP[user.MapID].ContainsFlag(MapTypeFlags.PkDisable))));
+        }
+
+        // JL8 changes only the map restriction. Capture and hit penalties use the live name flag.
+        private static bool TwinCityBlackTarget(Entity attacker, Entity attacked)
+        {
+            var target = attacked as Player;
+            return attacker.Map.ID == 1002 && attacker is Player && target != null &&
+                target.Map == attacker.Map && target.Permission != PlayerPermission.GM &&
+                target.PkPoints >= 100 && target.ContainsFlag1(Effect1.BlackName);
+        }
+
         public static bool ValidTarget(Entity attacker, Entity attacked)
         {
             try
@@ -3427,7 +3441,7 @@ namespace Albetros.Game
                     {                       
                         if (attacked.StatusSet.ContainsKey(StatusType.ReviveProtection))
                             return false;
-                        if (Kernel.NoPkMap.Contains(attacker.Map.ID))
+                        if (Kernel.NoPkMap.Contains(attacker.Map.ID) && !TwinCityBlackTarget(attacker, attacked))
                             return false;
                         var minor = attacked as Player;
                         // AI has no Player tournament/team state. Preserve legacy deny outcomes

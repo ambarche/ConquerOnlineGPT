@@ -4111,7 +4111,7 @@ $castAS2 = [regex]::Match($handlerAS2,'(?s)case 11660:.*?Targ T =').Value
 Check 'AS2 missing Mortal Wound targets keep Focus' (
     $missingAS2 -match 'Your target is gone' -and $missingAS2 -notmatch 'ConsumeFocus')
 Check 'AS2 low stamina, death and no-PK refuse before Focus is spent' (
-    $castAS2 -match '(?s)if \(!Calculations\.Damage\.CanUseSkill\(spell, user\)\)\s*\{[^{}]*return;\s*\}\s*if \(!Target\.Alive \|\| .*?Target is Player.*?Kernel\.NoPkMap\.Contains.*?MapTypeFlags\.PkDisable\)+\s*\{[^{}]*return;\s*\}\s*if \(!ValidTarget\(user, Target\)\)' -and
+    $castAS2 -match '(?s)if \(!Calculations\.Damage\.CanUseSkill\(spell, user\)\)\s*\{[^{}]*return;\s*\}\s*if \(RejectMortalWoundTarget\(user, Target\)\)\s*\{[^{}]*return;\s*\}\s*if \(!ValidTarget\(user, Target\)\)' -and
     $castAS2.Split([string[]]@('if (!ValidTarget'),[StringSplitOptions]::None)[0] -notmatch 'ConsumeFocus')
 Check 'AS2 Mortal Wound spends Focus on launch rejection before taking the hit cost' (
     $castAS2 -match 'if \(!ValidTarget\(user, Target\)\)\s*\{[^{}]*caller5987\.ConsumeFocus\(\);\s*RefuseKnife\([^;]+;\s*return;\s*\}\s*if \(!Calculations\.Damage\.TakeCost\(spell, user\)\)')
@@ -7730,5 +7730,43 @@ $badReplyJL3 = foreach ($partJL3 in '00-05','30-35','option 255 I see.') {
     if ($botPardonJL3.Invoke($null,[object[]]@($denialJL3.Replace($partJL3,''),$manualJL7.AddMinutes(16)))) { $partJL3 }
 }
 Check 'JL3 requires both minute ranges and the refusal option' ($null -eq $badReplyJL3)
+$validJL8 = $attackV1.GetMethod('ValidTarget',$all)
+$rejectJL8 = $attackV1.GetMethod('RejectMortalWoundTarget',$all)
+function Hit-JL8([uint32]$map,[int]$points,[string]$mode,[string]$rank='Player',[switch]$knife,[switch]$dead) {
+    $a = New-Raw $playerType; $b = New-Raw $playerType
+    $a.UID = 1000001; $b.UID = 1000002; $a.AttackMode = $mode
+    $a.Map = [Activator]::CreateInstance($floorMap,[object[]]@($map,$map))
+    $b.Map = $a.Map; $a.MapID = $map; $b.MapID = $map
+    Set-Field $b _statusList ([Activator]::CreateInstance((Find-Field $playerType '_statusList').FieldType))
+    Set-Field $b _health ([uint32]100)
+    $b.Permission = $rank; $b.PkPoints = $points
+    $b._stateff1 = $colourFX1.Invoke($null,[object[]]@([uint64]0,$points))
+    $b.FinishedLogin = $true
+    if ($knife) {
+        if ($dead) { Set-Field $b _health ([uint32]0) }
+        return !$rejectJL8.Invoke($null,[object[]]@($a.PSObject.BaseObject,$b.PSObject.BaseObject))
+    }
+    $validJL8.Invoke($null,[object[]]@($a.PSObject.BaseObject,$b.PSObject.BaseObject))
+}
+Check 'JL8 Twin City black targets follow PK mode and jail rules' ((Hit-JL8 1002 100 Capture) -and
+    (Hit-JL8 1002 150 Pk) -and !(Hit-JL8 1002 100 Peace) -and (Sent-JL4 1002 100 $true $false $false))
+Check 'JL8 city bystanders and GMs stay safe and market stays protected' (!(Hit-JL8 1002 0 Pk) -and
+    !(Hit-JL8 1002 99 Pk) -and !(Hit-JL8 1002 100 Pk GM) -and !(Hit-JL8 1036 100 Pk))
+$flagsJL8 = $rowFX12.GetMethod('ContainsFlag').GetParameters()[0].ParameterType
+$mapTableJL8 = $kernel.GetField('CQMAP',$all)
+$oldMapsJL8 = $mapTableJL8.GetValue($null)
+$testMapsJL8 = [Activator]::CreateInstance($mapTableJL8.FieldType)
+foreach ($idJL8 in 1002,1011) {
+    $blockedJL8 = [Activator]::CreateInstance($rowFX12)
+    $rowFX12.GetField('Type').SetValue($blockedJL8,[uint32][Enum]::Parse($flagsJL8,'PkDisable'))
+    $rowFX12.GetField('MapID').SetValue($blockedJL8,[uint32]$idJL8)
+    $testMapsJL8.Add([uint32]$idJL8,$blockedJL8.PSObject.BaseObject)
+}
+try {
+    $mapTableJL8.SetValue($null,$testMapsJL8.PSObject.BaseObject)
+    Check 'JL8 Mortal Wound bypasses PkDisable only for living black targets in Twin City' (
+        (Hit-JL8 1002 100 Capture -knife) -and !(Hit-JL8 1002 99 Pk -knife) -and
+        !(Hit-JL8 1002 100 Pk -knife -dead) -and !(Hit-JL8 1011 100 Pk -knife))
+} finally { $mapTableJL8.SetValue($null,$oldMapsJL8.PSObject.BaseObject) }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
