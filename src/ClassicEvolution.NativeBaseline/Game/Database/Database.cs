@@ -3951,6 +3951,12 @@ namespace Albetros.Game
                 if (npc.UID == Lottery.JewelerSun || npc.UID == Lottery.InsideLady) attendantIds.Add(npc.UID);
                 count++;
             }
+            Map market, pokerRoom;
+            if (Kernel.Maps.TryGetValue(1036, out market) && Kernel.Maps.TryGetValue(1858, out pokerRoom))
+            {
+                var dealer = PacketHandler.HallDiceKing(pokerRoom, market.Search<Npc>(9999));
+                if (dealer != null && pokerRoom.Insert(dealer)) count++;
+            }
             if (Handlers.NewTwinCity.Active && Kernel.Maps.ContainsKey(Lottery.Map))
             {
                 var center = Kernel.Maps[Lottery.Map];

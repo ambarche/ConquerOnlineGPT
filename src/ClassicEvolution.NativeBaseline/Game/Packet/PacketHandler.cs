@@ -1688,9 +1688,21 @@ namespace Albetros.Game
                 frame[13] == 1 && frame[14] > 0 && frame[14] <= 16 && frame.Length == 25 + frame[14];
         }
 
+        internal static Npc HallDiceKing(Map hall, Npc original)
+        {
+            if (hall.ID != 1858 || hall.DynamicID != hall.ID || original == null ||
+                original.UID != DiceKing || hall.Search<Npc>(DiceKing) != null) return null;
+            // Next free machine position on the CA3 entrance aisle. Keep the native window UID.
+            return new Npc(69, 61, hall, DiceKing, original.ID, original.Mesh)
+                { Flag = original.Flag, Name = original.Name };
+        }
+
+        private uint diceMap;
         private bool NearDiceKing()
         {
-            if (!user.Alive || user.MapID != 1036 || user.Map == null) return false;
+            if (!user.Alive || user.Map == null || user.Map.ID != user.Map.DynamicID ||
+                (user.MapID != 1036 && user.MapID != 1858) || user.Map.ID != user.MapID ||
+                (diceMap != 0 && diceMap != user.MapID)) return false;
             var npc = user.Map.Search<Npc>(DiceKing) as Npc;
             return npc != null && Calculations.Movement.Distance(user.X, user.Y, npc.Location.X, npc.Location.Y) <= 18;
         }
@@ -1717,8 +1729,29 @@ namespace Albetros.Game
         private readonly object diceSeat = new object();
         private DateTime watchingUntil;
         private bool sendCountdown;
-        private static readonly Dictionary<PacketHandler, uint[]> diceBets = new Dictionary<PacketHandler, uint[]>();
+        // Chips are promises only. A restart drops them without a debit or a refund to replay.
+        // Only SettleDiceResult commits the net change after checking the full stake again.
+        private sealed class DiceStake
+        {
+            internal readonly uint MapId;
+            internal readonly uint[] Chips = new uint[2];
+            internal DiceStake(uint mapId) { MapId = mapId; }
+        }
+        private static readonly Dictionary<PacketHandler, DiceStake> diceBets = new Dictionary<PacketHandler, DiceStake>();
         private static bool settlingDice;
+
+        // Called under the same player currency lock as BetDice. Keep the chips
+        // reserved until the round finishes, including while its SQL writes run.
+        internal bool AllowsSilverSpin(uint afterLoss, uint afterJackpot)
+        {
+            lock (diceTable)
+            {
+                DiceStake stake;
+                if (!diceBets.TryGetValue(this, out stake)) return true;
+                var chips = stake.Chips;
+                return DiceFunds(afterLoss, chips[0], chips[1]) && DiceFunds(afterJackpot, chips[0], chips[1]);
+            }
+        }
 
         // GUI.ini 262-1413/1414, 5987 VA 45EDE7/45EE48. Small through 10 (7D03FC).
         // Even money: https://co.99.com/facebook/guides/gamble.shtml
@@ -1728,19 +1761,11 @@ namespace Albetros.Game
             return (long)small + big <= money && money + Math.Abs((long)small - big) <= Common.MAX_USERMONEY;
         }
 
-        // NP2 owner rule, 28 Dec 2026. A triple loses both stakes, including equal bets.
-        private static long DiceNet(uint small, uint big, int first, int second, int third)
-        {
-            if (first == second && second == third) return -((long)small + big);
-            long difference = (long)small - big;
-            return first + second + third <= 10 ? difference : -difference;
-        }
-
         internal static long DiceBalance(uint money, uint small, uint big, int first, int second, int third)
         {
             if (first < 1 || first > 6 || second < 1 || second > 6 || third < 1 || third > 6 ||
                 !DiceFunds(money, small, big)) return -1;
-            return money + DiceNet(small, big, first, second, third);
+            return money + CasinoOdds.DiceNet(small, big, first, second, third);
         }
 
         // MsgDice constructor 7D023E, place 768F66, retract 768C84 (5987 VAs).
@@ -1768,10 +1793,12 @@ namespace Albetros.Game
                     (user.Shop != null && user.Shop.Vending))
                 { DiceNotice("Stand near DiceKing while alive and finish trading first."); return; }
                 string refusal = null;
+                lock (user.DiceCurrencyGate)
                 lock (diceTable)
                 {
-                    uint[] bets;
-                    if (!diceBets.TryGetValue(this, out bets)) bets = new uint[2];
+                    DiceStake stake;
+                    if (!diceBets.TryGetValue(this, out stake)) stake = new DiceStake(diceMap);
+                    var bets = stake.Chips;
                     byte side = frame[12];
                     uint amount = BitConverter.ToUInt32(frame, 16);
                     if (settlingDice || sendCountdown || watchingUntil != diceEnd || DateTime.UtcNow >= diceEnd)
@@ -1789,7 +1816,7 @@ namespace Albetros.Game
                             bets[side] -= amount;
                             refusal = "Keep enough silver for all chips and room for the winnings.";
                         }
-                        else diceBets[this] = bets;
+                        else diceBets[this] = stake;
                     }
                 }
                 // D29-DICE: side 0 is settled as Small and side 1 as Big; the log lets an owner report be checked.
@@ -1807,14 +1834,13 @@ namespace Albetros.Game
         // Close all bets before rolling. Never hold the table lock during persistence or sends.
         private static void CloseDiceRound()
         {
-            KeyValuePair<PacketHandler, uint[]>[] entries;
+            KeyValuePair<PacketHandler, DiceStake>[] entries;
             byte[] roll;
             lock (diceTable)
             {
                 if (settlingDice || diceEnd == DateTime.MinValue || DateTime.UtcNow < diceEnd) return;
-                roll = DiceFrame(6, 0, (byte)Kernel.RandomNext(1, 7), (byte)Kernel.RandomNext(1, 7), (byte)Kernel.RandomNext(1, 7));
+                roll = DiceFrame(6, 0, CasinoOdds.Die(), CasinoOdds.Die(), CasinoOdds.Die());
                 entries = diceBets.ToArray();
-                diceBets.Clear();
                 settlingDice = true;
             }
             int first = roll[16], second = roll[17], third = roll[18];
@@ -1825,9 +1851,9 @@ namespace Albetros.Game
                 foreach (var entry in entries)
                 {
                     var seat = entry.Key;
-                    var b = entry.Value;
-                    if (DiceNet(b[0], b[1], first, second, third) == 0) continue;
-                    if (seat.NativeRegistered() && seat.NearDiceKing())
+                    var b = entry.Value.Chips;
+                    if (CasinoOdds.DiceNet(b[0], b[1], first, second, third) == 0) continue;
+                    if (seat.NativeRegistered() && seat.user.MapID == entry.Value.MapId && seat.NearDiceKing())
                         settled[seat] = seat.user.SettleDiceResult(b[0], b[1], first, second, third);
                 }
             }
@@ -1835,6 +1861,7 @@ namespace Albetros.Game
             {
                 lock (diceTable)
                 {
+                    diceBets.Clear();
                     lastRoll = roll;
                     diceEnd = DateTime.UtcNow.AddSeconds(30);
                     settlingDice = false;
@@ -1844,14 +1871,14 @@ namespace Albetros.Game
             {
                 var seat = entry.Key;
                 if (!seat.NativeRegistered()) continue;
-                long net = DiceNet(entry.Value[0], entry.Value[1], first, second, third);
+                long net = CasinoOdds.DiceNet(entry.Value.Chips[0], entry.Value.Chips[1], first, second, third);
                 Database.ItemMoveResult result;
                 string outcome = DiceOutcome(net, settled.TryGetValue(seat, out result) ? (Database.ItemMoveResult?)result : null);
-                bool staked = entry.Value[0] + entry.Value[1] != 0;
+                bool staked = entry.Value.Chips[0] + entry.Value.Chips[1] != 0;
                 // Only a known balance is sent: paid, even and rejected rounds; an unknown save sends nothing.
                 bool shown = staked && DicePublishes(outcome) && seat.user.PublishDiceMoney();
                 Handler.PlayJournal.Write(seat.user, "dice", "roll=" + first + "-" + second + "-" + third + " sum=" + sum +
-                    " small=" + entry.Value[0] + " big=" + entry.Value[1] + " net=" + net + " money=" + seat.user.Money +
+                    " small=" + entry.Value.Chips[0] + " big=" + entry.Value.Chips[1] + " net=" + net + " money=" + seat.user.Money +
                     " " + outcome + (shown ? " shown" : " not_shown"));
                 if (outcome == "unknown") { seat.DiceNotice("DiceKing could not confirm settlement. Check your balance."); continue; }
                 if (outcome == "rejected") { seat.DiceNotice("DiceKing could not settle this round. Your silver did not change."); continue; }
@@ -1879,14 +1906,16 @@ namespace Albetros.Game
             {
                 if (!join || !NearDiceKing())
                 {
-                    lock (diceTable) diceBets.Remove(this);
+                    lock (diceTable) if (!settlingDice) diceBets.Remove(this);
+                    diceMap = 0;
                     watchingUntil = DateTime.MinValue;
                     sendCountdown = false;
                     user.Send(StringPacket.Create(StringAction.DeleteDicePlayer, user.Name, DiceKing));
-                    if (join) user.SendMessage("SYSTEM", user.Name, "Stand near DiceKing in the Market while alive.", uint.MaxValue, ChatType.System);
+                    if (join) user.SendMessage("SYSTEM", user.Name, "Stand near DiceKing in the Market or Poker Room while alive.", uint.MaxValue, ChatType.System);
                     return;
                 }
                 if (watchingUntil != DateTime.MinValue) return;
+                diceMap = user.MapID;
                 user.Send(StringPacket.Create(StringAction.AddDicePlayer, user.Name, DiceKing));
                 DiceNotice("Small 4-10, Big 11-17. Triples lose both bets. Wins pay 1:1. Keep your silver and stay at the table. Leaving cancels bets.");
                 ShowDiceRound();

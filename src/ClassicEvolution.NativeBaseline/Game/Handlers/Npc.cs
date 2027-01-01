@@ -3125,6 +3125,65 @@ namespace Albetros.Game
         }
     }
 
+    internal static class CasinoOdds
+    {
+        internal const int PokerFeePercent = 1; // ShowHandRule, practice hands have no stakes.
+        internal static byte Die() { return (byte)Kernel.RandomNext(1, 7); }
+        internal static int Ball() { return Kernel.RandomNext(38); }
+
+        // NP2 owner rule, 28 Dec 2026. A triple loses both stakes, including equal bets.
+        internal static long DiceNet(uint small, uint big, int first, int second, int third)
+        {
+            if (first == second && second == third) return -((long)small + big);
+            long difference = (long)small - big;
+            return first + second + third <= 10 ? difference : -difference;
+        }
+
+        internal static int RouletteReturn(int area, int ball)
+        {
+            if (ball < 0 || ball > 37) return 0;
+            if (area == ball) return 36;
+            if (ball == 0 || ball == 37) return 0;
+            switch (area)
+            {
+                case 111: case 112: return area == 111 + ball % 2 ? 2 : 0;
+                case 121: case 122: case 123: return area == 121 + (ball - 1) / 12 ? 3 : 0;
+                case 131: case 132: case 133: return area == 131 + (ball - 1) % 3 ? 3 : 0;
+                case 141: case 142: return area == 141 + (ball - 1) / 18 ? 2 : 0;
+                case 151: case 152:
+                    bool red = Array.IndexOf(new int[] { 1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36 }, ball) >= 0;
+                    return area == (red ? 151 : 152) ? 2 : 0;
+                default: return 0;
+            }
+        }
+
+        // Server choice, not client odds. Per 100000 tickets the jackpot returns 3000 stakes
+        // and the other six tiers return 94000 combined. All remaining tickets lose.
+        private static readonly int[] Counts = { 200, 300, 600, 1200, 3000, 15500 };
+        private static readonly uint[] Factors = { 60, 40, 20, 10, 5, 2 };
+        internal static uint SlotPrize(int ticket, bool Silver, uint Stake)
+        {
+            if (ticket < 0 || ticket >= 100000) throw new ArgumentOutOfRangeException("ticket");
+            ticket -= Silver ? 3 : 1;
+            if (ticket < 0) return Stake * (Silver ? 1000u : 3000u);
+            for (int i = 0; i < Counts.Length; i++)
+                if ((ticket -= Counts[i]) < 0) return Stake * Factors[i];
+            return 0;
+        }
+
+        internal static int SlotDraw()
+        {
+            using (var random = System.Security.Cryptography.RandomNumberGenerator.Create())
+            {
+                byte[] bytes = new byte[4];
+                uint value;
+                do { random.GetBytes(bytes); value = BitConverter.ToUInt32(bytes, 0); }
+                while (value >= 4294900000u);
+                return (int)(value % 100000);
+            }
+        }
+    }
+
     // CA3: 5987 SlotNpc.ini Data0/1/2 and SlotMachine.ini Data (one base bet).
     internal sealed class SpinMachine
     {
@@ -3166,31 +3225,8 @@ namespace Albetros.Game
         }
         private SpinMachine(uint id, uint stake, bool silver) { Id = id; Stake = stake; Silver = silver; }
 
-        // Server choice, not client odds. Per 100000 tickets the jackpot returns 3000 stakes
-        // and the other six tiers return 94000 combined. All remaining tickets lose.
-        private static readonly int[] Counts = { 200, 300, 600, 1200, 3000, 15500 };
-        private static readonly uint[] Factors = { 60, 40, 20, 10, 5, 2 };
-        internal uint Prize(int ticket)
-        {
-            if (ticket < 0 || ticket >= 100000) throw new ArgumentOutOfRangeException("ticket");
-            ticket -= Silver ? 3 : 1;
-            if (ticket < 0) return Stake * (Silver ? 1000u : 3000u);
-            for (int i = 0; i < Counts.Length; i++)
-                if ((ticket -= Counts[i]) < 0) return Stake * Factors[i];
-            return 0;
-        }
-
-        internal static int Draw()
-        {
-            using (var random = System.Security.Cryptography.RandomNumberGenerator.Create())
-            {
-                byte[] bytes = new byte[4];
-                uint value;
-                do { random.GetBytes(bytes); value = BitConverter.ToUInt32(bytes, 0); }
-                while (value >= 4294900000u);
-                return (int)(value % 100000);
-            }
-        }
+        internal uint Prize(int ticket) { return CasinoOdds.SlotPrize(ticket, Silver, Stake); }
+        internal static int Draw() { return CasinoOdds.SlotDraw(); }
     }
 
     public partial class Handler
@@ -3459,23 +3495,7 @@ namespace Albetros.Game
 
         static string RoulettePocket(int ball) { return ball == 37 ? "00" : ball.ToString(); }
 
-        internal static int RouletteReturn(int area, int ball)
-        {
-            if (ball < 0 || ball > 37) return 0;
-            if (area == ball) return 36;
-            if (ball == 0 || ball == 37) return 0;
-            switch (area)
-            {
-                case 111: case 112: return area == 111 + ball % 2 ? 2 : 0;
-                case 121: case 122: case 123: return area == 121 + (ball - 1) / 12 ? 3 : 0;
-                case 131: case 132: case 133: return area == 131 + (ball - 1) % 3 ? 3 : 0;
-                case 141: case 142: return area == 141 + (ball - 1) / 18 ? 2 : 0;
-                case 151: case 152:
-                    bool red = Array.IndexOf(new int[] { 1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36 }, ball) >= 0;
-                    return area == (red ? 151 : 152) ? 2 : 0;
-                default: return 0;
-            }
-        }
+        internal static int RouletteReturn(int area, int ball) { return CasinoOdds.RouletteReturn(area, ball); }
 
         // Free hostess game only. The 30-second practice clock is local to this
         // dialog, not evidence of the native table timer or currency limits.
@@ -3499,7 +3519,7 @@ namespace Albetros.Game
                 {
                     if (bets.Count != 0)
                     {
-                        ball = Kernel.RandomNext(38);
+                        ball = CasinoOdds.Ball();
                         last = bets;
                         bets = new Dictionary<uint, int>();
                         winners = last.Values.Count(a => RouletteReturn(a, ball) > 0);
@@ -3605,7 +3625,7 @@ namespace Albetros.Game
                 int index = Array.IndexOf(RouletteAreas, area);
                 if (index < 0 && (area < 0 || area > 37)) return null;
                 string bet = RouletteLabel(area);
-                int ball = Kernel.RandomNext(38);
+                int ball = CasinoOdds.Ball();
                 page.AddTextLine("Practice bet: " + bet + ". Ball: " + RoulettePocket(ball) +
                     ". You staked one practice chip and got " + RouletteReturn(area, ball) + " back.");
                 page.AddOption("Spin again", (byte)choice);
@@ -3633,7 +3653,7 @@ namespace Albetros.Game
                     break;
                 case 53:
                     page.AddTextLine("Play roulette here for free. Bet one chip per spin or once per 30-second shared round. Exact numbers return 36 chips, dozens and columns 3, other groups 2. ");
-                    page.AddTextLine("Visit DiceKing in the Market. Bet 100, 1000 or 10000 silver per chip. Small (4-10) and Big (11-17) pay even money. Triples lose both. Keep enough silver for all bets and room for your winnings.");
+                    page.AddTextLine("Find DiceKing in the Market or Poker Room (69,61). Bet 100, 1000 or 10000 silver per chip. Small (4-10) and Big (11-17) pay even money. Triples lose both. Keep enough silver for all bets and room for your winnings.");
                     page.AddOption("Practice roulette", 21);
                     page.AddOption("Shared table / watch", 50);
                     page.AddOption("Poker and slots", 52);
@@ -3641,7 +3661,7 @@ namespace Albetros.Game
                 case 3:
                     page.AddTextLine(npc == 6298 ? "The Poker Room uses silver. " : "The VIP Hall uses CPs. ");
                     page.AddTextLine("Texas Hold'em takes 2 to 9 players. Only you see your two pocket cards. Everyone shares five community cards. Make the best five-card hand from those seven. ");
-                    page.AddTextLine("At showdown, equal winning hands split the pot. The hall takes 1% of each winner's prize.");
+                    page.AddTextLine("At showdown, equal winning hands split the pot. The hall takes " + CasinoOdds.PokerFeePercent + "% of each winner's prize.");
                     page.AddOption("Blinds and limits", 4);
                     page.AddOption("How do I bet?", 5);
                     break;

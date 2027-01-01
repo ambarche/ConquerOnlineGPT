@@ -1066,6 +1066,8 @@ namespace Albetros.Game
             }
             foreach(ushort id in classChange.Skills) Send(Packet.SendSpell.Create(Skills[id]));
         }
+        internal object DiceCurrencyGate { get { return persistenceGate; } }
+
         internal string SpinOnce(uint npc, SpinMachine machine)
         {
             string message = null;
@@ -1085,6 +1087,8 @@ namespace Albetros.Game
                     if (maximum > uint.MaxValue || !Database.ValidNativeCurrency(
                         machine.Silver ? (uint)maximum : _money, machine.Silver ? _cp : (uint)maximum))
                         return RefuseNpc("Make room for the jackpot before you spin.");
+                    if (machine.Silver && !Handler.AllowsSilverSpin(left, (uint)maximum))
+                        return RefuseNpc("Keep silver and payout room for your DiceKing chips or withdraw them first.");
                     int ticket = SpinMachine.Draw();
                     uint prize = machine.Prize(ticket);
                     uint balance = left + prize;

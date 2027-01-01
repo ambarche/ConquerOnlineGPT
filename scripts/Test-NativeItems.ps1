@@ -7373,5 +7373,25 @@ $gamesCA5 = ReadPokerGuideCA1 6299 53
 Check 'CA5 free roulette and Market dice have distinct limits and a way back' (
     ($gamesCA5.Options.Option -join ',') -eq '21,50,52,255' -and
     ($gamesCA5.MsgLines -join '') -match 'one chip.*36 chips.*Market.*4-10.*11-17.*Triples')
+$hallCA5 = [Activator]::CreateInstance($floorMap,[object[]]@([uint32]1858,[uint32]1858))
+$marketCA5 = [Activator]::CreateInstance($game.GetType('Albetros.Game.Npc',$true))
+$marketCA5.UID = 9999; $marketCA5.ID = 123; $marketCA5.Mesh = 456; $marketCA5.Flag = 7
+$copyCA5 = $diceNP2.GetMethod('HallDiceKing',$all)
+$dealerCA5 = $copyCA5.Invoke($null,@($hallCA5,$marketCA5))
+Check 'CA5 Poker Room keeps Market dice identity and appearance once beside slots' (
+    $dealerCA5.UID -eq 9999 -and $dealerCA5.ID -eq 123 -and $dealerCA5.Mesh -eq 456 -and $dealerCA5.Flag -eq 7 -and
+    $dealerCA5.X -eq 69 -and $dealerCA5.Y -eq 61 -and $hallCA5.Insert($dealerCA5) -and
+    $null -eq $copyCA5.Invoke($null,@($hallCA5,$marketCA5)))
+$seatCA5 = New-Raw $diceNP2
+$betsCA5 = $diceNP2.GetField('diceBets',$all).GetValue($null)
+$stakeCA5 = New-Raw ($game.GetType('Albetros.Game.PacketHandler+DiceStake',$true))
+$stakeCA5.GetType().GetField('Chips',$all).SetValue($stakeCA5,[uint32[]]@(1000,0))
+$spinCA5 = $diceNP2.GetMethod('AllowsSilverSpin',$all)
+try {
+    $betsCA5.Add($seatCA5,$stakeCA5)
+    Check 'CA5 a spin must leave enough for pending dice chips even after a loss' (
+        !$spinCA5.Invoke($seatCA5,@([uint32]999,[uint32]10000999)) -and
+        $spinCA5.Invoke($seatCA5,@([uint32]1000,[uint32]10001000)))
+} finally { [void]$betsCA5.Remove($seatCA5) }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
