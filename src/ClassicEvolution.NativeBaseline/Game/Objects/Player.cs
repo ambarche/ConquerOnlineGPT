@@ -5127,6 +5127,14 @@ namespace Albetros.Game
             if (claims == 0) TellAlways("Click the flower button, then select a woman to send today's free roses (" + DailyRoses(tier) + ").");
         }
 
+        internal static bool IsFlowerItem(uint id)
+        {
+            // Import-Albetros itemtype. The actual count still comes from durability.
+            uint size = id % 1000;
+            return id / 1000 >= 751 && id / 1000 <= 754 &&
+                (size == 1 || size == 9 || size == 99 || size == 999);
+        }
+
         internal bool GiveBouquet(Player target, uint uid, out uint type, out uint count)
         {
             if (uid == 0)
@@ -5149,7 +5157,7 @@ namespace Albetros.Game
                 Structures.ItemInfo item;
                 if (Level < 50 || Body / 1000 != 1 || target == this || target.Body / 1000 != 2 ||
                     !target.FinishedLogin || !target.OwnsSession() || !Inventory.TryGetValue(uid, out item) ||
-                    item.CurrentDura == 0 || item.StaticID < 751999 || item.StaticID > 754999 || item.StaticID % 1000 != 999)
+                    item.CurrentDura == 0 || !IsFlowerItem(item.StaticID))
                     return null;
                 flower = item.StaticID / 1000 - 751;
                 amount = item.CurrentDura;

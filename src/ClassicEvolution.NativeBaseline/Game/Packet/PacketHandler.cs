@@ -1661,6 +1661,32 @@ namespace Albetros.Game
             return data;
         }
 
+        internal static byte[] FlowerRain(uint anchor, uint kind, uint amount)
+        {
+            if (kind > 3 || (amount != 9 && amount != 99 && amount != 999)) return null;
+            // 5987 ini/3DEffect.ini, in MsgFlower type order.
+            string effect = new[] { "red", "white", "NEW", "tulip" }[kind] + "-flower-rain";
+            return StringPacket.Create(StringAction.RoleEffect, effect, anchor);
+        }
+
+        private void ShowFlowerRain(Player target, uint kind, uint amount)
+        {
+            // A remote gift can have two separate audiences. Anchor the effect
+            // on a visible character and show it once where the screens overlap.
+            var shown = new HashSet<uint>();
+            foreach (var anchor in new[] { target, user })
+            {
+                byte[] rain = FlowerRain(anchor.UID, kind, amount);
+                if (rain == null) return;
+                if (shown.Add(anchor.UID)) anchor.Send((byte[])rain.Clone());
+                var map = anchor.Map;
+                if (map == null) continue;
+                foreach (var viewer in map.QueryScreen(anchor).OfType<Player>())
+                    if (viewer.FinishedLogin && viewer.UsesNative5987Game && shown.Add(viewer.UID))
+                        viewer.Send((byte[])rain.Clone());
+            }
+        }
+
         private void SendBouquet(uint recipient, uint item)
         {
             Player target;
@@ -1682,6 +1708,12 @@ namespace Albetros.Game
             long total = Database.FlowerCount(recipient, "flower:" + kind + ":");
             target.SendSystemMsg(user.Name + " sent you " + amount + " " + name + (total >= amount ? ". Total " + name + ": " + total : "."));
             user.TellAlways("Sent " + amount + " " + name + " to " + target.Name + ".");
+            if (item != 0)
+            {
+                if (amount == 999)
+                    Kernel.SendToServer(new TalkPacket(ChatType.Center, user.Name + " sent 999 " + name + " to " + target.Name + "!"));
+                ShowFlowerRain(target, kind, amount);
+            }
         }
 
         internal static void CloseNativeBooth(PlayerShop shop, System.Action refresh)

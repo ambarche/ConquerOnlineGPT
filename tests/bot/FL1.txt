@@ -1,0 +1,4 @@
+# On isolated accounts place a level 50+ man, a woman and a witness together. Keep a fourth player on another map.
+# Send 751009, 752099, 753009 and 754999. Check one item spent and the matching total increase each time.
+# Each nearby player gets one 1015 rain per gift. Confirm red, white, NEW and tulip visually. Only 999 announces both names server-wide.
+# Replay the spent UID. Expect refusal, unchanged totals and no effect or announcement.

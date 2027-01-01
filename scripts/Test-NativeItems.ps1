@@ -7636,5 +7636,19 @@ Check 'NE10 Shelby EXP confirmation has its own one-per-day claim' (
     $npcFX12.Contains('offer == 2 && user.TryShelbyExp()') -and
     $claimNE10.GetType().GetField('Limit',$all).GetValue($claimNE10) -eq 1 -and
     $claimNE10.GetType().GetField('Since',$all).GetValue($claimNE10) -eq [uint32]([DateTime]::Today.ToUniversalTime() - [datetime]'1970-01-01').TotalSeconds)
+$itemFL1 = $game.GetType('Albetros.Game.Player',$true).GetMethod('IsFlowerItem',$all)
+$sizesFL1 = foreach ($idFL1 in 751001,752009,753099,754999,751010,755009) {
+    if ($itemFL1.Invoke($null,@([uint32]$idFL1))) { $idFL1 }
+}
+Check 'FL1 original flower item sizes and bounds' (($sizesFL1 -join ',') -eq '751001,752009,753099,754999')
+$rainFL1 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('FlowerRain',$all)
+$effectsFL1 = foreach ($sizeFL1 in 1,9,99,999) {
+    $rawFL1 = $rainFL1.Invoke($null,@([uint32]10000044,[uint32]3,[uint32]$sizeFL1))
+    if ($null -eq $rawFL1) { continue }
+    $frameFL1 = Encode StringPacket EncodeNative $rawFL1 77
+    if ((U16 $frameFL1 2) -eq 1015 -and (U32 $frameFL1 8) -eq 10000044 -and $frameFL1[12] -eq 10 -and
+        [Text.Encoding]::ASCII.GetString($frameFL1,15,$frameFL1[14]) -ceq 'tulip-flower-rain') { $sizeFL1 }
+}
+Check 'FL1 native tulip rain on the visible character' (($effectsFL1 -join ',') -eq '9,99,999')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
