@@ -213,6 +213,7 @@ namespace Albetros.Game
         private uint lastNativePing;
         private bool nativePingSeen;
         private bool nativeJumpSeen;
+        private bool lastJumpInQuickShape;
         private int nativeWalkRejectCount;
         private bool nativeCorrectionSeen;
 
@@ -341,8 +342,13 @@ namespace Albetros.Game
             user.TraceNativeMovement("jump_received", jump.Data1Low, jump.Data1High);
             user.TraceNativeMovement("jump_origin", jump.Data3Low, jump.Data3High);
             uint now = Native.timeGetTime(); bool fast = FastNow(now);
+            // Albetros monsterinfos for 1280 and 1350. The 5987 trace reaches 270 ms.
+            // Allow the last interval started in that shape to finish after it expires.
+            ushort look = user.Transformation;
+            bool quickShape = user.Shaped && (look == 213 || look == 273 || look == 373 || look == 207 || look == 267);
+            uint pause = !fast && (quickShape || (look == 0 && lastJumpInQuickShape)) ? 270u : JumpPause(fast);
             if (!NativeJumpAllowed(user.X, user.Y, jump.Data3Low, jump.Data3High, jump.Data1Low, jump.Data1High,
-                    nativeJumpSeen, now, user.LastServerJump, jump.Timestamp, user.LastClientJump, JumpPause(fast)) ||
+                    nativeJumpSeen, now, user.LastServerJump, jump.Timestamp, user.LastClientJump, pause) ||
                 (user.LastWalk != 0 && unchecked(now - user.LastWalk) < StepPause(fast)))
             { CorrectNativePosition("jump_rejected_state client_at=" + jump.Data3Low + "," + jump.Data3High + " client_pause=" + unchecked(jump.Timestamp - user.LastClientJump), jump.Data1Low, jump.Data1High); return; }
             ushort ride = user.ContainsFlag1(Effect1.Riding) ? RideJumpCost(user.X, user.Y, jump.Data1Low, jump.Data1High) : (ushort)0;
@@ -356,6 +362,7 @@ namespace Albetros.Game
             { CorrectNativePosition("jump_rejected_map", jump.Data1Low, jump.Data1High); return; }
             if (ride != 0) { user.Vigor -= ride; user.Send(Packet.SteedVigor.Create(user.Vigor)); }
             SetNativeAway(false); nativeJumpSeen = true;
+            lastJumpInQuickShape = quickShape;
             user.LastJump = now; user.LastServerJump = now; user.LastClientJump = jump.Timestamp;
             if (user.StatusSet.ContainsKey(StatusType.ReviveProtection)) user.DetachStatus(StatusType.ReviveProtection);
             if (!user.ContainsFlag1(Effect1.Vortex)) user.AttackPacket = null;

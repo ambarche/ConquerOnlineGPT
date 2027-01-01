@@ -2013,6 +2013,7 @@ function Get-PhoenixNoticeFX8([uint32]$xp) {
     $playerType.GetMethod('WeaponRankMessage',$all).Invoke($null,[object[]]@($values[0],$values[4]))
 }
 Check 'FX8 Phoenix announces rank one only at 20240 XP' (!(Get-PhoenixNoticeFX8 20014) -and (Get-PhoenixNoticeFX8 20015) -eq 'Phoenix reached level 1!')
+& (Join-Path $PSScriptRoot 'Test-SK10.ps1')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)

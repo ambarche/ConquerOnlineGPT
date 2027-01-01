@@ -1158,7 +1158,10 @@ namespace Albetros.Game
             {
                 if (RejectSkill(user, packet.MagicType)) return;
                 var caller5987 = user as Player;
-                if (caller5987 != null && caller5987.Shaped) // Canyon CheckConditionAsync: no skill in another shape
+                // Owner exception to Canyon CheckConditionAsync: only a fresh XP circle can replace a shape.
+                bool replacingShape = caller5987 != null && caller5987.Shaped;
+                if (replacingShape && (!caller5987.ContainsFlag1(Effect1.StartXp) ||
+                    (packet.MagicType != 1270 && packet.MagicType != 1280 && packet.MagicType != 1350)))
                 {
                     caller5987.AttackPacket = null;
                     caller5987.SendSystemMsg("You cannot use skills in this shape.");
@@ -2568,12 +2571,18 @@ namespace Albetros.Game
                             if (changer == null) return;
                             changer.AttackPacket = null;
                             Structures.MonsterInfo form;
-                            if (Target != user || !changer.Alive || changer.Transformation != 0 || changer.ContainsFlag1(Effect1.Fly) ||
-                                spell.Duration <= 0 || !Kernel.BaseMonsters.TryGetValue(spell.Power, out form) || !Player.ShapeUsable(form) ||
-                                !changer.TryPayCast(spell)) return;
+                            if (Target != user || !changer.Alive || changer.ContainsFlag1(Effect1.Fly) ||
+                                spell.Duration <= 0 || !Kernel.BaseMonsters.TryGetValue(spell.Power, out form) || !Player.ShapeUsable(form)) return;
+                            if (replacingShape)
+                            {
+                                // Divine Hare normally costs stamina alone. Pay its row and the circle together before reverting.
+                                if (!changer.Shaped || !Calculations.Damage.CanUseSkill(spell, changer) || !changer.TrySpendXp(spell)) return;
+                                changer.Transformation = 0;
+                            }
+                            else if (changer.Transformation != 0 || !changer.TryPayCast(spell)) return;
+                            if (!changer.BeginShape(form, spell.Duration)) return;
                             ToSend.AddTarget(changer.UID, 0);
                             changer.SendToScreen(ToSend, true);
-                            changer.BeginShape(form, spell.Duration);
                             changer.NextAttack = DateTime.Now.AddMilliseconds(nextSpellDelay);
                             changer.SkillExp(spellID, 1); // one for each use, as in Canyon (AWARDEXP_BY_TIMES)
                             return;

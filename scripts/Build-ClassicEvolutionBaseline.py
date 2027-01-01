@@ -315,14 +315,14 @@ def client_dat(name):
     return transform_dat(client_ini(name))
 plain=client_dat('itemtype.dat')
 # MA1: patch only ToughDrill's emoney_price in the same staged item table as TS1.
-def mall_drill(data):
+def mall_drill(data,price=b'1890'):
     lines=data.split(b'\n')
     ids=[i for i,row in enumerate(lines) if row.startswith(b'1200005@@')]
     if len(ids)!=1:raise RuntimeError('Expected a single ToughDrill row')
     fields=lines[ids[0]].split(b'@@')
     if len(fields)<58 or fields[37] not in (b'1990',b'1890'):
         raise RuntimeError('Review ToughDrill mall price')
-    fields[37]=b'1890'
+    fields[37]=price
     lines[ids[0]]=b'@@'.join(fields)
     return b'\n'.join(lines)
 # TS1. Preserve the original encoding and line endings. ShopFile.AddClientTypes reads field 47.
@@ -344,8 +344,8 @@ def gate_update(data):
     encoded=transform_dat(patched,True)
     if transform_dat(encoded)!=patched:raise RuntimeError('City gate update did not round trip')
     return encoded
-# Recreate the prior TS1 seed for the upgrade regression outside the runtime.
-(output_root/'TS1-before-MA1.dat').write_bytes(gate_update(plain))
+# The staged client may already have MA1. Restore the old price only in the TS1 fixture.
+(output_root/'TS1-before-MA1.dat').write_bytes(gate_update(mall_drill(plain,b'1990')))
 plain=mall_drill(plain)
 gate_file=out/'Misc'/'CityGateItemtype.dat'
 gate_file.write_bytes(gate_update(plain))
