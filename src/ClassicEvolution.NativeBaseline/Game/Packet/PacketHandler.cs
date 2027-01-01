@@ -1227,6 +1227,18 @@ namespace Albetros.Game
             return "Gem removed from socket " + slot + ".";
         }
 
+        // Canyon MsgGodExp query and claims. Albetros Player.UpStam credits XP
+        // directly every ten minutes. Neither training balance is banked.
+        internal static byte[] TrainingExpReply(byte[] request)
+        {
+            if (request == null || request.Length != 28 || BitConverter.ToUInt16(request, 0) != 20 ||
+                BitConverter.ToUInt16(request, 2) != 1036 || BitConverter.ToUInt32(request, 8) > 2)
+                return null;
+            var reply = new byte[28];
+            Buffer.BlockCopy(request, 0, reply, 0, 8); // header and timestamp only
+            return reply;
+        }
+
         internal static bool TryDecodeNativeGem(byte[] frame, uint player, out uint item, out uint gem, out byte socket, out bool remove)
         {
             item = gem = 0; socket = 0; remove = false;
@@ -4814,6 +4826,18 @@ namespace Albetros.Game
                                 }
                             }
                             break;
+                        case 1036:
+                            {
+                                if (!user.UsesNative5987Game || !user.FinishedLogin || !NativeRegistered()) break;
+                                var reply = TrainingExpReply(packet);
+                                if (reply == null) break;
+                                user.Send(reply);
+                                if (packet[8] == 1)
+                                    user.TellAlways("Below level 130, Heaven Blessing grants XP automatically every 10 minutes while alive, grounded and not away.");
+                                else if (packet[8] == 2)
+                                    user.TellAlways("There is no hunting training XP to claim.");
+                                break;
+                            }
                         case 1038:
                             {
                                 if (!user.UsesNative5987Game || !user.FinishedLogin) break;

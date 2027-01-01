@@ -2014,6 +2014,22 @@ function Get-PhoenixNoticeFX8([uint32]$xp) {
 }
 Check 'FX8 Phoenix announces rank one only at 20240 XP' (!(Get-PhoenixNoticeFX8 20014) -and (Get-PhoenixNoticeFX8 20015) -eq 'Phoenix reached level 1!')
 & (Join-Path $PSScriptRoot 'Test-SK10.ps1')
+$trainingSK9 = $game.GetType('Albetros.Game.PacketHandler',$true).GetMethod('TrainingExpReply',$all)
+$requestSK9 = [byte[]]::new(28)
+[BitConverter]::GetBytes([uint16]20).CopyTo($requestSK9,0)
+[BitConverter]::GetBytes([uint16]1036).CopyTo($requestSK9,2)
+$requestSK9[4] = 77
+$requestSK9[12] = 99
+$requestSK9[16] = 88
+foreach ($modeSK9 in 0,1,2) {
+    $requestSK9[8] = $modeSK9
+    $replySK9 = $trainingSK9.Invoke($null,(,$requestSK9))
+    Check "SK9 training $modeSK9 returns a query without client XP" (
+        $replySK9.Length -eq 28 -and [BitConverter]::ToInt64($replySK9,0) -eq [BitConverter]::ToInt64($requestSK9,0) -and
+        [BitConverter]::ToInt32($replySK9,8) -eq 0 -and [BitConverter]::ToInt64($replySK9,12) -eq 0)
+}
+$requestSK9[8] = 3
+Check 'SK9 ignores client training alerts' ($null -eq $trainingSK9.Invoke($null,(,$requestSK9)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
