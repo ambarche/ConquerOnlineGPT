@@ -3145,6 +3145,7 @@ namespace Albetros.Game
                     }
                     if (attacked is Monster && IsGuard(attacked as Monster))
                         attacker.AddEffect1(Effect1.BlueName, 10000);
+                    int guildPoints = 0;
                     short pkPoints = 0; // decided by the names before the death, given after it
                     if (attacker is Player)
                     {
@@ -3290,6 +3291,12 @@ namespace Albetros.Game
                             role.XP++;
                         if (attacked is Player)
                         {  
+                            var victim = (Player)attacked;
+                            Structures.MapStatus zone;
+                            if (role.UID != victim.UID && !(role.Map is NpcServices.MonthlyRoom) &&
+                                !role.InEventFight && !victim.InEventFight && !Kernel.FreePk.Contains(role.Map.ID) &&
+                                Kernel.CQMAP.TryGetValue(role.MapID, out zone))
+                                guildPoints = Structures.GuildAttr.BattleDonation(role.Level - victim.Level, zone.Type);
                             if (!(role.Map is NpcServices.MonthlyRoom) && !role.InEventFight && !((Player)attacked).InEventFight && !attacked.ContainsFlag1(Effect1.BlueName) && !attacked.ContainsFlag1(Effect1.BlackName))
                             {
                                 GiveBlueName(role, 20000);
@@ -3375,6 +3382,11 @@ namespace Albetros.Game
                     ushort deathX = attacked.X, deathY = attacked.Y;
                     attacked.Kill(attacker);
                     if (hunter != null && pkPoints != 0) hunter.PkPoints += pkPoints;
+                    if (guildPoints != 0)
+                    {
+                        hunter.GuildAttribute.RecordBattle(guildPoints);
+                        ((Player)attacked).GuildAttribute.RecordBattle(-guildPoints);
+                    }
                     global::Albetros.Game.Handler.PlayJournal.Write(hunter ?? attacked as Player, hunter == null ? "died" : "kill",
                         hunter == null ? "damage=" + damage : "target=" + attacked.UID + " damage=" + damage + " exp=" + expBefore + "->" +
                         hunter.Experience + " level=" + levelBefore + "->" + hunter.Level);

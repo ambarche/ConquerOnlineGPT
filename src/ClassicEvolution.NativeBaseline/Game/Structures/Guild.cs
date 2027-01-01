@@ -627,9 +627,15 @@ namespace Albetros.Game
                 return frame;
             }
 
-            internal void SendDonationBoard(Player client, byte kind)
+            internal static int DonationTotal(int[] points)
             {
-                if (kind > 9 || client.GuildId != Id) return;
+                long total = 0;
+                for (int i = 0; i < 9; i++) total += points[i];
+                return (int)Math.Min(int.MaxValue, Math.Max(int.MinValue, total));
+            }
+
+            private List<DonationRow> ReadDonations()
+            {
                 var rows = new List<DonationRow>();
                 try
                 {
@@ -638,8 +644,15 @@ namespace Albetros.Game
                     {
                         connection.Open();
                         command.CommandTimeout = 5;
-                        command.CommandText = "SELECT c.Name,g.`rank`,g.donate_silver,g.donate_cp,g.donate_guide,g.donate_pk,g.donate_arsenal " +
-                            "FROM guildattr g JOIN Characters c ON c.UID=g.id WHERE g.guild_id=@guild";
+                        // Fox 5517 SyndicateMember uses the recipient's four character totals.
+                        // Both free roses and bouquets are already committed in the flower journal.
+                        const string fields = "c.Name,g.`rank`,g.donate_silver,g.donate_cp,g.donate_guide,g.donate_pk,g.donate_arsenal";
+                        string flowers = "";
+                        for (int i = 0; i < 4; i++)
+                            flowers += ",SUM(CASE WHEN b.bug LIKE 'flower:" + i + ":%' THEN CAST(SUBSTRING(b.bug,10) AS UNSIGNED) ELSE 0 END)";
+                        command.CommandText = "SELECT " + fields + flowers +
+                            " FROM guildattr g JOIN Characters c ON c.UID=g.id LEFT JOIN bugs b ON b.user_id=g.id AND b.bug LIKE 'flower:%'" +
+                            " WHERE g.guild_id=@guild GROUP BY g.id," + fields;
                         var key = command.CreateParameter();
                         key.ParameterName = "@guild";
                         key.Value = Id;
@@ -648,11 +661,9 @@ namespace Albetros.Game
                         while (reader.Read())
                         {
                             var points = new int[10];
-                            for (int i = 0; i < 5; i++)
-                            {
-                                points[i] = Convert.ToInt32(reader.GetValue(i + 2));
-                                points[9] += points[i];
-                            }
+                            for (int i = 0; i < 9; i++)
+                                points[i] = (int)Math.Min(int.MaxValue, Convert.ToInt64(reader.GetValue(i + 2)));
+                            points[9] = DonationTotal(points);
                             rows.Add(new DonationRow { Name = reader.GetString(0), Rank = Convert.ToInt32(reader.GetValue(1)), Points = points });
                         }
                     }
@@ -660,6 +671,17 @@ namespace Albetros.Game
                 catch (Exception error)
                 {
                     Console.WriteLine("GUILD_RANK_READ_FAIL " + Kernel.WriteFailure(error));
+                    return null;
+                }
+                return rows;
+            }
+
+            internal void SendDonationBoard(Player client, byte kind)
+            {
+                if (kind > 9 || client.GuildId != Id) return;
+                var rows = ReadDonations();
+                if (rows == null)
+                {
                     client.SendSystemMsg("The guild donation ranking is unavailable. Please try again.");
                     return;
                 }
@@ -671,12 +693,18 @@ namespace Albetros.Game
                 if (client.UsesNative5987Game)
                 {
                     var rows = new List<GuildMemberInfo>();
+                    var totals = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                    var donations = ReadDonations();
+                    if (donations != null)
+                        foreach (var donor in donations) totals[donor.Name] = donor.Points[9];
                     MemberInfo[] all;
                     lock (_members) { all = new MemberInfo[_members.Count]; _members.CopyTo(all, 0); }
                     foreach (var member in all)
                     {
                         var online = UserManager.GetUser(member.Name);
                         var row = new GuildMemberInfo { Name = member.Name, Level = member.Level, Rank = member.Rank, Donation = member.TotalDonation, IsOnline = online != null };
+                        int total;
+                        if (totals.TryGetValue(member.Name, out total)) row.Donation = total;
                         if (online != null)
                         {
                             row.Level = online.Level; row.Unknown20 = online.Mesh % 10000 / 1000; row.Unknown44 = online.Profession;

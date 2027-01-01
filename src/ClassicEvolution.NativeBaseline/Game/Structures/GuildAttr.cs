@@ -144,6 +144,42 @@ namespace Albetros.Game
                 return true;
             }
 
+            // Canyon CharacterBattle.ProcessPkAsync counts even blue and black names.
+            internal static int BattleDonation(int levelGap, uint mapType)
+            {
+                const MapTypeFlags excluded = MapTypeFlags.PkField | MapTypeFlags.GuildMap |
+                    MapTypeFlags.PrisonMap | MapTypeFlags.PkGame; // Canyon CallNewbieDisable
+                if ((mapType & (uint)excluded) != 0) return 0;
+                return levelGap > 30 ? 1 : levelGap > 20 ? 2 : levelGap > 10 ? 3 : levelGap > 0 ? 5 : 10;
+            }
+
+            internal void RecordBattle(int change)
+            {
+                if (change == 0 || GuildId == 0) return;
+                try
+                {
+                    var guild = GuildManager.GetGuild(GuildId);
+                    if (guild == null) return;
+                    lock (guild.Funds)
+                    {
+                        var member = _data;
+                        if (member == null || member.GuildId != guild.Id) return;
+                        int next = checked(member.PkDonation + change);
+                        using (var connection = Database.OpenGroundConnection())
+                        using (var command = connection.CreateCommand())
+                        {
+                            connection.Open();
+                            command.CommandTimeout = 5;
+                            if (Database.Run(command, "UPDATE guildattr SET donate_pk={0} WHERE id={1} AND guild_id={2} AND donate_pk={3}",
+                                next, member.Id, guild.Id, member.PkDonation) != 1) return;
+                        }
+                        member.PkDonation = next;
+                        if (_data == member) guild.EditMemberList(_client.Name, TotalDonation);
+                    }
+                }
+                catch (Exception error) { Console.WriteLine("GUILD_PK_FAIL " + Kernel.Failure(error)); }
+            }
+
             public void SaveInfo()
             {
                 if (_data == null) return;

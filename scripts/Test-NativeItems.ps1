@@ -7052,6 +7052,13 @@ Check 'CL3 Clan Manager shows five minutes for entry and the 21:00 close' (
     $scheduleCL3.Invoke($null,@([datetime]'2027-01-01T20:35:00')) -like '*closed*21:00*' -and
     $scheduleCL3.Invoke($null,@([datetime]'2027-01-01T21:00:00')) -like '*next*20:00*')
 $guildGU = $game.GetType('Albetros.Game.Structures+Guild',$true)
+$battleGU = $game.GetType('Albetros.Game.Structures+GuildAttr',$true).GetMethod('BattleDonation',$all)
+$scoresGU = foreach ($gapGU in 0,1,10,11,20,21,30,31) { $battleGU.Invoke($null,@($gapGU,[uint32]0)) }
+Check 'GU1 Canyon PK level gaps and excluded guild map' (
+    ($scoresGU -join ',') -eq '10,5,5,3,3,2,2,1' -and $battleGU.Invoke($null,@(0,[uint32]128)) -eq 0)
+$partsGU = [int[]]@(1,20,0,-10,0,1,2,4,8,999)
+Check 'GU1 all four flowers count once with signed PK and no previous total' (
+    $guildGU.GetMethod('DonationTotal',$all).Invoke($null,(,$partsGU)) -eq 26)
 $rankGU = $game.GetType('Albetros.Game.Structures+Guild+DonationRow',$true)
 $boardGU = $guildGU.GetMethod('DonationBoard',$all)
 $rowsGU = [Activator]::CreateInstance($boardGU.GetParameters()[1].ParameterType)
