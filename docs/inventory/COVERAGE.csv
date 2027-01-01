@@ -14807,3 +14807,4 @@ Game,LB2,Albetros monsterinfos.action and Monster.cs minor boss rewards + Canyon
 Game,RC1,Albetros Handlers/Npc.cs Face 1122 and Canyon GameAction.cs 104 plus 5987 debug 2026_12_25,7,2032 portrait ID in Data and no NpcFace/0.dds request,UNVERIFIED
 Launcher,RC1,5987 Conquer.exe Shop_AllBtn and Shop_OtherBtn plus Control.Ani 9245 and 9264,2,Stage original Xinshop frames under both legacy keys for signed updates,UNVERIFIED
 Game,DY1,5987 armor/armet/weapon + 3dtexture and ItemMinIcon via Measure-DyeArt + Albetros SpawnPlayer 215-229,237,Black guard and pre-fee warnings for unresolved coats and 10 room gaps,UNVERIFIED
+Game,GU1/GU2,Albetros GuildAttr + Canyon MsgFactionRankInfo/MsgSynRecruitAdvertisingOpt + 5987 76F645/7BA31B,11,2101 saved points and 10000 silver hint + 2227 new notice preview,UNVERIFIED

@@ -7051,5 +7051,27 @@ Check 'CL3 Clan Manager shows five minutes for entry and the 21:00 close' (
     $scheduleCL3.Invoke($null,@([datetime]'2027-01-01T20:30:00')) -like '*ends at 20:35*' -and
     $scheduleCL3.Invoke($null,@([datetime]'2027-01-01T20:35:00')) -like '*closed*21:00*' -and
     $scheduleCL3.Invoke($null,@([datetime]'2027-01-01T21:00:00')) -like '*next*20:00*')
+$guildGU = $game.GetType('Albetros.Game.Structures+Guild',$true)
+$rankGU = $game.GetType('Albetros.Game.Structures+Guild+DonationRow',$true)
+$boardGU = $guildGU.GetMethod('DonationBoard',$all)
+$rowsGU = [Activator]::CreateInstance($boardGU.GetParameters()[1].ParameterType)
+foreach ($iGU in 0..12) {
+    $rGU = [Activator]::CreateInstance($rankGU,$true)
+    $rGU.Name = "Donor$iGU"
+    $rGU.Rank = 990
+    $rGU.Points = [int[]]@(1,($iGU*20),0,0,0,0,0,0,0,(1+$iGU*20))
+    $rowsGU.Add($rGU)
+}
+$fGU = $boardGU.Invoke($null,[object[]]@([byte]9,$rowsGU))
+Check 'GU1 total ranking caps at ten and puts the largest donor first' (
+    $fGU.Length -eq 700 -and $fGU[4] -eq 9 -and $fGU[6] -eq 10 -and
+    [BitConverter]::ToInt32($fGU,60) -eq 241 -and [Text.Encoding]::ASCII.GetString($fGU,64,7) -eq 'Donor12' -and
+    [BitConverter]::ToInt32($fGU,128) -eq 221)
+$openGU = $guildType.GetMethod('NewRecruitNotice',$all)
+$reqGU = [byte[]]@(12,0,179,8,2,0,0,0,6,0,0,0,0,0,0,0,0,0,0,0)
+$adGU = $openGU.Invoke($null,[object[]]@($reqGU,[uint32]6))
+Check 'GU2 Recruit opens the new notice for guild 6 only' (
+    $adGU.Length -eq 292 -and [BitConverter]::ToUInt16($adGU,2) -eq 2225 -and
+    [BitConverter]::ToUInt32($adGU,4) -eq 6 -and $null -eq $openGU.Invoke($null,[object[]]@($reqGU,[uint32]7)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

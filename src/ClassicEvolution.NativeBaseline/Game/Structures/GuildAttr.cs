@@ -358,6 +358,8 @@ namespace Albetros.Game
                     RaiseDonation(gift.SilverPart, gift.CpPart, gift);
                 }
                 SynchroInfo();
+                if (silver > 0 && silver < 10000)
+                    _client.SendSystemMsg("Your silver went to the guild fund. Each full 10,000 silver in one donation earns 1 point.");
                 guild.BroadcastGuildMsg(string.Format("{0} has donated {1:n0} {2} to the guild.", _client.Name, silver != 0 ? silver : cp, silver != 0 ? "silver" : "CPs"));
                 return true;
             }

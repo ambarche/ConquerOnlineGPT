@@ -590,6 +590,82 @@ namespace Albetros.Game
                 return true;
             }
 
+            internal sealed class DonationRow
+            {
+                public string Name;
+                public int Rank;
+                public int[] Points;
+            }
+
+            // Conquer 5987 at 76F645 reads a byte category and count, then copies
+            // 68 bytes from +12. The first word stays reserved as in Canyon.
+            internal static byte[] DonationBoard(byte kind, List<DonationRow> rows)
+            {
+                if (kind > 9) return null;
+                rows.RemoveAll(r => r.Points[kind] <= 0);
+                rows.Sort((a, b) => {
+                    int order = b.Points[kind].CompareTo(a.Points[kind]);
+                    return order != 0 ? order : string.CompareOrdinal(a.Name, b.Name);
+                });
+                int count = Math.Min(10, rows.Count);
+                var frame = new byte[12 + count * 68 + 8];
+                BitConverter.GetBytes((ushort)(frame.Length - 8)).CopyTo(frame, 0);
+                BitConverter.GetBytes((ushort)2101).CopyTo(frame, 2);
+                frame[4] = kind;
+                frame[6] = (byte)count;
+                frame[8] = 10;
+                for (int i = 0; i < count; i++)
+                {
+                    int at = 12 + i * 68;
+                    var row = rows[i];
+                    BitConverter.GetBytes(row.Rank).CopyTo(frame, at + 4);
+                    BitConverter.GetBytes(i).CopyTo(frame, at + 8);
+                    Buffer.BlockCopy(row.Points, 0, frame, at + 12, 40);
+                    byte[] name = System.Text.Encoding.Default.GetBytes(row.Name);
+                    Buffer.BlockCopy(name, 0, frame, at + 52, Math.Min(15, name.Length));
+                }
+                return frame;
+            }
+
+            internal void SendDonationBoard(Player client, byte kind)
+            {
+                if (kind > 9 || client.GuildId != Id) return;
+                var rows = new List<DonationRow>();
+                try
+                {
+                    using (var connection = Database.OpenGroundConnection())
+                    using (var command = connection.CreateCommand())
+                    {
+                        connection.Open();
+                        command.CommandTimeout = 5;
+                        command.CommandText = "SELECT c.Name,g.`rank`,g.donate_silver,g.donate_cp,g.donate_guide,g.donate_pk,g.donate_arsenal " +
+                            "FROM guildattr g JOIN Characters c ON c.UID=g.id WHERE g.guild_id=@guild";
+                        var key = command.CreateParameter();
+                        key.ParameterName = "@guild";
+                        key.Value = Id;
+                        command.Parameters.Add(key);
+                        using (var reader = command.ExecuteReader())
+                        while (reader.Read())
+                        {
+                            var points = new int[10];
+                            for (int i = 0; i < 5; i++)
+                            {
+                                points[i] = Convert.ToInt32(reader.GetValue(i + 2));
+                                points[9] += points[i];
+                            }
+                            rows.Add(new DonationRow { Name = reader.GetString(0), Rank = Convert.ToInt32(reader.GetValue(1)), Points = points });
+                        }
+                    }
+                }
+                catch (Exception error)
+                {
+                    Console.WriteLine("GUILD_RANK_READ_FAIL " + Kernel.WriteFailure(error));
+                    client.SendSystemMsg("The guild donation ranking is unavailable. Please try again.");
+                    return;
+                }
+                if (client.GuildId == Id) client.Send(DonationBoard(kind, rows));
+            }
+
             public void SendMemberList(Player client, int startIndex)
             {
                 if (client.UsesNative5987Game)

@@ -4,6 +4,22 @@ namespace Albetros.Game.Packet
 {
     public unsafe struct GuildPacket
     {
+        // 5987 Conquer 7BA231 builds a 284-byte notice. 7BA31B opens the
+        // editor with its text and time. Canyon sends only the ID for a new ad.
+        internal static byte[] NewRecruitNotice(byte[] request, uint guildId)
+        {
+            if (guildId == 0 || request.Length != 20 ||
+                System.BitConverter.ToUInt16(request, 0) != 12 ||
+                System.BitConverter.ToUInt16(request, 2) != 2227 ||
+                System.BitConverter.ToUInt16(request, 4) != 2 ||
+                System.BitConverter.ToUInt32(request, 8) != guildId) return null;
+            var frame = new byte[284 + 8];
+            System.BitConverter.GetBytes((ushort)284).CopyTo(frame, 0);
+            System.BitConverter.GetBytes((ushort)2225).CopyTo(frame, 2);
+            System.BitConverter.GetBytes(guildId).CopyTo(frame, 4);
+            return frame;
+        }
+
         public GuildAction Action;
         public uint Data;
         public int RequiredLevel;

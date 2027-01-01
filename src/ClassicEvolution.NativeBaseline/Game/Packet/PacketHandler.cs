@@ -4459,6 +4459,30 @@ namespace Albetros.Game
                                 break;
                             }
                         #endregion
+                        case 2101:
+                            if (user.UsesNative5987Game && user.FinishedLogin && packet.Length == 88 &&
+                                BitConverter.ToUInt16(packet, 0) == 80 && packet[4] <= 9)
+                            {
+                                var guild = user.Guild;
+                                if (guild != null) guild.SendDonationBoard(user, packet[4]);
+                            }
+                            break;
+
+                        case 2227:
+                            if (user.UsesNative5987Game && user.FinishedLogin && user.Guild != null)
+                            {
+                                var notice = GuildPacket.NewRecruitNotice(packet, user.GuildId);
+                                if (notice == null) break;
+                                if (user.GuildRank != GuildRank.GuildLeader)
+                                    user.SendSystemMsg("Only the guild leader can post a recruitment notice.");
+                                else
+                                {
+                                    user.Send(notice);
+                                    user.SendSystemMsg("You can preview the recruitment form. Publishing is unavailable.");
+                                }
+                            }
+                            break;
+
                         #region 2102: Guild Member List
 
                         case 2102:
