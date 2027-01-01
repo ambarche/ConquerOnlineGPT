@@ -7572,5 +7572,10 @@ Check 'SK1 Lightning Volcano Arrow Rain Roar each need a fresh circle and Shield
 Check 'SK1 area attacks and Roar refuse repeats before effects' (
     $codeV1 -match '(?s)case 1010:.*?case 1125:.*?case 8030:[^}]+if \(!user.TryPayCast\(spell\)\) return;\s+IEnumerable<ILocatableObject> posTargets' -and
     $codeV1 -match 'case 1040:[^}]+!caller.TrySpendXp\(\)\) return;[^}]+var callersTeam')
+Check 'DB1 owner startup only and full case-insensitive username key' (
+    $lifeSV1.Contains('if(!bots && owner!=null) CheckAccountNames(password,owner)') -and
+    $lifeSV1.Contains("RIGHT(COLLATION_NAME,3)='_ci'") -and $lifeSV1.Contains('ADD UNIQUE KEY ce_username (username), AUTO_INCREMENT="+next'))
+Check 'DB1 locked backup before selection, character first then oldest UID, atomic swap' (
+    $lifeSV1 -match '(?s)LOCK TABLES accounts WRITE, characters READ.*?INSERT INTO "\+snapshot\+" SELECT \* FROM accounts.*?COALESCE\(MIN\(characters.UID\),MIN\("\+snapshot\+".UID\)\).*?COUNT\(DISTINCT username\).*?RENAME TABLE accounts TO .*?original_accounts, .*? TO .*?\.accounts')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

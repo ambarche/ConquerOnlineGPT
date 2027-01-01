@@ -9,6 +9,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MySql.Data.MySqlClient;
 
 // Compile with the reviewed FinalLauncherIntegrationQualification-20261206
 // Program.Native5987.cs, BoundPort.cs and PrivateEndpoint.cs (not the older
@@ -45,7 +46,7 @@ partial class Program
     const string RealmAddress="169.254.68.168"; // Game.IP of the two servers
 
     // bots: only from RunBots (Bot\BotStart.cs), both servers only on 127.0.0.1; with client only on the address in the Server.dat of the real game.
-    internal static void StartServerPair(string password, string realm, string challenge, bool bots=false, bool client=false)
+    internal static void StartServerPair(string password, string realm, string challenge, bool bots=false, bool client=false, Form owner=null)
     {
         if(HasIntegratedChildren) throw new InvalidOperationException("Stop the existing owned processes first.");
         if(String.IsNullOrEmpty(password) || String.IsNullOrEmpty(realm) || realm.Length>16 ||
@@ -61,6 +62,7 @@ partial class Program
         try
         {
             VerifyDatabase(password); VerifyFiles(); FreePorts();
+            if(!bots && owner!=null) CheckAccountNames(password,owner);
             if(!bots) LockBotAccounts(password);
             Log("RUNTIME_DATABASE_PASS");
             var game=Launch("Game",password); AwaitPorts(game,5816);
@@ -186,6 +188,117 @@ partial class Program
 // What the server window asks and says around a start.
 partial class Program
 {
+    // DB1. Runtime grants deliberately exclude DDL. Only the owner's interactive
+    // start can authorize this, and the admin connection never reaches a child.
+    static string AskAccountMigration(Form owner)
+    {
+        using(var dialog=new Form { Text="Unique account names", ClientSize=new Size(455,180),
+            StartPosition=FormStartPosition.CenterParent, FormBorderStyle=FormBorderStyle.FixedDialog,
+            MinimizeBox=false, MaximizeBox=false })
+        {
+            var secret=new TextBox { Left=15, Top=98, Width=420, UseSystemPasswordChar=true };
+            var apply=new Button { Left=185, Top=137, Width=120, Text="Back up and apply", DialogResult=DialogResult.OK };
+            var skip=new Button { Left=315, Top=137, Width=120, Text="Skip this start", DialogResult=DialogResult.Cancel };
+            dialog.Controls.Add(new Label { Left=15, Top=10, Width=425, Height=86,
+                Text="Back up test accounts and enforce unique usernames ignoring case.\r\nFor duplicates keep the oldest account with a character, otherwise the oldest account. Other accounts stay in backup. No character is deleted.\r\nLocal MySQL root password for this change only" });
+            dialog.Controls.AddRange(new Control[] {secret,apply,skip});
+            dialog.CancelButton=skip;
+            return dialog.ShowDialog(owner)==DialogResult.OK ? secret.Text : null;
+        }
+    }
+
+    static bool UniqueName(MySqlConnection c,string table,string column)
+    {
+        return Count(c,@"SELECT COUNT(*) FROM (SELECT INDEX_NAME FROM information_schema.statistics
+            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='"+table+@"' AND NON_UNIQUE=0
+            GROUP BY INDEX_NAME HAVING COUNT(*)=1 AND MAX(COLUMN_NAME)='"+column+@"'
+            AND COUNT(SUB_PART)=0) AS complete_keys")>0;
+    }
+
+    static void CheckAccountNames(string password,Form owner)
+    {
+        try
+        {
+            using(var c=new MySqlConnection(Conn(User,password)))
+            {
+                c.Open(); Tls(c);
+                Log("DB1 character name unique key="+UniqueName(c,"characters","Name"));
+                if(Count(c,@"SELECT COUNT(*) FROM information_schema.columns WHERE TABLE_SCHEMA=DATABASE()
+                    AND TABLE_NAME='accounts' AND COLUMN_NAME='username' AND IS_NULLABLE='NO'
+                    AND RIGHT(COLLATION_NAME,3)='_ci'")!=1)
+                { Log("DB1 skipped, expected case-insensitive Albetros username"); return; }
+                if(UniqueName(c,"accounts","username")) { Log("DB1 username key ready"); return; }
+            }
+            var admin=(string)owner.Invoke(new Func<string>(()=>AskAccountMigration(owner)));
+            if(String.IsNullOrEmpty(admin)) { Log("DB1 skipped by owner"); return; }
+            using(var c=new MySqlConnection(Conn("root",admin)))
+            {
+                c.Open(); Tls(c);
+                if(Convert.ToString(Query(c,"SELECT DATABASE()"))!=Db || !KnownTables(c) ||
+                    UniqueName(c,"accounts","username")) return;
+                MigrateAccountNames(c);
+            }
+        }
+        catch(Exception error)
+        {
+            var sql=error as MySqlException;
+            Log("DB1 migration not confirmed, continuing startup. "+(sql==null?error.GetType().Name:"MySQL "+sql.Number));
+        }
+    }
+
+    static string AccountDefinition(MySqlConnection c)
+    {
+        using(var q=new MySqlCommand("SHOW CREATE TABLE accounts",c))
+        using(var r=q.ExecuteReader()) { if(!r.Read()) throw new InvalidOperationException(); return r.GetString(1); }
+    }
+
+    static void MigrateAccountNames(MySqlConnection c)
+    {
+        Query(c,"SET SESSION lock_wait_timeout=5");
+        Query(c,"SET SESSION information_schema_stats_expiry=0");
+        if(Count(c,@"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()
+            AND table_name IN ('accounts','characters') AND engine='InnoDB'")!=2 ||
+           Count(c,@"SELECT COUNT(*) FROM information_schema.key_column_usage WHERE
+            (referenced_table_schema=DATABASE() AND referenced_table_name='accounts') OR
+            (table_schema=DATABASE() AND table_name='accounts' AND referenced_table_name IS NOT NULL)")!=0 ||
+           Count(c,@"SELECT COUNT(*) FROM information_schema.triggers WHERE event_object_schema=DATABASE()
+            AND event_object_table='accounts'")!=0) throw new InvalidOperationException();
+
+        // Keep the original and the snapshot outside the runtime user's schema.
+        // Never publish a partly cleaned table, even if the unique key is refused.
+        string archive="ce_db1_"+Guid.NewGuid().ToString("N");
+        string snapshot=archive+".snapshot_accounts", stage=archive+".new_accounts";
+        string before=AccountDefinition(c);
+        long next=Convert.ToInt64(Query(c,@"SELECT AUTO_INCREMENT FROM information_schema.tables
+            WHERE table_schema=DATABASE() AND table_name='accounts'"));
+        if(next<1) throw new InvalidOperationException();
+        Query(c,"CREATE DATABASE "+archive);
+        Log("DB1 backup schema "+archive);
+        Query(c,"CREATE TABLE "+snapshot+" LIKE accounts");
+        Query(c,"CREATE TABLE "+stage+" LIKE accounts");
+        // Only prepare the empty replacement here. Keep DDL out of the
+        // locked copy interval until the final atomic rename.
+        Query(c,"ALTER TABLE "+stage+" ADD UNIQUE KEY ce_username (username), AUTO_INCREMENT="+next);
+        Query(c,"LOCK TABLES accounts WRITE, characters READ, "+snapshot+" WRITE, "+stage+" WRITE");
+        // Closing this non-pooled connection releases all locks on failure.
+        if(before!=AccountDefinition(c)) throw new InvalidOperationException();
+        Query(c,"INSERT INTO "+snapshot+" SELECT * FROM accounts");
+        if(Count(c,"SELECT COUNT(*) FROM "+snapshot)!=Count(c,"SELECT COUNT(*) FROM accounts") ||
+           Count(c,"SELECT COUNT(*)-COUNT(DISTINCT UID) FROM accounts")!=0) throw new InvalidOperationException();
+        Query(c,"INSERT INTO "+stage+" SELECT accounts.* FROM accounts JOIN "+
+            "(SELECT COALESCE(MIN(characters.UID),MIN("+snapshot+".UID)) AS winner FROM "+snapshot+
+            " LEFT JOIN characters ON characters.UID="+snapshot+".UID GROUP BY "+snapshot+".username) AS keepers"+
+            " ON accounts.UID=keepers.winner");
+        if(Count(c,"SELECT COUNT(*) FROM "+stage)!=Count(c,"SELECT COUNT(DISTINCT username) FROM accounts"))
+            throw new InvalidOperationException();
+        using(var q=new MySqlCommand("SELECT accounts.UID FROM accounts LEFT JOIN "+stage+
+            " ON accounts.UID="+stage+".UID WHERE "+stage+".UID IS NULL",c))
+        using(var rows=q.ExecuteReader())
+            while(rows.Read()) Log("DB1 duplicate UID in backup "+rows.GetInt64(0));
+        Query(c,"RENAME TABLE accounts TO "+archive+".original_accounts, "+stage+" TO "+Db+".accounts");
+        Log("DB1 username key installed, rollback table "+archive+".original_accounts");
+    }
+
     // The stored password, or the question for it when there is none or MySQL refused it.
     internal static bool ReadSettings(IWin32Window owner,bool storedPasswordRefused,out string password,out string realm,out string challenge)
     {

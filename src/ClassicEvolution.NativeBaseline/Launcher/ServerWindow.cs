@@ -138,7 +138,7 @@ internal static class ServerWindow
                 }
                 if(again && !await stopPair()) return;
                 status.Text="Checking the files and the database, then starting the servers...";
-                await Task.Run(()=>Program.StartServerPair(password,realm,challenge));
+                await Task.Run(()=>Program.StartServerPair(password,realm,challenge,owner:form));
                 passwordRefused=false;
                 status.Text="The server is running.";
             }

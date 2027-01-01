@@ -16,7 +16,7 @@ R0: shortened on 2026-12-24, one short line for each unit.
 UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and history: docs/archive/INTEGRATION_BACKLOG-20261224.md (grep only).
 | Package | Scope | Status | Open / next |
 |---|---|---|---|
-| 1 | Login / World | UNVERIFIED | LG1 bot checks trade logout and restored items. Death closes both tables before loot. Relay and client pending. P9 owns offers and settlement. |
+| 1 | Login / World | UNVERIFIED | DB1 verify backup, ties, refusal and restart. LG2 OPEN launcher form, secure Login change, 5 failures/5 min, revoke sessions. LG1 bot checks trade logout and restored items. Death closes both tables before loot. Relay and client pending. P9 owns offers and settlement. |
 | 2 | Character / movement | UNVERIFIED | Position save and reload in SQL. |
 | 3 | Items / inventory / equipment | UNVERIFIED | CO1 Cool uses active combat gear and a five-second delay. OH1 checks blade swaps, promoted dual wield and absent vs low proficiency without extra level or durability gates. HW2 checks both views and unchanged gear and bag through the Archer to Warrior switch and knife refusal. Live past jobs and 5987 hand checks pending Relay. 5987 rejects a Warrior's second blade locally. Paired knives reach the server. HW1 saved shield through 75/76 and inactive left hand until space opens pending Relay and client. F12, F17, F28, F61, F62, F64, F70 in the game. IT1/IT2 UNVERIFIED ground soul, booth and warehouse timers, expiry notices. Trade OPEN; live SQL of item transactions. |
 | 4 | Skills / buffs | UNVERIFIED | F67 in the game; dispatch, cooldowns, effects, saving. |
