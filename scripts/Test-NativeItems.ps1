@@ -7263,7 +7263,8 @@ foreach ($hallCA1 in [uint32[]]@(1858,1860)) {
         [BitConverter]::ToUInt32($wireCA1,26) -ne $indexCA1 -or [BitConverter]::ToUInt32($wireCA1,34) -ne $currencyCA1 -or
         [BitConverter]::ToUInt32($wireCA1,38) -ne 10000 -or $wireCA1[51] -ne 0
     })
-    Check "CA1 hall $hallCA1 has 20 empty tables in its currency" ($roomCA1.Objects.Count -eq 20 -and !$badCA1.Count)
+    $floorCountCA3 = if ($hallCA1 -eq 1858) { 1 } else { 3 }
+    Check "CA1 hall $hallCA1 has 20 empty tables in its currency" ($roomCA1.Objects.Count -eq (20 + $floorCountCA3) -and !$badCA1.Count)
 }
 $holdCA2 = $game.GetType('Albetros.Game.Holdem',$true)
 function RankCA2([string]$cards) {
@@ -7310,5 +7311,13 @@ $returnsCA3 = foreach ($mCA3 in $machinesCA3) {
     "$($payCA3.Invoke(0))/$totalCA3"
 }
 Check 'CA3 jackpot and 97% gross return over every ticket' (($returnsCA3 -join ',') -eq '10000000/970000000,9000/291000,30000/970000,300000/9700000')
+$floorCA3 = foreach ($hallCA3 in [uint32[]]@(1858,1860)) {
+    $roomCA3 = [Activator]::CreateInstance($floorMap,[object[]]@($hallCA3,$hallCA3))
+    foreach ($idCA3 in [uint32[]]@(9817,9826,9827,9828)) {
+        $npcCA3 = $roomCA3.Search($idCA3)
+        if ($npcCA3) { "$hallCA3/$idCA3/$($npcCA3.Mesh)/$($npcCA3.Flag)/$($npcCA3.X)/$($npcCA3.Y)" }
+    }
+}
+Check 'CA3 dialog machines by hall, model and aisle' (($floorCA3 -join ',') -eq '1858/9817/19770/2/64/61,1860/9826/19780/2/64/61,1860/9827/19790/2/69/61,1860/9828/19800/2/74/61')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

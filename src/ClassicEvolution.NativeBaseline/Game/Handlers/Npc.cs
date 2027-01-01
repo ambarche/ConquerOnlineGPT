@@ -3137,6 +3137,33 @@ namespace Albetros.Game
         internal string Unit { get { return Silver ? " silver" : " CPs"; } }
         internal string Price { get { return Stake + Unit; } }
         internal bool InHall(uint npc) { return npc == (Silver ? 6298u : 6299u); }
+        internal bool AtFloor(uint npc, uint map, uint instance)
+        {
+            return npc == Id && map == instance && map == (Silver ? 1858u : 1860u);
+        }
+
+        // House placement on the open entrance aisle of poker and poker02.DMap.
+        // npc.ini NpcType1977-1980 in SlotNpc order, using ordinary dialog NPCs.
+        internal static void PlaceInHall(Map hall)
+        {
+            if (hall.ID != 1858 && hall.ID != 1860) return;
+            ushort x = 64;
+            for (int i = 0; i < Machines.Length; i++)
+            {
+                var machine = Machines[i];
+                if (!machine.AtFloor(machine.Id, hall.ID, hall.DynamicID)) continue;
+                hall.Insert(new Npc(x, 61, hall, machine.Id, machine.Id, (ushort)((1977 + i) * 10)));
+                x += 5;
+            }
+        }
+
+        internal void Offer(Player user, ref Handler.NpcTalk page, byte confirm)
+        {
+            page.AddTextLine("One spin costs " + Price + ". Win 2, 5, 10, 20, 40 or 60 times your stake or hit the jackpot of " +
+                Prize(0) + Unit + ". A loss costs the full stake.");
+            page.AddOption("Spin for " + Price, confirm);
+            System.Threading.Interlocked.Exchange(ref user.SpinOffer, this);
+        }
         private SpinMachine(uint id, uint stake, bool silver) { Id = id; Stake = stake; Silver = silver; }
 
         // Server choice, not client odds. Per 100000 tickets the jackpot returns 3000 stakes
@@ -3530,6 +3557,31 @@ namespace Albetros.Game
                 if (Structures.ClosedClasses.Teacher(npcID)) return;
                 var spinOffer = System.Threading.Interlocked.Exchange(ref user.SpinOffer, null);
                 user.LastNPC = npcID;
+                if (user.UsesNative5987Game && user.Map != null)
+                {
+                    foreach (var floor in SpinMachine.Machines)
+                    {
+                        if (!floor.AtFloor(npcID, user.Map.ID, user.Map.DynamicID)) continue;
+                        var page = new NpcTalk(user, 175);
+                        if (linkBack == 0)
+                        {
+                            page.AddTextLine("SPIN TO WIN. Average return over many spins: 97%. ");
+                            floor.Offer(user, ref page, 1);
+                        }
+                        else if (linkBack == 1 && spinOffer == floor)
+                        {
+                            string outcome = user.SpinOnce(npcID, floor);
+                            if (!user.CanAcceptSessionInput()) return;
+                            page.AddTextLine(outcome);
+                            page.AddOption("Review stake", 2);
+                        }
+                        else if (linkBack == 2) floor.Offer(user, ref page, 1);
+                        else return;
+                        page.AddOption("Leave", 255);
+                        page.SendFinal();
+                        return;
+                    }
+                }
                 if (DecorationStatue(npcID)) return; // ST0: city statues are client furniture, a click does nothing
                 if ((npcID == 6701 || npcID == 6702) && !GuildWar.CanMoveGate(user)) return;
                 // Practice still requires verified 31.npc option 1.
@@ -3709,10 +3761,7 @@ namespace Albetros.Game
                                     if (!machine.InHall(npcID)) return;
                                     if (linkBack <= 16)
                                     {
-                                        slots.AddTextLine("One spin costs " + machine.Price + ". Win 2, 5, 10, 20, 40 or 60 times your stake or hit the jackpot of " +
-                                            machine.Prize(0) + machine.Unit + ". A loss costs the full stake.");
-                                        slots.AddOption("Spin for " + machine.Price, (byte)(linkBack + 4));
-                                        System.Threading.Interlocked.Exchange(ref user.SpinOffer, machine);
+                                        machine.Offer(user, ref slots, (byte)(linkBack + 4));
                                     }
                                     else
                                     {

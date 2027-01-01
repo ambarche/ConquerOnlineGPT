@@ -69,6 +69,7 @@ namespace Albetros.Game
 
             Objects = new Albetros.Core.Util.ThreadSafeList<ILocatableObject>();
             Table.PlaceInHall(this);
+            SpinMachine.PlaceInHall(this);
         }
 
         public IEnumerable<ILocatableObject> QueryScreen(ILocatableObject objCenter)

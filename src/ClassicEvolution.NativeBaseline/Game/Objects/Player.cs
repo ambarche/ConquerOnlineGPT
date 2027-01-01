@@ -1073,8 +1073,9 @@ namespace Albetros.Game
             {
                 lock (persistenceGate)
                 {
-                    if (!machine.InHall(npc) || !Database.PaidNpcService.FreeTravelSource(npc, Map.ID, Map.DynamicID, UID)
-                        || !nativeCurrencyLoaded || !OwnsSession() || !object.ReferenceEquals(Map.Search(UID), this)) return false;
+                    bool hostess = machine.InHall(npc) && Database.PaidNpcService.FreeTravelSource(npc, Map.ID, Map.DynamicID, UID);
+                    if (!hostess && !machine.AtFloor(npc, Map.ID, Map.DynamicID)) return false;
+                    if (UID == 0 || !nativeCurrencyLoaded || !OwnsSession() || !object.ReferenceEquals(Map.Search(UID), this)) return false;
                     uint funds = machine.Silver ? _money : _cp;
                     if (funds < machine.Stake) return RefuseNpc(machine.Silver ?
                         "You don't have enough Silver." : "You don't have enough CPs.");
