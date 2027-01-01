@@ -7270,5 +7270,23 @@ Check 'CA2 all-in wins main, tied side split excludes fold, hostess deals practi
     $potsCA2[1].Amount -eq 30 -and ($potsCA2[1].Winners -join ',') -eq '1,2' -and
     (ReadPokerGuideCA1 6298 5).Options.Option -contains 6 -and
     ((ReadPokerGuideCA1 6299 6).MsgLines -join '') -match 'Practice only.*Main pot 30000.*Side pot 20000')
+# Replay the last AS3 move at the deadline without starting a bot.
+$talkSave = $program1.GetNestedType('BotTalk',$all)
+$peerSave = [Runtime.Serialization.FormatterServices]::GetUninitializedObject($talkSave)
+$queueSave = New-Object 'System.Collections.Concurrent.BlockingCollection[string]'
+$queueSave.Add('state TestBot1 map=1002 x=310 y=413 class=45 money=4000 cp=0 bag=2')
+$queueSave.Add('.')
+$talkSave.GetField('lines',$all).SetValue($peerSave,$queueSave)
+$talkSave.GetField('limit',$all).SetValue($peerSave,120000)
+$script:seenSave = '1002 302 404 4000 0'
+$talkSave.GetField('ObserveSave',$all).SetValue($peerSave,[Action[string]]{param($reply)
+    $script:seenSave = $program1.GetMethod('BotPossessions',$all).Invoke($null,[object[]]@($reply))
+})
+$clockSave = New-Object Diagnostics.Stopwatch
+[Diagnostics.Stopwatch].GetField('elapsed',$all).SetValue($clockSave,[long](1500 * [Diagnostics.Stopwatch]::Frequency))
+$expiredSave = $false
+try { $null = $talkSave.GetMethod('Answer',$all).Invoke($peerSave,[object[]]@($clockSave.PSObject.BaseObject,[Threading.CancellationToken]::None)) }
+catch { $expiredSave = $_.Exception.GetBaseException() -is [TimeoutException] }
+Check 'BOT saved compares the completed move and still fails the expired step' ($expiredSave -and $script:seenSave -eq '1002 310 413 4000 0')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

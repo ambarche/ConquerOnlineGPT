@@ -40,6 +40,7 @@ partial class Program
         readonly ConcurrentQueue<string> errors=new ConcurrentQueue<string>();
 
         readonly int limit; // milliseconds for one answer
+        internal Action<string> ObserveSave;
 
         internal BotTalk(int who,string password,bool shared,uint peerUid=0)
             : this(Path.Combine(Runtime,"ClassicEvolution.Bot.exe"),BotTestPin.Bot,(shared?"--observe ":"--play ")+BotAccounts[who]+" "+(shared?BindAddress:BotRealm)+" "+BotNames[who]+" "+BotPlaces[who]+(shared?" "+peerUid:""),120000)
@@ -81,24 +82,44 @@ partial class Program
             process.StandardInput.BaseStream.Flush();
         }
 
-        internal string Ask(string line,Stopwatch clock,CancellationToken stop) { Write(line); return Answer(clock,stop); }
+        internal string Ask(string line,Stopwatch clock,CancellationToken stop)
+        {
+            stop.ThrowIfCancellationRequested();
+            if(clock.ElapsedMilliseconds>=BotLimit) throw new TimeoutException(BotTimeoutReason(limit,0,limit));
+            Write(line);
+            return Answer(clock,stop);
+        }
 
         internal string Answer(Stopwatch clock,CancellationToken stop)
         {
             var text=new StringBuilder();
             var wait=Stopwatch.StartNew();
+            TimeoutException expired=null;
             while(true)
             {
-                long left=Math.Min(limit-wait.ElapsedMilliseconds,BotLimit-clock.ElapsedMilliseconds);
+                long answerLeft=limit-wait.ElapsedMilliseconds,testLeft=BotLimit-clock.ElapsedMilliseconds;
+                // A move already sent can finish after the test deadline. Read only its
+                // remaining reply for the save comparison, never credit the late step.
+                if(testLeft<=0 && expired==null) expired=new TimeoutException(BotTimeoutReason(answerLeft,testLeft,limit));
+                if(expired!=null && (ObserveSave==null || answerLeft<=0)) throw expired;
+                long left=expired==null?Math.Min(answerLeft,testLeft):answerLeft;
                 string line;
-                if(left<=0) throw new TimeoutException(BotTimeoutReason(limit-wait.ElapsedMilliseconds,BotLimit-clock.ElapsedMilliseconds,limit));
+                if(left<=0) throw new TimeoutException(BotTimeoutReason(answerLeft,testLeft,limit));
                 if(lines.TryTake(out line,(int)left,stop))
                 {
-                    if(line==".") return text.ToString().TrimEnd();
+                    if(line==".")
+                    {
+                        string reply=text.ToString().TrimEnd();
+                        if(ObserveSave!=null) ObserveSave(reply);
+                        if(expired!=null) throw expired;
+                        if(clock.ElapsedMilliseconds>=BotLimit) throw new TimeoutException(BotTimeoutReason(limit,0,limit));
+                        return reply;
+                    }
                     text.Append(line).Append('\n');
                 }
                 else if(lines.IsCompleted) // the bot has ended
                 {
+                    if(expired!=null) throw expired;
                     if(process.WaitForExit(5000)) process.WaitForExit(); // the second one waits for its last error lines
                     foreach(string error in errors) text.Append(error).Append('\n');
                     return text.ToString().TrimEnd();
@@ -2721,6 +2742,7 @@ partial class Program
                 stop.ThrowIfCancellationRequested();
                 if(shared && !IntegratedReady()) throw new InvalidOperationException("The private servers stopped answering.");
                 players[who]=new BotTalk(who,passwords[who],shared);
+                players[who].ObserveSave=reply=>last[who]=BotPossessions(reply) ?? last[who];
                 string answer=players[who].Answer(clock,stop);
                 if(placed[who])
                 {
@@ -2729,7 +2751,6 @@ partial class Program
                     note(BotGood(answer) && Regex.IsMatch(answer,@"^ENTERED state \w+ map="+destination+" ",RegexOptions.Multiline),
                         "P1 waiting room login "+BotAccounts[who],answer);
                 }
-                last[who]=BotPossessions(answer) ?? last[who];
                 return note(BotGood(answer) && answer.Contains("ENTERED "),step,answer);
             };
             // The first line that is not refused counts: a wall can stand in one direction. The state behind it must show what is expected.
@@ -2740,7 +2761,6 @@ partial class Program
                 foreach(string line in tries)
                 {
                     string answer=players[who].Ask(line,clock,stop);
-                    last[who]=BotPossessions(answer) ?? last[who];
                     all+="> "+line+"\n"+answer+"\n";
                     if(BotGood(answer) && (expected==null || Regex.IsMatch(answer,expected,RegexOptions.Multiline))) return note(true,step,all);
                     if(answer.Contains("disconnected") || BotPossessions(answer)==null) break;
@@ -2750,7 +2770,6 @@ partial class Program
             Func<int,string> look=who=>
             {
                 string answer=players[who].Ask("state",clock,stop);
-                last[who]=BotPossessions(answer) ?? last[who];
                 things[who]=BotGood(answer)?BotAnswer.Things(answer):null;
                 return answer;
             };
@@ -2905,7 +2924,6 @@ partial class Program
                         for(int i=0;i<2;i++)
                         {
                             string reply=players[i].Ask("boltcheck",clock,stop);
-                            last[i]=BotPossessions(reply) ?? last[i];
                             var trace=Regex.Match(reply,"^bolt empty=0 first="+mob+@" hits=([1-4])\r?\nboltpath ([0-9/,]+)\r?$",RegexOptions.Multiline);
                             string path=trace.Groups[2].Value;
                             bool valid=BotGood(reply) && trace.Success && path.Split(',').Length.ToString()==trace.Groups[1].Value;
