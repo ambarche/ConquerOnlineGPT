@@ -675,6 +675,11 @@ namespace Albetros.Game
 
             public bool AddAlly(string name)
             {
+                return ChangeAlliance(name, false);
+            }
+
+            internal bool ChangeAlliance(string name, bool answering)
+            {
                 if (string.IsNullOrEmpty(name)) return false;
 
                 var guildId = GuildId;
@@ -704,12 +709,23 @@ namespace Albetros.Game
                     return false;
                 }
 
+                if (_client.UsesNative5987Game && targetGuild.IsEnemied(guildId))
+                {
+                    _client.SendSystemMsg("Guild {0} must remove your guild from its enemy list first.", name);
+                    return false;
+                }
                 if (!targetLeader.FetchApply(ApplyType.AllyGuild, _client.UID))
                 {
+                    if (answering)
+                    {
+                        _client.SendSystemMsg("This alliance request is no longer pending.");
+                        return false;
+                    }
                     _client.SetApply(ApplyType.AllyGuild, targetLeader.UID);
                     var msgApply = GuildPacket.Create(GuildAction.Unknown23, guildId, 0);
                     msgApply.Strings.AddString(guild.Name);
                     targetLeader.Send(msgApply);
+                    if (_client.UsesNative5987Game) _client.SendSystemMsg("Alliance request sent to {0}.", name);
                     return true;
                 }
 
@@ -717,7 +733,8 @@ namespace Albetros.Game
                 for (var i = 0; i < 5; i++)
                 {
                     var targetId = guild.GetAlly(i);
-                    if (targetId == 0 || GuildManager.GetGuild(targetId) == null || targetId == targetGuild.Id)
+                    if (targetId == targetGuild.Id) { index1 = i; break; }
+                    if (targetId == 0 || GuildManager.GetGuild(targetId) == null)
                         index1 = i;
                 }
 
@@ -731,7 +748,8 @@ namespace Albetros.Game
                 for (var i = 0; i < 5; i++)
                 {
                     var targetId = targetGuild.GetAlly(i);
-                    if (targetId == 0 || GuildManager.GetGuild(targetId) == null || targetId == guild.Id)
+                    if (targetId == guild.Id) { index2 = i; break; }
+                    if (targetId == 0 || GuildManager.GetGuild(targetId) == null)
                         index2 = i;
                 }
 
@@ -799,11 +817,12 @@ namespace Albetros.Game
 
                         guild.BroadcastGuildMsg(string.Format("[rank 1000] {0} has added Guild {1} to the enemy list!", guild.LeaderName, targetGuild.Name));
                         targetGuild.BroadcastGuildMsg(string.Format("Guild {1}`s [rank 1000] {0} has added our Guild to the enemy list!", guild.LeaderName, guild.Name));
-                        break;
+                        return true;
                     }
                 }
 
-                return true;
+                if (_client.UsesNative5987Game) _client.SendSystemMsg("Your enemy list is full. Remove an enemy first.");
+                return false;
             }
 
             public bool RemoveEnemy(string name)
@@ -833,10 +852,11 @@ namespace Albetros.Game
 
                         guild.BroadcastGuildMsg(string.Format("[rank 1000] {0} has removed Guild {1} from the enemy list!", guild.LeaderName, targetGuild.Name));
                         targetGuild.BroadcastGuildMsg(string.Format("Guild {1}`s [rank 1000] {0} has removed our Guild from the enemy list!", guild.LeaderName, guild.Name));
-                        break;
+                        return true;
                     }
                 }
 
+                if (_client.UsesNative5987Game) _client.SendSystemMsg("Guild {0} is not on your enemy list.", name);
                 return false;
             }
 

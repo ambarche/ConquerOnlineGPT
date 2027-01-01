@@ -1326,6 +1326,25 @@ namespace Albetros.Game
             return reply;
         }
 
+        internal static string GuildRelationError(int action, bool allied, bool reciprocal, bool enemy)
+        {
+            switch ((GuildAction)action)
+            {
+                case GuildAction.SetAlly:
+                case GuildAction.Unknown23:
+                    if (allied && reciprocal) return "Your guilds are already allies.";
+                    break;
+                case GuildAction.ClearAlly:
+                    if (!allied && !reciprocal) return "Your guilds are not allies.";
+                    break;
+                case GuildAction.SetEnemy:
+                    if (enemy) return "That guild is already on your enemy list.";
+                    if (allied || reciprocal) return "End the alliance before adding this enemy.";
+                    break;
+            }
+            return null;
+        }
+
         // Canyon MsgSelfSynMemAwardRank event 1. Albetros Finish pays teams directly.
         internal static string LocalGuildRewards(byte[] request, string winner)
         {
@@ -3640,6 +3659,33 @@ namespace Albetros.Game
                                     if (!user.FinishedLogin || !GuildPacket.TryDecodeNative(packet, out received)) return;
                                     if (received.Action != GuildAction.QuerySyndicateName && received.Action != GuildAction.QuerySyndicateAttribute)
                                         Handler.PlayJournal.Write(user, "guild", "action=" + BitConverter.ToUInt16(packet, 4) + " data=" + received.Data + " guild=" + user.GuildId + " rank=" + (int)user.GuildRank);
+                                    if (received.Action == GuildAction.SetAlly || received.Action == GuildAction.ClearAlly ||
+                                        received.Action == GuildAction.SetEnemy || received.Action == GuildAction.ClearEnemy ||
+                                        received.Action == GuildAction.Unknown23)
+                                    {
+                                        var own = user.Guild;
+                                        if (own == null || user.GuildRank != GuildRank.GuildLeader)
+                                        {
+                                            user.SendSystemMsg("Only the guild leader can change guild relations.");
+                                            return;
+                                        }
+                                        string relationName;
+                                        var other = received.Strings.GetString(0, out relationName) && !string.IsNullOrEmpty(relationName)
+                                            ? GuildManager.GetGuildByName(relationName) : null;
+                                        if (other == null || other.MasterGuild.Id == own.MasterGuild.Id)
+                                        {
+                                            user.SendSystemMsg("Enter the name of another existing guild.");
+                                            return;
+                                        }
+                                        other = other.MasterGuild;
+                                        var reason = GuildRelationError((int)received.Action, own.IsAllied(other.Id),
+                                            other.IsAllied(own.Id), own.IsEnemied(other.Id));
+                                        if (reason != null)
+                                        {
+                                            user.SendSystemMsg(reason);
+                                            return;
+                                        }
+                                    }
                                 }
                                 else received = ptr;
                                 switch (received.Action)
@@ -3874,11 +3920,21 @@ namespace Albetros.Game
                                             if (user.UsesNative5987Game && received.Data == 0) // 1 is yes (0x5D839D), 0 is no (0x5D7606)
                                             {
                                                 var asking = UserManager.GetUser(targetGuild.MasterGuild.LeaderId);
-                                                if (asking != null && asking.FetchApply(ApplyType.AllyGuild, user.UID)) asking.SendSystemMsg("{0} has refused.", user.Name);
+                                                if (asking != null && asking.FetchApply(ApplyType.AllyGuild, user.UID))
+                                                {
+                                                    asking.SendSystemMsg("{0} has refused.", user.Name);
+                                                    user.SendSystemMsg("Alliance request declined.");
+                                                }
+                                                else user.SendSystemMsg("This alliance request is no longer pending.");
                                                 return;
                                             }
 
-                                            user.GuildAttribute.AddAlly(name);
+                                            if (user.UsesNative5987Game)
+                                            {
+                                                if (received.Data == 1) user.GuildAttribute.ChangeAlliance(name, true);
+                                                else user.SendSystemMsg("Choose Yes or No for the alliance request.");
+                                            }
+                                            else user.GuildAttribute.AddAlly(name);
                                             break;
                                         }
                                     case GuildAction.SetRequirement:

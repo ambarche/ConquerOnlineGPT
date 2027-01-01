@@ -7106,5 +7106,14 @@ $requestGU[6]=3
 Check 'GU5 local CTF explains payout and names Guild War winner only for event one' (
     $replyGU -like '*EXP directly*TestGuild*' -and $null -eq $localGU.Invoke($null,[object[]]@($requestGU,'TestGuild')))
 Check 'GU6 alternate appointment keeps name and rank' ((Read-Guild (Guild-Frame 34 990 @('Tester'))) -eq '28/990/70/Tester')
+$relationGU = $handlerW10.GetMethod('GuildRelationError',$all)
+Check 'GU6 duplicate alliance refused but either side can clear a one-sided alliance' (
+    $relationGU.Invoke($null,@(7,$true,$true,$false)) -like '*already allies*' -and
+    $null -eq $relationGU.Invoke($null,@(8,$false,$true,$false)) -and
+    $null -eq $relationGU.Invoke($null,@(8,$true,$false,$false)))
+Check 'GU6 enemy requires a free relation on both sides' (
+    $relationGU.Invoke($null,@(9,$false,$true,$false)) -like '*alliance*' -and
+    $relationGU.Invoke($null,@(9,$false,$false,$true)) -like '*already*' -and
+    $null -eq $relationGU.Invoke($null,@(9,$false,$false,$false)))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
