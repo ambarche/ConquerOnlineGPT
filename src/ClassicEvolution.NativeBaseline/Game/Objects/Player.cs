@@ -1370,6 +1370,22 @@ namespace Albetros.Game
             return true;
         }
 
+        internal uint HealFromTeam(ushort power)
+        {
+            uint amount;
+            lock (System.Threading.LazyInitializer.EnsureInitialized(ref healthGate))
+            {
+                uint life = Health, maximum = MaxHealth;
+                if (life == 0 || life >= maximum || ContainsFlag1(Effect1.Dead) || ContainsFlag1(Effect1.Ghost))
+                    return 0;
+                amount = Math.Min((uint)power, maximum - life);
+                var form = shape;
+                if (form != null) form.Life = life + amount; else _health = life + amount;
+            }
+            SetUpdate(UpdateType.HP, Health, SynchroType.True);
+            return amount;
+        }
+
         private void RefillAfterLevelUp()
         {
             if (SetHealth(MaxHealth, true)) Mana = MaxMana;

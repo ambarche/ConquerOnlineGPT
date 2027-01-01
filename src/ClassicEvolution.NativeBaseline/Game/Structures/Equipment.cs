@@ -442,7 +442,9 @@ namespace Albetros.Game
                             if (previous != null)
                                 moves.Add(new Database.ItemPositionMove(previous.UniqueID, (ushort)loc, 0, previous.CurrentDura));
                             var other = rightHand ? GetItemBySlot(leftSlot) : null;
-                            if (other != null && !NativeHandsFit(item, other))
+                            // SK5. Even another bow must return the old bow's quiver in this transaction.
+                            if (other != null && (StowQuiver(previous == null ? 0 : previous.StaticID, other.StaticID) ||
+                                !NativeHandsFit(item, other)))
                             {
                                 if (other.Location != (ushort)leftSlot || other.UniqueID == 0 || other.UniqueID == item.UniqueID ||
                                     Owner.Inventory.ContainsKey(other.UniqueID)) return null;
@@ -571,6 +573,11 @@ namespace Albetros.Game
                         (int)Owner.ProfessionSort, (int)Owner.ProfessionLevel, (int)Owner.Reborn));
                 }
                 catch { } // Telemetry must never change an equipment outcome.
+            }
+
+            internal static bool StowQuiver(uint previousRight, uint left)
+            {
+                return previousRight / 1000 == 500 && Calculations.Items.IsArrow(left);
             }
 
             private bool NativeHandsFit(ItemInfo right, ItemInfo left)

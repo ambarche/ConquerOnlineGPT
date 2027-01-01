@@ -463,6 +463,20 @@ namespace Albetros.Game
             return true;
         }
 
+        // Canyon ProcessRecruitAsync uses the caster's view for multi heals, like Albetros team auras.
+        internal static bool HealTeam(Player caster, ushort power, ref Packet.UseSpell effect)
+        {
+            var team = caster.Team;
+            if (team == null) return false;
+            foreach (var member in team.All)
+            {
+                if (member.Team != team || member.Map != caster.Map || !member.Alive ||
+                    Calculations.Movement.Distance(caster, member) > 18) continue;
+                effect.AddTarget(member.UID, member.HealFromTeam(power));
+            }
+            return true;
+        }
+
         internal static bool NativeBuffRefusal(ushort skill, int sameLeft, int shieldLeft)
         {
             return sameLeft > 0 || (skill != 1090 && shieldLeft > 0);
@@ -1403,6 +1417,12 @@ namespace Albetros.Game
                     case 1175:
                         {
                             uint dmg = spell.Power;
+                            var healer = user as Player;
+                            if (spell.Multi && healer != null && HealTeam(healer, spell.Power, ref ToSend))
+                            {
+                                if (Target != null && Target.Alive) healer.SkillExp(spellID, dmg);
+                                break;
+                            }
                             if (Target != null && Target.Alive)
                             {
                                 ToSend.AddTarget(Target.UID, dmg);
@@ -1425,7 +1445,6 @@ namespace Albetros.Game
                                     user.Health += (ushort)dmg;
                                     ToSend.AddTarget(user.UID, dmg);
                                 }
-                                //heal team!
                             }
                             break;
                         }

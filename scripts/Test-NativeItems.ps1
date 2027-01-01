@@ -7468,5 +7468,24 @@ Check 'FX5 5987 title selection identifies the visible actor and follows spawn' 
     [BitConverter]::ToUInt16($wireFX5,2) -eq 1130 -and [BitConverter]::ToUInt32($wireFX5,4) -eq 1234567 -and
     ($wireFX5[8..11] -join ',') -eq '19,3,0,0' -and
     $playerP2 -match '(?s)if \(SendWire\(packet\)\).*?Send\(TitlePacket.Selection\(seen, worn\)\)')
+$teamSK7 = [Activator]::CreateInstance($teamClass)
+$teamSK7.Leader = New-ManV1 2700
+$casterSK7 = New-ManV1 1000
+$deadSK7 = New-ManV1 0
+$farSK7 = New-ManV1 100
+Set-Field $farSK7 '_location' ([Activator]::CreateInstance((Find-Field $playerType '_location').FieldType,[object[]]@(19,0)))
+$teamSK7.Members.Add($farSK7)
+$teamSK7.Members.Add($casterSK7)
+$teamSK7.Members.Add($deadSK7)
+foreach ($pSK7 in @($teamSK7.Leader,$casterSK7,$deadSK7,$farSK7)) { $pSK7.Team = $teamSK7 }
+[object[]]$castSK7 = $casterSK7,[uint16]1000,([Activator]::CreateInstance($game.GetType('Albetros.Game.Packet.UseSpell',$true)))
+$healSK7 = $game.GetType('Albetros.Game.AttackProcessor',$true).GetMethod('HealTeam',$all)
+Check 'SK7 Nectar includes leader and caster once and skips the dead' ($healSK7.Invoke($null,$castSK7) -and
+    $castSK7[2].TargetCount -eq 2 -and $teamSK7.Leader.Health -eq 3000 -and $casterSK7.Health -eq 2000 -and
+    $deadSK7.Health -eq 0 -and $farSK7.Health -eq 100)
+$stowSK5 = $equipType.GetMethod('StowQuiver',$all)
+Check 'SK5 replacing a bow stows even a compatible quiver and knives cannot keep it' (
+    $stowSK5.Invoke($null,[object[]]@([uint32]500003,[uint32]1050002)) -and
+    -not (Hands-HW1 613019 1050002) -and (Hands-HW1 500003 1050002))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
