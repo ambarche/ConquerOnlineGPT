@@ -7605,4 +7605,17 @@ $ranksNB1 = foreach ($rankNB1 in 12,9,7,5,0) {
 }
 Check 'NB1 spawn and inspection keep King, Prince, Duke and demotions' (($ranksNB1 -join ',') -eq '12,9,7,5,0')
 Check 'NB1 5987 reads rank into the figure setter' ([BitConverter]::ToString($imageAS,(0x7C5C9D - 0x400C00),14) -eq 'FF-B2-8D-00-00-00-8B-01-FF-90-2C-01-00-00')
+$pageBC = $game.GetType('Albetros.Game.Threads.Broadcast').GetMethod('Page',$all)
+$queueBC = [Activator]::CreateInstance($pageBC.GetParameters()[0].ParameterType)
+foreach ($ownerBC in 9,7,7,7,7,7,7) {
+    $entryBC = New-Raw $game.GetType('Albetros.Game.Threads.Broadcast+Entry')
+    $entryBC.GetType().GetField('Owner',$all).SetValue($entryBC,[uint32]$ownerBC)
+    $entryBC.GetType().GetField('Name',$all).SetValue($entryBC,'Nick')
+    $entryBC.GetType().GetField('Text',$all).SetValue($entryBC,'Hi')
+    $queueBC.Add($entryBC)
+}
+$rowsBC = @($pageBC.Invoke($null,@($queueBC,[uint32]7,[uint32]0)))
+Check 'BC1 own rows retain global position across 2051 chunks' ($rowsBC.Count -eq 2 -and [BitConverter]::ToUInt16($rowsBC[0],2) -eq 2051 -and [BitConverter]::ToUInt32($rowsBC[0],16) -eq 1 -and $rowsBC[1][8] -eq 5 -and $rowsBC[1][10] -eq 1 -and $rowsBC[1][16] -eq 6 -and $rowsBC[1][24] -eq 78 -and $rowsBC[1][44] -eq 72)
+Check 'BC2 Service chat reaches the decoder' ((Heard 2014) -eq '2014/revive')
+if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

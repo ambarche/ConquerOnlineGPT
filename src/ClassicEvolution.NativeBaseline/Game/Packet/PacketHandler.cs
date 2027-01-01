@@ -2471,7 +2471,12 @@ namespace Albetros.Game
                                         Console.WriteLine("NATIVE_CHAT_RX type={0} slash={1}", (uint)received.Type, received.Words.StartsWith("/"));
                                     received.Speaker = user.Name;
                                     SetNativeAway(false);
-                                    if (received.Words.StartsWith("/"))
+                                    if (received.Words.StartsWith("/service ", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        received.Words = received.Words.Substring(9).Trim();
+                                        received.Type = ChatType.Service;
+                                    }
+                                    else if (received.Words.StartsWith("/"))
                                     {
                                         var command = received.Words.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                                         Handler.HandleNativeGmCommand(user, command, received.Type == ChatType.Talk || received.Type == ChatType.Ghost);
@@ -2488,7 +2493,7 @@ namespace Albetros.Game
                                     }
                                 }
 
-                                if (user.Health == 0 && received.Type != ChatType.Team) // ghost
+                                if (user.Health == 0 && received.Type != ChatType.Team && received.Type != ChatType.Service) // ghost
                                 {
                                     received.Type = ChatType.Ghost;
                                     user.SendToScreen(received, false);
@@ -2500,6 +2505,19 @@ namespace Albetros.Game
                                     case ChatType.Talk:
                                         {
                                             user.SendToScreen(received, false);
+                                            break;
+                                        }
+                                    case ChatType.Service:
+                                        {
+                                            if (string.IsNullOrWhiteSpace(received.Words)) break;
+                                            bool delivered = false;
+                                            foreach (var gm in Kernel.Clients.Values)
+                                                if (gm.FinishedLogin && gm.Permission == PlayerPermission.GM)
+                                                {
+                                                    gm.Send(new TalkPacket(user.Name, gm.Name, received.Words, string.Empty, 0xffffffu, ChatType.Service));
+                                                    delivered = true;
+                                                }
+                                            user.SendSystemMsg(delivered ? "Service message sent to the GM." : "No GM is online.");
                                             break;
                                         }
                                     case ChatType.World:
@@ -4421,24 +4439,8 @@ namespace Albetros.Game
                         #region 2050 Broadcast
                         case 2050:
                             {                            
-                                Packet.Broadcast received = ptr;
-                                switch (received.Subtype)
-                                {
-                                    case 259://3
-                                        if (user.Level < 50)
-                                            return;
-                                        if (user.CP < 5)
-                                            return;
-                                        Packet.TalkPacket tosend = new TalkPacket(received.StringPacker.GetString(0));
-                                        tosend.Type = ChatType.BroadcastMessage;
-                                        tosend.Speaker = user.Name;
-                                        user.CP -= 5;
-                                        Kernel.Broadcasts.Add(tosend);
-                                        break;
-                                    default:
-                                        Console.WriteLine("Unknown broadcast Type: " + received.Subtype);
-                                        break;
-                                }
+                                if (!user.UsesNative5987Game || (NativeRegistered() && user.FinishedLogin && user.CanAcceptSessionInput()))
+                                    Threads.Broadcast.Handle(user, packet);
                                 break;
                             } 
                         #endregion

@@ -398,7 +398,7 @@ namespace Albetros.Game
         public static Core.Util.ThreadSafeList<Monster> ActiveMonsters = new Core.Util.ThreadSafeList<Monster>();
         public static List<ErrorLog> ErrorLogs = new List<ErrorLog>();
         public static Regex  ValidChars = new Regex("^[a-zA-Z0-9]{4,16}$");
-        public static List<Packet.TalkPacket> Broadcasts = new List<Packet.TalkPacket>();
+        internal static readonly List<Threads.Broadcast.Entry> Broadcasts = new List<Threads.Broadcast.Entry>();
         public static bool EventInProgress = false;
         public static List<EventLocation> EventMaps = new List<EventLocation>();
         public static List<ushort> LineSkills = new List<ushort> { 1045, 1046, 11005, 11000 };
