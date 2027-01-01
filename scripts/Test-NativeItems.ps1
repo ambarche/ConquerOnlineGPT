@@ -7634,18 +7634,18 @@ function Get-PlacesNB2([long[]]$totals) {
 $rowsNB2 = Get-PlacesNB2 (1000000000,30000000,30000000,5000000,5000000,5000000,4000000,4000000,3000001,3000000,3000000,3000000,3000000,3000000,3000000,3000000) | Sort-Object Place
 $sizeNB2 = $manager63.GetMethod('PageSize',$all)
 $idsNB2 = foreach ($pageNB2 in 0,1) { $rowsNB2 | Select-Object -Skip ($pageNB2*10) -First ($sizeNB2.Invoke($null,@(16,$pageNB2))) -ExpandProperty Id }
-Check 'NB2 screenshot has sixteen distinct places over two pages and 3/12/1 titles' (($idsNB2 -join ',') -eq (1..16 -join ',') -and
-    ($rowsNB2.Place -join ',') -eq (1..16 -join ',') -and ($rowsNB2.Title -join ',') -eq ((@(12)*3 + @(9)*12 + @(7)) -join ','))
-$tiesNB2 = Get-PlacesNB2 (@(200000000)*51) | Sort-Object Place
+Check 'NB2 screenshot has sixteen distinct places over two pages and one King, two Knights and thirteen Commoners' (($idsNB2 -join ',') -eq (1..16 -join ',') -and
+    ($rowsNB2.Place -join ',') -eq (1..16 -join ',') -and ($rowsNB2.Title -join ',') -eq ((@(12,1,1) + @(0)*13) -join ','))
+$tiesNB2 = Get-PlacesNB2 (@(600000000)*51) | Sort-Object Place
 $joinNB2 = Get-PlacesNB2 (30000000,30000000,6000000,6000000) | Sort-Object Place
 $passNB2 = Get-PlacesNB2 (30000000,30000000,6000000,6000001) | Sort-Object Place
-Check 'NB2 tied cutoffs, five pages, earlier row wins ties until passed by one silver' (($tiesNB2.Id -join ',') -eq (1..51 -join ',') -and
-    ($tiesNB2.Title[2,3,14,15,49,50] -join ',') -eq '12,9,9,7,7,5' -and $manager63.GetMethod('GetPageMax',$all).Invoke($null,@(51)) -eq 5 -and
-    $sizeNB2.Invoke($null,@(51,5)) -eq 0 -and $joinNB2[2].Id -eq 3 -and $joinNB2[2].Title -eq 12 -and $joinNB2[3].Title -eq 9 -and
-    $passNB2[2].Id -eq 4 -and $passNB2[2].Title -eq 12 -and $passNB2[3].Title -eq 9 -and
+Check 'NB2 tied cutoffs, six pages, earlier row wins ties until passed by one silver' (($tiesNB2.Id -join ',') -eq (1..51 -join ',') -and
+    ($tiesNB2.Title[2,3,14,15,49,50] -join ',') -eq '12,9,9,7,7,5' -and $manager63.GetMethod('GetPageMax',$all).Invoke($null,@(51)) -eq 6 -and
+    $sizeNB2.Invoke($null,@(51,5)) -eq 1 -and $joinNB2[2].Id -eq 3 -and $joinNB2[2].Title -eq 0 -and $joinNB2[3].Title -eq 0 -and
+    $passNB2[2].Id -eq 4 -and $passNB2[2].Title -eq 0 -and $passNB2[3].Title -eq 0 -and
     !$shiftNB1.Invoke($null,@(3000000L,3000000L,6000000L,[uint32]2,[uint32]1)) -and $shiftNB1.Invoke($null,@(6000000L,3000000L,6000000L,[uint32]2,[uint32]1)) -and
     $shiftNB1.Invoke($null,@(6000000L,3000000L,6000001L,[uint32]1,[uint32]2)))
-Check 'NB1 zero-based places demote King to Prince and Duke to Earl with current BP' ((2,3,14,15,49,50 | ForEach-Object { [int]$titleNB1.Invoke($null,@(200000000L,[int]$_)) }) -join ',' -eq '12,9,9,7,7,5')
+Check 'NB1 zero-based places demote King to Prince and Duke to Earl with current BP' ((2,3,14,15,49,50 | ForEach-Object { [int]$titleNB1.Invoke($null,@(600000000L,[int]$_)) }) -join ',' -eq '12,9,9,7,7,5')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $ranksNB1 = foreach ($rankNB1 in 12,9,7,5,0) {
     Put Nobility $rankNB1
@@ -7854,14 +7854,39 @@ $emptyNB3 = $linesNB3.Invoke($null,@([long[]]@(),0L,-1,$true))
 $unlistedNB3 = $linesNB3.Invoke($null,@([long[]]($tiesNB2.Total[0..49]),40000000L,-1,$false))
 Check 'NB3 public /ranks (Unavailable before NB3) shows live cutoffs and personal progress' (
     (Ask-Gm '/ranks' Player) -eq 'Allowed' -and (Ask-Gm '/nobility 3000000 60 -1' Player) -eq 'Denied' -and
-    $fourNB3[0] -like '*place 4, donated 5,000,000*' -and $fourNB3[1] -like 'King +12 BP #1-3: 30,000,001 total, 25,000,001 more*' -and
-    $fourNB3[2] -like 'Prince +9 BP #4-15:*yours*' -and $fourNB3[3] -like 'Duke *passed*' -and
-    $newNB3[0] -like '*not in the list*' -and $newNB3[2] -like 'Princess *3,000,001 more*' -and $newNB3[3] -like 'Duchess +7 BP #16-50: 3,000,000 total*')
+    $fourNB3[0] -like '*place 4, donated 5,000,000*' -and $fourNB3[1] -like 'King +12 BP #1-3: 500,000,000 total, 495,000,000 more*' -and
+    $fourNB3[2] -like 'Prince +9 BP #1-15:*395,000,000 more*' -and $fourNB3[3] -like 'Duke *295,000,000 more*' -and
+    $newNB3[0] -like '*not in the list*' -and $newNB3[2] -like 'Princess *400,000,000 more*' -and $newNB3[3] -like 'Duchess +7 BP #1-50: 300,000,000 total*')
 Check 'NB3 full and empty lists, fixed titles and NpcTalk line limits' (
     $unlistedNB3[0] -like '*not in the list*' -and $unlistedNB3[6] -like 'Knight *yours*' -and
-    $outNB3[0] -like '*not in the list*' -and $outNB3[3] -like '*200,000,001 total, 160,000,001 more*' -and $outNB3[6] -like 'Knight *yours*' -and
-    $emptyNB3.Count -eq 7 -and $emptyNB3[1] -like 'Queen *3,000,000 total*' -and $emptyNB3[4] -like 'Countess +5 BP: 200,000,000 total*' -and
+    $outNB3[0] -like '*place 51,*' -and $outNB3[3] -like '*600,000,001 total, 560,000,001 more*' -and $outNB3[6] -like 'Knight *yours*' -and
+    $emptyNB3.Count -eq 7 -and $emptyNB3[1] -like 'Queen *500,000,000 total*' -and $emptyNB3[4] -like 'Countess +5 BP: 200,000,000 total*' -and
     $emptyNB3[5] -like 'Baroness +3 BP: 100,000,000 total*' -and $emptyNB3[6] -like 'Lady +1 BP: 30,000,000 total*' -and
     !@($fourNB3 + $newNB3 + $outNB3 + $emptyNB3 | Where-Object { !$_.Length -or $_.Length -ge 255 }))
+$titlesNB4 = foreach ($placeNB4 in 1,3,4,15,16,50,51) {
+    $bpNB4 = foreach ($sumNB4 in 29999999,30000000,100000000,200000000,299999999,300000000,400000000,500000000) {
+        [int]$titleNB1.Invoke($null,@([long]$sumNB4,($placeNB4-1)))
+    }
+    $bpNB4 -join ','
+}
+$pagesNB4 = foreach ($countNB4 in 0,10,11,50,51,123) {
+    $maxNB4 = $manager63.GetMethod('GetPageMax',$all).Invoke($null,@($countNB4))
+    $maxNB4,$sizeNB2.Invoke($null,@($countNB4,($maxNB4-1))),$sizeNB2.Invoke($null,@($countNB4,$maxNB4)) -join '/'
+}
+Check 'NB4 title floors at every place boundary and final/extra page sizes' (
+    ($titlesNB4 -join '/') -eq '0,1,3,5,5,7,9,12/0,1,3,5,5,7,9,12/0,1,3,5,5,7,9,9/0,1,3,5,5,7,9,9/0,1,3,5,5,7,7,7/0,1,3,5,5,7,7,7/0,1,3,5,5,5,5,5' -and
+    ($pagesNB4 -join ',') -eq '0/0/0,1/10/0,2/1/0,5/10/0,6/1/0,13/3/0')
+$gapsNB4 = foreach ($cutNB4 in 0,200000000,600000000) {
+    [long[]]$leadersNB4 = @($cutNB4) * 50
+    if (!$cutNB4) { $leadersNB4 = @() }
+    if ($cutNB4 -eq 600000000) { $leadersNB4 = @(600000000)*3 + @(500000000)*12 + @(400000000)*35 }
+    $dialogNB4 = $linesNB3.Invoke($null,@($leadersNB4,5000000L,50,$false))
+    $packetNB4 = $nobility63.GetMethod('RemainingFrame',$all).Invoke($null,@(5000000L,$leadersNB4))
+    foreach ($iNB4 in 1..3) {
+        $gapNB4 = [BitConverter]::ToInt64($packetNB4,(8+16*(6-$iNB4)))
+        if ($dialogNB4[$iNB4].EndsWith($gapNB4.ToString('N0',[cultureinfo]::InvariantCulture)+' more.   ')) { $gapNB4 }
+    }
+}
+Check 'NB4 2064 and /ranks agree for empty, low and high cutoffs' (($gapsNB4 -join ',') -eq '495000000,395000000,295000000,495000000,395000000,295000000,595000001,495000001,395000001')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

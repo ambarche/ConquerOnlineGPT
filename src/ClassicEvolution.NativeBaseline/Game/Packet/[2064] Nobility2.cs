@@ -326,6 +326,11 @@ namespace Albetros.Game.Packet
         // The order knight to king is the order of the ranks; not seen in the game yet.
         internal static byte[] NativeRemaining(long donation)
         {
+            return RemainingFrame(donation, NobilityManager.LeaderTotals());
+        }
+
+        internal static byte[] RemainingFrame(long donation, long[] leaders)
+        {
             var ranks = new[] { NobilityType.Knight, NobilityType.Baron, NobilityType.Earl, NobilityType.Duke, NobilityType.Prince, NobilityType.King };
             var frame = new byte[112];
             fixed (byte* ptr = frame)
@@ -334,7 +339,7 @@ namespace Albetros.Game.Packet
                 *((int*)(ptr + 4)) = (int)NobilityAction.QueryRemainingSilver;
                 for (var i = 0; i < ranks.Length; i++)
                 {
-                    *((long*)(ptr + 8 + 16 * i)) = NobilityManager.GetSilverRemaining(ranks[i], donation);
+                    *((long*)(ptr + 8 + 16 * i)) = NobilityManager.Remaining(ranks[i], donation, leaders);
                     *((uint*)(ptr + 16 + 16 * i)) = uint.MaxValue;
                     *((uint*)(ptr + 20 + 16 * i)) = (uint)ranks[i];
                 }

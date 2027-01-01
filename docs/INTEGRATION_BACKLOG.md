@@ -81,7 +81,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - CW1 UNVERIFIED poker Warehouseman 7762 shares Market items and silver with local range checks. TS1 UNVERIFIED city gates stack to five in shops and staged 5987 itemtype.dat. OPEN transfers, splitting and other scrolls.
 - GC7 UNVERIFIED GM /irc status and stop, start refused without an owner channel, no auto-connect.
 - BC1/BC2 UNVERIFIED. Check both pending lists, 5/15 CP priority, local history tabs and GM-only Service delivery.
-- NB1 UNVERIFIED Displaced ranks, icons, BP, 2064 list and requirements, offline looks, King/Prince/Duke effects and Soc. rank on gear inspection. NB2 UNVERIFIED Verify 3/12/35 slots across five pages and online refresh on first entry. NB3 UNVERIFIED /ranks shows six live targets and gaps. Unlisted donors qualify only for fixed titles.
+- NB1 UNVERIFIED Displaced ranks, icons, BP, 2064 list and requirements, offline looks, King/Prince/Duke effects and Soc. rank on gear inspection. NB2 UNVERIFIED Verify tie order and online refresh on first entry. NB3 UNVERIFIED /ranks shows six live targets and gaps. NB4 UNVERIFIED All donors paged, /ranks past 50, top 3/15/50 require 500/400/300M. Client own strip still stops at 50.
 - GC6 UNVERIFIED eight GM trials including ArenaQualifier 2205 and /nobility with private 2064 info rank and remaining silver.
 - FX13 UNVERIFIED Water 132-135 buys one or five at 100 silver each. All classes can return, including to 10033 at 776,483.
 - ST1 UNVERIFIED stable displays, CP sales and keeper breeding. OPEN native window, rare coats, riding and race parity.

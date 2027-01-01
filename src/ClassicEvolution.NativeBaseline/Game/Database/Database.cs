@@ -4235,22 +4235,66 @@ namespace Albetros.Game
             }
         }
 
-        internal static List<Albetros.Core.Database.Domain.DbNobilityRecord> NobilityLeaders(int limit)
+        // Keep the count even for an empty page. LIMIT applies before the join.
+        private const string NobilitySlice =
+            "(SELECT id,user_id,user_Name,value FROM dyna_rank_rec WHERE value > 0 ORDER BY value DESC,id ASC LIMIT @size OFFSET @skip) leaders";
+
+        internal static List<Albetros.Core.Database.Domain.DbNobilityRecord> NobilityPage(int size, int offset, out int count)
         {
             var rows = new List<Albetros.Core.Database.Domain.DbNobilityRecord>();
+            count = 0;
             using (var connection = new MySql.Data.MySqlClient.MySqlConnection(MySqlHandler.Connections.ConnectionString))
             using (var command = connection.CreateCommand())
             {
-                command.CommandText = "SELECT id,user_id,user_Name,value FROM dyna_rank_rec ORDER BY value DESC,id ASC LIMIT " + limit;
+                command.CommandText = "SELECT id,user_id,user_Name,value,donors FROM " +
+                    "(SELECT COUNT(*) donors FROM dyna_rank_rec WHERE value > 0) totals LEFT JOIN " +
+                    NobilitySlice + " ON 1=1 ORDER BY value DESC,id ASC";
+                command.Parameters.AddWithValue("@size", size);
+                command.Parameters.AddWithValue("@skip", offset);
                 connection.Open();
                 using (var reader = command.ExecuteReader())
                     while (reader.Read())
+                    {
+                        count = Convert.ToInt32(reader[4]);
+                        if (reader.IsDBNull(0)) continue;
                         rows.Add(new Albetros.Core.Database.Domain.DbNobilityRecord {
                             Id = Convert.ToUInt32(reader[0]), UserId = Convert.ToUInt32(reader[1]),
                             UserName = Convert.ToString(reader[2]), Value = Convert.ToInt64(reader[3])
                         });
+                    }
             }
             return rows;
+        }
+
+        // The saved row supplies both the amount and tie-breaker, even beyond the first 50.
+        internal static long[] NobilityTotals(int limit, uint? owner, ref long donation, out int rank)
+        {
+            var totals = new List<long>();
+            rank = -1;
+            using (var connection = new MySql.Data.MySqlClient.MySqlConnection(MySqlHandler.Connections.ConnectionString))
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT leaders.value, personal.amount, personal.position0 FROM " + NobilitySlice +
+                    " LEFT JOIN (SELECT mine.value amount, (SELECT COUNT(*) FROM dyna_rank_rec r WHERE " +
+                    "r.value > mine.value OR (r.value = mine.value AND r.id < mine.id)) position0 " +
+                    "FROM dyna_rank_rec mine WHERE mine.user_id=@owner AND mine.value > 0 ORDER BY mine.id LIMIT 1) personal " +
+                    "ON 1=1 ORDER BY leaders.value DESC,leaders.id ASC";
+                command.Parameters.AddWithValue("@size", limit);
+                command.Parameters.AddWithValue("@skip", 0);
+                command.Parameters.AddWithValue("@owner", (object)owner ?? DBNull.Value);
+                connection.Open();
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read())
+                    {
+                        if (totals.Count == 0 && !reader.IsDBNull(1))
+                        {
+                            donation = Convert.ToInt64(reader[1]);
+                            rank = Convert.ToInt32(reader[2]);
+                        }
+                        totals.Add(Convert.ToInt64(reader[0]));
+                    }
+            }
+            return totals.ToArray();
         }
 
         internal static Dictionary<uint, uint> NobilityLooks(IEnumerable<uint> owners)

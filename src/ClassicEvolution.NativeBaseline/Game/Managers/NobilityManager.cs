@@ -1,8 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using Albetros.Core.Database;
 using Albetros.Core.Enum;
 using Albetros.Game.Packet;
 
@@ -10,7 +8,6 @@ namespace Albetros.Game.Managers
 {
     public static class NobilityManager
     {
-        private const ushort MAX_PAGE = 5;
         private const ushort MAX_PER_PAGE = 10;
 
         private const int LEVEL_MIN = 70;
@@ -19,22 +16,17 @@ namespace Albetros.Game.Managers
 
         internal static int GetPageMax(int count)
         {
-            return Math.Min(MAX_PAGE, (count + MAX_PER_PAGE - 1) / MAX_PER_PAGE);
+            return count == 0 ? 0 : 1 + (count - 1) / MAX_PER_PAGE;
         }
 
         internal static int PageSize(int count, int page)
         {
-            return page >= GetPageMax(count) ? 0 : Math.Min((int)MAX_PER_PAGE, count - page * MAX_PER_PAGE);
+            return page < 0 || page >= GetPageMax(count) ? 0 : Math.Min((int)MAX_PER_PAGE, count - page * MAX_PER_PAGE);
         }
 
         public static NobilityType GetRankType(Player user)
         {
             return user.NobilityDonation < DONATE_MIN ? NobilityType.Serf : TitleFor(user.NobilityDonation, GetRank(user));
-        }
-
-        public static long GetDonation(int rank)
-        {
-            return ServerDatabase.Context.NobilityRecords.GetDonation(rank);
         }
 
         public static int GetRank(Player user)
@@ -73,7 +65,7 @@ namespace Albetros.Game.Managers
                 user.NobilityRecord.Save();
             }
 
-            if (user.NobilityRecord == null && user.NobilityDonation > GetDonation(60))
+            if (user.NobilityRecord == null && user.NobilityDonation > 0)
             {
                 if (!Structures.NobilityRecord.CreateNew(user, out user.NobilityRecord))
                     return false;
@@ -154,26 +146,23 @@ namespace Albetros.Game.Managers
             NobilityType.Duke, NobilityType.Earl, NobilityType.Baron, NobilityType.Knight };
         private static readonly string[] FemaleTitles = { "Queen", "Princess", "Duchess", "Countess", "Baroness", "Lady" };
         private static readonly int[] LastPlaces = { 3, 15, 50 };
-        private static readonly long[] FixedTotals = { 200000000, 100000000, 30000000 };
+        private const long DukeMinimum = 300000000;
+        private static readonly long[] FixedTotals = { 500000000, 400000000, DukeMinimum, 200000000, 100000000, 30000000 };
 
         internal static NobilityType TitleFor(long donation, int rank)
         {
-            if (donation < DONATE_MIN) return NobilityType.Serf;
-            for (int i = 0; i < LastPlaces.Length; i++)
-                if (rank >= 0 && rank < LastPlaces[i]) return Titles[i];
-            for (int i = 0; i < FixedTotals.Length; i++)
-                if (donation >= FixedTotals[i]) return Titles[LastPlaces.Length + i];
+            for (int i = 0; i < Titles.Length; i++)
+                if (donation >= FixedTotals[i] && (i >= LastPlaces.Length || (rank >= 0 && rank < LastPlaces[i])))
+                    return Titles[i];
             return NobilityType.Serf;
         }
 
         internal static string[] RankDialog(Player user)
         {
-            // Use one NB2 snapshot for both the player's position and the three cutoffs.
-            var rows = Database.NobilityLeaders(MAX_PAGE * MAX_PER_PAGE);
             long donation = user.NobilityDonation;
-            uint id = user.NobilityRecord == null ? 0u : user.NobilityRecord.Id;
-            int rank = donation <= 0 ? -1 : rows.Count(r => Ahead(r.Value, r.Id, donation, id));
-            return RankLines(rows.Select(r => r.Value).ToArray(), donation, rank, user.Mesh % 10000 / 1000 == 2);
+            int rank;
+            var totals = Database.NobilityTotals(LastPlaces.Last(), user.UID, ref donation, out rank);
+            return RankLines(totals, donation, rank, user.Mesh % 10000 / 1000 == 2);
         }
 
         internal static string[] RankLines(long[] leaders, long donation, int rank, bool female)
@@ -181,22 +170,15 @@ namespace Albetros.Game.Managers
             var culture = System.Globalization.CultureInfo.InvariantCulture;
             var lines = new string[Titles.Length + 1];
             var current = TitleFor(donation, rank);
-            string place = rank < 0 || rank >= MAX_PAGE * MAX_PER_PAGE ? "not in the list" : "place " + (rank + 1);
+            string place = rank < 0 ? "not in the list" : "place " + (rank + 1);
             lines[0] = "Nobility: " + place + ", donated " + donation.ToString("N0", culture) + ".   ";
             for (int i = 0; i < Titles.Length; i++)
             {
                 string name = female ? FemaleTitles[i] : Titles[i].ToString();
-                string range = "";
-                decimal total;
-                if (i < LastPlaces.Length)
-                {
-                    int last = LastPlaces[i];
-                    range = " #" + (i == 0 ? 1 : LastPlaces[i - 1] + 1) + "-" + last;
-                    total = leaders.Length < last ? DONATE_MIN : Math.Max(DONATE_MIN, leaders[last - 1] + 1m);
-                }
-                else total = FixedTotals[i - LastPlaces.Length];
+                string range = i < LastPlaces.Length ? " #1-" + LastPlaces[i] : "";
+                decimal total = Target(i, leaders);
                 string progress = current == Titles[i] ? "yours" : (int)current > (int)Titles[i] ? "passed" :
-                    Math.Max(0m, total - donation).ToString("N0", culture) + " more";
+                    Remaining(Titles[i], donation, leaders).ToString("N0", culture) + " more";
                 lines[i + 1] = string.Format(culture, "{0} +{1} BP{2}: {3:N0} total, {4}.   ",
                     name, (int)Titles[i], range, total, progress);
             }
@@ -205,10 +187,10 @@ namespace Albetros.Game.Managers
 
         public static bool SendNobilityPage(Player user, ushort page)
         {
-            var rows = Database.NobilityLeaders(MAX_PAGE * MAX_PER_PAGE);
-            var packet = Nobility2Packet.CreateList(page, (ushort)GetPageMax(rows.Count));
             int rank = page * MAX_PER_PAGE;
-            var results = rows.Skip(rank).Take(PageSize(rows.Count, page));
+            int count;
+            var results = Database.NobilityPage(MAX_PER_PAGE, rank, out count);
+            var packet = Nobility2Packet.CreateList(page, (ushort)Math.Min(ushort.MaxValue, GetPageMax(count)));
             Dictionary<uint, uint> looks = null;
             if (user.UsesNative5987Game)
             {
@@ -226,21 +208,28 @@ namespace Albetros.Game.Managers
             return true;
         }
 
+        internal static long[] LeaderTotals()
+        {
+            long donation = 0;
+            int rank;
+            return Database.NobilityTotals(LastPlaces.Last(), null, ref donation, out rank);
+        }
+
+        private static decimal Target(int index, long[] leaders)
+        {
+            if (index >= LastPlaces.Length || leaders.Length < LastPlaces[index]) return FixedTotals[index];
+            return Math.Max(FixedTotals[index], leaders[LastPlaces[index] - 1] + 1m);
+        }
+
+        internal static long Remaining(NobilityType type, long donation, long[] leaders)
+        {
+            int index = Array.IndexOf(Titles, type);
+            return index < 0 ? 0 : (long)Math.Min(long.MaxValue, Math.Max(0m, Target(index, leaders) - donation));
+        }
+
         public static long GetSilverRemaining(NobilityType type, long donation)
         {
-            long goal = 0;
-
-            switch (type)
-            {
-                case NobilityType.King: goal = GetDonation(3) + 1; break;
-                case NobilityType.Prince: goal = GetDonation(15) + 1; break;
-                case NobilityType.Duke: goal = GetDonation(50) + 1; break;
-                case NobilityType.Earl: goal = 200000000; break;
-                case NobilityType.Baron: goal = 100000000; break;
-                case NobilityType.Knight: goal = 30000000; break;
-            }
-
-            return Math.Max(0, goal - donation);
+            return Remaining(type, donation, LeaderTotals());
         }
     }
 }

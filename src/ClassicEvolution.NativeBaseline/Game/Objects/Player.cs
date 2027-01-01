@@ -5823,7 +5823,7 @@ namespace Albetros.Game
                     NobilityRecord.Value = NobilityDonation;
                     NobilityRecord.Save();
                 }
-                else if (NobilityDonation > NobilityManager.GetDonation(60))
+                else if (NobilityDonation > 0)
                 {
                     Structures.NobilityRecord created;
                     if (Structures.NobilityRecord.CreateNew(this, out created)) NobilityRecord = created;
