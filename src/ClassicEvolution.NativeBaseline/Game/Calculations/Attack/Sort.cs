@@ -90,6 +90,7 @@ namespace Albetros.Game.Calculations
             if (attacker is Player)
             {
                 Player atk = attacker as Player;
+                atk.MarkBowHit();
                 if (attacked is Player)
                 {
                     return ArcherDamage(spell, atk, attacked as Player);

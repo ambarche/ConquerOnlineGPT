@@ -685,6 +685,13 @@ namespace Albetros.Game
         {
             get { return _tortisePercent; }
         }
+        internal void GiveRoarXp(int gain)
+        {
+            lastxpUpdate = DateTime.MinValue; // send the bar immediately, even between normal ticks
+            XP = (byte)Math.Min(100, XP + gain);
+            if (XP == 100) AddEffect1(Effect1.StartXp, 20000);
+        }
+
         public byte XP
         {
             get { return _xp; }
@@ -7984,7 +7991,41 @@ namespace Albetros.Game
         // SpiritFocus: Status=28 in MagicEffect.ini 116700, Canyon StatusSet INTENSIFY. It is charged for the intone time of the
         // row (Canyon MagicDataProcessing 445-467 and 4974). A step, a jump or another map ends the charge and also the finished
         // focus (Canyon Role.ProcessOnMoveAsync 350-361); the next attack uses it up (Role 388).
+        // Canyon StatusSet maps MagicEffect status 42 to POISON_STAR (45, one based).
+        internal const Effect1 PoisonStar = (Effect1)(1UL << 44);
+        internal int PoisonStarSeconds
+        {
+            get
+            {
+                Stat1 effect;
+                return ContainsFlag1(PoisonStar) && ActiveStat1.TryGetValue(PoisonStar, out effect)
+                    ? Math.Max(0, (int)Math.Ceiling((effect.RemoveAt - DateTime.Now).TotalSeconds)) : 0;
+            }
+        }
+
         internal const Effect1 SpiritFocus = (Effect1)(1UL << 28);
+        private long intensifyReady;
+        private bool bowFocus;
+        internal bool BowEquipped { get { var right = Equipment.WeaponR; return right != null && right.StaticID / 1000 == 500; } }
+
+        internal void BeginIntensify(int milliseconds)
+        {
+            if (focusGate == null) System.Threading.Interlocked.CompareExchange(ref focusGate, new object(), null);
+            lock (focusGate)
+            {
+                CancelFocus();
+                focusX = X;
+                focusY = Y;
+                focusMap = MapID;
+                intensifyReady = DateTime.UtcNow.AddMilliseconds(milliseconds).Ticks;
+            }
+        }
+
+        internal void MarkBowHit()
+        {
+            if (currentAttack != null && currentAttack.player == this && currentAttack.bowOnly && BowEquipped)
+                currentAttack.bowHit = true;
+        }
         private long focusReady; // UTC ticks when the charge is complete, 0 without a charge
         // Only players who charge need a gate. Movement must also win against a tick already finishing the charge.
         private object focusGate;
@@ -8006,6 +8047,7 @@ namespace Albetros.Game
             private readonly FocusAttack previous;
             // A refresh replaces the timer, but an in-flight hit keeps its old deadline.
             internal int reservedPower;
+            internal bool bowOnly, bowHit, bowApplied;
             internal int? stormPower;
             internal DateTime reservedUntil;
             internal long revocation;
@@ -8037,7 +8079,9 @@ namespace Albetros.Game
             {
                 // Cancel and reserve in one turn, even when completion just released the gate.
                 CancelFocus();
+                intensifyReady = 0;
                 var attack = new FocusAttack(this);
+                attack.bowOnly = bowFocus;
                 if (focusOwner == null && HasLiveFocus()) focusOwner = attack;
                 return attack;
             }
@@ -8063,6 +8107,11 @@ namespace Albetros.Game
                     if (currentAttack.stormPower.HasValue)
                         return currentAttack.player == this ? currentAttack.stormPower.Value : 0;
                     if (!FocusPlace) return 0;
+                    if (currentAttack.bowOnly)
+                    {
+                        if (!currentAttack.bowHit || currentAttack.bowApplied) return 0;
+                        currentAttack.bowApplied = true;
+                    }
                     if (currentAttack.ReservedFor(this)) return currentAttack.reservedPower;
                     return focusOwner == currentAttack && HasLiveFocus() ? focusPower : 0;
                 }
@@ -8093,7 +8142,7 @@ namespace Albetros.Game
             if (gate == null) return;
             lock (gate)
             {
-                if (currentAttack == null) return;
+                if (currentAttack == null || (currentAttack.bowOnly && !currentAttack.bowApplied)) return;
                 if (currentAttack.ReservedFor(this)) currentAttack.reservedPower = 0;
                 else if (focusOwner == currentAttack) ClearCurrentFocus();
             }
@@ -8105,6 +8154,7 @@ namespace Albetros.Game
             lock (focusGate)
             {
                 CancelFocus(); // a second cast replaces the first charge and its picture
+                intensifyReady = 0;
                 focusX = X;
                 focusY = Y;
                 focusMap = MapID;
@@ -8146,6 +8196,7 @@ namespace Albetros.Game
                     focusOwner.revocation = focusRevocation;
                 }
                 focusOwner = null;
+                bowFocus = false;
                 focusPower = percent;
                 AddEffect1(SpiritFocus, seconds * 1000);
             }
@@ -8158,6 +8209,7 @@ namespace Albetros.Game
             lock (gate)
             {
                 ++focusRevocation;
+                intensifyReady = 0;
                 ClearCurrentFocus();
             }
         }
@@ -8165,6 +8217,7 @@ namespace Albetros.Game
         private void ClearCurrentFocus()
         {
             focusOwner = null;
+            bowFocus = false;
             focusPower = 0;
             if (ContainsFlag1(SpiritFocus)) RemoveFlag1(SpiritFocus);
         }
@@ -8180,6 +8233,16 @@ namespace Albetros.Game
             }
         }
 
+        private bool TickIntensify()
+        {
+            if (intensifyReady == 0) return false;
+            if (!BowEquipped) { intensifyReady = 0; return true; }
+            if (DateTime.UtcNow.Ticks < intensifyReady) return true;
+            intensifyReady = 0;
+            AttackProcessor.FinishIntensify(this);
+            return true;
+        }
+
         internal void TickFocus()
         {
             if (System.Threading.Volatile.Read(ref focusGate) == null) return;
@@ -8193,11 +8256,19 @@ namespace Albetros.Game
                     EndFocus();
                     return;
                 }
+                if (TickIntensify()) return;
                 long ready = System.Threading.Interlocked.Read(ref focusReady);
                 if (ready == 0 || DateTime.UtcNow.Ticks < ready) return;
                 System.Threading.Interlocked.Exchange(ref focusReady, 0);
                 AttackProcessor.FinishSpiritFocus(this);
             }
+        }
+
+        internal void StartIntensify(int percent, int seconds)
+        {
+            // TickFocus holds focusGate. Both skills use client status 28.
+            StartFocus(percent, seconds);
+            bowFocus = true;
         }
         private ushort bonusHp, bonusMana = 0;
         #region Message Helpers

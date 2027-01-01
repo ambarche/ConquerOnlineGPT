@@ -32,6 +32,22 @@ namespace Albetros.Game
             return frame;
         }
 
+        internal static bool PoisonStarDrug(uint type)
+        {
+            switch (type)
+            {
+                case 1000000: case 1000010: case 1000020: case 1000030: case ShopFile.LifePotion:
+                case 1001000: case 1001010: case 1001020: case 1001030: case 1001040:
+                case 1002000: case 1002010: case 1002020: case 1002030: case 1002040: case 1002050:
+                case 725065: case 725066:
+                case 721624: case 721673: case 721626: case 721628: case 720101:
+                case 721623: case 721672: case 721625: case 721627: case 720100:
+                case 722700: case 723017:
+                    return true;
+                default: return false;
+            }
+        }
+
         public static bool UseItem(ItemPacket itemPacket, Player user)
         {
             if (user.UsesNative5987Game && !Kernel.ExclusiveItemWorldBoundaryHeld)
@@ -43,6 +59,15 @@ namespace Albetros.Game
             if (!user.Inventory.ContainsKey(itemPacket.Id))
                 return false;
             Structures.ItemInfo item = user.Inventory[itemPacket.Id];
+            if (PoisonStarDrug(item.StaticID))
+            {
+                int seconds = user.PoisonStarSeconds;
+                if (seconds > 0)
+                {
+                    user.SendSystemMsg("Poison Star prevents potion and drug use for " + seconds + " more seconds.");
+                    return false;
+                }
+            }
             if (user.UsesNative5987Game && Player.FlowerForStalk(item.StaticID) != 0)
             {
                 bool made = user.TryMakeFlower(item);

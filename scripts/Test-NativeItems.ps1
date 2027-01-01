@@ -7487,5 +7487,26 @@ $stowSK5 = $equipType.GetMethod('StowQuiver',$all)
 Check 'SK5 replacing a bow stows even a compatible quiver and knives cannot keep it' (
     $stowSK5.Invoke($null,[object[]]@([uint32]500003,[uint32]1050002)) -and
     -not (Hands-HW1 613019 1050002) -and (Hands-HW1 500003 1050002))
+$roarSK2 = $attackV1.GetMethod('RoarGain',$all)
+$chanceSK6 = $attackV1.GetMethod('PoisonStarChance',$all)
+$drugSK6 = $game.GetType('Albetros.Game.Handler').GetMethod('PoisonStarDrug',$all)
+$castSK6 = [regex]::Match($hitBN1,'(?s)case 6002:\s*\{(.*?)case 6004:').Groups[1].Value
+Check 'SK6 Poison Star delays misses and flags only landed hits on innocent players' (
+    $castSK6 -match 'NextAttack = DateTime.Now.AddMilliseconds\(nextSpellDelay\);\s*caller5987.SendSystemMsg\("Poison Star missed\."\);\s*return;' -and
+    $castSK6 -match 'if \(landed\)\s*\{\s*if \(!victim.ContainsFlag1\(Effect1.BlueName\) && !victim.ContainsFlag1\(Effect1.BlackName\)\)\s*GiveBlueName\(caller5987, 10000\);')
+Check 'SK2/6 Roar caps XP within two screens and Poison Star checks battle power and medicines' (
+    $roarSK2.Invoke($null,@(40,36)) -eq 20 -and $roarSK2.Invoke($null,@(97,1)) -eq 3 -and $roarSK2.Invoke($null,@(40,37)) -eq 0 -and
+    $chanceSK6.Invoke($null,@(100,105)) -eq 75 -and $chanceSK6.Invoke($null,@(100,121)) -eq 0 -and
+    $drugSK6.Invoke($null,@([uint32]725066)) -and $drugSK6.Invoke($null,@([uint32]1000000)) -and !$drugSK6.Invoke($null,@([uint32]1060020)))
+$archerAS2.Equipment.WeaponR = Item 7002 500229 0 $false $false $false
+$playerType.GetMethod('BeginIntensify',$all).Invoke($archerAS2,@(5000))
+$playerType.GetMethod('StartIntensify',$all).Invoke($archerAS2,@(250,80))
+$claimSK4 = $playerType.GetMethod('ClaimFocus',$all).Invoke($archerAS2,$null)
+try {
+    $powerSK4 = $playerType.GetProperty('FocusPower',$all)
+    $beforeSK4 = $powerSK4.GetValue($archerAS2,$null)
+    $playerType.GetMethod('MarkBowHit',$all).Invoke($archerAS2,$null)
+    Check 'SK4 Intensify affects only the first bow hit' ($beforeSK4 -eq 0 -and $powerSK4.GetValue($archerAS2,$null) -eq 250 -and $powerSK4.GetValue($archerAS2,$null) -eq 0)
+} finally { $claimSK4.Dispose(); $playerType.GetMethod('EndFocus',$all).Invoke($archerAS2,$null) }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

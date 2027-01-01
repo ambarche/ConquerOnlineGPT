@@ -14826,3 +14826,4 @@ QA,CL4-CL2,Game/Packet/[1312] Clan.cs,CP03,Albetros empty stub + Canyon MsgFamil
 QA,CL2-PK,Game/Handlers/Attack/Handler.cs,CP03,Albetros ValidTarget Team + Family bit 10 and Canyon CharacterBattle 1356-1367 protect clan and allies on family maps. NativeItems pending,UNVERIFIED
 Game,FX3/4/5,Albetros Command_Goto and AddTitle plus GW3 and D31 replay and 1616 spectator guards,CP03,5987 Conquer.exe 35B0A8 and 35B151 match Albetros 1130. Action 3 after spawn. Title.ini 11-19 only. NativeItems pending,UNVERIFIED
 Game,SK5/7,Albetros Equipment and Attack 201-229 plus spellinfo Multi and Canyon ProcessRecruitAsync,CP03,SK-A bow swap returns quiver and 1055/1170 heal living team in view. Relay pending,UNVERIFIED
+Game,SK2/4/6,Albetros spellinfo and Attack 6002 plus 5987 MagicEffect and Canyon DispatchXp Attach StatusSet UserPackage,CP03,Roar XP feedback / charged bow hit / timed medicine refusal and Albetros 10s blue name. Relay pending,UNVERIFIED

@@ -591,6 +591,18 @@ namespace Albetros.Game
 
         private static SpellInformation SpiritFocusRank(Player user) { return KnifeRank(user, 11670); }
 
+        internal static int PoisonStarChance(int casterPower, int targetPower)
+        {
+            // Canyon ProcessAttachAsync, after the spell's own percent check.
+            return 100 - Math.Min(20, Math.Max(0, targetPower - casterPower)) * 5;
+        }
+
+        internal static int RoarGain(int xp, int distance)
+        {
+            // Canyon ProcessDispatchXpAsync, two screens and DISPATCHXP_NUMBER.
+            return distance > 36 ? 0 : Math.Max(0, Math.Min(20, 100 - xp));
+        }
+
         // Without a rank, dead or busy: no sentence, only the line in the log, as with the other two.
         private static bool KnifeReady(Player user, ushort skill, SpellInformation spell)
         {
@@ -829,6 +841,18 @@ namespace Albetros.Game
             var shown = new Packet.UseSpell { AttackerID = uid, SpellID = 11670, SpellLevel = level, TargetX = x, TargetY = y };
             shown.AddTarget(uid, 1);
             return shown;
+        }
+
+        internal static void FinishIntensify(Player user)
+        {
+            var spell = KnifeRank(user, 9000);
+            if (spell == null || !user.CanAcceptSessionInput() || user.Shaped || !user.BowEquipped) return;
+            var shown = new Packet.UseSpell { AttackerID = user.UID, SpellID = 9000, SpellLevel = spell.Level,
+                TargetX = user.X, TargetY = user.Y };
+            shown.AddTarget(user.UID, 1);
+            user.StartIntensify(spell.Power % 1000, spell.Duration);
+            user.SendToScreen(shown, true);
+            user.SkillExp(9000, 1);
         }
 
         internal static void FinishSpiritFocus(Player user)
@@ -1184,6 +1208,12 @@ namespace Albetros.Game
                     packet.PositionX = user.X;
                     packet.PositionY = user.Y;
                 }
+                if (packet.MagicType == 1040 || packet.MagicType == 9000)
+                {
+                    packet.TargetId = 0;
+                    packet.PositionX = user.X;
+                    packet.PositionY = user.Y;
+                }
                 if (packet.MagicType == 1051) { ProcessDash(packet, caller5987); return; }
                 uint nextSpellDelay = 750;
                 if (packet.MagicType == 7002 || packet.MagicType == 7003)
@@ -1267,7 +1297,7 @@ namespace Albetros.Game
                         (user as Player).AttackPacket = null;
                     return;
                 }
-                if (spellID == 10313 || spellID == 30000 || spellID == 10310 ||
+                if (spellID == 6002 || spellID == 10313 || spellID == 30000 || spellID == 10310 ||
                     ((spellID == 11650 || spellID == 11660 || spellID == 10309 || spellID == 11590 || spellID == 11600) && Target != user))
                 {
                     packet.PositionX = Target.X;
@@ -1888,21 +1918,26 @@ namespace Albetros.Game
                         }
                     case 6002:
                         {
-                            if (!Calculations.Damage.CanUseSkill(spell, user))
-                                return;
-                            if (!ValidTarget(user, Target))
-                                break;
-                            if (!Calculations.Damage.TakeCost(spell, user)) return;
-                            Targ T = new Targ(Target, spell.Level * 100, true);
-
-                            if (Calculations.Damage.PercentSuccess(Math.Max(30, Math.Min(90, Math.Max(0, user.Level - Target.Level)))))
-                                Target.AddEffect1(Effect1.Confused, spell.Level + 2* 5000, true);
-                            else
+                            var victim = Target as Player;
+                            if (caller5987 == null || victim == null || !ValidTarget(user, victim) ||
+                                !Calculations.Damage.CanUseSkill(spell, user)) return;
+                            if (!Calculations.Damage.PercentSuccess(spell.Percent))
                             {
-                                T.Dmg = 0;
-                                T.Hit = false;
+                                caller5987.AttackPacket = null;
+                                caller5987.NextAttack = DateTime.Now.AddMilliseconds(nextSpellDelay);
+                                caller5987.SendSystemMsg("Poison Star missed.");
+                                return;
                             }
-                            SpellTargets.Add(T);
+                            if (!Calculations.Damage.TakeCost(spell, user)) return;
+                            bool landed = Calculations.Damage.PercentSuccess(PoisonStarChance(caller5987.BattlePower, victim.BattlePower));
+                            if (landed)
+                            {
+                                if (!victim.ContainsFlag1(Effect1.BlueName) && !victim.ContainsFlag1(Effect1.BlackName))
+                                    GiveBlueName(caller5987, 10000);
+                                victim.AddEffect1(Player.PoisonStar, spell.Duration * 1000);
+                                caller5987.SkillExp(6002, 1);
+                            }
+                            ToSend.AddTarget(victim.UID, 0, landed);
                             break;
                         }
                     case 6004:
@@ -2361,6 +2396,13 @@ namespace Albetros.Game
                             break;
                         }
                     #endregion
+                    case 9000:
+                        if (caller5987 == null) return;
+                        caller5987.AttackPacket = null;
+                        if (!caller5987.BowEquipped) { caller5987.SendSystemMsg("Equip a bow to use Intensify."); return; }
+                        if (caller5987.Alive && Calculations.Damage.CanUseSkill(spell, user) && Calculations.Damage.TakeCost(spell, user))
+                            caller5987.BeginIntensify(spell.NativeIntone);
+                        return;
                     // Canyon ProcessDispatchXpAsync, DISPATCHXP_NUMBER: 20 XP for every other living member of the team nearby.
                     case 1040:
                         {
@@ -2370,18 +2412,29 @@ namespace Albetros.Game
                             caller.XP = 0;
                             // MagicEffect.ini [10400] has only an effect "OfTarget": with nobody in the list the client showed nothing.
                             ToSend.AddTarget(user.UID, 0);
-                            var callersTeam = caller.Team; if (callersTeam == null) break;
+                            var callersTeam = caller.Team;
+                            int recipients = 0;
+                            if (callersTeam != null)
                             foreach (var member in callersTeam.All)
                             {
                                 if (member == null || member == caller || !member.Alive || member.Map != caller.Map ||
-                                    Calculations.Movement.GetDistance(user.X, user.Y, member.X, member.Y) > 36) continue;
-                                if (!member.ContainsFlag1(Effect1.StartXp) && !member.ContainsFlag3(Effect3.BladeFlurry))
+                                    member.ContainsFlag1(Effect1.StartXp) || member.ContainsFlag3(Effect3.BladeFlurry)) continue;
+                                int gain = RoarGain(member.XP, Calculations.Movement.GetDistance(user.X, user.Y, member.X, member.Y));
+                                if (gain == 0) continue;
+                                member.GiveRoarXp(gain);
+                                recipients++;
+                                ToSend.AddTarget(member.UID, (uint)gain);
+                                member.SendSystemMsg(caller.Name + "'s Roar gave you " + gain + " XP.");
+                                if (!caller.Map.QueryScreen(caller).Contains(member))
                                 {
-                                    member.XP = (byte)Math.Min(100, member.XP + 20);
-                                    if (member.XP >= 100) member.AddEffect1(Effect1.StartXp, 20000);
+                                    var distant = new Packet.UseSpell { AttackerID = caller.UID, SpellID = spell.ID,
+                                        SpellLevel = spell.Level, TargetX = member.X, TargetY = member.Y };
+                                    distant.AddTarget(member.UID, (uint)gain);
+                                    member.SendToScreen(distant, true);
                                 }
-                                ToSend.AddTarget(member.UID, 20);
                             }
+                            caller.SendSystemMsg(recipients == 0 ? "Roar needs nearby living teammates with room for XP." :
+                                "Teammates who gained XP from Roar: " + recipients + ".");
                             break;
                         }
                     #region XpSpell (Self)

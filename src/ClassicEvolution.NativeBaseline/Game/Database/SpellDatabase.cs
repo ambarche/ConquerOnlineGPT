@@ -379,6 +379,8 @@ namespace Albetros.Game
                 spell.Level = reader.ReadByte("level");
                 spell.UseMana = reader.ReadUInt16("use_mp");
                 spell.UseStamina = reader.ReadByte("use_ep");
+                if (spell.ID == 6002) spell.UseStamina = 35; // 5987 MagicEffect 60020-4
+                if (spell.ID == 9000) spell.NativeIntone = reader.ReadInt32("intone_speed");
                 if(reader.ReadByte("use_item") == 50)
                     spell.UseArrows = reader.ReadByte("use_item_num");
                 int rawPower = reader.ReadInt32("power");
