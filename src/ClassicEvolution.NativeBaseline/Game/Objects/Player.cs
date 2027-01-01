@@ -1802,13 +1802,18 @@ namespace Albetros.Game
             if (nearby) SendToScreen(msg, false);
         }
 
-        public void SendSpawn(Player target)
+        internal void SendAppearanceTo(Player target)
         {
             SpawnPlayerPacket spawn = SpawnPlayerPacket.Create(this);
             target.Send(spawn);
             var standing = nobilityStanding;
             if (target.UsesNative5987Game && standing != null && standing.Info.Donation > 0)
                 target.Send(Nobility2Packet.CreateInfo(standing.Info));
+        }
+
+        public void SendSpawn(Player target)
+        {
+            SendAppearanceTo(target);
             if (Shop != null && Shop.Vending && Shop.HawkMsg.Words.Length > 1)
                 target.Send(Shop.HawkMsg);
         }

@@ -7597,4 +7597,12 @@ $titleNB1 = $manager63.GetMethod('TitleFor',$all)
 Check 'NB1 a donor passes the old tie but only joins the new tie' ($shiftNB1.Invoke($null,@(3000000L,3000000L,6000000L)) -and !$shiftNB1.Invoke($null,@(6000000L,3000000L,6000000L)))
 Check 'NB1 zero-based places demote King to Prince and Duke to Earl with current BP' ((2,3,14,15,49,50 | ForEach-Object { [int]$titleNB1.Invoke($null,@(200000000L,[int]$_)) }) -join ',' -eq '12,9,9,7,7,5')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
+$ranksNB1 = foreach ($rankNB1 in 12,9,7,5,0) {
+    Put Nobility $rankNB1
+    [byte[]]$legacyNB1 = $spawnType.GetMethod('op_Implicit',$all).Invoke($null,@($box))
+    [byte[]]$frameNB1 = $spawnType.GetMethod('EncodeNativePlayer',$all).Invoke($null,(, $legacyNB1))
+    [BitConverter]::ToUInt32($frameNB1,141)
+}
+Check 'NB1 spawn and inspection keep King, Prince, Duke and demotions' (($ranksNB1 -join ',') -eq '12,9,7,5,0')
+Check 'NB1 5987 reads rank into the figure setter' ([BitConverter]::ToString($imageAS,(0x7C5C9D - 0x400C00),14) -eq 'FF-B2-8D-00-00-00-8B-01-FF-90-2C-01-00-00')
 "NATIVE_ITEMS=$count/$count PASS"

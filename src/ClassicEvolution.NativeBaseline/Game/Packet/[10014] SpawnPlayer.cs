@@ -330,10 +330,12 @@ namespace Albetros.Game.Packet
         }
 
         // Another player, read by 0x7C562D and what follows it: legacy offset, 5987 offset, bytes.
-        // Life, away, title, nobility and profession are left out until their 5987 place is known.
+        // 5987 0x7C5C9D passes +141 to vtable +0x12C (0x676DA1), which stores
+        // rank at +0xBCC like 2064 and selects the figure effect. Zero-extend Albetros' byte.
+        // Life, away, title and profession are left out until their 5987 place is known.
         private static readonly int[,] NativePlayerFields = {
             { 4, 8, 14 }, { 22, 26, 16 }, { 40, 52, 32 }, { 76, 84, 4 }, { 84, 106, 2 }, { 86, 102, 4 },
-            { 90, 108, 2 }, { 98, 116, 3 }, { 123, 145, 6 }, { 133, 155, 1 }, { 139, 161, 4 }, { 182, 204, 16 } };
+            { 90, 108, 2 }, { 98, 116, 3 }, { 119, 141, 1 }, { 123, 145, 6 }, { 133, 155, 1 }, { 139, 161, 4 }, { 182, 204, 16 } };
         internal static byte[] EncodeNativePlayer(byte[] legacy)
         {
             if (legacy == null || legacy.Length < 229 || legacy.Length > 985 ||

@@ -5170,7 +5170,7 @@ namespace Albetros.Game
                                             if (!Kernel.Clients.ContainsKey(receive.Data1))
                                                 return;
                                             Player target = Kernel.Clients[receive.Data1];
-                                            user.Send(Packet.SpawnPlayerPacket.Create(target));
+                                            target.SendAppearanceTo(user);
                                             for (byte i = 1; i <= (int)ItemLocation.Steed; i++)
                                             {
                                                 var item = target.Equipment.GetItemBySlot((ItemLocation)i);
