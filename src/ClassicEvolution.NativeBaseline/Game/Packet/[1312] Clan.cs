@@ -304,7 +304,7 @@ namespace Albetros.Game
                 if (!Write(c => AddMemberRow(c, user.UID, id, Clan.Member, 0, 0))) return "It does not work now.";
                 Enter(clan, user, Clan.Member, 0, 0);
             }
-            Publish(user);
+            Refresh(clan);
             AddMate(clan, user);
             Say(clan, user.Name + " has joined the clan.");
             return null;
@@ -326,7 +326,7 @@ namespace Albetros.Game
                 if (!Write(c => AddMemberRow(c, mate.UID, clan.Id, Clan.Mate, 0, memberUid))) return;
                 Enter(clan, mate, Clan.Mate, 0, memberUid);
             }
-            Publish(mate);
+            Refresh(clan);
         }
 
         // Takes a member (or a spouse) out of the clan, a member together with his spouse, never the leader. by is the leader when he does it.
@@ -342,13 +342,14 @@ namespace Albetros.Game
                 foreach (uint one in gone) { ClanMember member; Clan old; clan.Members.TryRemove(one, out member); byPlayer.TryRemove(one, out old); }
             }
             foreach (uint one in gone) Left(clan, UserManager.GetUser(one));
+            Refresh(clan);
             return true;
         }
         private static void Left(Clan clan, Player user)
         {
             if (user == null) return;
             user.Send(Packet.ClanPacket.Strings(23, clan.Id));
-            user.SendToScreen(Packet.ClanPacket.Strings(2, user.UID, "0 0"), false);
+            user.SendToScreen(Packet.ClanPacket.Strings(2, user.UID, "0 0"), true);
         }
 
         internal static bool Disband(Player user)
@@ -433,16 +434,17 @@ namespace Albetros.Game
             lock (gate)
             {
                 clan = Of(user.UID); var member = MemberOf(user.UID);
-                if (member == null || silver == 0) return;
+                if (member == null) { user.SendSystemMsg("You are not in a clan."); return; }
+                if (silver == 0) { user.SendSystemMsg("Enter a positive amount of silver."); return; }
                 if (user.Money < silver) { user.SendSystemMsg("You do not have enough money."); return; }
                 if (!Pay(user, silver, c =>
                 {
                     One(Database.Run(c, "UPDATE clan SET money=money+{0} WHERE id={1}", silver, clan.Id));
                     One(Database.Run(c, "UPDATE clanmember SET donation=donation+{0} WHERE uid={1} AND clan_id={2}", silver, user.UID, clan.Id));
-                })) return;
+                })) { user.SendSystemMsg("The donation could not be saved."); return; }
                 clan.Money += silver; member.Donation += silver;
             }
-            foreach (var one in Here(clan)) Publish(one);
+            Refresh(clan);
             Say(clan, user.Name + " has given " + silver.ToString("n0") + " silver to the clan.");
         }
 
@@ -453,15 +455,16 @@ namespace Albetros.Game
             lock (gate)
             {
                 clan = Of(user.UID); var next = MemberOf(target.UID); var own = MemberOf(user.UID);
-                if (!Leads(user) || Of(target.UID) != clan || next.Rank != Clan.Member) return;
+                if (!Leads(user) || Of(target.UID) != clan || next == null || next.Rank != Clan.Member)
+                { user.SendSystemMsg("Choose a regular member of your clan to lead it."); return; }
                 if (!Write(c =>
                 {
                     One(Database.Run(c, "UPDATE clanmember SET member_rank={0} WHERE uid={1} AND clan_id={2} AND member_rank={3}", Clan.Member, user.UID, clan.Id, Clan.Leader));
                     One(Database.Run(c, "UPDATE clanmember SET member_rank={0} WHERE uid={1} AND clan_id={2} AND member_rank={3}", Clan.Leader, target.UID, clan.Id, Clan.Member));
-                })) return;
+                })) { user.SendSystemMsg("The leadership change could not be saved."); return; }
                 own.Rank = Clan.Member; next.Rank = Clan.Leader;
             }
-            foreach (var one in Here(clan)) Publish(one);
+            Refresh(clan);
             Say(clan, user.Name + " has made " + target.Name + " the new clan leader.");
         }
 
@@ -470,16 +473,22 @@ namespace Albetros.Game
         {
             lock (gate)
             {
-                if (clan == null || other == null || !clans.TryGetValue(other.Id, out other) || clan == other || !LeadsNow(user, clan) || with != null && !LeadsNow(with, other)) return;
+                if (clan == null || other == null || !clans.TryGetValue(other.Id, out other) || clan == other)
+                { user.SendSystemMsg("Choose another existing clan."); return; }
+                if (!LeadsNow(user, clan) || with != null && !LeadsNow(with, other))
+                { user.SendSystemMsg("The clan leader has changed. Please ask again."); return; }
                 var own = ally ? clan.Allies : clan.Enemies;
-                if (add && (clan.Allies.ContainsKey(other.Id) || clan.Enemies.ContainsKey(other.Id) || own.Count >= MostRelations || ally && (other.Allies.Count >= MostRelations || other.Enemies.ContainsKey(clan.Id)))) return;
-                if (!add && !own.ContainsKey(other.Id)) return;
+                if (add && (clan.Allies.ContainsKey(other.Id) || clan.Enemies.ContainsKey(other.Id) || ally && other.Enemies.ContainsKey(clan.Id)))
+                { user.SendSystemMsg("Remove the existing clan relation first."); return; }
+                if (add && (own.Count >= MostRelations || ally && other.Allies.Count >= MostRelations))
+                { user.SendSystemMsg("The clan relation list is full."); return; }
+                if (!add && !own.ContainsKey(other.Id)) { user.SendSystemMsg("That clan is not on this list."); return; }
                 if (!Write(c =>
                 {
                     foreach (var pair in ally ? new[] { new[] { clan.Id, other.Id }, new[] { other.Id, clan.Id } } : new[] { new[] { clan.Id, other.Id } })
                         One(add ? Database.Run(c, "INSERT INTO clanrelation (clan_id,other_id,kind) VALUES ({0},{1},{2})", pair[0], pair[1], ally ? 1 : 2) :
                             Database.Run(c, "DELETE FROM clanrelation WHERE clan_id={0} AND other_id={1} AND kind={2}", pair[0], pair[1], ally ? 1 : 2));
-                })) return;
+                })) { user.SendSystemMsg("The clan relation could not be saved."); return; }
                 bool was;
                 if (add) own[other.Id] = true; else own.TryRemove(other.Id, out was);
                 if (ally && add) other.Allies[clan.Id] = true; else if (ally) other.Allies.TryRemove(clan.Id, out was);
@@ -498,6 +507,34 @@ namespace Albetros.Game
         internal static string Numbers(Clan clan, ClanMember member)
         { return String.Join(" ", clan.Id, clan.Members.Count, clan.Members.Count, clan.Money, clan.Level, member.Rank, 0, clan.Tower, 0, 0, 1, member.Donation); }
 
+        private static byte[] Roster(Clan clan)
+        {
+            var online = new HashSet<uint>();
+            var members = clan.Members.Values.ToArray();
+            foreach (var member in members)
+            {
+                var player = UserManager.GetUser(member.Uid);
+                if (player == null) continue;
+                online.Add(member.Uid);
+                member.Level = player.Level;
+                member.Profession = player.Profession;
+            }
+            return Packet.ClanPacket.Members(clan.Id, members.OrderByDescending(m => online.Contains(m.Uid))
+                .ThenByDescending(m => m.Rank).ThenBy(m => m.Name, StringComparer.Ordinal).ToArray(), online.Contains);
+        }
+
+        // Each player gets their own rank and donation, then the same roster on a separate send buffer.
+        private static void Refresh(Clan clan)
+        {
+            var roster = Roster(clan);
+            foreach (var one in Here(clan))
+            {
+                if (Of(one.UID) != clan) continue;
+                Publish(one);
+                one.Send((byte[])roster.Clone());
+            }
+        }
+
         // The own clan for the player himself and the name of the clan for those around him.
         internal static void Publish(Player user)
         {
@@ -506,8 +543,8 @@ namespace Albetros.Game
             member.Name = user.Name; member.Level = user.Level; member.Profession = user.Profession;
             user.Send(Packet.ClanPacket.Strings(1, clan.Id, Numbers(clan, member), clan.Name, clan.LeaderName));
             SendRelations(user, clan);
-            user.SendToScreen(Packet.ClanPacket.Strings(3, clan.Id, clan.Name), false);
-            user.SendToScreen(Packet.ClanPacket.Strings(2, user.UID, clan.Id + " " + member.Rank), false);
+            user.SendToScreen(Packet.ClanPacket.Strings(3, clan.Id, clan.Name), true);
+            user.SendToScreen(Packet.ClanPacket.Strings(2, user.UID, clan.Id + " " + member.Rank), true);
         }
         private static void SendRelations(Player user, Clan clan)
         {
@@ -543,6 +580,12 @@ namespace Albetros.Game
         internal static bool Waits(int action, uint clan, uint from, uint to, uint with) { DateTime at; return asked.TryGetValue(String.Join(" ", action, clan, from, to, with), out at) && Math.Abs((DateTime.UtcNow - at).TotalSeconds) < 60; }
         internal static bool Took(int action, uint clan, uint from, uint to, uint with) { DateTime at; return asked.TryRemove(String.Join(" ", action, clan, from, to, with), out at) && Math.Abs((DateTime.UtcNow - at).TotalSeconds) < 60; }
 
+        // The 5987 Recruit cursor also sent 11 (owner trace 22:56:35). Only a leader can invite.
+        internal static int RequestAction(int action, bool leads)
+        {
+            return action == 11 && leads ? 9 : action;
+        }
+
         internal static void Handle(Player user, byte[] frame)
         {
             int action; uint id, number; string text;
@@ -550,48 +593,59 @@ namespace Albetros.Game
             var clan = Of(user.UID); ClanMember self; bool leads = clan != null && clan.Members.TryGetValue(user.UID, out self) && self.Rank == Clan.Leader; // leads is never true without a clan
             if (action != 1 && action != 4 && action != 24 && action != 29) Handler.PlayJournal.Write(user, "clan", "action=" + action + " id=" + id + " clan=" + (clan == null ? 0 : clan.Id) + " leads=" + leads);
             Player target; string no = null;
-            switch (action)
+            if (!leads && (action == 9 || action == 12 || action == 14 || action == 15 || action == 17 ||
+                action == 18 || action == 20 || action == 21 || action == 22 || action == 25))
+            { user.SendSystemMsg("Only the clan leader can do that."); return; }
+            switch (RequestAction(action, leads))
             {
                 case 1: Publish(user); return;
                 case 4:
-                    if (clan != null) user.Send(Packet.ClanPacket.Members(clan.Id, clan.Members.Values.OrderByDescending(m => UserManager.GetUser(m.Uid) != null).ThenByDescending(m => m.Rank).ThenBy(m => m.Name, StringComparer.Ordinal).ToArray(), uid => UserManager.GetUser(uid) != null));
+                    if (clan != null) user.Send(Roster(clan));
                     return;
                 case 9: // the leader invites
                     target = UserManager.GetUser(id);
-                    if (!leads || target == null || target == user) return;
+                    if (id == 0 || target == user) { no = "Click the player you want to invite."; break; }
+                    if (target == null) { no = "That player is offline."; break; }
                     if (Of(target.UID) != null) no = target.Name + " already belongs to a clan.";
                     else if (target.Level < LeastLevel) no = target.Name + " has not reached level " + LeastLevel + ".";
                     else if (clan.OwnMembers >= MostMembers) no = "The clan is full: " + MostMembers + " members and their spouses.";
-                    else { Ask(9, clan.Id, user.UID, target.UID, 0); target.Send(Packet.ClanPacket.Strings(9, clan.Id, clan.Name, user.Name)); }
+                    else { Ask(9, clan.Id, user.UID, target.UID, 0); target.Send(Packet.ClanPacket.Strings(9, clan.Id, clan.Name, user.Name)); user.SendSystemMsg("Invitation sent to " + target.Name + "."); }
                     break;
                 case 10: // the answer to it
-                    Clan inviting; if (clan != null || !clans.TryGetValue(id, out inviting)) return;
-                    var head = inviting.Head; if (head == null || !Took(9, id, head.Uid, user.UID, 0)) return;
+                    if (clan != null) { no = "You already belong to a clan."; break; }
+                    Clan inviting; if (!clans.TryGetValue(id, out inviting)) { no = "That clan no longer exists."; break; }
+                    var head = inviting.Head; if (head == null || !Took(9, id, head.Uid, user.UID, 0)) { no = "That invitation has expired."; break; }
                     target = UserManager.GetUser(head.Uid);
                     if (number == 0) { if (target != null) target.SendSystemMsg(user.Name + " has refused."); return; }
                     no = Join(inviting, user, head.Uid);
+                    if (no != null && target != null) target.SendSystemMsg(no);
                     break;
                 case 11: // somebody asks the leader
                     target = UserManager.GetUser(id);
                     var wished = target == null ? null : Of(target.UID);
-                    if (clan != null || wished == null || !Leads(target)) return;
+                    if (clan != null) { no = "You already belong to a clan."; break; }
+                    if (target == null && id != 0) { no = "That player is offline."; break; }
+                    if (wished == null || !Leads(target)) { no = "Click the leader of the clan you want to join."; break; }
                     if (user.Level < LeastLevel) no = "You have not reached level " + LeastLevel + ".";
                     else if (wished.OwnMembers >= MostMembers) no = "The clan is full: " + MostMembers + " members and their spouses.";
-                    else { Ask(11, wished.Id, user.UID, target.UID, 0); target.Send(Packet.ClanPacket.Strings(11, user.UID, user.Name)); }
+                    else { Ask(11, wished.Id, user.UID, target.UID, 0); target.Send(Packet.ClanPacket.Strings(11, user.UID, user.Name)); user.SendSystemMsg("Join request sent to " + target.Name + "."); }
                     break;
                 case 12: // his answer
                     target = UserManager.GetUser(id);
-                    if (!leads || target == null || !Took(11, clan.Id, target.UID, user.UID, 0)) return;
+                    if (target == null) { no = "That player is offline."; break; }
+                    if (!Took(11, clan.Id, target.UID, user.UID, 0)) { no = "That join request has expired."; break; }
                     if (number == 0) { target.SendSystemMsg(user.Name + " has refused."); return; }
                     no = Join(clan, target, user.UID);
+                    if (no != null) target.SendSystemMsg(no);
                     break;
                 case 14: if (leads) Relate(user, clan, Named(text), false, true); break;
                 case 15: if (leads) Relate(user, clan, Named(text), false, false); break;
                 case 17: // an alliance needs both leaders
                     target = UserManager.GetUser(id);
-                    if (!leads || target == null || target == user || !Leads(target)) return;
-                    var wanted = Of(target.UID); if (wanted == null) return;
+                    if (target == null || target == user || !Leads(target)) { no = "Click the leader of another clan."; break; }
+                    var wanted = Of(target.UID); if (wanted == null) { no = "That player has left the clan."; break; }
                     Ask(17, clan.Id, user.UID, target.UID, wanted.Id); target.Send(Packet.ClanPacket.Strings(17, clan.Id, clan.Name, user.Name));
+                    user.SendSystemMsg("Alliance request sent to " + target.Name + ".");
                     break;
                 case 18: // the answer names the leader or the clan
                     // A leader and another clan can have the same name: only one of them may be waiting, otherwise nobody knows which one is meant.
@@ -600,27 +654,29 @@ namespace Albetros.Game
                     var waiting = new[] { UserManager.GetUser(text), chief == null ? null : UserManager.GetUser(chief.Uid) }.Where(p => p != null).Distinct()
                         .Select(p => new { Leader = p, Clan = Of(p.UID) }).Where(p => p.Clan != null && Leads(p.Leader) && Waits(17, p.Clan.Id, p.Leader.UID, user.UID, clan.Id)).ToArray();
                     if (waiting.Length > 1) { no = "Two clans are waiting under this name. Please let one of them ask again later."; break; }
-                    if (waiting.Length == 0 || !Took(17, waiting[0].Clan.Id, waiting[0].Leader.UID, user.UID, clan.Id)) return;
+                    if (waiting.Length == 0 || !Took(17, waiting[0].Clan.Id, waiting[0].Leader.UID, user.UID, clan.Id)) { no = "That alliance request has expired."; break; }
                     if (id == 0) waiting[0].Leader.SendSystemMsg(user.Name + " has refused."); else Relate(user, clan, waiting[0].Clan, true, true, waiting[0].Leader);
                     break;
                 case 20: if (leads) Relate(user, clan, Named(text), true, false); break;
                 case 21: if (leads) Abdicate(user, text); break;
                 case 22:
                     var kicked = clan == null ? null : clan.Members.Values.FirstOrDefault(m => m.Name == text);
-                    if (!leads || kicked == null || kicked.Rank != Clan.Member) { if (leads && kicked != null && kicked.Rank == Clan.Mate) no = "The spouse of a member cannot be removed alone."; break; }
+                    if (kicked == null || kicked.Rank != Clan.Member) { no = kicked != null && kicked.Rank == Clan.Mate ? "The spouse of a member cannot be removed alone." : "Choose a regular member to remove."; break; }
                     if (Remove(clan, kicked.Uid, user)) Say(clan, text + " has been removed from the clan.");
+                    else no = "That member could not be removed.";
                     break;
                 case 23:
-                    var leaving = MemberOf(user.UID); if (clan == null || leaving == null) return;
+                    var leaving = MemberOf(user.UID); if (clan == null || leaving == null) { no = "You are not in a clan."; break; }
                     if (leads) no = "The leader cannot leave. Hand the clan over or disband it at the clan NPC.";
                     else if (leaving.Rank == Clan.Mate) no = "You belong to the clan through your spouse.";
                     else if (Remove(clan, user.UID)) Say(clan, user.Name + " has left the clan.");
+                    else no = "You could not leave the clan.";
                     break;
                 case 24: if (clan != null) user.Send(Packet.ClanPacket.Strings(24, clan.Id, clan.Announce)); return;
                 case 25:
                     if (!leads) return;
                     if (text.Length > 120) text = text.Substring(0, 120);
-                    lock (gate) { if (!LeadsNow(user, clan) || !Write(c => Database.Run(c, "UPDATE clan SET announce={0} WHERE id={1}", text, clan.Id))) return; clan.Announce = text; }
+                    lock (gate) { if (!LeadsNow(user, clan) || !Write(c => Database.Run(c, "UPDATE clan SET announce={0} WHERE id={1}", text, clan.Id))) { no = "The clan notice could not be saved."; break; } clan.Announce = text; }
                     foreach (var one in Here(clan)) one.Send(Packet.ClanPacket.Strings(24, clan.Id, text));
                     break;
                 case 26: Donate(user, id); break;

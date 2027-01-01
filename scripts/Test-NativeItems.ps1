@@ -7416,5 +7416,20 @@ Check 'P3 level one with a normal coat on a walkable starter tile' ($newMaps[101
     $playerP2 -match 'Profession = \(byte\)packet.Job;\s+Level = 1;' -and $loadW9.Contains('coat.StaticID!=132005') -and $loadW9.Contains('@p15,1010,61,109'))
 Check 'P3 scroll and novice pack land on the same open Twin City tile' (($exitP3[1..3] -join ' ') -eq '1002 300 278' -and
     (('Map','X','Y' | ForEach-Object { $packP3.GetType().GetField($_,$all).GetValue($packP3) }) -join ' ') -eq '1002 300 278' -and $newMaps[1002].Check(300,278))
+$routeCL4 = $clansType.GetMethod('RequestAction',$all)
+$transferCL4 = $clanWire.GetMethod('Strings',$all).Invoke($null,[object[]]@(21,[uint32]0,[string[]]@('7777')))
+Check 'CL4 leader recruits, outsider applies and transfer uses text with zero ID' (
+    $routeCL4.Invoke($null,@(11,$true)) -eq 9 -and $routeCL4.Invoke($null,@(11,$false)) -eq 11 -and
+    $routeCL4.Invoke($null,@(12,$true)) -eq 12 -and (Read-Clan $transferCL4) -like '21/0/*/7777')
+$rowsCL4 = (Find-Field $clanType 'Members').GetValue($house)
+$nextCL4 = [Activator]::CreateInstance($clanMember,$true)
+foreach ($v in @('Uid',[uint32]78), @('Name','7777'), @('Rank',[uint16]100)) { (Find-Field $clanMember $v[0]).SetValue($nextCL4,$v[1]) }
+(Find-Field $clanMember 'Rank').SetValue($person,[uint16]10)
+[void]$rowsCL4.TryAdd([uint32]77,$person)
+[void]$rowsCL4.TryAdd([uint32]78,$nextCL4)
+[byte[]]$listCL4 = $clansType.GetMethod('Roster',$all).Invoke($null,[object[]]@($house.PSObject.BaseObject))
+Check 'CL2 both offline members remain listed with new leader first and former leader donation intact' (
+    $listCL4[16] -eq 2 -and [Text.Encoding]::ASCII.GetString($listCL4,20,4) -eq '7777' -and
+    $listCL4[40] -eq 100 -and $listCL4[76] -eq 10 -and $listCL4[78] -eq 0 -and [BitConverter]::ToUInt32($listCL4,88) -eq 250000)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

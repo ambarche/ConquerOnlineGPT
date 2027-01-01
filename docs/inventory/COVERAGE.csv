@@ -14822,3 +14822,4 @@ Game,CA3,Albetros NPC dialog + 5987 SlotNpc.ini 9817/9826-9828 and SlotMachine.i
 Bot,BOT7,Albetros Player.ChangeMap and Save + bot-fail-20270101-075818,1,Compare final acknowledged coordinates and balances even when AS3 times out,UNVERIFIED
 Admin,NG1,Albetros PullNpcs and Command_ChangeMap + 5987 npc.ini and NpcX.ini,1,GM NPC tour by live placement with per-character login resume and NativeItems NG1,UNVERIFIED
 Character,P3,Albetros Player.Create + Database.CreatePlayer + Import-Albetros Coat 132005 + owner Dec25,1,Level one class stats and normal coat on 1010 with Twin City exit,UNVERIFIED
+QA,CL4-CL2,Game/Packet/[1312] Clan.cs,CP03,Albetros empty stub + Canyon MsgFamily + 5987 Recruit trace. Refresh panel roster and tags after changes. NativeItems pending,UNVERIFIED
