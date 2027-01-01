@@ -1406,11 +1406,7 @@ namespace Albetros.Game
                                 return;
                             uint maximum = restoreUser.MaxHealth;
                             uint amount = spell.RestoreAmount(restoreUser.Health, maximum);
-                            if (amount == 0 || !Calculations.Damage.CanUseSkill(spell, restoreUser) ||
-                                !Calculations.Damage.TakeCost(spell, restoreUser))
-                                return;
-                            restoreUser.RemoveFlag1(Effect1.StartXp);
-                            restoreUser.XP = 0;
+                            if (amount == 0 || !restoreUser.TryPayCast(spell)) return;
                             restoreUser.Health = maximum;
                             nextSpellDelay = 1200;
                             ToSend.AddTarget(restoreUser.UID, amount, true);
@@ -1489,9 +1485,7 @@ namespace Albetros.Game
                             {
                                 if (!Target.Alive)
                                 {
-                                    if (!Calculations.Damage.CanUseSkill(spell, user))
-                                        return;
-                                    Calculations.Damage.TakeCost(spell, user);
+                                    if (!user.TryPayCast(spell)) return;
                                     ((Player)Target).DelayedActions.RemoveAction(DelayedActionType.ToGhost);
                                     (Target as Player).Transformation = 0;
 
@@ -1583,9 +1577,7 @@ namespace Albetros.Game
                     case 10308:
                         {
                             nextSpellDelay = 2800;
-                            if (!Calculations.Damage.CanUseSkill(spell, user))
-                                return;
-                            Calculations.Damage.TakeCost(spell, user);
+                            if (!user.TryPayCast(spell)) return;
                             IEnumerable<ILocatableObject> posTargets = user.Map.QueryScreen(user);
                             var possibleTargets =
                                      from I in posTargets
@@ -1850,10 +1842,7 @@ namespace Albetros.Game
                             }
                             if (user.MapID == 2060)
                                 return;
-                            if (!user.ContainsFlag1(Effect1.StartXp))
-                                break;
-                            user.RemoveFlag1(Core.Enum.Effect1.StartXp);
-                            (user as Player).XP = 0;
+                            if (!user.TrySpendXp()) return;
                             user.AddEffect1(Core.Enum.Effect1.Fly, 40000);
                             ToSend.AddTarget(user.UID, 0);
                             break;
@@ -2090,11 +2079,7 @@ namespace Albetros.Game
                                     break;
                                 }
                             }
-                            else
-                            {
-                                if (!Calculations.Damage.CanUseSkill(spell, user)) return;
-                                Calculations.Damage.TakeCost(spell, user);
-                            }
+                            else if (!user.TryPayCast(spell)) return;
                             int dmg = Calculations.Damage.ArcherDamage(spell, user, Target);
                             Targ T = new Targ(Target, dmg);
                             if (Calculations.Damage.PercentSuccess(user.CriticalChance))
@@ -2407,9 +2392,7 @@ namespace Albetros.Game
                     case 1040:
                         {
                             var caller = user as Player;
-                            if (caller == null || !user.ContainsFlag1(Effect1.StartXp)) break;
-                            user.RemoveFlag1(Effect1.StartXp);
-                            caller.XP = 0;
+                            if (caller == null || !caller.TrySpendXp()) return;
                             // MagicEffect.ini [10400] has only an effect "OfTarget": with nobody in the list the client showed nothing.
                             ToSend.AddTarget(user.UID, 0);
                             var callersTeam = caller.Team;
@@ -2446,13 +2429,10 @@ namespace Albetros.Game
                     case 6011:
                     case 10390:
                         {
-                            if (!user.ContainsFlag1(Effect1.StartXp))
-                                break;
-                            user.RemoveFlag1(Core.Enum.Effect1.StartXp);                           
+                            if (!user.TrySpendXp()) return;
                             if (user is Player)
                             {
                                 Player role = user as Player;
-                                role.XP = 0;
                                 if (spell.ID == 6011)
                                     role.AddEffect1(Effect1.FatalStrike, 60000);
                                 else
@@ -2590,12 +2570,7 @@ namespace Albetros.Game
                             Structures.MonsterInfo form;
                             if (Target != user || !changer.Alive || changer.Transformation != 0 || changer.ContainsFlag1(Effect1.Fly) ||
                                 spell.Duration <= 0 || !Kernel.BaseMonsters.TryGetValue(spell.Power, out form) || !Player.ShapeUsable(form) ||
-                                !Calculations.Damage.CanUseSkill(spell, user) || !Calculations.Damage.TakeCost(spell, user)) return;
-                            if (spell.NeedXP == 1)
-                            {
-                                changer.RemoveFlag1(Effect1.StartXp);
-                                changer.XP = 0;
-                            }
+                                !changer.TryPayCast(spell)) return;
                             ToSend.AddTarget(changer.UID, 0);
                             changer.SendToScreen(ToSend, true);
                             changer.BeginShape(form, spell.Duration);

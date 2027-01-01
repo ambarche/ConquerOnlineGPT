@@ -218,6 +218,27 @@ namespace Albetros.Game
                 StatusEffect1 &= ~(ulong)flag;
             }
         }
+        internal bool TryPayCast(SpellInformation spell)
+        {
+            if (!Calculations.Damage.CanUseSkill(spell, this)) return false;
+            return spell.NeedXP == 1 && this is Player
+                ? TrySpendXp(spell) : Calculations.Damage.TakeCost(spell, this);
+        }
+
+        // Serialize the last readiness check with payment. Timed XP effects have separate flags.
+        internal bool TrySpendXp(SpellInformation cost = null)
+        {
+            var player = this as Player;
+            if (player == null) return false;
+            lock (effectGate)
+            {
+                if (!ContainsFlag1(Effect1.StartXp)) return false;
+                if (cost != null && !Calculations.Damage.TakeCost(cost, this)) return false;
+                RemoveFlag1(Effect1.StartXp);
+                player.XP = 0;
+                return true;
+            }
+        }
         private uint azureRemaining;
 
         internal void CastAzure(SpellInformation spell)

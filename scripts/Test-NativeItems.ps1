@@ -7550,5 +7550,26 @@ $pairIT = $create61.Invoke($null,[object[]]@($bladeIT.PSObject.BaseObject))
 $wireIT = $info61.GetMethod('op_Implicit',$all).Invoke($null,[object[]]@($pairIT))
 Check 'IT2 two seven-day bonuses at +24, second percentage empty' ($wireIT.Length -eq 80 -and [BitConverter]::ToUInt32($wireIT,48) -eq 800014 -and
     (@(8,40 | Where-Object { [BitConverter]::ToUInt32($wireIT,$_+20) -eq 0 -and [BitConverter]::ToUInt32($wireIT,$_+24) -in (604795..604800) }).Count -eq 2))
+$casterSK1 = New-Raw $playerType
+Set-Field $casterSK1 'effectGate' (New-Object object)
+Set-Field $casterSK1 'ActiveStat1' ([Activator]::CreateInstance($oneBN1.ActiveStat1.GetType()))
+$casterSK1.Map = [Activator]::CreateInstance($floorMap, [object[]]@([uint32]1039, [uint32]1039))
+$casterSK1.AddEffect1('Shield',30000,$true)
+$paySK1 = $playerType.BaseType.GetMethod('TryPayCast',$all)
+$spellSK1 = New-Raw ($playerType.Assembly.GetType('Albetros.Game.SpellInformation'))
+$spellSK1.NeedXP = 1
+$castsSK1 = foreach ($idSK1 in 1010,1125,8030,1040) {
+    $spellSK1.ID = $idSK1
+    Set-Field $casterSK1 '_xp' ([byte]100)
+    $casterSK1.AddEffect1('StartXp',20000,$true)
+    $paySK1.Invoke($casterSK1.PSObject.BaseObject,[object[]]@($spellSK1.PSObject.BaseObject))
+    $paySK1.Invoke($casterSK1.PSObject.BaseObject,[object[]]@($spellSK1.PSObject.BaseObject))
+}
+Check 'SK1 Lightning Volcano Arrow Rain Roar each need a fresh circle and Shield survives' (
+    ($castsSK1 -join ',') -eq 'True,False,True,False,True,False,True,False' -and $casterSK1.XP -eq 0 -and
+    !$casterSK1.ContainsFlag1('StartXp') -and $casterSK1.ContainsFlag1('Shield') -and !$casterSK1.ActiveStat1.ContainsKey('StartXp'))
+Check 'SK1 area attacks and Roar refuse repeats before effects' (
+    $codeV1 -match '(?s)case 1010:.*?case 1125:.*?case 8030:[^}]+if \(!user.TryPayCast\(spell\)\) return;\s+IEnumerable<ILocatableObject> posTargets' -and
+    $codeV1 -match 'case 1040:[^}]+!caller.TrySpendXp\(\)\) return;[^}]+var callersTeam')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
