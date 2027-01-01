@@ -1147,6 +1147,7 @@ namespace Albetros.Game
         internal sealed class EliteFinal : MonthlyRoom
         {
             internal readonly Player A, B;
+            internal readonly int RankGroup;
             internal readonly DateTime Draw;
             internal DateTime Deadline;
             internal volatile bool Cancelled;
@@ -1155,6 +1156,7 @@ namespace Albetros.Game
             {
                 A = a;
                 B = b;
+                RankGroup = EliteGroup(a.Level);
                 Draw = now.AddSeconds(10); // ElitePkGroupTournament.WAGES_TIMEOUT
                 ExitMessage = "Elite PK final cancelled.";
             }
@@ -1249,7 +1251,20 @@ namespace Albetros.Game
                                 a.Name + " " + final.ScoreA + " vs " + b.Name + " " + final.ScoreB;
                         }
                     }
-                    eliteFinals.Remove(final);
+                    if (!eliteFinals.Remove(final)) continue;
+                }
+                // Publish only a decided final, outside the combat lock. Logout can clear the room ID.
+                if (final.Winner != null)
+                {
+                    var winner = final.Winner;
+                    var runnerUp = winner == a ? b : a;
+                    try
+                    {
+                        PacketHandler.SaveEliteStandings(AppDomain.CurrentDomain.BaseDirectory, final.RankGroup,
+                            new[] { winner.UID, runnerUp.UID }, new[] { winner.Mesh, runnerUp.Mesh },
+                            new[] { winner.Name, runnerUp.Name });
+                    }
+                    catch (Exception error) { Console.WriteLine("ELITE_RANK_SAVE_FAIL " + Kernel.Failure(error)); }
                 }
                 if (a.Map != final && ElitePresent(a)) a.SendSystemMsg(final.ExitMessage);
                 if (b.Map != final && ElitePresent(b)) b.SendSystemMsg(final.ExitMessage);

@@ -1284,6 +1284,78 @@ namespace Albetros.Game
         }
 
         // 5987 0x748905 builds 2219, 0x748A9A reads time, stage and group.
+        // Canyon ElitePkGroupTournament.SendRankingAsync and MsgElitePKGameRankInfo.
+        // Only the tournament finalizer supplies these arrays, in finishing order.
+        internal static byte[] EliteStandings(int group, uint[] ids, uint[] meshes, string[] names)
+        {
+            if (group < 0 || group > 3 || ids.Length > 8 ||
+                meshes.Length != ids.Length || names.Length != ids.Length)
+                throw new ArgumentException();
+            var seen = new HashSet<uint>();
+            var data = new byte[32 + 8 * 36 + 8];
+            using (var writer = new BinaryWriter(new MemoryStream(data)))
+            {
+                writer.Write((ushort)(data.Length - 8));
+                writer.Write((ushort)2223);
+                writer.Write(0);
+                writer.Write(group);
+                writer.Write(0);
+                writer.Write(8);
+                for (int i = 0; i < 8; i++)
+                {
+                    writer.BaseStream.Position = 32 + 36 * i;
+                    writer.Write(i);
+                    if (i >= ids.Length) continue;
+                    if (ids[i] == 0 || !seen.Add(ids[i]) || string.IsNullOrEmpty(names[i]))
+                        throw new ArgumentException();
+                    var name = System.Text.Encoding.GetEncoding(1252).GetBytes(names[i]);
+                    if (name.Length > 16) throw new ArgumentException();
+                    writer.Write(name);
+                    writer.BaseStream.Position = 52 + 36 * i;
+                    writer.Write(meshes[i]);
+                    writer.Write(ids[i]);
+                }
+            }
+            return data;
+        }
+
+        internal static void SaveEliteStandings(string directory, int group, uint[] ids, uint[] meshes, string[] names)
+        {
+            if (ids.Length == 0) throw new ArgumentException();
+            var data = EliteStandings(group, ids, meshes, names);
+            var path = Path.Combine(directory, "ElitePk-" + group + ".rank");
+            var temp = path + "." + Guid.NewGuid().ToString("N");
+            try
+            {
+                File.WriteAllBytes(temp, data);
+                if (File.Exists(path)) File.Replace(temp, path, null);
+                else File.Move(temp, path);
+            }
+            finally { File.Delete(temp); }
+        }
+
+        internal static byte[] ReadEliteStandings(string directory, byte[] request)
+        {
+            if (request == null || request.Length < 40 || BitConverter.ToUInt16(request, 0) != request.Length - 8 ||
+                BitConverter.ToUInt16(request, 2) != 2223 || BitConverter.ToInt32(request, 4) != 0)
+                return null;
+            int group = BitConverter.ToInt32(request, 8);
+            if (group < 0 || group > 3) return null;
+            var empty = EliteStandings(group, new uint[0], new uint[0], new string[0]);
+            var path = Path.Combine(directory, "ElitePk-" + group + ".rank");
+            try
+            {
+                if (!File.Exists(path)) return empty;
+                var saved = File.ReadAllBytes(path);
+                if (saved.Length != empty.Length) return null;
+                for (int i = 0; i < 32; i++)
+                    if (saved[i] != empty[i]) return null;
+                return saved;
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+        }
+
         // Canyon MsgPkEliteMatchInfo.RequestInformation between tournaments.
         internal static byte[] IdleElitePkStatus(byte[] request)
         {
@@ -4374,6 +4446,13 @@ namespace Albetros.Game
                             {
                                 var eliteStatus = IdleElitePkStatus(packet);
                                 if (eliteStatus != null) user.Send(eliteStatus);
+                            }
+                            break;
+                        case 2223:
+                            if (user.UsesNative5987Game && user.FinishedLogin && NativeRegistered())
+                            {
+                                var ranks = ReadEliteStandings(AppDomain.CurrentDomain.BaseDirectory, packet);
+                                if (ranks != null) user.Send(ranks);
                             }
                             break;
                         case 2232:

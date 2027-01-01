@@ -7174,5 +7174,27 @@ $entrantD2.MapID = 700
 $snapshotEX1.Invoke($null,$landingD2)
 Check 'D2 disconnect in the final saves the original signup tile' (
     $entrantD2.MapID -eq 700 -and ($landingD2[1..3] -join ' ') -eq '1002 300 281')
+$typeD3 = $game.GetType('Albetros.Game.PacketHandler',$true)
+$saveD3 = $typeD3.GetMethod('SaveEliteStandings',$all)
+$readD3 = $typeD3.GetMethod('ReadEliteStandings',$all)
+$dirD3 = [IO.Directory]::CreateDirectory([IO.Path]::Combine([IO.Path]::GetTempPath(),[guid]::NewGuid().ToString())).FullName
+try {
+    $qD3 = [byte[]]::new(40)
+    $qD3[0]=32; $qD3[2]=175; $qD3[3]=8; $qD3[8]=2
+    $argsD3 = [object[]]@($dirD3,2,[uint32[]](11..18),[uint32[]](21..28),[string[]]('A','B','C','D','E','F','G','H'))
+    $saveD3.Invoke($null,$argsD3)
+    $rD3 = $readD3.Invoke($null,[object[]]@($dirD3,$qD3))
+    Check 'D3 top eight from disk' ($rD3.Length -eq 328 -and $rD3[16] -eq 8 -and $rD3[56] -eq 11 -and $rD3[284] -eq 7 -and $rD3[288] -eq 72 -and $rD3[304] -eq 28 -and $rD3[308] -eq 18)
+    $argsD3[2]=[uint32[]](99,98); $argsD3[3]=[uint32[]](31,32); $argsD3[4]=[string[]]('Winner','Second')
+    $saveD3.Invoke($null,$argsD3)
+    $pairD3 = $readD3.Invoke($null,[object[]]@($dirD3,$qD3))
+    $qD3[8]=1
+    Check 'D3 final replaces old ranks only in its own group' (
+        $pairD3[56] -eq 99 -and $pairD3[92] -eq 98 -and $pairD3[128] -eq 0 -and
+        ($readD3.Invoke($null,[object[]]@($dirD3,$qD3)))[56] -eq 0)
+} finally {
+    [IO.File]::Delete([IO.Path]::Combine($dirD3,'ElitePk-2.rank'))
+    [IO.Directory]::Delete($dirD3)
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
