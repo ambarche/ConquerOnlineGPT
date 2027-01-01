@@ -41,7 +41,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 - VP3 UNVERIFIED. Server clock expiry and notices share the lock with packs 723745-723750 and online /vip. Offline /vip supported. Bots check use, refusal, relogin and end. VW1 UNVERIFIED. Native 1128, VIP1 notice and NPC 12 refresh. OPEN warehouse and repair clicks. VT1 UNVERIFIED. VIP Rights reports remaining time and local end or permanent status, login reminder under 3 days.
 - HB1 UNVERIFIED. English 5987 shows server-local blessing end and clears at real expiry. FR1 UNVERIFIED. Daily flower button, spent notice and gift logs. VP5/VP1/W2/B4/B5 UNVERIFIED. VIP buttons, trips, boxes, blessing, roses, lists, terms, Labyrinth 70+ with atomic 2000 VP fee, cities and VIP4 cut+dye in both Check sets, offline training entry/save/preview/claim and 601 login/return.
 - W3/C1 [OPEN] Yesterday, daily honor, watching, reset, logout recovery. Verify atomic purchases, signup, 2206, 2207 and relogin.
-- D6/W4 [OPEN] CTF flags and scoring UNVERIFIED. List and reward display open. W5 [OPEN] Team Qualifier: signup, fights, storage, lists.
+- D6/W4 [UNVERIFIED] CTF flags, scoring, live and last team standings, EXP prizes. W5 [OPEN] Team Qualifier: signup, fights, storage, lists.
 - W6, W7 [OPEN] Elite, Team and Skill Team PK: signup, matches, rankings, rewards, bulletin. W8 [OPEN] Champion: replies, signup, matches, rewards.
 - W10 [OPEN] 2220 PK record and 1067.
 - F72 [OPEN] 1134 echoes data. E1-E3 [UNVERIFIED] 31 duel, exit via 10. Test wedding and relog. Divorce loops to 0. NPC 2005 opens Bird Island menu only.

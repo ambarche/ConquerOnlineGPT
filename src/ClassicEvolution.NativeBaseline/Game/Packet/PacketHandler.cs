@@ -1345,6 +1345,56 @@ namespace Albetros.Game
             return null;
         }
 
+        // 5987 file 1BDA30 requests event 1/action 9. 363681 reads count at 14,
+        // rows at 30, stride 36. 32FF24 and Canyon StaticRewardUI agree on fields.
+        // Called under Settlement. Keep only wire values after a win, never player references.
+        internal static byte[] CtfStandings(Capture_The_Flag.Handler match)
+        {
+            var teams = new[] { match.Red, match.Blue, match.White, match.Black }
+                .Where(t => t != null).OrderByDescending(t => t.Score).ToArray();
+            var reply = new byte[30 + teams.Length * 36 + 8];
+            BitConverter.GetBytes((ushort)(reply.Length - 8)).CopyTo(reply, 0);
+            BitConverter.GetBytes((ushort)1063).CopyTo(reply, 2);
+            reply[4] = 9;
+            reply[6] = 1;
+            BitConverter.GetBytes(teams.Length).CopyTo(reply, 14);
+            int offset = 30;
+            foreach (var team in teams)
+            {
+                Encoding.ASCII.GetBytes(team.TeamName.ToString()).CopyTo(reply, offset);
+                BitConverter.GetBytes(team.Score).CopyTo(reply, offset + 16);
+                BitConverter.GetBytes(team.Members.Count).CopyTo(reply, offset + 20);
+                // Albetros pays EXP, so the silver and CP fields stay zero.
+                offset += 36;
+            }
+            return reply;
+        }
+
+        internal static byte[] LocalCtfList(byte[] request, Capture_The_Flag.Handler match)
+        {
+            if (request == null || request.Length != 100 || BitConverter.ToUInt16(request, 0) != 92 ||
+                BitConverter.ToUInt16(request, 2) != 1063 || BitConverter.ToUInt32(request, 6) != 1)
+                return null;
+            switch (BitConverter.ToUInt16(request, 4))
+            {
+                case 9:
+                    if (match != null)
+                        lock (match.Settlement)
+                            if (!match.Ended && !match.WaitingPeriod && match.Red != null && match.Blue != null)
+                                return CtfStandings(match);
+                    var last = Capture_The_Flag.Handler.LastStandings;
+                    if (last != null) return (byte[])last.Clone();
+                    break;
+                // Canyon SubmitSetMeed, SubmitMeedHistory and current guild exploits:
+                // no guild pool or guild contributions in the Albetros team event.
+                case 0: case 1: case 8: break;
+                default: return null;
+            }
+            var empty = new byte[100];
+            Buffer.BlockCopy(request, 0, empty, 0, 10);
+            return empty;
+        }
+
         // Canyon MsgSelfSynMemAwardRank event 1. Albetros Finish pays teams directly.
         internal static string LocalGuildRewards(byte[] request, string winner)
         {
@@ -1354,7 +1404,7 @@ namespace Albetros.Game
             switch (BitConverter.ToUInt16(request, 4))
             {
                 case 0: case 1: case 8: case 9:
-                    return "CTF awards EXP directly when a team wins. There is no guild prize pool. " +
+                    return "CTF awards EXP directly: 1 ExpBall for winners, half for other players. No guild prize pool. " +
                         (string.IsNullOrEmpty(winner) ? "Guild War has no winner yet." :
                          "Guild War winner: " + winner + ". Its leader and deputies receive titles.");
                 case 3: case 4: case 5:
@@ -4300,6 +4350,8 @@ namespace Albetros.Game
                                     if (notice == null) Handler.PlayJournal.Unknown(user, type, packet);
                                     else
                                     {
+                                        var list = LocalCtfList(packet, Kernel.CaptureTheFlag);
+                                        if (list != null) user.Send(list);
                                         user.SendSystemMsg(notice);
                                         Handler.PlayJournal.Write(user, "guild", "1063 event=1 action=" + BitConverter.ToUInt16(packet, 4) + " reply=" + notice);
                                     }

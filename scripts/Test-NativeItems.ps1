@@ -7140,5 +7140,17 @@ try {
     Check 'D6 delivery restores blue and scores once' ($redD6.Score -eq 1 -and $blueD6.FlagAtBase -and
         $matchGC2.Map.Objects.Contains($blueD6.Flag) -and $carrierGC2.CaptureFlagOwner -eq 'NONE' -and !$carrierGC2.ContainsFlag2('CaryingFlag'))
 } finally { $activeEV.SetValue($null,$priorD6) }
+$listD6 = $handlerW10.GetMethod('LocalCtfList',$all)
+$pageD6 = $queryW10.Clone(); $pageD6[4] = 9
+$rowsD6 = $listD6.Invoke($null,[object[]]@($pageD6,$matchGC2.PSObject.BaseObject))
+Check 'D6 CTF window shows captured flag and team sizes without guild cash' (
+    $rowsD6.Length -eq 110 -and [BitConverter]::ToUInt16($rowsD6,0) -eq 102 -and [BitConverter]::ToInt32($rowsD6,14) -eq 2 -and
+    [Text.Encoding]::ASCII.GetString($rowsD6,30,3) -eq 'Red' -and [BitConverter]::ToInt32($rowsD6,46) -eq 1 -and
+    [BitConverter]::ToInt32($rowsD6,50) -eq 1 -and [BitConverter]::ToInt64($rowsD6,54) -eq 0 -and
+    [BitConverter]::ToInt32($rowsD6,62) -eq 0 -and [Text.Encoding]::ASCII.GetString($rowsD6,66,4) -eq 'Blue')
+$pageD6[4] = 1
+$emptyD6 = $listD6.Invoke($null,[object[]]@($pageD6,$null))
+Check 'D6 guild history clears stale counts and explains both EXP awards' (
+    [BitConverter]::ToInt64($emptyD6,10) -eq 0 -and [BitConverter]::ToInt32($emptyD6,18) -eq 0 -and $replyGU -like '*1 ExpBall for winners*half*')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

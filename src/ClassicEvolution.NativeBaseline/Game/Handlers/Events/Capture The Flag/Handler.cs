@@ -38,6 +38,7 @@ namespace Albetros.Game.Capture_The_Flag
                 Albetros.Game.Handler.MatchTimer(Start, () => WaitingPeriod = false), 60000);
         }
         internal readonly object Settlement = new object();
+        internal static volatile byte[] LastStandings;
         internal bool Ended { get; private set; }
 
         public bool Destroy()
@@ -230,6 +231,7 @@ namespace Albetros.Game.Capture_The_Flag
                 {
                     if (winner != null)
                     {
+                        Player.CleanupStep("ctf_standings", () => LastStandings = PacketHandler.CtfStandings(this));
                         var paid = new HashSet<uint>();
                         foreach (var team in teams)
                         {
