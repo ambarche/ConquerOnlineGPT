@@ -13,6 +13,58 @@ namespace Albetros.Game.Packet
     // either a number, a list of strings, or the count (u16) of rows that start @20. The original server has nothing here.
     internal static class ClanPacket
     {
+        // NewGeneration 0x7713DE builds a 136-byte body including the header.
+        // Action 6 puts the clicked role at 12 instead of 8. Reader 0x771473.
+        internal static uint RequestedFlag(byte[] request)
+        {
+            if (request == null || request.Length != 144 || BitConverter.ToUInt16(request, 0) != 136 ||
+                BitConverter.ToUInt16(request, 2) != 1313 || BitConverter.ToUInt16(request, 4) != 6) return 0;
+            return BitConverter.ToUInt32(request, 12);
+        }
+
+        // Import-Albetros npcs (Flag 31), matched by map and mesh to Canyon
+        // cq_dynanpc 10126-10135. data2 is zero on all ten. FamilyWar uses
+        // entry zero of the data3 pool for both prizes until the first capture.
+        internal static byte[] UnoccupiedFlag(uint uid, uint map, ushort mesh, ushort rank)
+        {
+            uint prize;
+            switch (uid)
+            {
+                case 101887: case 101889:
+                    if (map != 1002 || mesh != (uid == 101887 ? 9340 : 7910)) return null;
+                    prize = 722458; break;
+                case 101891: case 101893:
+                    if (map != 1011 || mesh != (uid == 101891 ? 7920 : 7930)) return null;
+                    prize = 722463; break;
+                case 101895: case 101897:
+                    if (map != 1020 || mesh != (uid == 101895 ? 7944 : 7950)) return null;
+                    prize = 722468; break;
+                case 101899: case 101901:
+                    if (map != 1015 || mesh != (uid == 101899 ? 7966 : 7976)) return null;
+                    prize = 722473; break;
+                case 101903: case 101905:
+                    if (map != 1000 || mesh != (uid == 101903 ? 7982 : 7996)) return null;
+                    prize = 722478; break;
+                default: return null;
+            }
+            // Canyon MsgFamilyOccupy.RequestNpc. Never echo client ownership or claims.
+            var reply = new byte[144];
+            BitConverter.GetBytes((ushort)136).CopyTo(reply, 0);
+            BitConverter.GetBytes((ushort)1313).CopyTo(reply, 2);
+            reply[4] = 6;
+            BitConverter.GetBytes(uid).CopyTo(reply, 8);
+            BitConverter.GetBytes(uid).CopyTo(reply, 12);
+            if (rank == 0) reply[16] = 2; // owner and player both have family ID zero
+            else
+            {
+                reply[93] = 1;
+                if (rank == Clan.Leader) reply[16] = 5;
+            }
+            BitConverter.GetBytes(prize).CopyTo(reply, 100);
+            BitConverter.GetBytes(prize).CopyTo(reply, 104);
+            return reply;
+        }
+
         internal static bool TryDecode(byte[] frame, out int action, out uint id, out uint number, out string text)
         {
             action = 0; id = number = 0; text = "";

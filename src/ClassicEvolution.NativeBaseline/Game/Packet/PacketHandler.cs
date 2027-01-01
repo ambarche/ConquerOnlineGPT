@@ -3945,6 +3945,19 @@ namespace Albetros.Game
 
                         #endregion
                         case 1312: if (user.UsesNative5987Game && user.FinishedLogin) Clans.Handle(user, packet); break;
+                        case 1313:
+                            {
+                                if (!user.UsesNative5987Game || !user.FinishedLogin || user.Map == null) break;
+                                uint flagUid = ClanPacket.RequestedFlag(packet);
+                                if (flagUid == 0) break;
+                                var flagNpc = user.Map.Search(flagUid) as Npc;
+                                if (flagNpc == null || flagNpc.Flag != 31 || !NativeNpcNearby(flagNpc)) break;
+                                var flagMember = Clans.MemberOf(user.UID);
+                                var flagReply = ClanPacket.UnoccupiedFlag(flagUid, flagNpc.MapID, flagNpc.Mesh,
+                                    flagMember == null ? (ushort)0 : flagMember.Rank);
+                                if (flagReply != null) user.Send(flagReply);
+                                break;
+                            }
                         #region 1130: Title
 
                         case 1113:

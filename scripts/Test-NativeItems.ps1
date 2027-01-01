@@ -7016,5 +7016,26 @@ $laySU1 = $useSU1.DeclaringType.GetMethod('StatueLayFrame',$all).Invoke($null,@(
 Check 'SU1 5987 LayNpc opens the statue window with region 3 and look 1130' (
     $laySU1.Length -eq 28 -and [BitConverter]::ToString($laySU1,0,4) -eq '14-00-EF-07' -and
     [BitConverter]::ToString($laySU1,8,12) -eq '03-00-00-00-6A-04-00-00-05-00-09-00')
+$readCL3 = $clanWire.GetMethod('RequestedFlag',$all)
+$showCL3 = $clanWire.GetMethod('UnoccupiedFlag',$all)
+[byte[]]$clickCL3 = New-Object byte[] 144
+$clickCL3[0] = 136
+$clickCL3[2] = 33
+$clickCL3[3] = 5
+$clickCL3[4] = 6
+[BitConverter]::GetBytes([uint32]101889).CopyTo($clickCL3,12)
+$uidCL3 = $readCL3.Invoke($null,(,$clickCL3))
+$clickCL3[4] = 1
+Check 'CL3 reads the flag at 12 and rejects cancel and wrong map' (
+    $uidCL3 -eq 101889 -and $readCL3.Invoke($null,(,$clickCL3)) -eq 0 -and
+    $null -eq $showCL3.Invoke($null,@($uidCL3,[uint32]1011,[uint16]7910,[uint16]100)))
+$leadCL3 = $showCL3.Invoke($null,@($uidCL3,[uint32]1002,[uint16]7910,[uint16]100))
+$soloCL3 = $showCL3.Invoke($null,@([uint32]101903,[uint32]1000,[uint16]7982,[uint16]0))
+Check 'CL3 Wind Plain leader and Desert visitor see unowned Canyon pools' (
+    $leadCL3.Length -eq 144 -and [BitConverter]::ToString($leadCL3,0,8) -eq '88-00-21-05-06-00-00-00' -and
+    [BitConverter]::ToUInt32($leadCL3,8) -eq $uidCL3 -and [BitConverter]::ToUInt32($leadCL3,12) -eq $uidCL3 -and
+    $leadCL3[16] -eq 5 -and $leadCL3[93] -eq 1 -and [BitConverter]::ToUInt32($leadCL3,120) -eq 0 -and
+    [BitConverter]::ToUInt32($leadCL3,100) -eq 722458 -and [BitConverter]::ToUInt32($leadCL3,104) -eq 722458 -and
+    $soloCL3[16] -eq 2 -and $soloCL3[93] -eq 0 -and [BitConverter]::ToUInt32($soloCL3,100) -eq 722478)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
