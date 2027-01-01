@@ -7693,5 +7693,19 @@ Check 'SK12 Night Devil 2030 reaches seven tiles every 500 ms' ($castSK12 -and $
 [void]$expireV1.Invoke($manSK12.PSObject.BaseObject, [object[]]@([DateTime]::Now.AddSeconds(36)))
 $normalSK12 = $delaySK12.Invoke($manSK12.PSObject.BaseObject,$null)
 Check 'SK12 expiry restores ordinary reach and speed' ($manSK12.AttackRange -eq 2 -and $normalSK12 -ge 800 -and $normalSK12 -lt 1000)
+Check 'JL6 black PvP death transfers only outside jail' ((Sent-JL4 1000 150 $true $false $false) -and
+    !(Sent-JL4 6000 150 $true $false $false) -and !(Sent-JL4 6001 150 $true $false $false))
+$deadJL6 = New-Raw $playerType
+$deadJL6._stateff1 = $playerType.GetMethod('NativeDeathFlags',$all).Invoke($null,[object[]]@([uint64]0))
+$hpJL6 = $playerType.GetMethod('NativeCityReviveHealth',$all).Invoke($null,[object[]]@([uint32]540))
+$oldJL6 = $mapsFX12[[uint32]6000]
+try {
+    $mapsFX12[[uint32]6000] = $jailRowJL4
+    Check 'JL6 held ghost can revive once in jail after countdown' ((Held-JL4 6000 $sentenceJL4 150) -and
+        (Out-JL1 6000 $sentenceJL4) -match '^6000 ' -and
+        !$allowedEX1.Invoke($null,@([uint32]0,$true,$true,[uint16]98,$deathFX14,$deathFX14)) -and
+        $allowedEX1.Invoke($null,@([uint32]0,$deadJL6.ContainsFlag1('Dead'),$deadJL6.ContainsFlag1('Ghost'),[uint16]98,$deathFX14,$afterEX1)) -and
+        $hpJL6 -eq 540 -and !$allowedEX1.Invoke($null,@([uint32]$hpJL6,$false,$false,[uint16]0,$deathFX14,$afterEX1)))
+} finally { if ($null -eq $oldJL6) { [void]$mapsFX12.Remove([uint32]6000) } else { $mapsFX12[[uint32]6000] = $oldJL6 } }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

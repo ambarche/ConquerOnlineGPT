@@ -7206,7 +7206,7 @@ namespace Albetros.Game
         internal static bool JailOnDeath(uint map, int points, bool pvp, bool match, bool war)
         {
             return pvp && points >= 100 && !match && map != 700 && map != 1005 && map != 1616 &&
-                map != 2060 && map != 6001 && !(map == 1038 && war) && !Kernel.EventMaps.Any(e => e.MapID == map);
+                map != 2060 && map != 6000 && map != 6001 && !(map == 1038 && war) && !Kernel.EventMaps.Any(e => e.MapID == map);
         }
 
         private bool ShouldJail(Entity killer)
