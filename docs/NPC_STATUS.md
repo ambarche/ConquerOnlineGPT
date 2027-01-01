@@ -55,3 +55,4 @@
 - 30006-10/16-20/26-30/36-40/46-50 StageGuard 1040 arenas exchange Pass Tokens for retries or a final prize chance and offer exit. Canyon 400011/401010-30/400422-405 SP1 UNVERIFIED.
 - 30054 GodCloud 1040 83,184 offers confirmed Twin City exit using Canyon 3591224. SP1 UNVERIFIED rewards OPEN.
 - 7764 Bosses Sender 2054 387,460 lists registered bosses and revive times, free rides by captain area level or back to Twin City. NE8 interpretation from Albetros mobspawns and Monster.ReadytoBeRevived, UNVERIFIED.
+- 6298 Poker Room hostess 1858 and 6299 VIP hostess 1860 keep Market and hall travel and explain silver/CP rules, blinds and betting per 5987 ShowHandRule.ini and Cn_Res.ini. CA1 UNVERIFIED.

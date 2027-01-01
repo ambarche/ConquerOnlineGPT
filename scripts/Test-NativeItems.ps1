@@ -1982,6 +1982,19 @@ try {
         @($services.GetMethod('SenderBosses',$all).Invoke($null,@())).Count -eq 0 -and
         ($ridesLB2 -join ',') -eq 'nowhere,nowhere,nowhere,nowhere')
 } finally { $registryLB2.SetValue($null,$savedLB2) }
+$guideCA1 = $game.GetType('Albetros.Game.Handler',$true).GetMethod('PokerGuide',$all)
+function ReadPokerGuideCA1([uint32]$npc,[uint32]$option) {
+    $guideCA1.Invoke($null,[object[]]@($null,$npc,$option))
+}
+$silverCA1 = ReadPokerGuideCA1 6298 3
+$cpCA1 = ReadPokerGuideCA1 6299 3
+Check 'CA1 each hostess explains her currency and leaves travel to the verified script' (
+    $silverCA1.MsgLines[0] -match 'silver' -and $cpCA1.MsgLines[0] -match 'CPs' -and
+    ($silverCA1.Options.Option -join ',') -eq '4,5,255' -and ($cpCA1.MsgLines -join '') -match '2 to 9.*1%' -and
+    $null -eq (ReadPokerGuideCA1 6298 1) -and $null -eq (ReadPokerGuideCA1 6299 2) -and $null -eq (ReadPokerGuideCA1 6297 3))
+Check 'CA1 blind sizes, limits, fold timer and side pots' (
+    ((ReadPokerGuideCA1 6298 4).MsgLines -join '') -match 'half.*full minimum.*Fixed Limit.*No Limit' -and
+    ((ReadPokerGuideCA1 6299 5).MsgLines -join '') -match '30 seconds.*side pot')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)

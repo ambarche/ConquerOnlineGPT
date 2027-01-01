@@ -3381,6 +3381,38 @@ namespace Albetros.Game
         }
         internal static bool CanEnterLabyrinth(byte level) { return level >= 70; }
 
+        // 5987 ShowHandRule.ini and Cn_Res.ini STR_TEXAS_GAME_INFO. Stakes vary by table.
+        internal static NpcTalk? PokerGuide(Player user, uint npc, uint option)
+        {
+            if (npc != 6298 && npc != 6299) return null;
+            var page = new NpcTalk(user, 175);
+            switch (option)
+            {
+                case 3:
+                    page.AddTextLine(npc == 6298 ? "The Poker Room uses silver. " : "The VIP Hall uses CPs. ");
+                    page.AddTextLine("Texas Hold'em takes 2 to 9 players. Only you see your two pocket cards. Everyone shares five community cards. Make the best five-card hand from those seven. ");
+                    page.AddTextLine("At showdown, equal winning hands split the pot. The hall takes 1% of each winner's prize.");
+                    page.AddOption("Blinds and limits", 4);
+                    page.AddOption("How do I bet?", 5);
+                    break;
+                case 4:
+                    page.AddTextLine("The dealer moves clockwise after each hand. The player on the dealer's left posts half the table minimum as the small blind. The next player posts the full minimum as the big blind. ");
+                    page.AddTextLine("Check the table for its limits. Fixed Limit uses set bet sizes. With No Limit you can bet up to all your chips.");
+                    page.AddOption("How do I bet?", 5);
+                    page.AddOption("How do I win?", 3);
+                    break;
+                case 5:
+                    page.AddTextLine("Check if you owe nothing. Call to match a bet, raise to increase it, or fold to give up the hand and your bets. If you do nothing for 30 seconds, you fold. ");
+                    page.AddTextLine("Going all-in puts all your chips in play. You can win the pot you contributed to, but later bets go into a side pot for the others.");
+                    page.AddOption("How do I win?", 3);
+                    page.AddOption("Blinds and limits", 4);
+                    break;
+                default: return null;
+            }
+            page.AddOption("Stay here", 255);
+            return page;
+        }
+
         internal static bool NativeTravelReadOnly(uint npc,uint option)
         {
             if(npc==1152) return option<=5 || option==9 || option==10;
@@ -3596,6 +3628,11 @@ namespace Albetros.Game
                             var freePage=new NpcTalk(user,7);
                             freePage.AddTextLine(user.NpcRefusal);
                             freePage.AddOption("Thanks",255); freePage.SendFinal(); return;
+                        }
+                        if (npcID == 6298 || npcID == 6299)
+                        {
+                            var guide = PokerGuide(user, npcID, linkBack);
+                            if (guide.HasValue) { guide.Value.SendFinal(); return; }
                         }
                         if(!NativeTravelReadOnly(npcID,linkBack)) return;
                         using(var freeReader=new StreamReader(new MemoryStream(script))) code=freeReader.ReadToEnd();
@@ -4894,6 +4931,8 @@ namespace Albetros.Game
                     }));
                     scope.SetVariable("Link", new Func<string, byte, int>(delegate(string text, byte option)
                     {
+                        if (user.UsesNative5987Game && (npcID == 6298 || npcID == 6299) && linkBack == 0 && option == 255)
+                            user.Send(NpcReply.Create(3, DialogAction.Link, "Poker rules and limits"));
                         user.Send(NpcReply.Create(option, DialogAction.Link, text));
                         return 0;
                     }));
