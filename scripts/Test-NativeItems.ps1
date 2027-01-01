@@ -2937,6 +2937,18 @@ try {
         Test-ReconnectEX1 $roomEX1 1036 0 '1002 300 278'
     }
 } finally { $roomsEX1.RemoveRange($slotEX1, ($roomsEX1.Count - $slotEX1)) }
+$entrantD2 = New-Raw $playerType
+$entrantD2.MapID = 2078
+(Find-Field $playerType 'EliteWaitingRoom').SetValue($entrantD2,[uint32]2078)
+(Find-Field $playerType 'EliteReturnX').SetValue($entrantD2,[uint16]300)
+(Find-Field $playerType 'EliteReturnY').SetValue($entrantD2,[uint16]281)
+$landingD2 = [object[]]@($entrantD2.PSObject.BaseObject,[uint32]0,[uint16]0,[uint16]0,[uint32]0)
+$snapshotEX1.Invoke($null,$landingD2)
+Check 'D2 Elite autosave preserves signup tile without moving the entrant' (
+    $entrantD2.MapID -eq 2078 -and ($landingD2[1..3] -join ' ') -eq '1002 300 281' -and
+    (Test-LoginPlaceP1 $landingD2[1] $landingD2[2] $landingD2[3] 2078) -eq '1002 300 281')
+Check 'D2 stale Elite room saves return to Twin City despite unrelated previous map' (
+    @((2075..2078) | Where-Object { (Test-LoginPlaceP1 $_ 1 1 1011) -notlike 'moved 1002 *' }).Count -eq 0)
 $guestJL5 = New-Raw $playerType
 $cipherFX14.SetValue($guestJL5,(New-Raw $cipherFX14.FieldType))
 $guestJL5.PreviousMapUSEINTOURNIES = 6001

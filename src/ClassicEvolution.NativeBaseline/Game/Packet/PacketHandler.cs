@@ -1948,6 +1948,8 @@ namespace Albetros.Game
 
         private static string InvalidLoginPlace(uint mapId, ushort x, ushort y, bool savedLogin = false)
         {
+            // D2. Elite signup belongs to the session, even on recordable room maps.
+            if (mapId >= 2075 && mapId <= 2078) return "elite-waiting-room";
             if (mapId == 1616) return "waiting-room";
             if (mapId == 2060 || Kernel.EventMaps.Any(e => e.MapID == mapId)) return "event";
             Structures.MapStatus info;
@@ -1963,6 +1965,7 @@ namespace Albetros.Game
             // Death recovery runs first. Event exits and fallback destinations stay strict.
             reason = InvalidLoginPlace(mapId, x, y, true);
             if (reason == null) return true;
+            if (reason == "elite-waiting-room") previous = Handlers.NewTwinCity.MapId;
             if (Handlers.WayBack.Prisoner(mapId, previous))
             {
                 mapId = Handlers.WayBack.Out(mapId, previous, out x, out y);

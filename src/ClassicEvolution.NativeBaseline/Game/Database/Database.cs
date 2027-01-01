@@ -4033,6 +4033,14 @@ namespace Albetros.Game
                 player.TrainingLanding(out map, out x, out y);
                 return;
             }
+            // EliteSignup records the Twin City tile before publishing the room.
+            if (map >= 2075 && map <= 2078 && player.EliteWaitingRoom == map)
+            {
+                map = Handlers.NewTwinCity.MapId;
+                x = player.EliteReturnX;
+                y = player.EliteReturnY;
+                return;
+            }
             uint currentMap = map;
             if (player.UsesNative5987Game && (map == 1616 || map == 2060 || Kernel.EventMaps.Any(e => e.MapID == currentMap)))
             {

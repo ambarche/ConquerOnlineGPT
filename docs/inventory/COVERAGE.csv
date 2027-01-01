@@ -14812,3 +14812,4 @@ Game,GU3/GU4,Albetros DbGuild + Canyon MsgTotemPole and UnlockTotemPolePrice + 5
 Game,GU4,Albetros GuildRank + Canyon EnhanceTotemPoleAsync/UpdateBattlePower/GetSharedBattlePower + 5987 725FF0/775441,11,30-day guild fund enhancement and top five rank BP in Arsenal and Player.BattlePower,UNVERIFIED
 Game,GU5/GU6,Albetros CTF Win + GuildWar.Title + Canyon MsgSelfSynMemAwardRank + 5987 362FE0 and 1107 actions 28/34,11,Local reward guidance and alternate appointment plus Quit and request feedback,UNVERIFIED
 Game,GU6,Albetros GuildAttr.AddAlly/AddEnemy/RemoveEnemy + 5987 1107 actions 7-10 and 23,11,Pending alliance answer required and existing slots reused with relation refusal messages,UNVERIFIED
+Game,D2,Albetros Database.cs 415-416 + Canyon ElitePkTournament.WaitingMaps + D1 EliteSignup + afefce1,14,Snapshot signup tile and recover stale Elite room logins in Twin City,UNVERIFIED
