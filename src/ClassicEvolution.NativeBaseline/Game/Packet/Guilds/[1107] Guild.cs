@@ -56,6 +56,8 @@ namespace Albetros.Game.Packet
             }
             if (end - pos != 3 || frame[pos] != 0 || frame[pos + 1] != 0 || frame[pos + 2] != 0) return false;
             packet.Action = (GuildAction)System.BitConverter.ToUInt16(frame, 4);
+            // 5987 Member has two appointment commands with the same name and rank fields.
+            if ((int)packet.Action == 34) packet.Action = GuildAction.PromoteMember;
             packet.Data = System.BitConverter.ToUInt32(frame, 8);
             packet.RequiredLevel = System.BitConverter.ToInt32(frame, 12);
             packet.RequiredMetempsychosis = System.BitConverter.ToInt32(frame, 16);

@@ -1326,6 +1326,24 @@ namespace Albetros.Game
             return reply;
         }
 
+        // Canyon MsgSelfSynMemAwardRank event 1. Albetros Finish pays teams directly.
+        internal static string LocalGuildRewards(byte[] request, string winner)
+        {
+            if (request == null || request.Length != 100 || BitConverter.ToUInt16(request, 0) != 92 ||
+                BitConverter.ToUInt16(request, 2) != 1063 || BitConverter.ToUInt32(request, 6) != 1)
+                return null;
+            switch (BitConverter.ToUInt16(request, 4))
+            {
+                case 0: case 1: case 8: case 9:
+                    return "CTF awards EXP directly when a team wins. There is no guild prize pool. " +
+                        (string.IsNullOrEmpty(winner) ? "Guild War has no winner yet." :
+                         "Guild War winner: " + winner + ". Its leader and deputies receive titles.");
+                case 3: case 4: case 5:
+                    return "CTF awards EXP directly. You cannot pledge guild silver or CPs. No funds were taken.";
+                default: return null;
+            }
+        }
+
         // Canyon MsgRank: 30000002 red roses, then 100 more for each kind; 400 more are the gifts for men, which this server does not have.
         internal const uint FirstFlowerRank = 30000002;
         internal static int FlowerKind(uint rank)
@@ -3621,7 +3639,7 @@ namespace Albetros.Game
                                 {
                                     if (!user.FinishedLogin || !GuildPacket.TryDecodeNative(packet, out received)) return;
                                     if (received.Action != GuildAction.QuerySyndicateName && received.Action != GuildAction.QuerySyndicateAttribute)
-                                        Handler.PlayJournal.Write(user, "guild", "action=" + (int)received.Action + " data=" + received.Data + " guild=" + user.GuildId + " rank=" + (int)user.GuildRank);
+                                        Handler.PlayJournal.Write(user, "guild", "action=" + BitConverter.ToUInt16(packet, 4) + " data=" + received.Data + " guild=" + user.GuildId + " rank=" + (int)user.GuildRank);
                                 }
                                 else received = ptr;
                                 switch (received.Action)
@@ -3632,7 +3650,11 @@ namespace Albetros.Game
                                                 return;
 
                                             var target = UserManager.GetUser(received.Data);
-                                            if (target == null) return;
+                                            if (target == null)
+                                            {
+                                                if (user.UsesNative5987Game) user.SendSystemMsg("That player is offline. Your application was not sent.");
+                                                return;
+                                            }
 
                                             var guildId = user.GuildId;
                                             var targetGuildId = target.GuildId;
@@ -3678,7 +3700,11 @@ namespace Albetros.Game
                                                 return;
 
                                             var target = UserManager.GetUser(received.Data);
-                                            if (target == null) return;
+                                            if (target == null)
+                                            {
+                                                if (user.UsesNative5987Game) user.SendSystemMsg("That player is offline. Your invitation was not sent.");
+                                                return;
+                                            }
 
                                             var guildId = user.GuildId;
                                             var guildRank = user.GuildRank;
@@ -3723,7 +3749,9 @@ namespace Albetros.Game
                                             var rank = user.GuildRank;
                                             if (rank == GuildRank.GuildLeader)
                                             {
-                                                user.SendSystemMsg("The guild is too big to be disbanded. Please transfer your guild power.");
+                                                user.SendSystemMsg(user.UsesNative5987Game
+                                                    ? "To quit as leader, appoint another member as leader first or choose Disband my Guild at the Guild Director."
+                                                    : "The guild is too big to be disbanded. Please transfer your guild power.");
                                                 return;
                                             }
 
@@ -3884,7 +3912,11 @@ namespace Albetros.Game
                                             }
 
                                             string announce;
-                                            if (!received.Strings.GetString(0, out announce)) return;
+                                            if (!received.Strings.GetString(0, out announce) || string.IsNullOrEmpty(announce))
+                                            {
+                                                if (user.UsesNative5987Game) user.SendSystemMsg("Enter a guild announcement before posting.");
+                                                return;
+                                            }
 
                                             guild.SetAnnounce(announce);
                                             break;
@@ -4205,7 +4237,17 @@ namespace Albetros.Game
                             {
                                 var noRewards = NoCrossServerRewards(packet);
                                 if (noRewards != null) user.Send(noRewards);
-                                else Handler.PlayJournal.Unknown(user, type, packet);
+                                else
+                                {
+                                    var winner = GuildWar.CurrentWinner;
+                                    var notice = LocalGuildRewards(packet, winner == null ? null : winner.Name);
+                                    if (notice == null) Handler.PlayJournal.Unknown(user, type, packet);
+                                    else
+                                    {
+                                        user.SendSystemMsg(notice);
+                                        Handler.PlayJournal.Write(user, "guild", "1063 event=1 action=" + BitConverter.ToUInt16(packet, 4) + " reply=" + notice);
+                                    }
+                                }
                             }
                             break;
                         case 1151:

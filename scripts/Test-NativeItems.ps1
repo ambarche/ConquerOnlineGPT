@@ -7099,5 +7099,12 @@ $shareGU = $guildGU.GetMethod('RankShare',$all)
 Check 'GU4 strongest five, expiry and rank fractions' (
     $totalGU -eq 10 -and $polesGU[32] -eq 1 -and $polesGU[56] -eq 2 -and $polesGU[176] -eq 0 -and
     $shareGU.Invoke($null,[object[]]@($totalGU,990)) -eq 9 -and $shareGU.Invoke($null,[object[]]@($totalGU,210)) -eq 1)
+$localGU = $handlerW10.GetMethod('LocalGuildRewards',$all)
+$requestGU = [byte[]]::new(100); $requestGU[0]=92; $requestGU[2]=39; $requestGU[3]=4; $requestGU[4]=1; $requestGU[6]=1; $requestGU[10]=1
+$replyGU = $localGU.Invoke($null,[object[]]@($requestGU,'TestGuild'))
+$requestGU[6]=3
+Check 'GU5 local CTF explains payout and names Guild War winner only for event one' (
+    $replyGU -like '*EXP directly*TestGuild*' -and $null -eq $localGU.Invoke($null,[object[]]@($requestGU,'TestGuild')))
+Check 'GU6 alternate appointment keeps name and rank' ((Read-Guild (Guild-Frame 34 990 @('Tester'))) -eq '28/990/70/Tester')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
