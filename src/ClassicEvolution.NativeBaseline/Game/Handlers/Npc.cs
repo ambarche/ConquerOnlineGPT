@@ -2452,10 +2452,25 @@ namespace Albetros.Game
             const byte face = 39;
             if (!Clans.Ready) { Page(user, face, Clans.NoTables, "I see.", 255); return; }
             var clan = Clans.Of(user.UID); bool leads = Clans.Leads(user);
+            if (option == 12)
+            {
+                var now = DateTime.Now;
+                Page(user, face, "Server time " + now.ToString("HH:mm") + ". " + Clans.WarSchedule(now) +
+                    " Clan War runs from 20:30 to 21:00. Entry is from 20:30 until 20:35 for members who joined at least 24 hours ago.",
+                    "How do we challenge?", 13, "Back", 0);
+                return;
+            }
+            if (option == 13)
+            {
+                Page(user, face, "Visit a clan flag in Twin City, Phoenix Castle, Ape City, Bird Island or Desert City to see its prize. " +
+                    "Only the leader of a day-old clan can challenge. No flags currently have a fee set, so registration is closed.",
+                    "War schedule", 12, "Back", 0);
+                return;
+            }
             if (clan == null)
             {
                 if (option == 0) Page(user, face, "The Clan is not only a group, but also a bond between its members! You can have a maximum of 12 members in a clan at one time, this means 6 members and their Spouses.",
-                    "How to create a Clan?", 1, "I have no interest.", 255);
+                    "How to create a Clan?", 1, "Clan War", 12, "I have no interest.", 255);
                 else if (option == 1) Page(user, face, "After you reach Level 50, you can create a Clan with 500,000 silver, half of which will be the Clan Fund. You can recruit your members and build your elite group! Of course, you can only be in one Clan at a time. " +
                     "What do you think? Are you ready to start your new group?", "Create a Clan now.", 2, "I`m busy.", 255);
                 else if (option == 2 && user.Level < Clans.LeastLevel) Page(user, face, "You haven`t reached Level 50 and are unable to create a Clan. You should be strong enough to lead your Clan!", "Got it.", 255);
@@ -2473,9 +2488,9 @@ namespace Albetros.Game
             if (option == 0)
             {
                 string text = clan.Name + " is at Clan Level " + (clan.Level + 1) + " and has " + clan.Money.ToString("n0") + " silver in the Clan Fund. " + (clan.Level > 3 ? "Your Clan has reached the highest Level." : "You need " + Clans.LevelPrice[clan.Level].ToString("n0") + " in the Clan Fund to upgrade the Clan Level.");
-                if (leads && clan.Level < 4) Page(user, face, text, "Upgrade the Clan Level.", 4, "BP Bonus Level.", 5, "Disband my Clan.", 6, "Leave", 255);
-                else if (leads) Page(user, face, text, "BP Bonus Level.", 5, "Disband my Clan.", 6, "Leave", 255);
-                else Page(user, face, text, "Leave", 255);
+                if (leads && clan.Level < 4) Page(user, face, text, "Upgrade the Clan Level.", 4, "BP Bonus Level.", 5, "Disband my Clan.", 6, "Clan War", 12, "Leave", 255);
+                else if (leads) Page(user, face, text, "BP Bonus Level.", 5, "Disband my Clan.", 6, "Clan War", 12, "Leave", 255);
+                else Page(user, face, text, "Clan War", 12, "Leave", 255);
             }
             else if (!leads) Page(user, face, "You aren`t the Clan Leader. Only the Clan Leader can upgrade or disband the Clan.", "I see.", 255);
             else if (option == 4)

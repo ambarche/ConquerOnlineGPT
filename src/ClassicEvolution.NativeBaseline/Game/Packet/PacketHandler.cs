@@ -3955,7 +3955,9 @@ namespace Albetros.Game
                                 var flagMember = Clans.MemberOf(user.UID);
                                 var flagReply = ClanPacket.UnoccupiedFlag(flagUid, flagNpc.MapID, flagNpc.Mesh,
                                     flagMember == null ? (ushort)0 : flagMember.Rank);
-                                if (flagReply != null) user.Send(flagReply);
+                                if (flagReply == null) break;
+                                if (BitConverter.ToUInt16(packet, 4) == 0) Clans.Challenge(user);
+                                else user.Send(flagReply);
                                 break;
                             }
                         #region 1130: Title

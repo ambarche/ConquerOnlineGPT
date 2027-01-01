@@ -7037,5 +7037,19 @@ Check 'CL3 Wind Plain leader and Desert visitor see unowned Canyon pools' (
     $leadCL3[16] -eq 5 -and $leadCL3[93] -eq 1 -and [BitConverter]::ToUInt32($leadCL3,120) -eq 0 -and
     [BitConverter]::ToUInt32($leadCL3,100) -eq 722458 -and [BitConverter]::ToUInt32($leadCL3,104) -eq 722458 -and
     $soloCL3[16] -eq 2 -and $soloCL3[93] -eq 0 -and [BitConverter]::ToUInt32($soloCL3,100) -eq 722478)
+$clickCL3[4] = 0
+[BitConverter]::GetBytes([uint32]101887).CopyTo($clickCL3,8)
+[BitConverter]::GetBytes([uint32]999999).CopyTo($clickCL3,120)
+$noticeCL3 = $clansType.GetMethod('ChallengeNotice',$all)
+Check 'CL3 challenge uses identity at 8 and enforces Canyon age and zero fee' (
+    $readCL3.Invoke($null,(,$clickCL3)) -eq 101887 -and
+    $noticeCL3.Invoke($null,@([uint16]100,[uint32]1,[uint32]86400)) -like '*24 hours*' -and
+    $noticeCL3.Invoke($null,@([uint16]100,[uint32]1,[uint32]86401)) -like '*no challenge fee*' -and
+    $noticeCL3.Invoke($null,@([uint16]10,[uint32]1,[uint32]86401)) -like '*Clan Leader*')
+$scheduleCL3 = $clansType.GetMethod('WarSchedule',$all)
+Check 'CL3 Clan Manager shows five minutes for entry and the 21:00 close' (
+    $scheduleCL3.Invoke($null,@([datetime]'2027-01-01T20:30:00')) -like '*ends at 20:35*' -and
+    $scheduleCL3.Invoke($null,@([datetime]'2027-01-01T20:35:00')) -like '*closed*21:00*' -and
+    $scheduleCL3.Invoke($null,@([datetime]'2027-01-01T21:00:00')) -like '*next*20:00*')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

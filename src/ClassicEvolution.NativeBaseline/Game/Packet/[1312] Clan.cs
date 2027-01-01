@@ -18,8 +18,13 @@ namespace Albetros.Game.Packet
         internal static uint RequestedFlag(byte[] request)
         {
             if (request == null || request.Length != 144 || BitConverter.ToUInt16(request, 0) != 136 ||
-                BitConverter.ToUInt16(request, 2) != 1313 || BitConverter.ToUInt16(request, 4) != 6) return 0;
-            return BitConverter.ToUInt32(request, 12);
+                BitConverter.ToUInt16(request, 2) != 1313) return 0;
+            switch (BitConverter.ToUInt16(request, 4))
+            {
+                case 0: return BitConverter.ToUInt32(request, 8);
+                case 6: return BitConverter.ToUInt32(request, 12);
+                default: return 0;
+            }
         }
 
         // Import-Albetros npcs (Flag 31), matched by map and mesh to Canyon
@@ -136,7 +141,7 @@ namespace Albetros.Game
     internal sealed class Clan
     {
         internal const ushort Leader = 100, Mate = 11, Member = 10;
-        internal uint Id; internal string Name, Announce = ""; internal ulong Money; internal byte Level, Tower;
+        internal uint Id, Created; internal string Name, Announce = ""; internal ulong Money; internal byte Level, Tower;
         internal readonly ConcurrentDictionary<uint, ClanMember> Members = new ConcurrentDictionary<uint, ClanMember>();
         internal readonly ConcurrentDictionary<uint, bool> Allies = new ConcurrentDictionary<uint, bool>(), Enemies = new ConcurrentDictionary<uint, bool>();
         internal ClanMember Head { get { return Members.Values.FirstOrDefault(m => m.Rank == Leader); } }
@@ -177,10 +182,11 @@ namespace Albetros.Game
                     connection.Open(); c.CommandTimeout = 10;
                     if (Convert.ToInt64(Database.Ask(c, "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('clan','clanmember','clanrelation') AND ENGINE='InnoDB'")) != 3)
                     { Console.WriteLine("CLANS=NO_TABLES"); return; }
-                    c.CommandText = "SELECT id,name,announce,money,level,tower FROM clan";
+                    c.CommandText = "SELECT id,name,announce,money,level,tower,created FROM clan";
                     using (var r = c.ExecuteReader()) while (r.Read())
                     {
                         var clan = new Clan { Id = Convert.ToUInt32(r.GetValue(0)), Name = r.GetString(1), Announce = r.GetString(2), Money = Convert.ToUInt64(r.GetValue(3)), Level = Convert.ToByte(r.GetValue(4)), Tower = Convert.ToByte(r.GetValue(5)) };
+                        clan.Created = Convert.ToUInt32(r.GetValue(6));
                         all[clan.Id] = clan;
                     }
                     c.CommandText = "SELECT m.uid,m.clan_id,m.member_rank,m.donation,m.mate_of,p.Name,p.Level,p.Profession1 FROM clanmember m JOIN Characters p ON p.UID=m.uid";
@@ -244,8 +250,11 @@ namespace Albetros.Game
         { One(Database.Run(c, "INSERT INTO clanmember (uid,clan_id,member_rank,donation,mate_of,joined) VALUES ({0},{1},{2},{3},{4},{5})", uid, clan, rank, donation, mateOf, Database.UnixNow())); }
 
         internal static uint CreateRows(IDbCommand c, uint uid, string name)
+        { return CreateRowsAt(c, uid, name, Database.UnixNow()); }
+
+        private static uint CreateRowsAt(IDbCommand c, uint uid, string name, uint created)
         {
-            One(Database.Run(c, "INSERT INTO clan (name,announce,money,level,tower,created) VALUES ({0},{1},{2},0,0,{3})", name, "", Price / 2, Database.UnixNow()));
+            One(Database.Run(c, "INSERT INTO clan (name,announce,money,level,tower,created) VALUES ({0},{1},{2},0,0,{3})", name, "", Price / 2, created));
             uint id = Convert.ToUInt32(Database.Ask(c, "SELECT LAST_INSERT_ID()"));
             AddMemberRow(c, uid, id, Clan.Leader, Price / 2, 0);
             return id;
@@ -263,9 +272,9 @@ namespace Albetros.Game
                 if (!GuildManager.NameAllowed(name)) return "This name does not work. Please use 3 to 15 letters or digits.";
                 if (Named(name) != null) return "Failed to create a Clan. The name has been used.";
                 if (user.Money < Price) return "You don`t have enough money to create a Clan. Creating a Clan needs 500,000 silver. Half of which will be the Clan Fund.";
-                uint id = 0;
-                if (!Pay(user, Price, c => id = CreateRows(c, user.UID, name))) return "The clan was not created. Nothing was taken.";
-                clan = new Clan { Id = id, Name = name, Money = Price / 2 };
+                uint id = 0, created = Database.UnixNow();
+                if (!Pay(user, Price, c => id = CreateRowsAt(c, user.UID, name, created))) return "The clan was not created. Nothing was taken.";
+                clan = new Clan { Id = id, Name = name, Money = Price / 2, Created = created };
                 Enter(clan, user, Clan.Leader, Price / 2, 0);
             }
             Publish(user);
@@ -367,6 +376,34 @@ namespace Albetros.Game
 
         private static bool LeadsNow(Player user, Clan clan) { return Of(user.UID) == clan && Leads(user); } // behind the gate
         internal static bool Leads(Player user) { var member = MemberOf(user.UID); return member != null && member.Rank == Clan.Leader; }
+
+        // Canyon FamilyWar.OnTimerAsync, IsAllowedToJoin and IsInTime use server local time.
+        internal static string WarSchedule(DateTime now)
+        {
+            int time = now.Hour * 100 + now.Minute;
+            if (time < 2000 || time >= 2100) return "The next preparation period starts at 20:00.";
+            if (time < 2030) return "Preparation lasts until 20:30.";
+            if (time < 2035) return "The entry period ends at 20:35.";
+            return "Entry has closed. The war period ends at 21:00.";
+        }
+
+        // MsgFamilyOccupy.Challenge rejects data2 == 0 before taking any silver.
+        // Both Canyon dumps have zero for all ten flags. Never accept a client quote.
+        internal static string ChallengeNotice(ushort rank, uint created, uint now)
+        {
+            if (rank == 0) return "Join a clan before challenging a territory.";
+            if (rank != Clan.Leader) return "Only the Clan Leader can challenge a territory.";
+            if ((long)now - created < 86400) return "Your clan must be at least 24 hours old to challenge a territory.";
+            return "This flag has no challenge fee set. No challenge was registered or silver taken.";
+        }
+
+        internal static void Challenge(Player user)
+        {
+            var clan = Of(user.UID);
+            var member = MemberOf(user.UID);
+            user.SendSystemMsg(Ready ? ChallengeNotice(member == null ? (ushort)0 : member.Rank,
+                clan == null ? 0u : clan.Created, Database.UnixNow()) : NoTables);
+        }
 
         // Clan level, or the tower that gives the share of battle power; paid from the fund.
         internal static uint TowerCost(int level, int tier, int quoted)
