@@ -4389,6 +4389,10 @@ namespace Albetros.Game
                             if (user.UsesNative5987Game && NativeRegistered() && user.FinishedLogin)
                                 user.HandleOfflineTraining(packet);
                             break;
+                        case 2045:
+                            if (user.UsesNative5987Game && NativeRegistered() && user.FinishedLogin)
+                                TeamClass.AutoInvite(user, packet);
+                            break;
                         #region 2048 Lock
                         case 2048:
                             {

@@ -7508,5 +7508,17 @@ try {
     $playerType.GetMethod('MarkBowHit',$all).Invoke($archerAS2,$null)
     Check 'SK4 Intensify affects only the first bow hit' ($beforeSK4 -eq 0 -and $powerSK4.GetValue($archerAS2,$null) -eq 250 -and $powerSK4.GetValue($archerAS2,$null) -eq 0)
 } finally { $claimSK4.Dispose(); $playerType.GetMethod('EndFocus',$all).Invoke($archerAS2,$null) }
+function Invite-P4([uint32]$captain, $team) {
+    [bool]$teamAsk.Invoke($null,[object[]]@($inviteWish,$captain,[uint32]78,$team))
+}
+Check 'P4 a retry and a second captain cannot replace a pending team question' (
+    (Invite-P4 77 $teamOne) -and -not (Invite-P4 77 $teamOne) -and -not (Invite-P4 79 $teamTwo) -and
+    -not (Team-Took $inviteWish 79 78 $teamTwo) -and (Team-Took $inviteWish 77 78 $teamOne))
+Team-Asks $inviteWish
+$teamClass.GetMethod('Decline',$all).Invoke($null,[object[]]@([uint32]77,[uint32]78,$teamOne))
+Check 'P4 No cancels acceptance and delays only the declined captain' (
+    -not (Team-Took $inviteWish 77 78 $teamOne) -and -not (Invite-P4 77 $teamOne) -and
+    (Invite-P4 79 $teamTwo) -and (Team-Took $inviteWish 79 78 $teamTwo))
+[void]$teamClass.GetMethod('Forget',$all).Invoke($null,[object[]]@([uint32]78))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

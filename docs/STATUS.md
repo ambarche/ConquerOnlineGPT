@@ -14,7 +14,7 @@
 9. F06/F72 [OPEN] 1134 empty. E1-E3 [UNVERIFIED] Test 31 duel and 10 exit, LoveStone to 2 and two-client wedding save, 2005 opening only (original has no quest actions).
 10. F73 [OPEN] 28 Trojan ranks UNVERIFIED. Lessons, combat, other classes (docs/F73.md). RS1 UNVERIFIED. 1022 keeps Spook and WarCry casters mounted, 7002 click pending. PM1 ten-menu profile fixture UNVERIFIED. WAITING OWNER. Source a licensed 5987 build with keyboard-only Capture to PK? Recommend yes, separate pin approval. Stock key still selects Revenge.
 11. F08/F51/F71 [OPEN] CL3 UNVERIFIED ten flags, 1313/0 eligibility and 5533 schedule. Canyon rejects all ten zero fees. OPEN paid challenges, combat, ownership, 29, prizes, BP sharing. GU3/GU4 UNVERIFIED rerun Add-GuildTables.cmd, unlock, retry, enhance, compare leader/deputy BP after restart.
-12. F16 [OPEN] Compare the messages 1019 friends, 1023 and 1026 team (1109 done in D7 part 3).
+12. F16 [OPEN] Compare 1019 friends, 1023 and 1026 team (1109 done in D7 part 3). P4 UNVERIFIED one invite, No delays repeats, recruitment and 2045 Auto invite. Reject local. Three bots pending.
 13. F10/W10 [OPEN] 2220 PK record (date format, kill storage missing), 1067 (window unknown); then check all 164 uses of UsesNative5987Game.
 14. F11 [OPEN] Other normal monster drops, chat reply, keyboard input, away, partial teleport (CP03 step 6).
 15. L13 [OPEN] Launcher beside the game with a shortcut (NewGenerationInstallation.cs, switched off), then a package from src, not from the old v4 launcher.

@@ -55,19 +55,62 @@ namespace Albetros.Game
                 return null;
             }
         }
+        private bool closed, autoInvite;
+        // 5987 file 4B6476 calls 775DFB (2045 mode 0, byte 8). 776000 displays
+        // StrRes 11140. Reject is local (4B64FE sets the byte tested at 793B1A).
+        internal static void AutoInvite(Player user, byte[] packet)
+        {
+            if (packet.Length != 28 || BitConverter.ToUInt16(packet, 0) != 20 ||
+                BitConverter.ToUInt16(packet, 4) != 0 || packet[8] > 1) return;
+            lock (gate)
+            {
+                var team = user.Team;
+                if (team == null || team.Leader != user || team.autoInvite == (packet[8] != 0)) return;
+                team.autoInvite = packet[8] != 0;
+                foreach (var one in team.All.Where(p => p.UsesNative5987Game))
+                {
+                    var notice = new byte[28];
+                    Buffer.BlockCopy(packet, 0, notice, 0, 4);
+                    notice[8] = packet[8];
+                    one.Send(notice);
+                }
+            }
+        }
+
         // A question about one team, good for a minute, for one answer and only while both players and the team are there. Under gate.
         private sealed class Question { internal TeamActionID What; internal uint From, To; internal TeamClass Team; internal DateTime At; }
         private static readonly List<Question> asked = new List<Question>();
-        internal static void Ask(TeamActionID what, uint from, uint to, TeamClass team)
+        private static readonly List<Question> declined = new List<Question>();
+        internal static bool Ask(TeamActionID what, uint from, uint to, TeamClass team)
         {
-            asked.RemoveAll(q => q.What == what && q.From == from && q.To == to || Math.Abs((DateTime.UtcNow - q.At).TotalSeconds) >= 60);
-            asked.Add(new Question { What = what, From = from, To = to, Team = team, At = DateTime.UtcNow });
+            var now = DateTime.UtcNow;
+            asked.RemoveAll(q => Math.Abs((now - q.At).TotalSeconds) >= 60);
+            declined.RemoveAll(q => Math.Abs((now - q.At).TotalSeconds) >= 60);
+            if (team.closed) return false;
+            if (what == TeamActionID.RequestInvite)
+            {
+                // One pending captain UID in 5987. Its 30s retry must not replace the question or extend it.
+                if (asked.Any(q => q.What == what && q.To == to) ||
+                    declined.Any(q => q.From == from && q.To == to)) return false;
+            }
+            else asked.RemoveAll(q => q.What == what && q.From == from && q.To == to);
+            asked.Add(new Question { What = what, From = from, To = to, Team = team, At = now });
+            return true;
+        }
+        internal static void Decline(uint from, uint to, TeamClass team)
+        {
+            if (Took(TeamActionID.RequestInvite, from, to, team))
+                declined.Add(new Question { From = from, To = to, At = DateTime.UtcNow });
         }
         internal static bool Took(TeamActionID what, uint from, uint to, TeamClass team)
         {
             return asked.RemoveAll(q => q.What == what && q.From == from && q.To == to && q.Team == team && Math.Abs((DateTime.UtcNow - q.At).TotalSeconds) < 60) > 0;
         }
-        internal static void Forget(uint player) { asked.RemoveAll(q => q.From == player || q.To == player); }
+        internal static void Forget(uint player)
+        {
+            asked.RemoveAll(q => q.From == player || q.To == player);
+            declined.RemoveAll(q => q.From == player || q.To == player);
+        }
 
         internal Player[] All { get { return new[] { Leader }.Concat(Members).Where(p => p != null).Distinct().ToArray(); } }
         private void Tell(TeamActionID what, uint uid) { foreach (var one in All) one.Send(new TeamAction { Subtype = what, Target = uid }); }
@@ -93,8 +136,20 @@ namespace Albetros.Game
                     case TeamActionID.Kick:
                         if (team != null && team.Leader == user && team.Members.Contains(target)) team.Out(target, TeamActionID.Kick);
                         break;
+                    case (TeamActionID)8: // 5987 StrRes 100112/100113 and Canyon MsgTeam Forbid/RemoveForbid
+                    case (TeamActionID)9:
+                        if (team == null || team.Leader != user || target != user) return;
+                        team.closed = packet.Subtype == (TeamActionID)8;
+                        if (team.closed) asked.RemoveAll(q => q.Team == team);
+                        team.Tell(packet.Subtype, user.UID);
+                        break;
+                    case (TeamActionID)14: // No on dialog 0xDF3 (793BCB, 5D6840..5D68D5), pending UID +15A4
+                        if (target.Team != null && target.Team.Leader == target)
+                            Decline(target.UID, user.UID, target.Team);
+                        break;
                     case TeamActionID.RequestJoin: // to the leader, whoever of the team was clicked
                         if (team != null || target.Team == null || target == user) return;
+                        if (target.Team.closed) { user.SendSystemMsg("The team is closed."); return; }
                         if (target.Team.Members.Count >= MostMembers) { user.SendSystemMsg("The team is full."); return; }
                         Ask(TeamActionID.RequestJoin, user.UID, target.Team.Leader.UID, target.Team);
                         target.Team.Leader.Send(new TeamAction { Subtype = TeamActionID.RequestJoin, Target = user.UID });
@@ -107,7 +162,7 @@ namespace Albetros.Game
                         if (team == null || team.Leader != user || target == user) return;
                         if (target.Team != null) { user.SendSystemMsg(target.Name + " already belongs to a team."); return; }
                         if (team.Members.Count >= MostMembers) { user.SendSystemMsg("The team is full."); return; }
-                        Ask(TeamActionID.RequestInvite, user.UID, target.UID, team);
+                        if (!target.FinishedLogin || !Ask(TeamActionID.RequestInvite, user.UID, target.UID, team)) return;
                         target.Send(new TeamAction { Subtype = TeamActionID.RequestInvite, Target = user.UID });
                         break;
                     case TeamActionID.AcceptInvite: // the target is the leader who asked
