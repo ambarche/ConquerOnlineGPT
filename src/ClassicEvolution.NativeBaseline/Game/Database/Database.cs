@@ -3168,8 +3168,16 @@ namespace Albetros.Game
         {
             PlayerPermission permission;
             user.TraceHandshake("handoff_attempt");
-            if (!ServerDatabase.Context.Accounts.TryConsumeHandoff(uid, token, out permission))
-                { user.TraceHandshake("handoff_rejected"); return 0; }
+            // Open before consuming so even a change during admission wakes this socket.
+            var signal = Player.AccountSignal(uid);
+            try
+            {
+                if (!ServerDatabase.Context.Accounts.TryConsumeHandoff(uid, token, out permission) ||
+                    !user.WatchPassword(signal))
+                    { user.TraceHandshake("handoff_rejected"); return 0; }
+                signal = null; // player owns the handle until disconnect
+            }
+            finally { if (signal != null) signal.Dispose(); }
             user.TraceHandshake("handoff_verified");
             user.Permission = permission;
             return uid;

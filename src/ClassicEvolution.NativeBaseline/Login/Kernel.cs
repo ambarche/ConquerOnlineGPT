@@ -38,6 +38,7 @@ namespace Albetros.Login
             loginListener1.Start();
             LoginServer loginListener2 = new LoginServer(9960);
             loginListener2.Start();
+            LoginServer.StartPasswordChanges();
             // The original client knows only the login address in its Server.dat. The launcher
             // passes that address when it is set up on this PC, so no redirection is needed.
             var clientAddress = Environment.GetEnvironmentVariable("ALBETROS_CLIENT_LOGIN_IP");

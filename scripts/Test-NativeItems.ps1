@@ -1258,8 +1258,8 @@ function Read-Launcher([string]$name) {
     [pscustomobject]@{ Dll = $dll; Buttons = ($names | Sort-Object) -join ','; PlayOn = $play }
 }
 $player2 = Read-Launcher 'ClassicEvolution.Launcher.exe'
-$buttons2 = 'Check server status,Close client,Open client folder,Open launcher log,Play,Repair,Reset preferences,Verify files'
-Check 'S2 the launcher has Play and no button for the server' ($player2.Buttons -eq $buttons2)
+$buttons2 = 'Change passcode,Check server status,Close client,Open client folder,Open launcher log,Play,Repair,Reset preferences,Verify files'
+Check 'S2 the launcher has Play and Change passcode and no server controls' ($player2.Buttons -eq $buttons2)
 Check 'S2 Play is off until the files are checked and the server answers' ($player2.PlayOn -eq 0)
 Check 'S2 the launcher holds no type of the server program and no database library' (@('Program', 'ServerWindow', 'PrivateEndpoint' | Where-Object { $player2.Dll.GetType($_) }).Count -eq 0 -and
     @($player2.Dll.GetReferencedAssemblies() | Where-Object { $_.Name -notin 'mscorlib', 'System', 'System.Core', 'System.Drawing', 'System.Windows.Forms' }).Count -eq 0)
@@ -7577,5 +7577,20 @@ Check 'DB1 owner startup only and full case-insensitive username key' (
     $lifeSV1.Contains("RIGHT(COLLATION_NAME,3)='_ci'") -and $lifeSV1.Contains('ADD UNIQUE KEY ce_username (username), AUTO_INCREMENT="+next'))
 Check 'DB1 locked backup before selection, character first then oldest UID, atomic swap' (
     $lifeSV1 -match '(?s)LOCK TABLES accounts WRITE, characters READ.*?INSERT INTO "\+snapshot\+" SELECT \* FROM accounts.*?COALESCE\(MIN\(characters.UID\),MIN\("\+snapshot\+".UID\)\).*?COUNT\(DISTINCT username\).*?RENAME TABLE accounts TO .*?original_accounts, .*? TO .*?\.accounts')
+$loginLG2 = [Reflection.Assembly]::LoadFrom((Join-Path (Split-Path $game.Location) 'Albetros.Login.exe'))
+$typeLG2 = $loginLG2.GetType('Albetros.Login.LoginServer+ChangeAttempts',$true)
+$triesLG2 = [Activator]::CreateInstance($typeLG2,$true)
+$nowLG2 = [DateTime]::UtcNow
+$failedLG2 = 1..5 | ForEach-Object { $typeLG2.GetMethod('Failed',$all).Invoke($triesLG2,@($nowLG2)) }
+$lockedLG2 = $typeLG2.GetMethod('Locked',$all)
+Check 'LG2 fifth failure locks for five minutes' (($failedLG2 -join ',') -eq 'False,False,False,False,True' -and
+    $lockedLG2.Invoke($triesLG2,@($nowLG2.AddSeconds(299))) -and !$lockedLG2.Invoke($triesLG2,@($nowLG2.AddMinutes(5))))
+$uidLG2 = [uint32]::MaxValue
+$signalLG2 = $playerType::AccountSignal($uidLG2)
+$secondLG2 = $playerType::AccountSignal($uidLG2)
+try {
+    $playerType::RevokeAccount($uidLG2)
+    Check 'LG2 revocation reaches both account handles' ($signalLG2.WaitOne(0) -and $secondLG2.WaitOne(0))
+} finally { $signalLG2.Dispose(); $secondLG2.Dispose() }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

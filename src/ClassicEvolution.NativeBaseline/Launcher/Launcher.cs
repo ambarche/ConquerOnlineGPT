@@ -355,6 +355,100 @@ internal static partial class Launcher {
         }catch(Exception ex){try{Log("FAIL "+ex.GetType().Name+" "+ex.Message);}catch{}return 1;}
     }
     // The window, not shown yet.
+#if ORIGINAL_NEW_GENERATION
+    sealed class PasscodeBox : TextBox {
+        protected override CreateParams CreateParams {
+            get {
+                var parameters=base.CreateParams;
+                parameters.Style|=0x0020; // WinUser.h ES_PASSWORD masks the native edit control.
+                return parameters;
+            }
+        }
+    }
+    static int SubmitChange(string[] fields){
+        var road=FindRoad();
+        using(var passage=road==null?null:road.Listen(IPAddress.Loopback,0,UpdateList.Port))
+        using(var client=Passage.Connect(passage==null?NewGenerationPrivateAddress():IPAddress.Loopback,
+            passage==null?18767:passage.Port,5000).GetAwaiter().GetResult())
+        using(var limit=new System.Threading.Timer(_=>client.Close(),null,15000,Timeout.Infinite))
+        using(var signer=new RSACryptoServiceProvider()){
+            signer.PersistKeyInCsp=false;
+            signer.ImportCspBlob(Convert.FromBase64String(UpdatePin.PublicKey));
+            var wire=client.GetStream();
+            if(passage!=null){
+                var request=System.Text.Encoding.ASCII.GetBytes("GET /account/change HTTP/1.0\r\n\r\n");
+                wire.Write(request,0,request.Length);
+            }
+            byte[] signature=new byte[signer.KeySize/8];
+            if(!Passage.Fill(client,signature,5000).GetAwaiter().GetResult())throw new IOException();
+            using(var tls=new System.Net.Security.SslStream(wire,false,(sender,cert,chain,errors)=>
+                cert!=null && signer.VerifyData(System.Text.Encoding.ASCII.GetBytes("CE-account-change-v1:"+
+                    Convert.ToBase64String(cert.GetRawCertData())),"SHA256",signature))){
+                tls.AuthenticateAsClient("ClassicEvolution",null,System.Security.Authentication.SslProtocols.Tls12,false);
+                byte[] data=new byte[68];
+                try{
+                    int n=0;
+                    foreach(string field in fields){
+                        data[n++]=(byte)field.Length;
+                        foreach(char c in field)data[n++]=(byte)c;
+                    }
+                    tls.Write(data,0,n);
+                }finally{Array.Clear(data,0,data.Length);}
+                int reply=tls.ReadByte();
+                if(reply<0)throw new IOException();
+                return reply;
+            }
+        }
+    }
+
+    static void ChangeDialog(Form owner){
+        using(var dialog=new Form{Text="Change passcode",ClientSize=new Size(410,285),
+            StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,
+            MaximizeBox=false,MinimizeBox=false}){
+            string[] labels={"Account","Current passcode","New passcode","Repeat new passcode"};
+            var boxes=new TextBox[4];
+            for(int i=0;i<4;i++){
+                dialog.Controls.Add(new Label{Text=labels[i],AutoSize=true,Location=new Point(16,20+i*35)});
+                boxes[i]=i==0?new TextBox():new PasscodeBox();
+                boxes[i].Location=new Point(182,16+i*35);
+                boxes[i].Width=210;
+                dialog.Controls.Add(boxes[i]);
+            }
+            var note=new Label{Location=new Point(16,160),Size=new Size(376,68),
+                Text="Use 1 to 16 printable ASCII characters. Changing your passcode signs out all games on this account."};
+            var submit=new Button{Text="Change passcode",Location=new Point(228,237),Size=new Size(164,32)};
+            dialog.Controls.AddRange(new Control[]{note,submit});
+            dialog.AcceptButton=submit;
+            dialog.FormClosing+=delegate(object sender,FormClosingEventArgs e){if(!submit.Enabled)e.Cancel=true;};
+            submit.Click+=async delegate{
+                var fields=Array.ConvertAll(boxes,b=>b.Text);
+                if(Array.Exists(fields,s=>s.Length<1||s.Length>16||System.Text.RegularExpressions.Regex.IsMatch(s,@"[^ -~]"))||
+                   fields[2].Trim().Length==0){note.Text="Enter 1 to 16 printable ASCII characters in each field.";return;}
+                if(fields[2]!=fields[3]){note.Text="The new passcodes do not match.";return;}
+                if(fields[1]==fields[2]){note.Text="Choose a different passcode.";return;}
+                submit.Enabled=false;
+                foreach(var box in boxes)box.Enabled=false;
+                note.Text="Contacting Login...";
+                try{
+                    int result=await System.Threading.Tasks.Task.Run(()=>SubmitChange(fields));
+                    if(result==1){
+                        MessageBox.Show(dialog,"Passcode changed. Sign in again with the new passcode.",dialog.Text);
+                        submit.Enabled=true;
+                        dialog.Close();
+                    }else note.Text=result==2?"Too many attempts. Wait five minutes before trying again.":"Check your account and current passcode.";
+                }catch(Exception){note.Text="Could not confirm the change. Check the server connection. Remote changes need the update service online.";}
+                finally{
+                    Array.Clear(fields,0,fields.Length);
+                    if(!dialog.IsDisposed){
+                        submit.Enabled=true;
+                        foreach(var box in boxes){box.Enabled=true;if(box is PasscodeBox)box.Clear();}
+                    }
+                }
+            };
+            dialog.ShowDialog(owner);
+        }
+    }
+#endif
     static Form CreateWindow(){
                 var form=new Form{Text="Classic Evolution | Launcher Preview",ClientSize=new Size(490,300),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen};
                 var heading=new Label{Text="CONQUER CLASSIC EVOLUTION",Font=new Font("Segoe UI",15,FontStyle.Bold),AutoSize=true,Location=new Point(22,22)};
@@ -500,6 +594,11 @@ internal static partial class Launcher {
                     finally{if(!form.IsDisposed)closeClient.Enabled=true;}
                 };
                 var refresh=new Button{Text="Check server status",Location=new Point(24,291),Size=new Size(160,27)};
+#if ORIGINAL_NEW_GENERATION
+                var change=new Button{Text="Change passcode",Location=new Point(195,291),Size=new Size(160,27)};
+                change.Click+=delegate{ChangeDialog(form);};
+                form.Controls.Add(change);
+#endif
                 var result=new Label{Text="Shows whether the server answers.",Location=new Point(24,325),Size=new Size(552,48)};
                 refresh.Click+=async delegate{
                     refresh.Enabled=false;result.Text="Asking the server...";

@@ -83,7 +83,7 @@
       "group": "Game",
       "file": "Game/Database/Database.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Combat5517-GuildMagicDef\\Database.cs",
-      "sha256": "951FCA0AED9623F24E4A4B5FF6BE03FB541627067AD9B4888786042F146E2205"
+      "sha256": "EDEBB5508F0D297AB77F8E77F194231361DE0E8ECAA6C4EA23AFFFC9266DC2EE"
     },
     {
       "group": "Game",
@@ -101,7 +101,7 @@
       "group": "Game",
       "file": "Game/GameServer.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\GameServer.cs",
-      "sha256": "E67DC8EFE746D4FD25EB963E3D7EDA47D50812C4EB6795F262D055593DFC6160"
+      "sha256": "014BBC2998205D9B41B5364A0F34673F5F04599DB187D7D61F6F83F9A4E2664A"
     },
     {
       "group": "Game",
@@ -695,7 +695,7 @@
       "group": "Game",
       "file": "Game/Objects/Player.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Player.cs",
-      "sha256": "9449D5AEF3A1313522BA094B82ED6C5ED06C7774D25582217906BB383DBEE9C4"
+      "sha256": "0895E387555FC3671E235265E01C84925DE6CA09FF114ACDBF168FA60E38BBDF"
     },
     {
       "group": "Game",
@@ -899,13 +899,13 @@
       "group": "Login",
       "file": "Login/Kernel.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Login\\Kernel.cs",
-      "sha256": "6CE5BE9D78B3C6FAB3AA51EB4C6391CCC17925F322462B025A212CF4382F39BF"
+      "sha256": "7F0535B96615A135347C828897F36574AA6947B83C9C9038ADE938A73B776314"
     },
     {
       "group": "Login",
       "file": "Login/LoginServer.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Source-v4\\LoginServer.cs",
-      "sha256": "1687FD699B564A5FDAFE1D2BDA1A9539A28E7CA1296156C3383C0265CA1AB20B"
+      "sha256": "1BA9C9D7BB73808B68349377DFF52CF6736ADFED351436DED6215446240D0FFF"
     },
     {
       "group": "Login",

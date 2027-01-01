@@ -6247,6 +6247,54 @@ namespace Albetros.Game
 
         private readonly object persistenceGate = new object();
         private int disconnectStarted;
+        private System.Threading.EventWaitHandle passwordChanged;
+        private System.Threading.RegisteredWaitHandle passwordWatch;
+
+        // Login and Game are separate processes in the same Windows session.
+        // Every socket holds the same manual-reset event until its cleanup starts.
+        public static System.Threading.EventWaitHandle AccountSignal(uint uid)
+        {
+            return new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.ManualReset,
+                @"Local\ClassicEvolution.Password." + uid);
+        }
+        public static void RevokeAccount(uint uid)
+        {
+            using (var signal = AccountSignal(uid)) signal.Set();
+        }
+        internal bool WatchPassword(System.Threading.EventWaitHandle signal)
+        {
+            lock (passwordGate)
+            {
+                if (SessionEnding || passwordClosed || passwordChanged != null || signal.WaitOne(0)) return false;
+                passwordWatch = System.Threading.ThreadPool.RegisterWaitForSingleObject(signal,
+                    delegate {
+                        try
+                        {
+                            Kernel.RunNativeReceive(() => {
+                                while (!SessionEnding && !Kernel.ShutdownRequested)
+                                    if (Kernel.TryRunExclusiveItemMutation(() => Disconnect(FinishedLogin))) break;
+                            });
+                        }
+                        catch (Exception error) { Kernel.WriteLine(Kernel.Failure(error)); CleanupStep("socket", () => Client.Close()); }
+                    }, null, System.Threading.Timeout.Infinite, true);
+                passwordChanged = signal;
+                return true;
+            }
+        }
+        private readonly object passwordGate = new object();
+        private bool passwordClosed;
+        internal void StopPasswordWatch()
+        {
+            if (passwordGate == null) return;
+            lock (passwordGate)
+            {
+                passwordClosed = true;
+                if (passwordChanged == null) return;
+                passwordWatch.Unregister(null);
+                passwordChanged.Dispose();
+                passwordChanged = null;
+            }
+        }
         internal volatile PacketHandler.CoupleState InteractionState;
         internal bool SessionEnding { get { return System.Threading.Volatile.Read(ref disconnectStarted) != 0; } }
         private int itemPositionUncertain;
@@ -6848,6 +6896,7 @@ namespace Albetros.Game
         internal bool TryDisconnectWithCleanupReceipt(bool save)
         {
             if (!PacketHandler.BeginCoupleDisconnect(this, ref disconnectStarted)) return false;
+            StopPasswordWatch();
             Kernel.SessionLifecycle.EndCreation(UID, this);
             if (!OwnsSession()) { CleanupStep("socket", () => Client.Close()); return false; }
             if (UsesNative5987Game) CleanupStep("logout_garment", () => SetDisguiseGarment(0));

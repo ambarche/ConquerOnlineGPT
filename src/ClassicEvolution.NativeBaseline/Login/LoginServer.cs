@@ -1,6 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Net.Security;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Threading;
 using System.Text;
 using Albetros.Core.Database;
 using Albetros.Core.Enum;
@@ -163,6 +170,143 @@ namespace Albetros.Login
                 !String.IsNullOrEmpty(account.Password) &&
                 String.Equals(password, account.Password, StringComparison.Ordinal);
         }
+        // Serialize attempts by canonical UID, including aliases under the database collation.
+        internal sealed class ChangeAttempts
+        {
+            int failures;
+            DateTime until;
+            internal bool Locked(DateTime now)
+            {
+                if (now < until) return true;
+                if (failures >= 5) failures = 0;
+                return false;
+            }
+            internal bool Failed(DateTime now)
+            {
+                if (++failures < 5) return false;
+                until = now.AddMinutes(5);
+                return true;
+            }
+        }
+        static readonly Dictionary<uint, ChangeAttempts> attempts = new Dictionary<uint, ChangeAttempts>();
+
+        static byte ChangePassword(string name, string old, string next, string repeat)
+        {
+            if (next != repeat || next == old || next.Trim().Length == 0) return 0;
+            lock (attempts)
+            {
+                var a = ServerDatabase.Context.Accounts.GetByName(name);
+                if (a == null || a.UID == 0 || Cp03LocalGameCredential.IsTestAccount(a.Username) ||
+                    Cp03LocalGameCredential.IsMarker(a.Password)) return 0;
+                ChangeAttempts state;
+                if (!attempts.TryGetValue(a.UID, out state)) state = new ChangeAttempts();
+                if (state.Locked(DateTime.UtcNow)) return 2;
+                if (!CanAuthenticate(a, old))
+                {
+                    attempts[a.UID] = state;
+                    return state.Failed(DateTime.UtcNow) ? (byte)2 : (byte)0;
+                }
+                // The repository checks the password again under its handoff row lock.
+                // Invalidate any ticket issued before this compare-and-set.
+                using (var db = new MySql.Data.MySqlClient.MySqlConnection(Environment.GetEnvironmentVariable("ALBETROS_LOCAL_DB_CONNECTION")))
+                using (var cmd = db.CreateCommand())
+                {
+                    db.Open();
+                    cmd.CommandText = "UPDATE accounts SET password=@next, Hash=0, Timestamp=0 WHERE UID=@id AND BINARY password=BINARY @old AND Permission=@permission";
+                    cmd.Parameters.AddWithValue("@id", a.UID);
+                    cmd.Parameters.AddWithValue("@permission", (int)a.Permission);
+                    cmd.Parameters.AddWithValue("@old", old);
+                    cmd.Parameters.AddWithValue("@next", next);
+                    cmd.Prepare();
+                    if (cmd.ExecuteNonQuery() != 1) return 0;
+                }
+                attempts.Remove(a.UID);
+                Game.Player.RevokeAccount(a.UID);
+                return 1;
+            }
+        }
+
+        // Login owns the TLS key for this run. Sign only our own certificate, in a
+        // separate domain from update lists. Players already have the verification key.
+        internal static void StartPasswordChanges()
+        {
+            if (!Native5987LiveEnabled || !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("ALBETROS_BOT_TEST"))) return;
+            new Thread(ServeChanges) { IsBackground = true }.Start();
+        }
+
+        static void ServeChanges()
+        {
+            TcpListener listener = null;
+            try
+            {
+                listener = new TcpListener(IPAddress.Parse((string)Kernel.Config["Game.IP"]), 18767);
+                // Windows Schannel needs a key container. Release it with the listener.
+                using (var key = new RSACryptoServiceProvider(2048, new CspParameters(24) {
+                    KeyContainerName = "CE-Login-" + Guid.NewGuid().ToString("N")
+                }) { PersistKeyInCsp = false })
+                using (var cert = new CertificateRequest("CN=ClassicEvolution", key, HashAlgorithmName.SHA256,
+                    RSASignaturePadding.Pkcs1).CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddYears(1)))
+                {
+                    string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        @"ClassicEvolution\Updates\update-key.dpapi");
+                    byte[] secret = ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser);
+                    byte[] signature;
+                    try
+                    {
+                        using (var signer = new RSACryptoServiceProvider())
+                        {
+                            signer.PersistKeyInCsp = false;
+                            signer.ImportCspBlob(secret);
+                            signature = signer.SignData(Encoding.ASCII.GetBytes("CE-account-change-v1:" + Convert.ToBase64String(cert.RawData)), "SHA256");
+                        }
+                    }
+                    finally { Array.Clear(secret, 0, secret.Length); }
+                    var slots = new SemaphoreSlim(16);
+                    listener.ExclusiveAddressUse = true;
+                    listener.Start();
+                    while (true)
+                    {
+                        var client = listener.AcceptTcpClient();
+                        if (!slots.Wait(0)) { client.Close(); continue; }
+                        ThreadPool.QueueUserWorkItem(delegate {
+                            try
+                            {
+                                using (client)
+                                using (var deadline = new Timer(_ => client.Close(), null, 15000, Timeout.Infinite))
+                                {
+                                    var wire = client.GetStream();
+                                    wire.Write(signature, 0, signature.Length);
+                                    using (var tls = new SslStream(wire))
+                                    {
+                                        tls.AuthenticateAsServer(cert, false, System.Security.Authentication.SslProtocols.Tls12, false);
+                                        tls.WriteByte(ChangePassword(Field(tls), Field(tls), Field(tls), Field(tls)));
+                                    }
+                                }
+                            }
+                            catch (Exception) { /* no request data in diagnostics */ }
+                            finally { slots.Release(); }
+                        });
+                    }
+                }
+            }
+            catch (Exception e) { Console.WriteLine("Password service unavailable " + e.GetType().Name); }
+            finally { if (listener != null) listener.Stop(); }
+        }
+
+        static string Field(Stream input)
+        {
+            int length = input.ReadByte();
+            if (length < 1 || length > 16) throw new InvalidDataException();
+            var chars = new char[length];
+            for (int i = 0; i < length; i++)
+            {
+                int c = input.ReadByte();
+                if (c < 32 || c > 126) throw new InvalidDataException();
+                chars[i] = (char)c;
+            }
+            return new string(chars);
+        }
+
         private static byte[] GetAsciiPassword(string password)
         {
             if (String.IsNullOrEmpty(password) || password.Length > 128) return null;

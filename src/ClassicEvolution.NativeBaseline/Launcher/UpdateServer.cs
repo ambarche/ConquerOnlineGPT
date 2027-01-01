@@ -244,6 +244,15 @@ internal sealed class UpdateServer : IDisposable
         string[] words=request.Substring(0,request.IndexOf("\r\n",StringComparison.Ordinal)).Split(' ');
         if(words.Length!=3 || !words[2].StartsWith("HTTP/1.",StringComparison.Ordinal)) { Head(stream,"400 Bad Request",0); return; }
         if(words[0]!="GET") { Head(stream,"405 Method Not Allowed",0); return; }
+        // Fixed destination on the same private interface. The relay sees only
+        // the certificate signature and TLS records, never the account fields.
+        if(words[1]=="/account/change" && Port==UpdateList.Port)
+        {
+            using(var login=Passage.Connect(((IPEndPoint)listener.LocalEndpoint).Address,18767,3000).GetAwaiter().GetResult())
+            using(var limit=new Timer(_=>login.Close(),null,16000,Timeout.Infinite))
+                Passage.Join(client,login).GetAwaiter().GetResult();
+            return;
+        }
         if(words[1]=="/"+UpdateList.ListName) { Head(stream,"200 OK",list.Length); stream.Write(list,0,list.Length); return; }
         string start="/"+UpdateList.FilePrefix;
         UpdateFile file;
