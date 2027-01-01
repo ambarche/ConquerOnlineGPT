@@ -776,6 +776,14 @@ partial class Program
         for(int i=0;i<2;i++) act(i,"BN1 return "+i,"^state .* map=1002 x=300 y=278 ",new[]{"/map 300 278 1002"});
     }
 
+    // JL7 applies to manual starts too. The server may answer across a minute boundary.
+    static bool BotWarPardon(string reply,DateTime at)
+    {
+        if(at.Minute%30<6) return reply.Contains("option 2 Thanks.") && !reply.Contains("option 255 I see.");
+        return reply.Contains("00-05") && reply.Contains("30-35") &&
+            reply.Contains("option 255 I see.") && !reply.Contains("option 2 ");
+    }
+
     static void BotWarJail(BotTalk[] players,Func<int,string,string,string[],bool> act,Func<int,string> look,Func<bool,string,string,bool> note,Stopwatch clock,CancellationToken stop)
     {
         const string jail="^state .* map=6001 x=30 y=76 .* life=[1-9]",city="^state .* map=1002 .* life=[1-9]";
@@ -843,11 +851,9 @@ partial class Program
             if(!warden("JL3 running")) return;
             DateTime before=DateTime.Now;
             string reply=players[1].Ask("answer 1",clock,stop);
-            Func<DateTime,bool> open=t=>t.DayOfWeek!=DayOfWeek.Saturday || t.Hour<12 || t.Hour>=15 || t.Minute%30<6;
-            bool offer=reply.Contains("option 2 Thanks.");
-            bool refused=reply.Contains("option 255 I see.") && !reply.Contains("option 2 ");
-            note(BotGood(reply) && (offer || refused) &&
-                (offer==open(before) || offer==open(DateTime.Now)),"JL3 Warden follows pardon hours",reply);
+            DateTime afterReply=DateTime.Now;
+            note(BotGood(reply) && (BotWarPardon(reply,before) || BotWarPardon(reply,afterReply)),
+                "JL3 Warden follows pardon hours",reply);
             stopped=act(0,"JL3 stop","The Guild War is over",new[]{"/event guildwar stop"});
             if(!stopped || !warden("JL3 stopped") ||
                 !act(1,"JL3 immediate pardon","^option 2 Thanks",new[]{"answer 1"})) return;

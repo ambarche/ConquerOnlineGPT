@@ -7714,5 +7714,21 @@ $wrongJL7 = foreach ($minuteJL7 in 0,5,6,29,30,35,36,59) {
     if ($pardonJL3.Invoke($null,[object[]]@($true,$lastJL7)) -ne ($minuteJL7 -in 0,5,30,35)) { $minuteJL7 }
 }
 Check 'JL7 manual war includes the entire last minute of both pardons' ($null -eq $wrongJL7)
+$botPardonJL3 = $program1.GetMethod('BotWarPardon',$all)
+$denialJL3 = "page 00-05 and 30-35`noption 255 I see."
+$wrongJL3 = foreach ($dayJL3 in 0..6) {
+    foreach ($minuteJL3 in 0..59) {
+        $atJL3 = $manualJL7.AddDays($dayJL3).AddMinutes($minuteJL3)
+        $openJL3 = $minuteJL3 -in (0..5 + 30..35)
+        if ($botPardonJL3.Invoke($null,[object[]]@('option 2 Thanks.',$atJL3)) -ne $openJL3 -or
+            $botPardonJL3.Invoke($null,[object[]]@($denialJL3,$atJL3)) -eq $openJL3) { $atJL3 }
+    }
+}
+Check 'JL3 live Warden uses the tested manual war rule across the request' ($null -eq $wrongJL3 -and
+    $botAS3 -match '(?s)static void BotWarJail\(.*?warden\("JL3 running"\).*?note\(BotGood\(reply\) && \(BotWarPardon\(reply,before\) \|\| BotWarPardon\(reply,afterReply\)\),\s*"JL3 Warden follows pardon hours"')
+$badReplyJL3 = foreach ($partJL3 in '00-05','30-35','option 255 I see.') {
+    if ($botPardonJL3.Invoke($null,[object[]]@($denialJL3.Replace($partJL3,''),$manualJL7.AddMinutes(16)))) { $partJL3 }
+}
+Check 'JL3 requires both minute ranges and the refusal option' ($null -eq $badReplyJL3)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
