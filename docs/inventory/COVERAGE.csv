@@ -14815,3 +14815,4 @@ Game,GU6,Albetros GuildAttr.AddAlly/AddEnemy/RemoveEnemy + 5987 1107 actions 7-1
 Game,D2,Albetros Database.cs 415-416 + Canyon ElitePkTournament.WaitingMaps + D1 EliteSignup + afefce1,14,Snapshot signup tile and recover stale Elite room logins in Twin City,UNVERIFIED
 Game,D2-final,Albetros ArenaQualifier 505-507 + Canyon ElitePkGroupTournament and SingleTournamentMatch.AssumeWinner,14,Two-player Elite draw and isolated damage final with disconnect exit and timeout ties,UNVERIFIED
 Game,CA1,Albetros 6298/6299.npc + 5987 ShowHandRule.ini and Cn_Res.ini,8,Hostess guides and Albetros /table 2172 on 5987 poker02 blanket grid checked against both DMaps,UNVERIFIED
+QA,D29-SKY1,scripts/wide_sky.py + scripts/Test-D29-SKY1.ps1,CP03,Sky layers of client 5987 cover every walkable edge of 52 map layers from 1024x768 to 3840x2160; layer way and repeat read from Conquer.exe. Live picture UNVERIFIED,UNVERIFIED
