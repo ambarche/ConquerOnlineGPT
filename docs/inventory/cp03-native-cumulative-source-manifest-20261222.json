@@ -167,7 +167,7 @@
       "group": "Game",
       "file": "Game/Handlers/Attack/Handler.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\T65-GuildWarAffiliation-20261221\\Handler.cs",
-      "sha256": "0819A3C2A142315F707B402439223DD9A51F50549ADC99AB08681FB2B9A7979F"
+      "sha256": "BAC0843245EFD1454B14ED2BD893B98CDD3306D973271E8CFA90FA12BE5A7F23"
     },
     {
       "group": "Game",
@@ -179,7 +179,7 @@
       "group": "Game",
       "file": "Game/Handlers/Events/Capture The Flag/Team.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Events\\Capture The Flag\\Team.cs",
-      "sha256": "25F63CB3BA889F844318A934ABE9FF6DEFBCB745147F1B6F8BFC8371D0E82204"
+      "sha256": "CCCA69B4D70E0B16506E9B3A947F0ABFC2B3B978EF4CD6001D831EE88E20B5AE"
     },
     {
       "group": "Game",

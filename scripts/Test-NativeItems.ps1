@@ -7115,5 +7115,30 @@ Check 'GU6 enemy requires a free relation on both sides' (
     $relationGU.Invoke($null,@(9,$false,$true,$false)) -like '*alliance*' -and
     $relationGU.Invoke($null,@(9,$false,$false,$true)) -like '*already*' -and
     $null -eq $relationGU.Invoke($null,@(9,$false,$false,$false)))
+# D6. Reuse GC2's isolated match after removing its synthetic drop.
+$priorD6 = $activeEV.GetValue($null)
+try {
+    $activeEV.SetValue($null,$matchGC2.PSObject.BaseObject)
+    $matchGC2.ScoreLimit = 5
+    $redD6 = $matchGC2.Red
+    $blueD6 = $matchGC2.Blue
+    [void]$matchGC2.Map.Remove($groundGC2,$true)
+    Set-Field $carrierGC2 '_health' ([uint32]100)
+    Set-Field $carrierGC2 'ActiveStat1' ([Activator]::CreateInstance($oneBN1.ActiveStat1.GetType()))
+    $hitD6 = $attackV1.GetMethod('DealDamage',$all)
+    $hitD6.Invoke($null,[object[]]@($hitEV,$carrierGC2.PSObject.BaseObject,$blueD6.Flag.PSObject.BaseObject,[uint32]5000))
+    $takenD6 = !$blueD6.FlagAtBase -and $carrierGC2.CaptureFlagOwner -eq 'Blue'
+    $fellD6 = $teamType69.GetMethod('DropOnDeath',$all).Invoke($redD6.PSObject.BaseObject,@($carrierGC2.PSObject.BaseObject))
+    $hitD6.Invoke($null,[object[]]@($hitEV,$carrierGC2.PSObject.BaseObject,$groundGC2.PSObject.BaseObject,[uint32]20000))
+    $carrierGC2.X = $redD6.Flag.X + 8; $carrierGC2.Y = $redD6.Flag.Y
+    $redD6.Capture($carrierGC2)
+    Check 'D6 recovered flag stays carried eight tiles out' ($takenD6 -and $fellD6 -and !$redD6.Score -and
+        !$matchGC2.Map.Objects.Contains($groundGC2) -and $carrierGC2.ContainsFlag2('CaryingFlag'))
+    $carrierGC2.X = $redD6.Flag.X + 7
+    $redD6.Capture($carrierGC2)
+    $redD6.Capture($carrierGC2)
+    Check 'D6 delivery restores blue and scores once' ($redD6.Score -eq 1 -and $blueD6.FlagAtBase -and
+        $matchGC2.Map.Objects.Contains($blueD6.Flag) -and $carrierGC2.CaptureFlagOwner -eq 'NONE' -and !$carrierGC2.ContainsFlag2('CaryingFlag'))
+} finally { $activeEV.SetValue($null,$priorD6) }
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

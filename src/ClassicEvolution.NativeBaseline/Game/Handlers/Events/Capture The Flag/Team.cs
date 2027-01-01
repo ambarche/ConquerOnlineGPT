@@ -73,6 +73,41 @@ namespace Albetros.Game.Capture_The_Flag
             }
         }
 
+        private bool ActiveMember(Player user)
+        {
+            return !CTF.Ended && Kernel.CaptureTheFlag == CTF && CTF.Map != null &&
+                user.Map == CTF.Map && user.MapID == 2060 && user.CtfTeam == this && Members.Contains(user);
+        }
+
+        private bool Owns(SOB target)
+        {
+            return target == Flag || target == GroundFlag;
+        }
+
+        // ApplyHit holds Settlement through the lethal hit and SOB.Kill.
+        internal bool TakeFlag(Player user, SOB target)
+        {
+            if (!ActiveMember(user) || !user.Alive || !target.Alive ||
+                user.ContainsFlag2(Effect2.CaryingFlag)) return false;
+            var source = CTF.Red != null && CTF.Red.Owns(target) ? CTF.Red :
+                CTF.Blue != null && CTF.Blue.Owns(target) ? CTF.Blue :
+                CTF.White != null && CTF.White.Owns(target) ? CTF.White :
+                CTF.Black != null && CTF.Black.Owns(target) ? CTF.Black : null;
+            if (source == null || target == Flag || !CTF.Map.Remove(target, true)) return false;
+            if (source == this)
+            {
+                DelayedActions.RemoveAction(DelayedActionType.ReturnFlag);
+                DelayedActions.AddAction(DelayedActionType.ReturnFlag, ReturnFlag, 10000);
+            }
+            else
+            {
+                user.RemoveFlag1(Effect1.Cyclone);
+                user.CaptureFlagOwner = source.TeamName;
+                user.AddFlag2(Effect2.CaryingFlag);
+            }
+            return true;
+        }
+
         internal void Leave(Player user)
         {
             lock (CTF.Settlement)
@@ -96,12 +131,20 @@ namespace Albetros.Game.Capture_The_Flag
 
         internal bool TryDrop(Player user)
         {
+            return Drop(user, true);
+        }
+
+        internal bool DropOnDeath(Player user)
+        {
+            return Drop(user, false);
+        }
+
+        private bool Drop(Player user, bool manual)
+        {
             // Finish also takes Settlement before the player's persistence lock.
             lock (CTF.Settlement)
             {
-                if (CTF.Ended || Kernel.CaptureTheFlag != CTF || CTF.Map == null ||
-                    user.Map != CTF.Map || user.MapID != 2060 || user.CtfTeam != this ||
-                    !Members.Contains(user) || !user.ContainsFlag2(Effect2.CaryingFlag)) return false;
+                if (!ActiveMember(user) || !user.ContainsFlag2(Effect2.CaryingFlag)) return false;
                 var source = FlagSource(user);
                 if (source == null || source == this) return false;
                 var drop = source.GroundFlag;
@@ -111,12 +154,17 @@ namespace Albetros.Game.Capture_The_Flag
                     drop.X = user.X;
                     drop.Y = user.Y;
                     drop.Health = drop.MaxHealth;
-                    if (!CTF.Map.Insert(drop)) return false;
+                    if (!CTF.Map.Insert(drop))
+                    {
+                        if (manual) return false;
+                        // Death clears the carrying effect. Keep the flag in play if placement failed.
+                        if (!CTF.Map.Objects.Contains(drop)) source.ReturnFlag();
+                    }
                     user.CaptureFlagOwner = TeamType.NONE;
                     user.RemoveFlag2(Effect2.CaryingFlag);
                     return true;
                 };
-                return user.UsesNative5987Game ? user.SaveNativeGmChange(place) : place();
+                return manual && user.UsesNative5987Game ? user.SaveNativeGmChange(place) : place();
             }
         }
 
@@ -124,8 +172,8 @@ namespace Albetros.Game.Capture_The_Flag
         {
             lock (CTF.Settlement)
             {
-                if (CTF.Ended || Kernel.CaptureTheFlag != CTF || user.CtfTeam != this ||
-                    !Members.Contains(user) || !user.ContainsFlag2(Effect2.CaryingFlag)) return;
+                if (!ActiveMember(user) || !user.Alive || !user.ContainsFlag2(Effect2.CaryingFlag) ||
+                    !FlagAtBase || Calculations.Movement.Distance(user.X, user.Y, Flag.X, Flag.Y) >= 8) return;
                 var source = FlagSource(user);
                 if (source == null || source == this) return;
                 source.ReturnFlag();

@@ -260,10 +260,14 @@ namespace Albetros.Game
             levelExp = 0;
             uint hit = Math.Min(life, damage);
             if (GuildWar.IsObjective(map, uid)) return uid != 6700 || GuildWar.Running ? hit : 0;
-            if (uid <= 10000 || (map == 2060 && ((uid >= 10001 && uid <= 10004) ||
-                (uid >= 10011 && uid <= 10014)))) return 0;
+            if (uid <= 10000 || CtfFlag(map, uid)) return 0;
             levelExp = map == 1039 ? TrainingExp(hit) : hit;
             return hit;
+        }
+
+        private static bool CtfFlag(uint map, uint uid)
+        {
+            return map == 2060 && ((uid >= 10001 && uid <= 10004) || (uid >= 10011 && uid <= 10014));
         }
 
         private static bool WarGate(Entity target)
@@ -3029,6 +3033,21 @@ namespace Albetros.Game
                 finally { NpcServices.EndMonthlyHit(monthly); }
                 return 0;
             }
+            if (attacked is SOB && attacked.Map != null && CtfFlag(attacked.Map.ID, attacked.UID))
+            {
+                var match = Kernel.CaptureTheFlag;
+                if (match == null) return 0;
+                lock (match.Settlement)
+                {
+                    var runner = attacker as Player;
+                    if (match == Kernel.CaptureTheFlag && !match.Ended && match.Map == attacked.Map &&
+                        runner != null && runner.Alive && runner.CtfTeam != null && runner.Map == match.Map &&
+                        runner.CtfTeam.Members.Contains(runner) && runner.CtfTeam.Flag != attacked &&
+                        !runner.ContainsFlag2(Effect2.CaryingFlag) && match.Map.Objects.Contains((SOB)attacked))
+                        ApplyHitCore(packet, attacker, attacked, damage, attack, critical, counter);
+                }
+                return 0;
+            }
             if (attacked is SOB && attacked.Map != null && GuildWar.IsObjective(attacked.Map.ID, attacked.UID))
             {
                 bool open;
@@ -3155,130 +3174,11 @@ namespace Albetros.Game
                         if (attacked is SOB)
                         {
                             SOB sobatk = attacked as SOB;
-                            #region CTF sobs
-                            if (Kernel.CaptureTheFlag != null && attacker.Map.ID == 2060)
+                            if (CtfFlag(attacker.Map.ID, sobatk.UID))
                             {
-                                switch (sobatk.UID)
-                                {
-                                    case 10001://red alive
-                                        if (Kernel.CaptureTheFlag == null)
-                                            return;
-                                        if (!Kernel.CaptureTheFlag.Red.FlagAtBase)
-                                            return;
-                                        if (Kernel.CaptureTheFlag.Red.Members.Contains(role))
-                                            return;
-                                        role.RemoveFlag1(Effect1.Cyclone);
-                                        role.AddFlag2(Effect2.CaryingFlag);
-                                        role.CaptureFlagOwner = Capture_The_Flag.TeamType.Red;
-                                        Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Red.Flag, true);
-                                        break;
-                                    case 10002://blue alive
-                                        if (Kernel.CaptureTheFlag == null)
-                                            return;
-                                        if (!Kernel.CaptureTheFlag.Blue.FlagAtBase)
-                                            return;
-                                        if (Kernel.CaptureTheFlag.Blue.Members.Contains(role))
-                                            return;
-                                        role.RemoveFlag1(Effect1.Cyclone);
-                                        role.AddFlag2(Effect2.CaryingFlag);
-                                        role.CaptureFlagOwner = Capture_The_Flag.TeamType.Blue;
-                                        Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Blue.Flag, true);
-                                        break;
-                                    case 10003://white alive
-                                        if (Kernel.CaptureTheFlag == null)
-                                            return;
-                                        if (!Kernel.CaptureTheFlag.White.FlagAtBase)
-                                            return;
-                                        if (Kernel.CaptureTheFlag.White.Members.Contains(role))
-                                            return;
-                                        role.RemoveFlag1(Effect1.Cyclone);
-                                        role.AddFlag2(Effect2.CaryingFlag);
-                                        role.CaptureFlagOwner = Capture_The_Flag.TeamType.White;
-                                        Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.White.Flag, true);
-                                        break;
-                                    case 10004: //black alive   
-                                        if (Kernel.CaptureTheFlag == null)
-                                            return;
-                                        if (!Kernel.CaptureTheFlag.Black.FlagAtBase)
-                                            return;
-                                        if (Kernel.CaptureTheFlag.Black.Members.Contains(role))
-                                            return;
-                                        role.RemoveFlag1(Effect1.Cyclone);
-                                        role.AddFlag2(Effect2.CaryingFlag);
-                                        role.CaptureFlagOwner = Capture_The_Flag.TeamType.Black;
-                                        Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Black.Flag, true);
-                                        break;
-                                    case 10011://red ground
-                                        if (Kernel.CaptureTheFlag == null)
-                                            return;
-                                        if (Kernel.CaptureTheFlag.Red.Members.Contains(role))
-                                        {
-                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Red.GroundFlag, true);
-                                            Kernel.CaptureTheFlag.Red.DelayedActions.RemoveAction(DelayedActionType.ReturnFlag);
-                                            Kernel.CaptureTheFlag.Red.DelayedActions.AddAction(DelayedActionType.ReturnFlag, Kernel.CaptureTheFlag.Red.ReturnFlag, 10000);
-                                        }
-                                        else
-                                        {
-                                            role.RemoveFlag1(Effect1.Cyclone);
-                                            role.CaptureFlagOwner = Capture_The_Flag.TeamType.Red;
-                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Red.GroundFlag, true);
-                                            role.AddFlag2(Effect2.CaryingFlag);
-                                        }
-                                        break;
-                                    case 10012://blue ground
-                                        if (Kernel.CaptureTheFlag == null)
-                                            return;
-                                        if (Kernel.CaptureTheFlag.Blue.Members.Contains(role))
-                                        {
-                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Blue.GroundFlag, true);
-                                            Kernel.CaptureTheFlag.Blue.DelayedActions.RemoveAction(DelayedActionType.ReturnFlag);
-                                            Kernel.CaptureTheFlag.Blue.DelayedActions.AddAction(DelayedActionType.ReturnFlag, Kernel.CaptureTheFlag.Blue.ReturnFlag, 10000);
-                                        }
-                                        else
-                                        {
-                                            role.RemoveFlag1(Effect1.Cyclone);
-                                            role.CaptureFlagOwner = Capture_The_Flag.TeamType.Blue;
-                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Blue.GroundFlag, true);
-                                            role.AddFlag2(Effect2.CaryingFlag);
-                                        }
-                                        break;
-                                    case 10013://white ground
-                                        if (Kernel.CaptureTheFlag == null)
-                                            return;
-                                        if (Kernel.CaptureTheFlag.White.Members.Contains(role))
-                                        {
-                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.White.GroundFlag, true);
-                                            Kernel.CaptureTheFlag.White.DelayedActions.RemoveAction(DelayedActionType.ReturnFlag);
-                                            Kernel.CaptureTheFlag.White.DelayedActions.AddAction(DelayedActionType.ReturnFlag, Kernel.CaptureTheFlag.White.ReturnFlag, 10000);
-                                        }
-                                        else
-                                        {
-                                            role.RemoveFlag1(Effect1.Cyclone);
-                                            role.CaptureFlagOwner = Capture_The_Flag.TeamType.White;
-                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.White.GroundFlag, true);
-                                            role.AddFlag2(Effect2.CaryingFlag);
-                                        }
-                                        break;
-                                    case 10014: //black ground
-                                        if (Kernel.CaptureTheFlag == null)
-                                            return;
-                                        if (Kernel.CaptureTheFlag.Black.Members.Contains(role))
-                                        {
-                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Black.GroundFlag, true);
-                                            Kernel.CaptureTheFlag.Black.DelayedActions.RemoveAction(DelayedActionType.ReturnFlag);
-                                            Kernel.CaptureTheFlag.Black.DelayedActions.AddAction(DelayedActionType.ReturnFlag, Kernel.CaptureTheFlag.Black.ReturnFlag, 10000);
-                                        }
-                                        else
-                                        {
-                                            role.RemoveFlag1(Effect1.Cyclone);
-                                            role.CaptureFlagOwner = Capture_The_Flag.TeamType.Black;
-                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Black.GroundFlag, true);
-                                            role.AddFlag2(Effect2.CaryingFlag);
-                                        }
-                                        break;
-                                }
+                                var team = role.CtfTeam;
+                                if (team == null || !team.TakeFlag(role, sobatk)) return;
                             }
-                            #endregion
                             #region GuildWar Sobs
                             if (attacker.Map.ID == 1038 && GuildWar.Running && sobatk.UID == 6700)
                             {
@@ -3306,52 +3206,11 @@ namespace Albetros.Game
                                 if (Kernel.FreePk.Contains(attacker.Map.ID))
                                     pkPoints = 0;
                             }
-                            if (attacked.ContainsFlag2(Effect2.CaryingFlag))
+                            if (victim.ContainsFlag2(Effect2.CaryingFlag))
                             {
-                                attacked.RemoveFlag2(Effect2.CaryingFlag);
-                                if (attacked.Map.ID == 2060 && Kernel.CaptureTheFlag != null)
-                                {
-                                    switch ((attacked as Player).CaptureFlagOwner)
-                                    {
-                                        case Capture_The_Flag.TeamType.Red:
-                                            {
-                                                SOB drop = Kernel.CaptureTheFlag.Red.GroundFlag;
-                                                drop.X = attacked.X;
-                                                drop.Y = attacked.Y;
-                                                drop.Health = drop.MaxHealth;
-                                                Kernel.CaptureTheFlag.Map.Insert(drop);
-                                                //TODO DELAYED ACTION
-                                                break;
-                                            }
-                                        case Capture_The_Flag.TeamType.Blue:
-                                            {
-                                                SOB drop = Kernel.CaptureTheFlag.Blue.GroundFlag;
-                                                drop.X = attacked.X;
-                                                drop.Y = attacked.Y;
-                                                drop.Health = drop.MaxHealth;
-                                                Kernel.CaptureTheFlag.Map.Insert(drop);
-                                                break;
-                                            }
-                                        case Capture_The_Flag.TeamType.White:
-                                            {
-                                                SOB drop = Kernel.CaptureTheFlag.White.GroundFlag;
-                                                drop.X = attacked.X;
-                                                drop.Y = attacked.Y;
-                                                drop.Health = drop.MaxHealth;
-                                                Kernel.CaptureTheFlag.Map.Insert(drop);
-                                                break;
-                                            }
-                                        case Capture_The_Flag.TeamType.Black:
-                                            {
-                                                SOB drop = Kernel.CaptureTheFlag.Black.GroundFlag;
-                                                drop.X = attacked.X;
-                                                drop.Y = attacked.Y;
-                                                drop.Health = drop.MaxHealth;
-                                                Kernel.CaptureTheFlag.Map.Insert(drop);
-                                                break;
-                                            }
-                                    }
-                                }
+                                var team = victim.CtfTeam;
+                                if (team != null) team.DropOnDeath(victim);
+                                else victim.RemoveFlag2(Effect2.CaryingFlag);
                             }
                         }
                         if (role.KoSpellActive)
