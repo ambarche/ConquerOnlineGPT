@@ -153,6 +153,23 @@ namespace Albetros.Game
             private bool Has(uint type) { return ((int)Action == 2 || (int)Action == 3) && _data.Type == type && !Expired; }
             private bool told;
             internal bool EndsNow() { if (told || !Expired) return false; told = true; return true; } // true once
+            // Persisted refinery types match the Has predicates below, not the consumed stone IDs.
+            private static readonly string[] RefineryNames = {
+                "Intensification", "Final Damage", "Final Attack", "Detoxication", "Final Magic Attack",
+                "Final Magic Damage", "Critical Strike", "Skill Critical Strike", "Immunity", "Breakthrough",
+                "Counteraction", "Penetration", "Block", "Metal Resistance", "Wood Resistance",
+                "Water Resistance", "Fire Resistance", "Earth Resistance", "Magic Defense"
+            };
+            internal string BonusName
+            {
+                get
+                {
+                    Itemtype soul;
+                    if (Action == RefineryInfoAction.Unknown6 || Action == RefineryInfoAction.Unknown8)
+                        return ShopFile.DisplayName(Type, Kernel.Itemtypes.TryGetValue(Type, out soul) ? soul.Name : "Dragon Soul " + Type);
+                    return Type >= 301 && Type <= 319 ? RefineryNames[Type - 301] : "Refinery " + Type;
+                }
+            }
 
             public void SaveInfo()
             {

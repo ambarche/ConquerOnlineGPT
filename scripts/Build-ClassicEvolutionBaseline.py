@@ -370,6 +370,10 @@ rows=[l for l in plain.decode('gbk','replace').splitlines() if l.split('@@',1)[0
       (int(l.split('@@',1)[0]) in wanted or int(l.split('@@',1)[0])//1000 in kinds)]
 if len(rows)<2800:raise RuntimeError('The item types of the client could not be read')
 (out/'Misc'/'Client5987Itemtypes.txt').write_text('\n'.join(rows)+'\n',encoding='utf-8')
+# IT1: names only. Never import extra gameplay rows or overwrite Albetros stats.
+display_names = [fields[0]+'@@'+fields[1] for line in plain.decode('gbk','replace').splitlines()
+                 for fields in [line.split('@@',2)] if len(fields)==3 and fields[0].isdigit() and fields[1]]
+(out/'Misc'/'Client5987Names.txt').write_text('\n'.join(display_names)+'\n',encoding='utf-8')
 # The bonus of +1 to +12 for the same kinds. Without 511: the original rule gives scythes the rows of 555, which the database has.
 additions=[l for l in client_ini('ItemAdd.ini').decode('ascii').splitlines() if l[:6].isdigit() and int(l[:3]) in kinds-{511}]
 if len(additions)!=3960:raise RuntimeError('The plus bonus of the client could not be read: '+str(len(additions)))

@@ -1009,12 +1009,12 @@ function Get-Effects61 {
     return ,$info61.GetMethod('op_Implicit',$all).Invoke($null,[object[]]@($value61))
 }
 $wire61 = Get-Effects61
-Check '2077 permanent first for each kind' ([BitConverter]::ToUInt16($wire61,2) -eq 2077 -and [BitConverter]::ToInt32($wire61,4) -eq 4 -and ((0..3 | ForEach-Object { [BitConverter]::ToUInt32($wire61,(12+28*$_)) }) -join ',') -eq '3,2,8,6')
-Check '2077 only permanent times zero' ([BitConverter]::ToUInt32($wire61,28) -eq 0 -and [BitConverter]::ToUInt32($wire61,84) -eq 0 -and [BitConverter]::ToUInt32($wire61,56) -gt 0 -and [BitConverter]::ToUInt32($wire61,112) -gt 0)
+Check '2077 permanent first for each kind' ($wire61.Length -eq 144 -and [BitConverter]::ToUInt16($wire61,2) -eq 2077 -and [BitConverter]::ToInt32($wire61,4) -eq 4 -and ((0..3 | ForEach-Object { [BitConverter]::ToUInt32($wire61,(12+32*$_)) }) -join ',') -eq '3,2,8,6')
+Check '2077 only permanent times zero' ([BitConverter]::ToUInt32($wire61,32) -eq 0 -and [BitConverter]::ToUInt32($wire61,96) -eq 0 -and [BitConverter]::ToUInt32($wire61,64) -gt 0 -and [BitConverter]::ToUInt32($wire61,128) -gt 0)
 $art61.Time = 1
 $temp61.Time = 1
 $wire61 = Get-Effects61
-Check '2077 after expiry sends each permanent once' ([BitConverter]::ToInt32($wire61,4) -eq 2 -and [BitConverter]::ToUInt32($wire61,12) -eq 3 -and [BitConverter]::ToUInt32($wire61,40) -eq 8)
+Check '2077 after expiry sends each permanent once' ([BitConverter]::ToInt32($wire61,4) -eq 2 -and [BitConverter]::ToUInt32($wire61,12) -eq 3 -and [BitConverter]::ToUInt32($wire61,44) -eq 8)
 (Find-Field $refineWrite 'SourceId').SetValue($soulRow,[uint32]42)
 foreach ($isSoul61 in $true,$false) {
     (Find-Field $refineWrite 'Artifact').SetValue($soulRow,$isSoul61)
@@ -7520,5 +7520,28 @@ Check 'P4 No cancels acceptance and delays only the declined captain' (
     -not (Team-Took $inviteWish 77 78 $teamOne) -and -not (Invite-P4 77 $teamOne) -and
     (Invite-P4 79 $teamTwo) -and (Team-Took $inviteWish 79 78 $teamTwo))
 [void]$teamClass.GetMethod('Forget',$all).Invoke($null,[object[]]@([uint32]78))
+# IT1/IT2. Reuse the two temporary rows without a permanent layer.
+$bladeIT = New-Raw $gear61.GetType()
+$bladeIT.StaticID = 410339
+$art61.Type = 800014
+$art61.Time = $temp61.Time = [uint32]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 604800)
+$bladeIT.ArtifactData = $effect61
+$bladeIT.RefineryData = $gear61.RefineryData
+Set-Field $bladeIT.ArtifactData 'Under' $null
+Set-Field $bladeIT.RefineryData 'Under' $null
+$dropIT = New-Raw $trapAS3.GetType()
+Set-Field $dropIT '_uid' ([uint32]900001)
+Set-Field $dropIT '_location' ((Find-Field $trapAS3.GetType() '_location').GetValue($trapAS3))
+$dropIT.Information = $bladeIT
+$showIT = $groundAS3.GetMethod('Create',$all).Invoke($null,[object[]]@($dropIT.PSObject.BaseObject,[uint16]1))
+$rawIT = ($groundAS3.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implicit' -and $_.ReturnType -eq [byte[]] }).Invoke($null,[object[]]@($showIT))
+$floorIT = $groundAS3.GetMethod('EncodeNative',$all).Invoke($null,[object[]]@($rawIT,[uint32]55))
+$namesIT = [IO.File]::ReadAllLines((Join-Path (Split-Path $game.Location) 'Misc\Client5987Names.txt'))
+Check 'IT1 floor preserves UID and blade with separate soul name' ([BitConverter]::ToUInt32($floorIT,8) -eq 900001 -and [BitConverter]::ToUInt32($floorIT,12) -eq 410339 -and [BitConverter]::ToUInt32($floorIT,23) -eq 800014 -and
+    ($namesIT -match '^410339@@.+') -and ($namesIT -match '^800014@@.+'))
+$pairIT = $create61.Invoke($null,[object[]]@($bladeIT.PSObject.BaseObject))
+$wireIT = $info61.GetMethod('op_Implicit',$all).Invoke($null,[object[]]@($pairIT))
+Check 'IT2 two seven-day bonuses at +24, second percentage empty' ($wireIT.Length -eq 80 -and [BitConverter]::ToUInt32($wireIT,48) -eq 800014 -and
+    (@(8,40 | Where-Object { [BitConverter]::ToUInt32($wireIT,$_+20) -eq 0 -and [BitConverter]::ToUInt32($wireIT,$_+24) -in (604795..604800) }).Count -eq 2))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

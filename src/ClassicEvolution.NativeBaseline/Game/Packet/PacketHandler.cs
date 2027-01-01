@@ -1034,6 +1034,7 @@ namespace Albetros.Game
                     shown.Price = sale.Price;
                     shown.ViewType = (ushort)(sale.CpCost ? 3 : 1);
                     user.Send(shown);
+                    user.SendItemBonuses(sale.Item);
                 }
             }
         }
@@ -1206,7 +1207,7 @@ namespace Albetros.Game
             { user.SendSystemMsg("This item belongs to a class that this server does not have."); return; }
             if (!user.TryNativeGroundPickup(ground)) return;
             user.SendMessage("SYSTEM", user.Name, ground.MoneyValue > 0 ? "Looted " + ground.MoneyValue + " silvers" :
-                "You received a(n) " + ground.Information.ItemtypeData.Value.Name + " ", uint.MaxValue, ChatType.System);
+                "You received a(n) " + ground.Information.PickupName + " ", uint.MaxValue, ChatType.System);
         }
 
         private void MoveNativeWarehouseMoney(ItemPacket request, bool deposit)
@@ -3770,7 +3771,7 @@ namespace Albetros.Game
                                         }
                                         else
                                         {
-                                            user.SendMessage("SYSTEM", user.Name, "You received a(n) " + groundItem.Information.ItemtypeData.Value.Name + " ", uint.MaxValue, ChatType.System);
+                                            user.SendMessage("SYSTEM", user.Name, "You received a(n) " + groundItem.Information.PickupName + " ", uint.MaxValue, ChatType.System);
                                             user.AddItem(groundItem.Information);
                                         }
                                         user.Map.Remove(groundItem, false);

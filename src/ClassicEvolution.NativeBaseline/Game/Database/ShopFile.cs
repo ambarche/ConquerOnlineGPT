@@ -143,12 +143,30 @@ namespace Albetros.Game
             return unreadable;
         }
 
+        private static readonly Dictionary<uint, string> clientNames = new Dictionary<uint, string>();
+        internal static string DisplayName(uint type, string fallback)
+        {
+            string name;
+            return clientNames.TryGetValue(type, out name) ? name : fallback;
+        }
+
         public static void Load()
         {
             string client = Application.StartupPath + "//misc/Client5987"; // only when the 5987 client is served
             if (Handlers.NewTwinCity.Active)
             {
                 int before = Kernel.Itemtypes.Count, unreadable = AddClientTypes(Kernel.Itemtypes, File.ReadLines(client + "Itemtypes.txt"));
+                clientNames.Clear();
+                foreach (var line in File.ReadLines(client + "Names.txt"))
+                {
+                    int split = line.IndexOf("@@", StringComparison.Ordinal);
+                    uint id;
+                    Structures.Itemtype item;
+                    if (split <= 0 || !uint.TryParse(line.Substring(0, split), out id)) continue;
+                    string name = line.Substring(split + 2);
+                    if (name.Length != 0 && (!Kernel.Itemtypes.TryGetValue(id, out item) || item.Name != name))
+                        clientNames[id] = name;
+                }
                 Kernel.WriteLine("Added " + (Kernel.Itemtypes.Count - before) + " item types of the client, unreadable " + unreadable);
                 Kernel.WriteLine("Loaded the plus bonus of the item kinds of the client, unreadable " +
                     Structures.ItemAddition.LoadClientRows(File.ReadLines(client + "ItemAdditions.txt")));

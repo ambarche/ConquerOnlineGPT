@@ -82,6 +82,24 @@ namespace Albetros.Game
                }
            }
            public Itemtype? ItemtypeData;
+           internal uint GroundSoul
+           {
+               get
+               {
+                   var soul = ArtifactData;
+                   return soul != null && !soul.Expired ? soul.Type : 0;
+               }
+           }
+           internal string PickupName
+           {
+               get
+               {
+                   Itemtype soul;
+                   uint id = GroundSoul;
+                   if (id != 0) return ShopFile.DisplayName(id, Kernel.Itemtypes.TryGetValue(id, out soul) ? soul.Name : ItemtypeData.Value.Name);
+                   return ShopFile.DisplayName(StaticID, ItemtypeData.Value.Name);
+               }
+           }
            // Commands and drops set Plus after construction. Resolve on first use so
            // inventory-only items never need a query and type upgrades refresh too.
            private uint additionType;

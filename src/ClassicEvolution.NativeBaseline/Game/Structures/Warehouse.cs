@@ -154,6 +154,7 @@ namespace Albetros.Game
                     frames.Add(frame);
                 }
                 foreach (var frame in frames) Owner.Send(frame);
+                foreach (var item in items) Owner.SendItemBonuses(item);
                 Handler.PlayJournal.Write(Owner, "vip", "warehouse view npc=" + npc + " sent items=" + items.Count);
             }
 
@@ -248,6 +249,7 @@ namespace Albetros.Game
                     // Exact mutation acknowledgment, not a repeated full warehouse list.
                     Owner.Send(ack);
                     Owner.Send(inventoryReply);
+                    Owner.SendItemBonuses(item);
                 }
                 return result;
             }

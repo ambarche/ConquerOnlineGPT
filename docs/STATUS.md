@@ -31,7 +31,7 @@
 - PT1/PT2 UNVERIFIED. Bot checks arrival then reads state for Conductress 10056. Twin City fallback and Bird Island 1014,706 to 523,330 and back pending Relay. HW1, SV1, TR1, JL1 and FX1 pending.
 - P1/EX1 UNVERIFIED. Relay to check both towns from 1616. GM stop, saved exits and late Revive 26/26. EX1.txt expulsion and 5987 screens pending.
 - F01-F04, F12, F13, F17: use, equip, shops, warehouse, ground items, item rewards, bound items, effects of drops, instance drops.
-- P2, P3, P13, F07, F15, F42, F54, F61: forging window, mall orders, 15 gems, artifacts, refineries, Permanent Stones (1038, 2077).
+- P2, P3, P13, F07, F15, F42, F54, F61: forging window, mall orders, 15 gems, artifacts, refineries, Permanent Stones (1038, 2077). IT1/IT2 UNVERIFIED soul ground names and 32-byte timers. Trade offers OPEN.
 - F28, F60, F62, F64, F70: missing points shown, Alex token, +1 to +12 of new kinds, details from the chat and last login, bouquets 1150.
 - F05, F14, F20, F21, F23-F25, F48: turning, portals, look of others (two clients never tried), creation, novice pack, Twin City, NPC pages, riding.
 - F26, F27, F39, P12: mall and shop lists, both hands, fireworks. Not sold: 723695, 723701, the 999 flowers (nothing used them).

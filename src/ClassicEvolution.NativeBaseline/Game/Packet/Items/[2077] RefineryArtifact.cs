@@ -9,7 +9,9 @@ namespace Albetros.Game.Packet
 {
     public struct RefineryHeaderInfo
     {
-        public const int SIZE = 28;
+        // 5987 receiver 0x7CD043 copies eight DWORDs to EBP-38h, reads
+        // duration at EBP-20h for actions 2 and 6, then advances by 20h.
+        public const int SIZE = 32;
 
         public uint ItemId;
         public RefineryInfoAction Action;
@@ -108,8 +110,9 @@ namespace Albetros.Game.Packet
                     *((uint*)(ptr + 16 + i * RefineryHeaderInfo.SIZE)) = info.Type;
                     *((uint*)(ptr + 20 + i * RefineryHeaderInfo.SIZE)) = info.Level;
                     *((int*)(ptr + 24 + i * RefineryHeaderInfo.SIZE)) = info.Effect;
-                    *((uint*)(ptr + 28 + i * RefineryHeaderInfo.SIZE)) = (uint)Math.Max(0L, (long)info.Time - Common.UnixTimestamp);
-                    *((uint*)(ptr + 32 + i * RefineryHeaderInfo.SIZE)) = info.Unknown;
+                    // Second percentage at +20 stays zero for single-effect Albetros rows.
+                    *((uint*)(ptr + 32 + i * RefineryHeaderInfo.SIZE)) = (uint)Math.Max(0L, (long)info.Time - Common.UnixTimestamp);
+                    *((uint*)(ptr + 36 + i * RefineryHeaderInfo.SIZE)) = info.Unknown;
                 }
             }
             return buffer;

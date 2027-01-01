@@ -4617,24 +4617,36 @@ namespace Albetros.Game
             })));
         }
 
-        // Looked at every five seconds: when the time of a refinery or an artifact on a worn item is over, the numbers of the player follow.
+        internal void SendItemBonuses(Structures.ItemInfo item)
+        {
+            var packet = RefineryInfoPacket.Create(item);
+            if (packet.Amount != 0) Send(packet);
+        }
+
+        private bool AnnounceExpiry(Structures.ItemInfo item, Structures.ItemRefinery bonus)
+        {
+            if (bonus == null || !bonus.EndsNow()) return false;
+            string gear = item.ItemtypeData.HasValue ? item.ItemtypeData.Value.Name : item.StaticID.ToString();
+            SendGMMsg("{0} on your {1} has expired.", bonus.BonusName, ShopFile.DisplayName(item.StaticID, gear));
+            return true;
+        }
+
         private DateTime nextRefineryLook;
         internal void EndRefineries()
         {
             if (!UsesNative5987Game || !FinishedLogin || DateTime.UtcNow < nextRefineryLook) return;
             nextRefineryLook = DateTime.UtcNow.AddSeconds(5); bool over = false;
-            for (byte i = 1; i <= (int)ItemLocation.Steed; i++)
+            foreach (var item in Inventory.Values.Concat(Enumerable.Range(1, (int)ItemLocation.Steed)
+                .Select(slot => Equipment.GetItemBySlot((ItemLocation)slot))))
             {
-                var item = Equipment.GetItemBySlot((ItemLocation)i); if (item == null) continue;
-                Structures.ItemRefinery refinery = item.RefineryTop, artifact = item.ArtifactTop;
-                if ((refinery != null && refinery.EndsNow()) | (artifact != null && artifact.EndsNow()))
+                if (item == null) continue;
+                if (AnnounceExpiry(item, item.RefineryTop) | AnnounceExpiry(item, item.ArtifactTop))
                 {
-                    over = true;
-                    if (refinery != null && refinery.Active != refinery || artifact != null && artifact.Active != artifact)
-                        Send(RefineryInfoPacket.Create(item));
+                    if (item.Location != 0) over = true;
+                    SendItemBonuses(item);
                 }
             }
-            if (over) { Recalculate(); SendSystemMsg("The time of a refinery or an artifact on your equipment is over."); }
+            if (over) Recalculate();
         }
 
         internal static uint[] ReadStones(byte[] packet)
@@ -4883,7 +4895,8 @@ namespace Albetros.Game
                 if (item.Location != 0) Recalculate();
             }));
             if (!done) return later;
-            SendSystemMsg("Success! The bonus of " + given.Name + " has been added to your " + gear.Name + " for " + days + " days.");
+            SendGMMsg("Success! The bonus of {0} has been added to your {1} for {2} days.",
+                ShopFile.DisplayName(given.Id, given.Name), ShopFile.DisplayName(gear.Id, gear.Name), days);
             return null;
         }
 

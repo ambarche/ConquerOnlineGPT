@@ -15,6 +15,7 @@ namespace Albetros.Game.Packet
         public ushort Y;
         public ushort Unknown1;
         public ushort DropType;
+        public uint DisplayType;
 
 
         public static GroundItem Create(Albetros.Game.GroundItem item, ushort droptype)
@@ -22,6 +23,8 @@ namespace Albetros.Game.Packet
             var packet = new GroundItem();
             packet.UID = item.UID;
             packet.ID = item.TrapLook != 0 ? item.TrapLook : item.Information.StaticID;
+            if (item.TrapLook == 0 && droptype == 1 && item.MoneyValue == 0)
+                packet.DisplayType = item.Information.GroundSoul;
             packet.X = item.X;
             packet.Y = item.Y;
             packet.Unknown1 = (ushort)(item.TrapLook != 0 ? 0 : 3);
@@ -43,6 +46,9 @@ namespace Albetros.Game.Packet
             Buffer.BlockCopy(BitConverter.GetBytes(tick), 0, frame, 4, 4);
             Buffer.BlockCopy(legacy, 4, frame, 8, 14);
             frame[22] = legacy[18];
+            // Show at 0x7B55C3 passes +12 and +23 separately. At 0x814193
+            // the client uses the latter for +2C (name), falling back to +12.
+            if (frame[22] == 1) Buffer.BlockCopy(legacy, 20, frame, 23, 4);
             return frame;
         }
 
@@ -65,6 +71,7 @@ namespace Albetros.Game.Packet
             packet.Y = *((ushort*)(ptr + 14));
             packet.Unknown1 = *((ushort*)(ptr + 16));
             packet.DropType = *((ushort*)(ptr + 18));
+            packet.DisplayType = *((uint*)(ptr + 20));
             return packet;
         }
 
@@ -81,6 +88,7 @@ namespace Albetros.Game.Packet
                 *((ushort*)(ptr + 14)) = packet.Y;
                 *((ushort*)(ptr + 16)) = packet.Unknown1;
                 *((ushort*)(ptr + 18)) = packet.DropType;
+                *((uint*)(ptr + 20)) = packet.DisplayType;
             }
             return buffer;
         }
