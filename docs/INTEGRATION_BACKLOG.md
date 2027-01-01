@@ -35,6 +35,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 | 17 | Server program and Launcher | UNVERIFIED | L12, S1-S6, M1 in use; L13 OPEN; second PC, first full package run; S6 address WAITING OWNER. |
 | 18 | Custom features | N/A (parked) | Only after original parity and approval of the owner. |
 ## Open units
+- NG1 UNVERIFIED. /npc next, back, UID, name and status. Compare tour order with Site NPC.
 - LB1/LB2 UNVERIFIED. Simon, AncestorBox, regular mobs, diamonds and tokens. Gibbon, NagaLord, Talon and Syren on 1351-54 with /boss, notices, loot and Database.LabyrinthBossSeconds. Sender 7764 excludes all four floors.
 - BS1/BS2 UNVERIFIED. Boss placement, HP, notices, GM summon/go/kill, four-map summons and Grotto IV return. V and VI access open.
 - VP2 UNVERIFIED. 35 mapped cuts and VIP4 portraits. OPEN ordinary portraits (0x683041). Canyon 70-74 lack 5987 mappings.

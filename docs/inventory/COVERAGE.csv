@@ -14820,3 +14820,4 @@ Game,CA4,Albetros NpcTalk + 5987 RouletteRule.ini and Cn_Res.ini STR_ROULETTE_AR
 Game,CA5,Albetros NpcTalk and PullNpcs + NP2 DiceNet and SettleDiceResult + CA3 aisle and CA4 wheel,3,6298 and 6299 guides + 9999 Poker Room dice with settlement-only chips reserved against slots and shared CasinoOdds,UNVERIFIED
 Game,CA3,Albetros NPC dialog + 5987 SlotNpc.ini 9817/9826-9828 and SlotMachine.ini Data + npc.ini 1977-1980,8,Atomic floor and hostess spins with 97% return,UNVERIFIED
 Bot,BOT7,Albetros Player.ChangeMap and Save + bot-fail-20270101-075818,1,Compare final acknowledged coordinates and balances even when AS3 times out,UNVERIFIED
+Admin,NG1,Albetros PullNpcs and Command_ChangeMap + 5987 npc.ini and NpcX.ini,1,GM NPC tour by live placement with per-character login resume and NativeItems NG1,UNVERIFIED

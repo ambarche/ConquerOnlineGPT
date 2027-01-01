@@ -121,6 +121,7 @@ namespace Albetros.Game
             new[]{"/offset","number"}, new[]{"/sob","mesh flag type"}, new[]{"/activate","number"},
             new[]{"/arena","dialog option"}, new[]{"/nobility","silver days rank"},
             new[]{"/testnpc","mesh"}, new[]{"/testmob","monsterID"},
+            new[]{"/npc","[next|back|UID|name]"},
             new[]{"/mob","mesh name"},
             new[]{"/boss","[all | name or ID [go | kill]]"},
             new[]{"/dc"}, new[]{"/bp"}, new[]{"/rates"}, new[]{"/systime"}, new[]{"/irc","status|stop|start"}, new[]{"/report","text"},
@@ -143,7 +144,7 @@ namespace Albetros.Game
 
         internal static readonly string[] NativeHelp = {
             "Trials: /test magicID, /test spell SpellID, /up1 type value, /option, /offset number, /sob mesh flag type, /activate number, /arena dialog option, /nobility silver days rank.   ",
-            "Private previews: /testnpc mesh, /testmob monsterID.   ",
+            "NPC tour: /npc [next|back|UID|name].   Private previews: /testnpc mesh, /testmob monsterID.   ",
             "Boss list: /boss. Summon: /boss name or /mob mesh name.   ",
             "Server: /dc, /bp, /rates, /systime, /irc status|stop|start, /report text, /chat 2000.   ",
             "Character: /expball 600, /effect 0-63 or off, /disguise garmentID or 0, /drop (CTF), /statustest.   ",
@@ -192,6 +193,7 @@ namespace Albetros.Game
             {"help", "/help shows all commands.  /help and a command shows more about it, with an example."},
             {"map", "/map X Y MapID takes you to a place.  Example: /map 300 278 1002 is Twin City.  /locate shows where you are now."},
             {"locate", "/locate shows the place where you stand, written as /map would need it."},
+            {"npc", "/npc shows your tour stop. /npc next or /npc back visits the next or previous NPC. Jump by number or name with /npc 2000 or /npc CloudSaint. Your stop survives logout."},
             {"set", "/set Money 5000000 sets your silver.  /set CP 100000 sets your CPs.  /set Virtue 5000 sets your virtue points."},
             {"gift", "/gift ItemID name gives one item. If the player is offline or the bag is full, the PrizeOfficer in jail keeps it. Example: /gift 1088000 Alex"},
             {"vip", "/vip 0-6 [name] sets the VIP level of you or of another player, also one who is offline. It stays until you change it.  Example: /vip 3 Alex"},
@@ -318,6 +320,7 @@ namespace Albetros.Game
                     break;
                 case "/monsters": good = data.Length == 1 || (data.Length == 2 && NativeNumber(data[1], 10, 200, out value)); break;
                 case "/map": good = TryNativeMapCommand(data, out x, out y, out value); break;
+                case "/npc": good = data.Length == 1 || !String.IsNullOrWhiteSpace(String.Join(" ", data.Skip(1))); break;
                 case "/set":
                     good = data.Length == 2 ? NativeNumber(data[1], 0, uint.MaxValue, out value) && Database.ValidNativeCurrency(value, 0) :
                         data.Length == 3 && NativeNumber(data[2], 0, uint.MaxValue, out value) &&
@@ -1069,6 +1072,7 @@ namespace Albetros.Game
                     if (user.Name.Length + 2 + String.Join(" ", data, 1, data.Length - 1).Length > 255) { user.SendSystemMsg("This text is too long."); return false; }
                     return Command_Broadcast(user, data);
                 case "/map": return Command_ChangeMap(user, data);
+                case "/npc": return VisitNpc(user, String.Join(" ", data.Skip(1)).Trim());
                 case "/help":
                     // In a window that stays open: twenty lines in the corner of the screen are gone before anybody reads them.
                     var window = new NpcTalk(user, 6);
@@ -2514,6 +2518,139 @@ namespace Albetros.Game
                 ushort.TryParse(data[2], NumberStyles.None, CultureInfo.InvariantCulture, out y) &&
                 uint.TryParse(data[3], NumberStyles.None, CultureInfo.InvariantCulture, out map) &&
                 map > 0 && map <= Int32.MaxValue;
+        }
+
+        // Only the mesh names used by Albetros npcs with name NONE (5987 npc.ini and NpcX.ini).
+        private static readonly Dictionary<int, string> TourNames = new Dictionary<int, string> {
+            {1, "Storekeeper"}, {2, "Barber"}, {3, "Pharmacist"}, {4, "Armorer"},
+            {5, "Blacksmith"}, {6, "TrojanStar"}, {8, "Warehouseman"}, {10, "Blacksmith"},
+            {11, "Armorer"}, {13, "TaoistStar"}, {14, "Socketsmith"}, {15, "GuildDirector"},
+            {17, "LuckyTree"}, {18, "LuckyTree"}, {19, "VillageGateman"}, {20, "Warehouseman"},
+            {21, "Warehouseman"}, {22, "Blacksmith"}, {23, "Pharmacist"}, {24, "ArtisanWind"},
+            {25, "Beautician"}, {26, "ArenaGuard"}, {27, "SpaceMark"}, {28, "Conductress"},
+            {29, "GeneralPeace"}, {31, "Monthly PK [ Top ]"}, {35, "GemInsetter"}, {38, "Warden"},
+            {39, "CaptainLi"}, {41, "Mark.Controller"}, {105, "Boxer"}, {106, "PrizeOfficer"},
+            {113, "GuildGateKeeper"}, {115, "GuildController"}, {117, "MineAssistant"}, {131, "SolarSaint"},
+            {143, "GemComposer"}, {145, "GuildConductor1"}, {146, "GuildConductor2"}, {147, "GuildConductor3"},
+            {148, "GuildConductor4"}, {160, "LoveStone"}, {164, "CloudSaint"}, {169, "DiceKing"},
+            {174, "TCCaptain"}, {175, "PCCaptain"}, {176, "ACCaptain"}, {177, "DCCaptain"},
+            {178, "BICaptain"}, {179, "MCCaptain"}, {216, "Alex"}, {237, "Carl"},
+            {241, "SurgeonMiracle"}, {262, "[ Npc[2] ]"}, {269, "OldGeneralYang"}, {270, "Pedlar"},
+            {319, "UnknownMan"}, {320, "SteedKeeper"}, {333, "CPAdmin"}, {380, "SparrowPillar"},
+            {381, "DragonPillar"}, {382, "TigerPillar"}, {383, "LeopardPillar"}, {384, "Platform"},
+            {398, "YeSheng"}, {402, "GhoulKong"}, {408, "NetPeddler"}, {415, "OrchidGoddess"},
+            {418, "FrozenGrottoGeneral"}, {419, "FrozenGrottoEnvoy"}, {420, "TimeDoor"}, {421, "SeasonDoor"},
+            {422, "DreamDoor"}, {425, "DewCrystal"}, {429, "MillionaireLee"}, {442, "BoldBoy"},
+            {462, "GuideZhang"}, {470, "BeautyHerb"}, {501, "MagicArtisan"}, {502, "Shopboy"},
+            {504, "GodlyArtisan"}, {505, "RecruitMaster"}, {524, "ValuableBox"}, {528, "Chest"},
+            {529, "Chest"}, {540, "StrongBeast"}, {584, "Blazehoof"}, {585, "Zebra"},
+            {586, "AgateSteed"}, {602, "+7we+5we+3"}, {621, "Starlit"}, {632, "Change[Sex]"},
+            {633, "Zebra"}, {640, "BoxerZhang"}, {641, "BoxerLi"}, {642, "BoxerWang"},
+            {643, "Boxerzhao"}, {644, "BoxerHuang"}, {652, "Simon"}, {657, "1stFlameStone"},
+            {658, "2ndFlameStone"}, {659, "3rdFlameStone"}, {660, "4thFlameStone"}, {661, "5thFlameStone"},
+            {662, "6thFlameStone"}, {663, "7thFlameStone"}, {664, "8thFlameStone"}, {665, "9thFlameStone"},
+            {666, "10thFlameStone"}, {668, "WuxingOven"}, {669, "BlessedGreatMaster"}, {677, "ShenJunior"},
+            {679, "GameManager"}, {680, "CasinoHostess"}, {681, "FlameTaoist"}, {689, "BlueMouse"},
+            {709, "Daniel"}, {730, "VillageHead"}, {731, "GuruTodd"}, {732, "StoneBandit"},
+            {740, "GeneralWu"}, {762, "Shelby"}, {763, "Nightmare"}, {764, "RedSteed"},
+            {765, "Steed Seller"}, {766, "TawnySteed"}, {778, "RefineryStabilizer"}, {779, "HeavenlyMaster"},
+            {791, "WindPlainClan"}, {792, "PhoenixCastleClan"}, {793, "MapleForestClan"}, {794, "ApeCityClan"},
+            {795, "LoveCanyonClan"}, {796, "BirdCityClan"}, {797, "BirdIslandClan"}, {798, "DesertCityClan"},
+            {799, "DesertClan"}, {804, "Luna"}, {815, "BeastGuard"}, {817, "SoldierRemains"},
+            {835, "Celestine"}, {836, "Eternity"}, {846, "CelestialTao"}, {873, "Confiscator"},
+            {918, "NameRegistrar"}, {923, "LadyLuck"}, {934, "TwinCityClan"}, {941, "ProficiencyGod"},
+            {945, "ClanManager"}, {950, "WeaponMaster"}, {956, "LifeFruit [ S ]"}, {978, "[ Bosses Sender ]"},
+            {988, "BlackSmith"}, {989, "Blacksmith"}, {990, "Armorer"}, {991, "Armorer"},
+            {992, "Storekeeper"}, {993, "Storekeeper"}, {998, "PurificationStabilizer"}, {1100, "MonkZhen"},
+            {5000, "WarriorGod"}, {5001, "StormMaster"}, {5002, "WindSage"}, {5003, "HeadAbbot"},
+            {5004, "TrojanStar"}, {5005, "TaoistMoon"},
+        };
+
+        internal static string TourName(Npc npc)
+        {
+            string name;
+            if (!String.IsNullOrEmpty(npc.Name)) return npc.Name;
+            return TourNames.TryGetValue(npc.Mesh / 10, out name) ? name : "NPC";
+        }
+
+        // Keep the UID across Player replacement on login. Only a successful move advances it.
+        private static readonly Dictionary<uint, uint> TourStops = new Dictionary<uint, uint>();
+
+        internal static List<Npc> TourOrder(IEnumerable<Npc> source)
+        {
+            var route = new List<Npc>();
+            foreach (var map in source.Where(n => n.Flag != 16 && n.Mesh != 0x43E && !DecorationStatue(n.UID) &&
+                !Structures.ClosedClasses.Teacher(n.UID)).GroupBy(n => n.MapID).OrderBy(g => g.Key))
+            {
+                var left = map.OrderBy(n => n.UID).ToList();
+                var next = left[0];
+                while (next != null)
+                {
+                    route.Add(next);
+                    left.Remove(next);
+                    var from = next;
+                    next = left.OrderBy(n => Math.Max(Math.Abs(n.X - from.X), Math.Abs(n.Y - from.Y))).FirstOrDefault();
+                }
+            }
+            return route;
+        }
+
+        internal static int TourIndex(List<Npc> route, uint current, string query)
+        {
+            if (route.Count == 0) return -1;
+            int index = route.FindIndex(n => n.UID == current);
+            if (query.Length == 0) return index;
+            if (query.Equals("next", StringComparison.OrdinalIgnoreCase)) return (index + 1) % route.Count;
+            if (query.Equals("back", StringComparison.OrdinalIgnoreCase)) return (index <= 0 ? route.Count : index) - 1;
+            uint uid;
+            if (UInt32.TryParse(query, out uid)) return route.FindIndex(n => n.UID == uid);
+            return route.FindIndex(n => TourName(n).Equals(query, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static bool TourLanding(Npc npc, List<Npc> live, Dictionary<Npc, Core.Space.Point> landings)
+        {
+            for (int d = 1; d <= 2; d++)
+                for (int x = npc.X - d; x <= npc.X + d; x++)
+                    for (int y = npc.Y - d; y <= npc.Y + d; y++)
+                    {
+                        if (Math.Max(Math.Abs(x - npc.X), Math.Abs(y - npc.Y)) != d ||
+                            !Handlers.NewTwinCity.Free(npc.MapID, x, y) ||
+                            live.Any(n => n.Map == npc.Map && n.X == x && n.Y == y)) continue;
+                        landings[npc] = new Core.Space.Point(x, y);
+                        return true;
+                    }
+            return false;
+        }
+
+        private static bool VisitNpc(Player user, string query)
+        {
+            if (user.Permission != PlayerPermission.GM) return false;
+            var live = Database.TourNpcs.Where(n => n.Map != null && Object.ReferenceEquals(n.Map.Search(n.UID), n)
+                && Kernel.DmapHandler.Maps.ContainsKey((int)n.MapID)).ToList();
+            var landings = new Dictionary<Npc, Core.Space.Point>();
+            var route = TourOrder(live).Where(n => TourLanding(n, live, landings)).ToList();
+            uint current;
+            lock (TourStops) TourStops.TryGetValue(user.UID, out current);
+            int index = TourIndex(route, current, query);
+            if (index < 0)
+            {
+                user.TellAlways(query.Length == 0 ? "Use /npc next to start the NPC tour." : "No such NPC on the tour.");
+                return false;
+            }
+            var npc = route[index];
+            var tile = landings[npc];
+            if (query.Length != 0)
+            {
+                if (!user.TryNativeCommandTeleport(npc.MapID, (ushort)tile.X, (ushort)tile.Y))
+                {
+                    user.TellAlways("Teleport rejected. Your tour stop has not changed.");
+                    return false;
+                }
+                lock (TourStops) TourStops[user.UID] = npc.UID;
+            }
+            user.TellAlways(String.Format("{0} of {1}: {2} {3}, /map {4} {5} {6}",
+                index + 1, route.Count, TourName(npc), npc.UID, tile.X, tile.Y, npc.MapID));
+            return true;
         }
 
         private static bool Command_ChangeMap(Player user, string[] data)

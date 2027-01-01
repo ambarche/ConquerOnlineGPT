@@ -3918,8 +3918,10 @@ namespace Albetros.Game
                 maps.Add(entry.Map, room);
             }
         }
+        internal static Npc[] TourNpcs = new Npc[0];
         public static void PullNpcs()
         {
+            var tour = new List<Npc>();
             MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
             command.Select("npcs");
             MySqlReader reader = new MySqlReader(command);
@@ -3943,6 +3945,7 @@ namespace Albetros.Game
                     npc.Name = reader.ReadString("name");
                 if (Handlers.NewTwinCity.Active) NpcServices.DressSkyOpponent(npc);
                 npc.Map.Insert(npc);
+                tour.Add(npc);
                 GuildTeleporter.Loaded(npc, reader.ReadUInt16("Map"), reader.ReadUInt16("X"), reader.ReadUInt16("Y"));
                 if (npc.UID == NpcServices.Tinter) tinter = true;
                 if (npc.UID == NpcServices.WorldFlag) worldFlag = true;
@@ -3951,6 +3954,7 @@ namespace Albetros.Game
                 if (npc.UID == Lottery.JewelerSun || npc.UID == Lottery.InsideLady) attendantIds.Add(npc.UID);
                 count++;
             }
+            TourNpcs = tour.ToArray();
             Map market, pokerRoom;
             if (Kernel.Maps.TryGetValue(1036, out market) && Kernel.Maps.TryGetValue(1858, out pokerRoom))
             {

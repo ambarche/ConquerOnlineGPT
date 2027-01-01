@@ -7393,5 +7393,21 @@ try {
         !$spinCA5.Invoke($seatCA5,@([uint32]999,[uint32]10000999)) -and
         $spinCA5.Invoke($seatCA5,@([uint32]1000,[uint32]10001000)))
 } finally { [void]$betsCA5.Remove($seatCA5) }
+Check 'NG1 NPC tour uses the GM gate' ((Ask-Gm '/npc next' PM) -eq 'Denied' -and (Ask-Gm '/npc GM NPC') -eq 'Allowed')
+$figuresNG1 = [Array]::CreateInstance($npc11,6)
+$iNG1 = 0
+foreach ($idNG1 in 1,2000,2,5336,8314,174) {
+    $nNG1 = New-Npc11 (100 + $iNG1) $idNG1
+    $nNG1.Mesh = if ($idNG1 -eq 2000) { 1640 } else { 10 }
+    $figuresNG1.SetValue($nNG1.PSObject.BaseObject,$iNG1++)
+}
+$figuresNG1[5].Flag = 16
+$routeNG1 = $rules.GetMethod('TourOrder',$all).Invoke($null,(,$figuresNG1))
+function Find-StopNG1([uint32]$uid,[string]$query) {
+    $rules.GetMethod('TourIndex',$all).Invoke($null,[object[]]@($routeNG1.PSObject.BaseObject,$uid,$query))
+}
+Check 'NG1 skips flags, statues and hidden teachers and resumes by UID' ($routeNG1.Count -eq 3 -and
+    (Find-StopNG1 1 next) -eq 1 -and (Find-StopNG1 1 back) -eq 2 -and (Find-StopNG1 2000 '') -eq 1 -and
+    (Find-StopNG1 0 '2000') -eq 1 -and (Find-StopNG1 0 cloudsaint) -eq 1)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
