@@ -36,6 +36,7 @@ UNVERIFIED = built and tested by Relay, waits for the owner's test. Proof and hi
 | 18 | Custom features | N/A (parked) | Only after original parity and approval of the owner. |
 ## Open units
 - FX3/4/5 UNVERIFIED visits, session time, guild/clan replay and spectator exit. Verify 1130 selection and relog with two clients. Title.ini lists 11-19 only.
+- NE10 UNVERIFIED. Shelby Meteor exchange. OPEN daily EXP under level 130 and remaining Site NPC options.
 - NG1 UNVERIFIED. /npc next, back, UID, name and status. Compare tour order with Site NPC.
 - LB1/LB2 UNVERIFIED. Simon, AncestorBox, regular mobs, diamonds and tokens. Gibbon, NagaLord, Talon and Syren on 1351-54 with /boss, notices, loot and Database.LabyrinthBossSeconds. Sender 7764 excludes all four floors.
 - BS1/BS2 UNVERIFIED. Boss placement, HP, notices, GM summon/go/kill, four-map summons and Grotto IV return. V and VI access open.

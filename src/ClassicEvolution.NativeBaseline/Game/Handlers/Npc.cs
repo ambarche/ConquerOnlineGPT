@@ -1037,6 +1037,54 @@ namespace Albetros.Game
 
     internal static class NpcServices
     {
+        internal const uint Shelby = 300000;
+        // Keep Albetros 300000.npc option 1. Canyon 30010-16 supplies the missing prize.
+        internal static void TalkShelby(Player user, uint option, bool offered)
+        {
+            if (option == 255) return;
+            // Canyon 300005, 300030-36 and 300022, with Albetros Player.LevelUp conditions.
+            if (option == 4)
+            {
+                Page(user, 156, "Virtue Points reward teammates who train together. You can spend them here or at the Labyrinth.",
+                    "How do I earn points?", 5, "What can I get?", 6, "Go back.", 0, "Thanks.", 255);
+                return;
+            }
+            if (option == 5)
+            {
+                Page(user, 156, "Before level 100, level up within 24 steps of a team leader more than 20 levels above you. The reward is 25 times your level before leveling up.",
+                    "What can I get?", 6, "Go back.", 0, "Thanks.", 255);
+                return;
+            }
+            if (option == 6)
+            {
+                Page(user, 156, "I give one Meteor for 5,000 Virtue Points. At level 70 or above you can also visit Simon in Twin City to enter the Labyrinth for 2,000 points.",
+                    "Exchange points for a Meteor.", 2, "Go back.", 0, "Thanks.", 255);
+                return;
+            }
+            if (option == 2)
+            {
+                System.Threading.Interlocked.Exchange(ref user.ShelbyOffer, 1);
+                Page(user, 156, "Spend 5,000 Virtue Points for one Meteor? You have " + user.VirtuePoints + ".",
+                    "Yes, give me one Meteor.", 3, "Go back.", 0, "No thanks.", 255);
+                return;
+            }
+            if (option == 3)
+            {
+                bool done = offered && user.TryShelbyMeteor();
+                if (user.CanAcceptSessionInput())
+                    Page(user, 156, !offered ? "Please choose your prize again." : done ?
+                        "You received one Meteor. You have " + user.VirtuePoints + " Virtue Points left." : user.NpcRefusal,
+                        "Go back.", 0, "Thanks.", 255);
+                return;
+            }
+            if (option == 1)
+                Page(user, 156, "You currently have " + user.VirtuePoints + " virtue points",
+                    "Exchange points for a Meteor.", 2, "Go back.", 0, "Cool!", 255);
+            else
+                Page(user, 156, "I help those who help others! If you have extra virtue points I can help transfer them into useful items!",
+                    "Check my Virtue Points.", 1, "Meteor for 5,000 points.", 2, "Tell me more.", 4, "No Thanks", 255);
+        }
+
         internal const uint Alex = 3600, Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923, GuildDirector = 10003, ClanMan = 5533, CloudSaint = 2000;
         // The Cross-Server CTF button sends no message: the client walks to this NPC (ini\info.ini, CrossFlagWar, Entrance=1002,228,241,8713,4).
         // No local source has its look, so it wears that of the GuildController 380 in cq_npc of Canyon 6090.
@@ -3758,7 +3806,13 @@ namespace Albetros.Game
                 // RM1: the closed Monk teacher answers nobody, GM included, and leaves no trace of the click.
                 if (Structures.ClosedClasses.Teacher(npcID)) return;
                 var spinOffer = System.Threading.Interlocked.Exchange(ref user.SpinOffer, null);
+                bool shelbyOffer = System.Threading.Interlocked.Exchange(ref user.ShelbyOffer, 0) == 1;
                 user.LastNPC = npcID;
+                if (user.UsesNative5987Game && npcID == NpcServices.Shelby)
+                {
+                    NpcServices.TalkShelby(user, linkBack, shelbyOffer);
+                    return;
+                }
                 if (user.UsesNative5987Game && user.Map != null)
                 {
                     foreach (var floor in SpinMachine.Machines)

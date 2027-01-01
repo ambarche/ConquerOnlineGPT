@@ -22,6 +22,7 @@ namespace Albetros.Game
     {
         internal Holdem.Lesson PokerLesson;
         internal SpinMachine SpinOffer;
+        internal int ShelbyOffer;
 
         // Fixed public protocol seed, qualified against the pinned 5987 image and Canyon reference.
         // Only explicit local 5987 mode selects it; legacy clients retain Common.GameKey.
@@ -987,6 +988,11 @@ namespace Albetros.Game
                     Send(new DataPacket { Action = DataAction.DropMagic, Id = UID, Data1 = id });
                 }
                 Equipment.PublishHistoryHands(classChange.HandMoves);
+                return;
+            }
+            if (classChange.ShelbyBalance.HasValue)
+            {
+                _virtuePoints = classChange.ShelbyBalance.Value - Database.ClassNpcChange.MeteorPrice;
                 return;
             }
             if (classChange.NextStats != null)
@@ -4079,6 +4085,21 @@ namespace Albetros.Game
                 }
                 return writes.ToArray();
             }));
+        }
+
+        internal bool TryShelbyMeteor()
+        {
+            Database.ClassNpcChange change = null;
+            return RunNativeNpcItemMutation(NpcServices.Shelby, () => CommitNativeInventoryWrites(() =>
+            {
+                change = Database.ClassNpcChange.ForMeteor(Profession, Level, VirtuePoints);
+                if (change == null) { NpcRefusal = "You need 5,000 Virtue Points for one Meteor."; return null; }
+                var writes = new List<Database.InventoryWrite>();
+                if (!AppendNativeNpcReward(writes, 1088001)) return null;
+                if (Inventory.Count >= 40 && writes.Any(w => w.Insert))
+                { NpcRefusal = "Make room for a Meteor in your inventory first."; return null; }
+                return writes.ToArray();
+            }, characterPlan: () => change));
         }
 
         internal bool TryFieldExchange(uint npc)

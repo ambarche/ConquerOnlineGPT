@@ -7617,5 +7617,14 @@ foreach ($ownerBC in 9,7,7,7,7,7,7) {
 $rowsBC = @($pageBC.Invoke($null,@($queueBC,[uint32]7,[uint32]0)))
 Check 'BC1 own rows retain global position across 2051 chunks' ($rowsBC.Count -eq 2 -and [BitConverter]::ToUInt16($rowsBC[0],2) -eq 2051 -and [BitConverter]::ToUInt32($rowsBC[0],16) -eq 1 -and $rowsBC[1][8] -eq 5 -and $rowsBC[1][10] -eq 1 -and $rowsBC[1][16] -eq 6 -and $rowsBC[1][24] -eq 78 -and $rowsBC[1][44] -eq 72)
 Check 'BC2 Service chat reaches the decoder' ((Heard 2014) -eq '2014/revive')
+$shelbyNE10 = $game.GetType('Albetros.Game.Database+ClassNpcChange',$true)
+$meteorNE10 = $shelbyNE10.GetMethod('ForMeteor',$all)
+$exactNE10 = $meteorNE10.Invoke($null,@([byte]10,[byte]70,[uint32]5000))
+Check 'NE10 Shelby accepts exactly 5000 VP and rejects 4999' (
+    $null -eq $meteorNE10.Invoke($null,@([byte]10,[byte]70,[uint32]4999)) -and
+    $shelbyNE10.GetProperty('ShelbyBalance',$all).GetValue($exactNE10,$null) -eq 5000)
+Check 'NE10 one confirmation grants a Meteor through the inventory transaction' (
+    $npcFX12.Contains('Exchange(ref user.ShelbyOffer, 0)') -and $npcFX12.Contains('offered && user.TryShelbyMeteor()') -and
+    $playerFX1 -match 'TryShelbyMeteor\(\)[^}]+CommitNativeInventoryWrites[\s\S]{1,500}AppendNativeNpcReward\(writes, 1088001\)')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -1804,6 +1804,14 @@ namespace Albetros.Game
 
         internal sealed class ClassNpcChange
         {
+            // Canyon Shelby 300013-300015. Keep the balance used to plan the Meteor.
+            internal const uint MeteorPrice = 5000;
+            internal uint? ShelbyBalance { get; private set; }
+            internal static ClassNpcChange ForMeteor(byte job, byte level, uint balance)
+            {
+                if (balance < MeteorPrice) return null;
+                return new ClassNpcChange(job, job, level, new ushort[0], 0, null) { ShelbyBalance = balance };
+            }
             internal ItemPositionMove[] HandMoves = new ItemPositionMove[0];
             internal readonly byte OldProfession, NewProfession, Level;
             internal readonly ushort[] Skills;
@@ -2206,6 +2214,14 @@ namespace Albetros.Game
             BindItemParameter(c,"@level",change.Level);
             c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Profession1=@oldJob AND Level=@level";
             if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Class snapshot mismatch");
+            if (change.ShelbyBalance.HasValue)
+            {
+                BindItemParameter(c, "@before", change.ShelbyBalance.Value);
+                BindItemParameter(c, "@after", change.ShelbyBalance.Value - ClassNpcChange.MeteorPrice);
+                c.CommandText = "UPDATE Characters SET VirtuePoints=@after WHERE UID=@owner AND VirtuePoints=@before";
+                if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Shelby balance changed");
+                return;
+            }
             if (change.DivorceMate != null)
             {
                 BindItemParameter(c, "@self", change.DivorceName);
