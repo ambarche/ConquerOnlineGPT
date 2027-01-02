@@ -8810,12 +8810,19 @@ namespace Albetros.Game
 
             bool full = SuperGear(gear.Headgear) && SuperGear(gear.Necklace) &&
                 SuperGear(gear.Ring) && SuperGear(gear.Boots) && SuperGear(gear.WeaponR) &&
-                (SuperGear(gear.WeaponL) || (Calculations.Items.IsTwoHand(gear.WeaponR.StaticID) &&
-                    (gear.WeaponL == null || Calculations.Items.IsArrow(gear.WeaponL.StaticID))));
+                (SuperGear(gear.WeaponL) || CoolNeedsNoOffhand(gear.WeaponR.StaticID, gear.WeaponL == null ? 0 : gear.WeaponL.StaticID));
             nextCoolEffect = now.AddSeconds(5);
             // Zero selects -s, one selects the plain name. Ninja has only
             // ninjia_superc and the client skips it entirely for zero.
             return pose | ((uint)Profession << 16) | (full || job == 5 ? 0x01000000u : 0u);
+        }
+
+        // 5517 MsgServer, Character.ItemPowerSum: a two-handed weapon, a bow and the backsword (421) count for both hands.
+        // An equipped Hossu still has to be Super.
+        internal static bool CoolNeedsNoOffhand(uint right, uint left)
+        {
+            if (Calculations.Items.TypeOfItem(right) == 421) return left == 0;
+            return Calculations.Items.IsTwoHand(right) && (left == 0 || Calculations.Items.IsArrow(left));
         }
 
         private static bool SuperGear(Structures.ItemInfo item)

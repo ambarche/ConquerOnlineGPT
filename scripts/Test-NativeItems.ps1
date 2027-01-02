@@ -7954,5 +7954,11 @@ $flowersD32 = powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScript
 Check 'D32-FLOWERWIN places Confirm and separates labels in both layouts' ($LASTEXITCODE -eq 0 -and $flowersD32 -contains 'D32-FLOWERWIN: all passed')
 $flagsD32 = powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Test-D32-JOBFLAGS.ps1"
 Check 'D32-JOBFLAGS removes three signs and preserves five in fresh staging' ($LASTEXITCODE -eq 0 -and $flagsD32 -contains 'D32-JOBFLAGS: all passed')
+Set-Field $heroCO1 _profession ([byte]135)
+$gearCO1.WeaponR = Item 5 421339 0 $false $false $false
+$soloD31 = $coolCO1.Invoke($heroCO1,@($nowCO1.AddSeconds(15),$true))
+$gearCO1.WeaponL = Item 6 619008 0 $false $false $false
+Check 'D31-COOL Super backsword covers an empty hand but not an Elite Hossu' ($soloD31 -eq 0x018700e6 -and
+    $coolCO1.Invoke($heroCO1,@($nowCO1.AddSeconds(20),$true)) -eq 0x008700e6)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
