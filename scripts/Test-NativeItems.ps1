@@ -7922,5 +7922,10 @@ try {
     $peerD30.Close()
     $listenD30.Stop()
 }
+$d30Sunday = [datetime]::new(2027,1,3,11,59,59)
+Check 'D30-JAILFLOW Sunday Warden holds until war stops or the hour turns' (
+    -not $pardonJL3.Invoke($null,[object[]]@($true,$d30Sunday)) -and
+    $pardonJL3.Invoke($null,[object[]]@($false,$d30Sunday)) -and
+    $pardonJL3.Invoke($null,[object[]]@($true,$d30Sunday.AddSeconds(1))))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
