@@ -93,4 +93,4 @@ Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do n
 - RC1 UNVERIFIED assigned NPC portraits and signed update for All and Other shop buttons. OPEN second figure, error squares, P2 and remaining images.
 - DY1 UNVERIFIED Warn on unresolved black coats and 10 limited room coats. OPEN model lookup, packed and signed art, helmet/shield black and refresh.
 - P3 UNVERIFIED Level 1 class stats and plain coat 132005 at 1010 (61,109), Twin City exit (300,278).
-- FL1 UNVERIFIED flower items, nearby rain and 999 announcement. Self 1150, inspect chat and OrchidGoddess top 100 UNVERIFIED. OPEN native inspect, titles and fairies.
+- FL1 UNVERIFIED flower items, nearby rain and 999 announcement. Self 1150, inspect chat and OrchidGoddess top 100 UNVERIFIED. D32-FLOWERWIN window 355 UNVERIFIED. OPEN native inspect, titles and fairies.
