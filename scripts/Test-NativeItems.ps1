@@ -7932,5 +7932,9 @@ $costSK3 = $table73.GetMethod('StaminaOf',$all)
 Check 'SK3 Dash costs 20 and Poison Star retains 35' (
     $costSK3.Invoke($null,[object[]]@([uint16]1051,[byte]0)) -eq 20 -and
     $costSK3.Invoke($null,[object[]]@([uint16]6002,[byte]0)) -eq 35)
+$whatBOT11 = $server1.GetType('PlayWatch',$true).GetMethod('What',$all)
+Check 'BOT11 reports unknown interactions and ignores Market drops' (
+    $whatBOT11.Invoke($null,[object[]]@('Game','Unknown interaction type: ReflectWeapon')) -ceq 'unknown interaction ReflectWeapon' -and
+    $null -eq $whatBOT11.Invoke($null,[object[]]@('Game','PLAY item action=Drop id=53 type=410339 NOTHING_CHANGED player=7 map=1036 at=202,183')))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

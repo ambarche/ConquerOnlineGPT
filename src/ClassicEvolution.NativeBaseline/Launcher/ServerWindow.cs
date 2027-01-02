@@ -1,8 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -230,11 +234,27 @@ internal static class ServerWindow
         };
         var notice=new Label { Left=12,Top=form.ClientSize.Height,AutoSize=true };
         form.Controls.Add(notice);
-        form.Height+=25;
+        // BOT11: what did not work while the owner plays.
+        var seen=new Label { Left=12,Top=form.ClientSize.Height+22,AutoSize=true };
+        form.Controls.Add(seen);
+        form.Height+=47;
+        string work=Path.GetFullPath(Path.Combine(Application.StartupPath,@"..\..\.worker-state"));
+        PlayWatch watch=null;
         var timer=new Timer { Interval=1000 };
         timer.Tick+=delegate {
             notice.Text=File.Exists(Path.Combine(Application.StartupPath,@"..\..\.worker-state\release.txt"))
                 ?"A newer version is ready. Close this program, wait a minute and open it again.":"";
+            try
+            {
+                if(watch==null && Directory.Exists(work)) watch=new PlayWatch(Program.LogFile,work);
+                if(watch!=null)
+                {
+                    watch.Look();
+                    seen.Text=watch.News==0?"":"Noticed while you play: "+watch.News+(watch.News==1?" new thing.":" new things.")+@" See .worker-state\play-findings.txt.";
+                }
+            }
+            catch(IOException) { /* being written; again in a second */ }
+            catch(UnauthorizedAccessException) { }
             refresh();
         };
         form.Disposed+=delegate { timer.Dispose(); };
@@ -400,5 +420,174 @@ internal static class ServerWindow
         }
         catch(IOException) { /* being written; again in a second */ }
         catch(UnauthorizedAccessException) { }
+    }
+}
+
+// BOT11: reads what the servers write into the log while the owner plays, and puts the same things together that did not work.
+// It stands in this file because the build knows every source by name. It only reads the log and writes two files in .worker-state.
+internal sealed class PlayWatch
+{
+    sealed class Finding { internal string What,Place; internal int Count; internal DateTime First,Last; }
+
+    // Refusals that are right. They are not findings.
+    static readonly Regex[] Right=new[]
+    {
+        @"^(skill_refused|item Drop) .*map=1036\b", // the Market: no fight, nothing falls
+        @"skill_refused .*\b(distance=|chance\b)", // too far; luck
+        @"\b(not|n't) have enough\b|\bnot enough\b|\btoo far\b", // silver, CPs, stamina, mana, way
+        @"\bnot ready\b|\bready again in\b|charge interrupted",
+        @"needs VIP level|\bin jail\b|\bin an event\b|^vip .*Ghosts cannot|Finish your trade|Close your booth|No eligible worn items|cannot be used on this map|invitation of your team is over",
+        @"skill_refused .*(Put a .* in your|in this form|You cannot attack this target)",
+        @"SocketException|ObjectDisposedException", // a closed connection
+    }.Select(x=>new Regex(x,RegexOptions.CultureInvariant)).ToArray();
+
+    static readonly Regex Line=new Regex(@"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)\S*Z (?:(Game|Login): )?(.*)$",RegexOptions.CultureInvariant);
+    static readonly Regex Kept=new Regex(@"^(\d+) x \| ([^|]+) \| ([^|]*) \| (\S+ \S+) \| (\S+ \S+)$",RegexOptions.CultureInvariant);
+    const string Time="yyyy-MM-dd HH:mm:ss";
+    readonly string log,findings,units;
+    readonly Dictionary<string,Finding> all=new Dictionary<string,Finding>(StringComparer.Ordinal);
+    readonly List<string> waiting=new List<string>(); // not in units.txt yet
+    long place;
+    bool bots,changed;
+
+    internal int News { get; private set; }
+
+    // Starts at the end of the log: what was before is not of this evening. What play-findings.txt has already is not new again.
+    internal PlayWatch(string log,string state)
+    {
+        this.log=log; findings=Path.Combine(state,"play-findings.txt"); units=Path.Combine(state,"units.txt");
+        if(File.Exists(log)) place=new FileInfo(log).Length;
+        if(!File.Exists(findings)) return;
+        foreach(string line in File.ReadAllLines(findings,Encoding.UTF8))
+        {
+            var m=Kept.Match(line); int count; DateTime first,last;
+            if(m.Success && int.TryParse(m.Groups[1].Value,out count) && When(m.Groups[4].Value,out first) && When(m.Groups[5].Value,out last))
+                all[m.Groups[2].Value]=new Finding { What=m.Groups[2].Value,Place=m.Groups[3].Value,Count=count,First=first,Last=last };
+        }
+    }
+
+    static bool When(string text,out DateTime time)
+    { return DateTime.TryParseExact(text,Time,CultureInfo.InvariantCulture,DateTimeStyles.None,out time); }
+
+    // Once in a second, from the window.
+    internal void Look()
+    {
+        foreach(string line in Fresh()) Read(line);
+        if(changed) { Save(); changed=false; }
+        if(waiting.Count!=0) Hand();
+    }
+
+    // The new whole lines of the log; a line that is still being written waits for the next time.
+    IEnumerable<string> Fresh()
+    {
+        if(!File.Exists(log)) return new string[0];
+        using(var file=new FileStream(log,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
+        {
+            if(file.Length<place) place=0; // a new log
+            var bytes=new byte[(int)Math.Min(file.Length-place,1<<20)];
+            file.Seek(place,SeekOrigin.Begin);
+            int count=0,read;
+            while(count<bytes.Length && (read=file.Read(bytes,count,bytes.Length-count))>0) count+=read;
+            int end=count==0?-1:Array.LastIndexOf(bytes,(byte)'\n',count-1);
+            if(end<0) { if(count==1<<20) place+=count; return new string[0]; }
+            place+=end+1;
+            return Encoding.UTF8.GetString(bytes,0,end).Split('\n').Select(x=>x.TrimEnd('\r')).ToArray();
+        }
+    }
+
+    void Read(string line)
+    {
+        var m=Line.Match(line);
+        if(!m.Success) return;
+        string text=m.Groups[3].Value;
+        // Servers that were started for the bots alone: all of it is theirs. On the running server their lines say player=bot.
+        if(text.StartsWith("BOT_TEST",StringComparison.Ordinal)) { bots=text.StartsWith("BOT_TEST_ON",StringComparison.Ordinal); return; }
+        if(bots || text.Contains(" player=bot ") || Regex.IsMatch(text,@"\bTestBot[12]\b")) return;
+        string what=What(m.Groups[2].Value,text);
+        if(what==null) return;
+        DateTime time=DateTime.SpecifyKind(DateTime.ParseExact(m.Groups[1].Value,"yyyy-MM-ddTHH:mm:ss",CultureInfo.InvariantCulture),DateTimeKind.Utc).ToLocalTime();
+        var at=Regex.Match(text,@" map=(\d+) at=(\d+,\d+)$");
+        string where=at.Success?"map "+at.Groups[1].Value+" at "+at.Groups[2].Value:"";
+        var kind=Regex.Match(text,@"^PLAY item action=\w+ id=\d+ type=([1-9]\d*) ");
+        if(kind.Success) where="type "+kind.Groups[1].Value+", "+where;
+        Finding found;
+        if(!all.TryGetValue(what,out found))
+        {
+            all.Add(what,found=new Finding { What=what,First=time });
+            waiting.Add(what); News++;
+        }
+        found.Count++; found.Last=time; changed=true;
+        if(where!="" || found.Place==null) found.Place=where;
+    }
+
+    // The name under which the same things come together, or nothing. Numbers that differ each time are left out. The line may hold
+    // what a player typed or is called, and agents read units.txt: so only short, plain words of the server go on.
+    internal static string What(string server,string text)
+    {
+        Match m;
+        if((m=Regex.Match(text,@"^LOGIN_TRACE .*phase=unhandled_frame a=(\d+) b=(\d+)")).Success)
+            return "login message "+m.Groups[1].Value+" ("+m.Groups[2].Value+" bytes) without an answer";
+        if((m=Regex.Match(text,@"(?:^|\] Game Server: )Unknown (interaction|broadcast|gem action) [Tt]ype: (\w+)$")).Success)
+            return "unknown "+m.Groups[1].Value+" "+m.Groups[2].Value;
+        if((m=Regex.Match(text,@"unknown 1009 subtype: (\w+)$")).Success) return "unknown item request "+m.Groups[1].Value;
+        if((m=Regex.Match(text,@"^INVENTORY_TRANSACTION_FAIL method=(\w+) type=(\w+) at=(\w+)")).Success)
+            return "refused transaction "+m.Groups[1].Value+", "+m.Groups[2].Value+" at "+m.Groups[3].Value;
+        if(!text.StartsWith("PLAY ",StringComparison.Ordinal))
+        {
+            m=Regex.Match(text,@"\b(?:[A-Z]\w*\.)*([A-Z]\w*Exception)\b");
+            return m.Success && (server=="Game" || server=="Login") && !IsRight(text)?"exception "+m.Groups[1].Value+" in "+server:null;
+        }
+        text=text.Substring(5);
+        if((m=Regex.Match(text,@"^unknown type=(\d+) size=(\d+)")).Success) return "message "+m.Groups[1].Value+" ("+m.Groups[2].Value+" bytes) without an answer";
+        if((m=Regex.Match(text,@"^sent_back (\w+)")).Success) return "sent back "+m.Groups[1].Value;
+        if(!Regex.IsMatch(text,@"\bNOTHING_CHANGED\b|\brefused\b|^skill_refused\b") || IsRight(text)) return null;
+        if((m=Regex.Match(text,@"^command (/[a-z]{1,20}) .*\brefused\b")).Success) return "command "+m.Groups[1].Value+" refused";
+        if(text.StartsWith("command ",StringComparison.Ordinal)) return "another command refused"; // typed words stay out
+        if((m=Regex.Match(text,@"^item action=(\w+) id=\d+(?: type=(\d+))?.*NOTHING_CHANGED")).Success)
+            // The log does not say whether the silver was enough, so buying is one thing and not one for each item.
+            return "item "+m.Groups[1].Value+(m.Groups[1].Value=="Buy" || m.Groups[2].Value.TrimStart('0')==""?"":" of types "+m.Groups[2].Value.Substring(0,Math.Max(1,m.Groups[2].Value.Length-3))+"###")+" changed nothing";
+        if((m=Regex.Match(text,@"^skill_refused(?: id=(\d+))?(?: reason=(.*?))?(?: player=\w+)? map=")).Success)
+            return "skill "+m.Groups[1].Value+" refused"+(m.Groups[2].Value==""?"":": "+Plain(m.Groups[2].Value));
+        bool same=Regex.IsMatch(text,@"\bNOTHING_CHANGED\b");
+        text=Regex.Replace(Regex.Replace(text,@"( player=\w+)? map=\d+ at=\d+,\d+$",""),@" (money|cp|bag|size|free|life|mana|item|materials|add|id|data)=\S*| frame=.*$","");
+        return Plain(text.Replace("NOTHING_CHANGED",""))+(same?" changed nothing":"");
+    }
+    static bool IsRight(string text)
+    {
+        if(text.StartsWith("PLAY ",StringComparison.Ordinal)) text=text.Substring(5);
+        text=Regex.Replace(text,@"^item action=(\w+)","item $1");
+        return Right.Any(x=>x.IsMatch(text));
+    }
+    static string Plain(string text)
+    {
+        text=Regex.Replace(Regex.Replace(text,@"\d+","#"),@"[^A-Za-z#_=/,.:() '-]+"," ");
+        text=Regex.Replace(text,@"\s+"," ").Trim();
+        return text.Length>110?text.Substring(0,110):text;
+    }
+
+    void Save()
+    {
+        var lines=new List<string> { "What did not work while the owner played: how often | what | last place | first time | last time" };
+        lines.AddRange(all.Values.OrderByDescending(x=>x.Last).Select(x=>x.Count+" x | "+x.What+" | "+x.Place+" | "+x.First.ToString(Time,CultureInfo.InvariantCulture)+" | "+x.Last.ToString(Time,CultureInfo.InvariantCulture)));
+        string next=findings+".new";
+        File.WriteAllLines(next,lines,new UTF8Encoding(false));
+        if(File.Exists(findings)) File.Replace(next,findings,null); else File.Move(next,findings);
+    }
+
+    // One line for each new thing at the end of units.txt, never twice. Without that file there is no Relay here, and nothing is written.
+    void Hand()
+    {
+        if(!File.Exists(units)) { waiting.Clear(); return; }
+        using(var file=new FileStream(units,FileMode.Open,FileAccess.ReadWrite,FileShare.Read))
+        {
+            string there=new StreamReader(file,Encoding.UTF8).ReadToEnd();
+            var add=new StringBuilder(there.Length==0 || there.EndsWith("\n",StringComparison.Ordinal)?"":"\r\n");
+            foreach(string what in waiting)
+                if(there.IndexOf("SEEN: "+what+". ",StringComparison.Ordinal)<0)
+                    add.Append("SEEN: "+what+". Find out why and put it right, or name it in the list of right refusals in ServerWindow.cs (PlayWatch). How often and where: .worker-state\\play-findings.txt [seen while the owner played]\r\n");
+            var bytes=new UTF8Encoding(false).GetBytes(add.ToString());
+            file.Seek(0,SeekOrigin.End); file.Write(bytes,0,bytes.Length);
+        }
+        waiting.Clear();
     }
 }

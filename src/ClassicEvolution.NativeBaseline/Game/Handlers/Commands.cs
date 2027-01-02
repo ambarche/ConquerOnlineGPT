@@ -1568,15 +1568,19 @@ namespace Albetros.Game
                 catch (System.IO.IOException) { }
             }
             private static int lines, hits; // a long fight must not use up the room for everything else
-            private static readonly HashSet<int> unknown = new HashSet<int>();
+            private static readonly HashSet<int> unknown = new HashSet<int>(), botUnknown = new HashSet<int>();
 
             internal static void Write(Player user, string what, string text)
             {
                 if (user == null || !user.UsesNative5987Game || what == "hit" && System.Threading.Interlocked.Increment(ref hits) > MaxLines / 10 ||
                     System.Threading.Interlocked.Increment(ref lines) > MaxLines) return;
-                try { Console.WriteLine("PLAY {0} {1} map={2} at={3},{4}", what, text, user.MapID, user.X, user.Y); }
+                try { Console.WriteLine("PLAY {0} {1} player={5} map={2} at={3},{4}", what, text, user.MapID, user.X, user.Y, PlayedBy(user.Name, user.UID)); }
                 catch (System.IO.IOException) { }
             }
+
+            // The watcher in the server window (PlayWatch) leaves out the two players of the test with bots.
+            internal static string PlayedBy(string name, uint uid)
+            { return name == "TestBot1" || name == "TestBot2" ? "bot" : uid.ToString(); }
 
             internal static void Item(Player user, string what, Action request)
             {
@@ -1619,7 +1623,10 @@ namespace Albetros.Game
             // The first 64 bytes of a message that this server does not know, once for each type.
             internal static void Unknown(Player user, int type, byte[] packet)
             {
-                lock (unknown) if (!unknown.Add(type)) return;
+                // A shared test must not consume the first report from a player.
+                if (user == null || !user.UsesNative5987Game) return;
+                var seen = PlayedBy(user.Name, user.UID) == "bot" ? botUnknown : unknown;
+                lock (seen) if (!seen.Add(type)) return;
                 Write(user, "unknown", "type=" + type + " size=" + packet.Length + " " + WithoutText(packet));
             }
         }
