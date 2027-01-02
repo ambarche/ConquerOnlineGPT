@@ -1953,6 +1953,8 @@ namespace Albetros.Game
 
         // 5987 MsgName 0x7682B2 / 0x7685B4. Only the server supplies the name in the reply.
         private const uint DiceKing = 9999;
+        // D30-DICELEDGER: where the faces come from. A regression may put fixed faces here; the server never does.
+        internal static Func<int> DiceFace = () => CasinoOdds.Die();
         internal static bool IsDiceRequest(byte[] frame)
         {
             return frame != null && frame.Length >= 25 && BitConverter.ToUInt16(frame, 0) + 8 == frame.Length &&
@@ -2057,6 +2059,13 @@ namespace Albetros.Game
             user.SendMessage("SYSTEM", user.Name, text, uint.MaxValue, ChatType.System);
         }
 
+        // Only a round result must get through even during the 500 ms message cooldown.
+        private void DiceSettlementNotice(string text)
+        {
+            user.Send(new TalkPacket("SYSTEM", user.Name, text, string.Empty, uint.MaxValue, ChatType.System));
+            user.lastTalk = Native.timeGetTime();
+        }
+
         private void BetDice(byte[] frame)
         {
             lock (diceSeat)
@@ -2112,8 +2121,8 @@ namespace Albetros.Game
             lock (diceTable)
             {
                 if (settlingDice || diceEnd == DateTime.MinValue || DateTime.UtcNow < diceEnd) return;
-                roll = DiceFrame(6, 0, CasinoOdds.Die(), CasinoOdds.Die(), CasinoOdds.Die());
                 entries = diceBets.ToArray();
+                roll = DiceFrame(6, 0, (byte)DiceFace(), (byte)DiceFace(), (byte)DiceFace());
                 settlingDice = true;
             }
             int first = roll[16], second = roll[17], third = roll[18];
@@ -2153,10 +2162,10 @@ namespace Albetros.Game
                 Handler.PlayJournal.Write(seat.user, "dice", "roll=" + first + "-" + second + "-" + third + " sum=" + sum +
                     " small=" + entry.Value.Chips[0] + " big=" + entry.Value.Chips[1] + " net=" + net + " money=" + seat.user.Money +
                     " " + outcome + (shown ? " shown" : " not_shown"));
-                if (outcome == "unknown") { seat.DiceNotice("DiceKing could not confirm settlement. Check your balance."); continue; }
-                if (outcome == "rejected") { seat.DiceNotice("DiceKing could not settle this round. Your silver did not change."); continue; }
+                if (outcome == "unknown") { seat.DiceSettlementNotice("DiceKing could not confirm settlement. Check your balance."); continue; }
+                if (outcome == "rejected") { seat.DiceSettlementNotice("DiceKing could not settle this round. Your silver did not change."); continue; }
                 if (staked)
-                    seat.DiceNotice("DiceKing rolled " + first + "-" + second + "-" + third +
+                    seat.DiceSettlementNotice("DiceKing rolled " + first + "-" + second + "-" + third +
                         " (" + sum + "). Silver change: " + net + ".");
             }
         }

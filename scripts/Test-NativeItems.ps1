@@ -7888,5 +7888,39 @@ $gapsNB4 = foreach ($cutNB4 in 0,200000000,600000000) {
     }
 }
 Check 'NB4 2064 and /ranks agree for empty, low and high cutoffs' (($gapsNB4 -join ',') -eq '495000000,395000000,295000000,495000000,395000000,295000000,595000001,495000001,395000001')
+$seatD30 = New-Raw $diceNP2
+$seatD30.user = New-Raw $playerType
+$seatD30.user.Name = 'DiceTest'
+$captureD30 = $playerType.GetField('SendCapture',$all)
+$messagesD30 = New-Object 'System.Collections.Generic.List[string]'
+$readD30 = { param($who,$packet) $messagesD30.Add([Text.Encoding]::Default.GetString($packet)) } -as $captureD30.FieldType
+$priorD30 = $captureD30.GetValue($null)
+$listenD30 = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback),0
+$peerD30 = New-Object Net.Sockets.TcpClient
+$socketD30 = $null
+try {
+    $listenD30.Start()
+    $peerD30.Connect([Net.IPAddress]::Loopback,$listenD30.LocalEndpoint.Port)
+    $socketD30 = $listenD30.AcceptSocket()
+    Set-Field $seatD30.user '<Client>k__BackingField' $socketD30
+    Set-Field $seatD30.user nativeCryptographer ($playerType.GetMethod('CreateNative5987Cryptographer',$all).Invoke($null,$null))
+    $seatD30.user.FinishedLogin = $true
+    $captureD30.SetValue($null,$readD30)
+    $noticeD30 = $diceNP2.GetMethod('DiceNotice',$all)
+    $resultD30 = $diceNP2.GetMethod('DiceSettlementNotice',$all)
+    $seatD30.user.lastTalk = [Albetros.Core.Native]::timeGetTime().AddMilliseconds(-1000)
+    $noticeD30.Invoke($seatD30,@('First notice'))
+    $resultD30.Invoke($seatD30,@('Settlement notice'))
+    $noticeD30.Invoke($seatD30,@('Repeated refusal'))
+    Check 'D30 immediate settlement keeps ordinary notices throttled' ($messagesD30.Count -eq 2 -and $messagesD30[0].Contains('First notice') -and $messagesD30[1].Contains('Settlement notice'))
+    $socketD30.Disconnect($false)
+    $resultD30.Invoke($seatD30,@('Disconnected'))
+    Check 'D30 capture excludes disconnected recipients' ($messagesD30.Count -eq 2)
+} finally {
+    $captureD30.SetValue($null,$priorD30)
+    if ($socketD30) { $socketD30.Close() }
+    $peerD30.Close()
+    $listenD30.Stop()
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
