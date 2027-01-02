@@ -427,6 +427,22 @@ namespace Albetros.Game
         }
         // Rules of the owner (2026-12-23): no second cast while the same skill still works, and with Magic Shield no other
         // of these skills. Healing is not one of them. Nothing is paid for a refused cast.
+        // XPTIME: how long an XP skill lasts, in ms, as the 5987 client counts it (magictype.dat level 0, Canyon
+        // cq_magictype; Nick 2 Jan 2027). Cyclone and Superman get one second more for every kill since the cast, at
+        // most 100 seconds more (client 0x68B091 and 0x698A30). Other skills keep what their caller gives them.
+        internal static uint XpSkillTime(ushort skill, int kills)
+        {
+            switch (skill)
+            {
+                case 1110:
+                case 1025: return 20000u + (uint)System.Math.Min(System.Math.Max(kills, 0) * 1000L, 100000L);
+                case 10390: return 30000u;
+                case 1015:
+                case 1020: return 120000u;
+                default: return 0u;
+            }
+        }
+
         internal static bool SkillBlocked(uint map, ushort skill, int shieldLeft)
         {
             // NewGeneration MagicEffect.ini [70010..70030] CanBeUsedInMarket=1.
@@ -2468,7 +2484,7 @@ namespace Albetros.Game
                                         role.ActiveXpSkill = 1110;
                                         role.AddFlag1(Effect1.Cyclone);
                                         role.CycloneStarted = Native.timeGetTime();
-                                        role.CycloneDuration = 15000; role.KoCount = 0;
+                                        role.CycloneDuration = XpSkillTime(1110, 0); role.KoCount = 0;
                                     }
                                     else if (spell.ID == 6010)
                                     {
@@ -2478,21 +2494,21 @@ namespace Albetros.Game
                                         role.AddEffect1(Effect1.Vortex, 20000); role.ActiveXpSkill = 6012; role.KoCount = 0;
                                     }
                                     else if (spell.ID == 10390)
-                                    { role.AddEffect2(Effect2.Oblivion, 22000); role.ActiveXpSkill = 10390; }
+                                    { role.AddEffect2(Effect2.Oblivion, (int)XpSkillTime(10390, 0)); role.ActiveXpSkill = 10390; }
                                     else if (spell.ID == 1025)
                                     {
                                         role.ActiveXpSkill = 1025;
                                         role.AddFlag1(Effect1.Superman);
                                         role.SupermanStarted = Native.timeGetTime();
-                                        role.SupermanDuration = 15000; role.KoCount = 0;
+                                        role.SupermanDuration = XpSkillTime(1025, 0); role.KoCount = 0;
                                     }
                                     else if (spell.ID == 1015)
                                     {
-                                        role.AddEffect1(Effect1.StarOfAccuracy, 30000);
+                                        role.AddEffect1(Effect1.StarOfAccuracy, (int)XpSkillTime(1015, 0));
                                     }
                                     else if (spell.ID == 1020)
                                     {
-                                        role.AddEffect1(Effect1.Shield, 30000);
+                                        role.AddEffect1(Effect1.Shield, (int)XpSkillTime(1020, 0));
                                     }
 
                                     role.KoStarted = Native.timeGetTime();
@@ -3295,12 +3311,10 @@ namespace Albetros.Game
                             switch (role.ActiveXpSkill)
                             {
                                 case 1110:
-                                    if (role.CycloneStarted + role.CycloneDuration - Native.timeGetTime() < 25000)
-                                        role.CycloneDuration += 750;
+                                    role.CycloneDuration = XpSkillTime(1110, role.KoCount);
                                     break;
                                 case 1025:
-                                    if (role.SupermanStarted + role.SupermanDuration - Native.timeGetTime() < 25000)
-                                        role.SupermanDuration += 700;
+                                    role.SupermanDuration = XpSkillTime(1025, role.KoCount);
                                     break;
                                 case 10390:
                                     if (role.KoCount >= 30)

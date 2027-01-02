@@ -2149,6 +2149,15 @@ namespace Albetros.Game
                     if(option==18 || option==19) {ids=new ushort[]{(ushort)(option==18?10490:10390)};min=40;}
                 }
                 if(ids==null || level<min) return null;
+                // XPLEARN: the XP bundles of 10001 and 10022 share Accuracy 1015. Teach only what is missing,
+                // so a known skill of the other class no longer refuses the whole bundle.
+                if(option==4 && (npc==10001 || npc==10022))
+                {
+                    var missing=new List<ushort>();
+                    foreach(var id in ids) if(!known.ContainsKey(id)) missing.Add(id);
+                    if(missing.Count==0) return null;
+                    ids=missing.ToArray();
+                }
                 Structures.ProficiencySpellStructure? old=null;
                 foreach(var id in ids)
                 {

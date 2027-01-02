@@ -133,6 +133,17 @@ namespace Albetros.Game
         }
         private int nativeChatRejectTraceCount;
         private int nativeChatTraceCount;
+
+        // FLOWER1: the 5987 client wraps every line of a player with a flower rank in its sign (#64 to #67, Dynarank.ini),
+        // so a command arrives as "#67/map 527 328 1762#67". The sign comes off once at each end, only before a "/".
+        internal static string StripFlowerSign(string words)
+        {
+            if (words == null || words.Length < 4 || words[0] != '#' || words[1] != '6' || words[2] < '4' || words[2] > '7' || words[3] != '/')
+                return words;
+            string sign = words.Substring(0, 3), rest = words.Substring(3);
+            if (rest.EndsWith(sign, StringComparison.Ordinal)) rest = rest.Substring(0, rest.Length - 3);
+            return rest.TrimEnd();
+        }
         private int nativeWhisperReplyTraceCount;
         private uint lastNativeWhisper;
         private bool nativeWhisperSeen;
@@ -1930,7 +1941,16 @@ namespace Albetros.Game
             byte[] notice = BouquetNotice(recipient, item, user.Name, target.Name, amount, kind);
             target.Send(notice);
             user.Send((byte[])notice.Clone());
+            var flowerBefore = Player.NativeFlowerRankKeys(); // FLOWER2
             Database.RefreshFlowerRank((int)kind);
+            var flowerAfter = Player.NativeFlowerRankKeys();
+            var flowerMoved = new System.Collections.Generic.HashSet<uint>(flowerBefore.Keys); flowerMoved.UnionWith(flowerAfter.Keys);
+            foreach (uint moved in flowerMoved)
+            {
+                uint was, now; flowerBefore.TryGetValue(moved, out was); flowerAfter.TryGetValue(moved, out now);
+                Player shown;
+                if (was != now && Kernel.Clients.TryGetValue(moved, out shown)) shown.RefreshFlowerRankAppearance();
+            }
             var totals = Database.ReceivedFlowers(recipient);
             if (totals != null) target.Send(ReceivedFlowerFrame(recipient, totals));
             long total = totals == null ? Database.FlowerCount(recipient, "flower:" + kind + ":") : totals[kind * 2];
@@ -2736,6 +2756,7 @@ namespace Albetros.Game
                                         return;
                                     }
                                     if (String.IsNullOrEmpty(received.Words)) return;
+                                    received.Words = StripFlowerSign(received.Words); // FLOWER1
                                     if (System.Threading.Interlocked.Increment(ref nativeChatTraceCount) <= 32)
                                         Console.WriteLine("NATIVE_CHAT_RX type={0} slash={1}", (uint)received.Type, received.Words.StartsWith("/"));
                                     received.Speaker = user.Name;

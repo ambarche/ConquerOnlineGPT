@@ -94,3 +94,7 @@ Play is parked; work through the QUEUE in STATUS.md with fixtures and logs. Do n
 - DY1 UNVERIFIED Warn on unresolved black coats and 10 limited room coats. OPEN model lookup, packed and signed art, helmet/shield black and refresh.
 - P3 UNVERIFIED Level 1 class stats and plain coat 132005 at 1010 (61,109), Twin City exit (300,278).
 - FL1 UNVERIFIED flower items, nearby rain and 999 announcement. Self 1150, inspect chat and OrchidGoddess top 100 UNVERIFIED. D32-FLOWERWIN window 355 UNVERIFIED. OPEN native inspect, titles and fairies.
+- XPLEARN UNVERIFIED the Warrior 10001 and Trojan 10022 teachers give the missing XP skills of their bundle (ClassNpcChange.For, scripts\Test-XPLEARN.ps1). OPEN owner play.
+- FLOWER1 UNVERIFIED a flower rank sign #64-#67 around a / command comes off (PacketHandler.StripFlowerSign, scripts\Test-FLOWER1.ps1). OPEN owner play.
+- FLOWER2 UNVERIFIED flower rank of places 1 to 30 at the name for the others (Player.FlowerRankKeysFrom, scripts\Test-FLOWER2.ps1). OPEN own name and owner play.
+- XPTIME UNVERIFIED Cyclone and Superman 20 s plus 1 s a kill up to 100 s, Oblivion 30 s, Accuracy and Shield 120 s (AttackProcessor.XpSkillTime, scripts\Test-XPTIME.ps1). OPEN owner play.
