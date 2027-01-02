@@ -39,9 +39,9 @@ namespace Albetros.Game.Managers
         {
             if (user != null && Player.RemoveOwnedSession(_userList, user.UID, user)) { if (offline)
                 {
-                    for (var i = 0; i < user.GetFriendAmount(); i++)
+                    // D30-FRIENDS: inside the gate, so that no "off line" follows the message of a break.
+                    lock (Player.FriendGate) foreach (var friend in user.FriendSnapshot())
                     {
-                        var friend = user.GetFriendByIndex(i);
                         if (friend != null)
                         {
                             var friendClient = GetUser(friend.FriendId);

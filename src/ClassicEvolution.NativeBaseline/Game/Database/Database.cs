@@ -1551,6 +1551,112 @@ namespace Albetros.Game
                 return null;
             }
         }
+        // D30-FRIENDS: both rows of a pair of friends (table friend of DbFriend.hbm.xml: id, userid, friend, friendname)
+        // change in one transaction. Both directions are read and locked in the table itself, never taken from a list in
+        // memory; a limit counts the friends that are saved; before the commit both rows are there exactly once (a join)
+        // or both are gone (a break). Only a transactional table is written, as in ExecuteTradeSettlement. After a lost
+        // answer ReadFriendPair reads the pair again on a new connection.
+        internal sealed class FriendPair
+        {
+            internal uint IdA, IdB; // the rows a->b and b->a as saved, 0 when there is none
+            internal bool Refused, Already, Full, TargetFull; // Refused: nothing written, the ids are what the table holds
+            internal bool Joined { get { return IdA != 0 && IdB != 0; } }
+            internal bool Broken { get { return IdA == 0 && IdB == 0; } }
+        }
+        private sealed class FriendRefusal : Exception { }
+        internal static ItemMoveResult SaveFriendPair(System.Data.IDbConnection connection, uint a, string aName, int limitA,
+            uint b, string bName, int limitB, FriendPair pair)
+        {
+            if (connection == null || pair == null || a == 0 || b == 0 || a == b) return ItemMoveResult.Rejected;
+            return FriendTransaction(connection, c =>
+            {
+                LockFriendPair(c, a, b, pair);
+                if (pair.Joined) pair.Already = true;
+                else if (pair.IdA == 0 && Convert.ToInt64(Ask(c, "SELECT COUNT(DISTINCT friend) FROM friend WHERE userid={0}", a)) >= limitA) pair.Full = true;
+                else if (pair.IdB == 0 && Convert.ToInt64(Ask(c, "SELECT COUNT(DISTINCT friend) FROM friend WHERE userid={0}", b)) >= limitB) pair.TargetFull = true;
+                if (pair.Already || pair.Full || pair.TargetFull) { pair.Refused = true; throw new FriendRefusal(); }
+                if (pair.IdA == 0) pair.IdA = InsertFriend(c, a, b, bName);
+                if (pair.IdB == 0) pair.IdB = InsertFriend(c, b, a, aName);
+                var check = new FriendPair();
+                LockFriendPair(c, a, b, check);
+                if (check.IdA != pair.IdA || check.IdB != pair.IdB) throw new InvalidOperationException("Friend pair readback");
+            });
+        }
+        // The row of a and the row of b go together, also when b is not on line. A pair that is already gone is reported
+        // as Refused with both ids 0, so the lists can follow the table.
+        internal static ItemMoveResult BreakFriendPair(System.Data.IDbConnection connection, uint a, uint b, FriendPair pair)
+        {
+            if (connection == null || pair == null || a == 0 || b == 0 || a == b) return ItemMoveResult.Rejected;
+            return FriendTransaction(connection, c =>
+            {
+                LockFriendPair(c, a, b, pair);
+                if (pair.Broken) { pair.Refused = true; throw new FriendRefusal(); }
+                Run(c, "DELETE FROM friend WHERE userid={0} AND friend={1}", a, b);
+                Run(c, "DELETE FROM friend WHERE userid={0} AND friend={1}", b, a);
+                var check = new FriendPair();
+                LockFriendPair(c, a, b, check);
+                if (!check.Broken) throw new InvalidOperationException("Friend break readback");
+                pair.IdA = 0; pair.IdB = 0;
+            });
+        }
+        // What the table holds for the pair now; null when it cannot be read.
+        internal static FriendPair ReadFriendPair(System.Data.IDbConnection connection, uint a, uint b)
+        {
+            if (connection == null || a == 0 || b == 0 || a == b) return null;
+            var pair = new FriendPair();
+            FriendTransaction(connection, c => { LockFriendPair(c, a, b, pair); pair.Refused = true; throw new FriendRefusal(); });
+            return pair.Refused ? pair : null;
+        }
+        private static void LockFriendPair(System.Data.IDbCommand c, uint a, uint b, FriendPair pair)
+        {
+            c.Parameters.Clear();
+            c.CommandText = Bound(c, "SELECT id,userid FROM friend WHERE (userid={0} AND friend={1}) OR (userid={2} AND friend={3}) FOR UPDATE", new object[] { a, b, b, a });
+            int ab = 0, ba = 0; pair.IdA = 0; pair.IdB = 0;
+            using (var r = c.ExecuteReader())
+                while (r.Read())
+                {
+                    uint id = Convert.ToUInt32(r.GetValue(0));
+                    if (Convert.ToUInt32(r.GetValue(1)) == a) { ab++; pair.IdA = id; } else { ba++; pair.IdB = id; }
+                }
+            if (ab > 1 || ba > 1) throw new InvalidOperationException("Duplicate friend rows");
+        }
+        private static uint InsertFriend(System.Data.IDbCommand c, uint user, uint friend, string name)
+        {
+            if (Convert.ToInt64(Ask(c, "SELECT COUNT(*) FROM friend WHERE userid={0} AND friend={1}", user, friend)) != 0)
+                throw new InvalidOperationException("Friend row already saved");
+            if (Run(c, "INSERT INTO friend (userid,friend,friendname) VALUES ({0},{1},{2})", user, friend, name ?? "") != 1)
+                throw new InvalidOperationException("Friend insert conflict");
+            return Convert.ToUInt32(Ask(c, "SELECT LAST_INSERT_ID()"));
+        }
+        private static ItemMoveResult FriendTransaction(System.Data.IDbConnection connection, Action<System.Data.IDbCommand> work)
+        {
+            System.Data.IDbTransaction tx = null; bool committing = false;
+            try
+            {
+                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+                using (var c = connection.CreateCommand())
+                {
+                    c.CommandTimeout = 5;
+                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='friend' AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != 1) return ItemMoveResult.Rejected;
+                    tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                    c.Transaction = tx;
+                    work(c);
+                }
+                committing = true;
+                tx.Commit();
+                return ItemMoveResult.Committed;
+            }
+            catch (Exception error)
+            {
+                if (!(error is FriendRefusal)) Console.WriteLine("NATIVE_FRIEND_FAIL " + Albetros.Game.Kernel.WriteFailure(error));
+                if (tx == null) return ItemMoveResult.Rejected;
+                try { tx.Rollback(); } catch (Exception) { return ItemMoveResult.Indeterminate; }
+                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
+            }
+            finally { if (tx != null) try { tx.Dispose(); } catch (Exception) { } }
+        }
+
         internal static bool ValidTokenTravel(PaidNpcService service, InventoryWrite[] writes)
         {
             if (service == null || !service.Valid || service.TokenType == 0 || service.GrantType != 0 || service.Skill != 0 ||

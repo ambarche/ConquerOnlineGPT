@@ -3866,7 +3866,7 @@ namespace Albetros.Game
             {
                 if (other == null) continue;
                 if (other.Spouse == old && !Database.ReservedName(old)) { other.Spouse = next; other.Send(Packet.StringPacket.Create(StringAction.Mate, next, other.UID)); }
-                foreach (var friend in other._friends.ToArray()) if (friend.FriendId == UID) friend.FriendName = next;
+                foreach (var friend in other.FriendSnapshot()) if (friend.FriendId == UID) friend.FriendName = next;
             }
             // The others have the old name above the head until they get this player again.
             SendToScreen(DataPacket.Create(UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), false);
@@ -5580,6 +5580,9 @@ namespace Albetros.Game
             return 0;
         }
 
+        // D30-FRIENDS: looks without answering.
+        internal bool AppliedTo(ApplyType type, uint targetId) { return _apply == type && _applyTargetId == targetId; }
+
         public bool FetchApply(ApplyType type, uint targetId)
         {
             if (_apply == type && _applyTargetId == targetId)
@@ -5604,10 +5607,18 @@ namespace Albetros.Game
 
         public bool CreateAllFriend()
         {
-            var result = ServerDatabase.Context.Friends.GetUserFriend(UID, FriendLimit(6));
-            foreach (var res in result)
+            // D30-FRIENDS: a second load of the same login replaces the list and keeps one row per friend. It waits for
+            // the gate, so a reload read before a newer save cannot undo it, and it ends the stop after a lost answer.
+            lock (FriendGate)
             {
-                _friends.Add(new Structures.Friend(res));
+                var result = FriendRows(UID, FriendLimit(6));
+                lock (_friends)
+                {
+                    _friends.Clear();
+                    foreach (var res in result)
+                        if (res != null && !_friends.Any(f => f.FriendId == res.FriendId)) _friends.Add(new Structures.Friend(res));
+                }
+                friendUncertain = false;
             }
 
             return true;
@@ -5623,10 +5634,10 @@ namespace Albetros.Game
         public void SendFriendInfo()
         {
             if (UsesNative5987Game) TellEnemies(true);
-            foreach (var friend in _friends)
+            // Inside the gate, so that no "on line" follows the message of a break.
+            lock (FriendGate) foreach (var friend in FriendSnapshot())
             {
-                Player friendClient;
-                Kernel.Clients.TryGetValue(friend.FriendId, out friendClient);
+                var friendClient = FriendOnline(friend.FriendId);
 
                 Send(FriendPacket.Create(FriendAction.GetInfo, friend.FriendId, friend.FriendName, friendClient != null));
 
@@ -5639,48 +5650,180 @@ namespace Albetros.Game
 
         public int GetFriendAmount()
         {
-            return _friends.Count;
+            lock (_friends) return friendUncertain ? 0 : _friends.Count;
         }
 
         public Structures.Friend GetFriendByIndex(int index)
         {
-            if (!(index >= 0 && index < _friends.Count)) return null;
-
-            return _friends[index];
+            lock (_friends) return !friendUncertain && index >= 0 && index < _friends.Count ? _friends[index] : null;
         }
 
         public Structures.Friend GetFriend(uint friendId)
         {
-            return _friends.FirstOrDefault(friend => friend.FriendId == friendId);
+            lock (_friends) return friendUncertain ? null : _friends.FirstOrDefault(friend => friend.FriendId == friendId);
+        }
+
+        // D30-FRIENDS: the list also changes on the thread of the other player, so a reader takes a copy.
+        internal Structures.Friend[] FriendSnapshot()
+        {
+            lock (_friends) return friendUncertain ? new Structures.Friend[0] : _friends.ToArray();
         }
 
         public bool AddFriend(uint friendId, string friendName)
         {
             var data = ServerDatabase.Context.Friends.CreateNewFriend(UID, friendId, friendName);
-            if (data != null)
-            {
-                _friends.Add(new Structures.Friend(data));
-                return true;
-            }
-
-            return false;
+            if (data == null) return false;
+            lock (_friends) _friends.Add(new Structures.Friend(data));
+            return true;
         }
 
         public bool DeleteFriend(uint friendId)
         {
-            foreach (var friend in _friends)
-            {
-                if (friend.FriendId == friendId)
-                {
-                    friend.Delete();
-                    _friends.Remove(friend);
-                    return true;
-                }
-            }
-
-            return false;
+            var friend = GetFriend(friendId);
+            if (friend == null) return false;
+            friend.Delete();
+            lock (_friends) _friends.Remove(friend);
+            return true;
         }
 
+        // D30-FRIENDS (T21): one gate for every request and break of friends. Before, the answer read the request of the
+        // other player with FetchApply(type), which also wiped a request that player had sent to someone else; two crossed
+        // answers could each save the pair; the two rows were two saves, so a failure between them (or of the undo) left one
+        // player on one list and the next try said Already; a break wrote the rows one by one; a player could ask
+        // themselves twice; the name came from the packet. Now only a request for this player is answered, both rows of a
+        // pair are written or removed in one transaction (Database.SaveFriendPair and BreakFriendPair), the lists and the
+        // messages change only after it commits, a half left by an older failure is completed only when both have asked,
+        // and names come from the server. A request waits until it is answered, as before.
+        internal static readonly object FriendGate = new object();
+        internal enum FriendAsk { Self, Full, TargetFull, Already, Asked, Joined, Failed }
+        // Where pairs of friends are saved. A regression may put an isolated store here; the server never does.
+        internal static Func<System.Data.IDbConnection> FriendStore = () =>
+        {
+            var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+            cs.ConnectionTimeout = 5;
+            return new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString);
+        };
+
+        // ef3ccc04 returned: the rows of the table decide, not the lists; a commit whose answer is lost is read again on a
+        // new connection, or friends stop for both players until their next login reads the table; a login reload waits
+        // for the gate; a break voids the requests of both for each other, so a late answer cannot bring the pair back;
+        // the messages go out inside the gate, in the order of the commits.
+        internal static Func<uint, int, System.Collections.Generic.IEnumerable<DbFriend>> FriendRows = (uid, limit) => ServerDatabase.Context.Friends.GetUserFriend(uid, limit);
+        private volatile bool friendUncertain;
+
+        // 2d8a794f returned: who is on line is looked up inside the gate. A session that was found before the gate can be
+        // replaced by a new login while it waits; then the change would go into the list of the old one. A login reads its
+        // list behind the same gate after it is registered, so it sees either the saved change or the change itself.
+        // While the saved pair is unknown every reader sees an empty list, and a break whose end is unknown voids the
+        // requests too. "On line" and "off line" are also told inside the gate.
+        internal static Func<uint, Player> FriendOnline = uid => { Player online; return Kernel.Clients.TryGetValue(uid, out online) ? online : null; };
+
+        internal static FriendAsk AskFriend(Player user, Player target, Action<FriendAsk> publish = null)
+        {
+            if (user == null || target == null || user == target || user.UID == target.UID) return FriendAsk.Self;
+            lock (FriendGate)
+            {
+                var answer = ReferenceEquals(FriendOnline(user.UID), user) && ReferenceEquals(FriendOnline(target.UID), target) ? AskFriendHeld(user, target) : FriendAsk.Failed;
+                if (publish != null) publish(answer);
+                return answer;
+            }
+        }
+
+        private static FriendAsk AskFriendHeld(Player user, Player target)
+        {
+            if (user.friendUncertain || target.friendUncertain) return FriendAsk.Failed;
+            bool mine = user.GetFriend(target.UID) != null, theirs = target.GetFriend(user.UID) != null;
+            if (mine && theirs) return FriendAsk.Already;
+            if (!mine && user.GetFriendAmount() >= FriendLimit(user.VipLevel)) return FriendAsk.Full;
+            if (!theirs && target.GetFriendAmount() >= FriendLimit(target.VipLevel)) return FriendAsk.TargetFull;
+            if (!target.AppliedTo(ApplyType.Friend, user.UID)) { user.SetApply(ApplyType.Friend, target.UID); return FriendAsk.Asked; }
+            var pair = new Database.FriendPair();
+            var saved = Database.ItemMoveResult.Rejected;
+            try { using (var store = FriendStore()) saved = Database.SaveFriendPair(store, user.UID, user.Name, FriendLimit(user.VipLevel), target.UID, target.Name, FriendLimit(target.VipLevel), pair); }
+            catch (Exception error) { Console.WriteLine("NATIVE_FRIEND_FAIL " + Kernel.Failure(error)); }
+            if (saved == Database.ItemMoveResult.Indeterminate) pair = Reconcile(user, target.UID, target);
+            else if (saved == Database.ItemMoveResult.Committed || pair.Refused) SettleFriends(user, target.UID, target, pair);
+            else return FriendAsk.Failed;
+            if (pair == null) return FriendAsk.Failed;
+            if (pair.Full) return FriendAsk.Full;
+            if (pair.TargetFull) return FriendAsk.TargetFull;
+            if (!pair.Joined) return FriendAsk.Failed;
+            target.FetchApply(ApplyType.Friend, user.UID);
+            user.FetchApply(ApplyType.Friend, target.UID);
+            return pair.Already ? FriendAsk.Already : FriendAsk.Joined;
+        }
+
+        // Both rows of the pair go in one transaction, also the row of a player who is not on line; the lists follow it.
+        internal static Database.ItemMoveResult BreakFriends(Player user, uint friendId, Action<Player> publish = null)
+        {
+            lock (FriendGate)
+            {
+                if (user == null || !ReferenceEquals(FriendOnline(user.UID), user)) return Database.ItemMoveResult.Rejected;
+                var target = FriendOnline(friendId);
+                if (user.friendUncertain || (target != null && target.friendUncertain) || user.GetFriend(friendId) == null) return Database.ItemMoveResult.Rejected;
+                var pair = new Database.FriendPair();
+                var done = Database.ItemMoveResult.Rejected;
+                try { using (var store = FriendStore()) done = Database.BreakFriendPair(store, user.UID, friendId, pair); }
+                catch (Exception error) { Console.WriteLine("NATIVE_FRIEND_FAIL " + Kernel.Failure(error)); }
+                if (done == Database.ItemMoveResult.Indeterminate)
+                {
+                    pair = Reconcile(user, friendId, target);
+                    done = pair == null ? Database.ItemMoveResult.Indeterminate : pair.Broken ? Database.ItemMoveResult.Committed : Database.ItemMoveResult.Rejected;
+                }
+                else if (done == Database.ItemMoveResult.Committed || pair.Refused)
+                {
+                    SettleFriends(user, friendId, target, pair);
+                    if (pair.Broken) done = Database.ItemMoveResult.Committed;
+                }
+                if (done != Database.ItemMoveResult.Committed && done != Database.ItemMoveResult.Indeterminate) return done;
+                user.DropFriendApply(friendId);
+                if (target != null) target.DropFriendApply(user.UID);
+                if (done == Database.ItemMoveResult.Committed && publish != null) publish(target);
+                return done;
+            }
+        }
+
+        // After a commit whose answer was lost: the pair as the table holds it now, read on a new connection. When even
+        // that cannot be read, both players stop using friends until their next login reloads the list.
+        private static Database.FriendPair Reconcile(Player user, uint friendId, Player target)
+        {
+            Database.FriendPair now = null;
+            try { using (var store = FriendStore()) now = Database.ReadFriendPair(store, user.UID, friendId); }
+            catch (Exception error) { Console.WriteLine("NATIVE_FRIEND_FAIL " + Kernel.Failure(error)); }
+            if (now == null)
+            {
+                user.friendUncertain = true;
+                if (target != null) target.friendUncertain = true;
+                Console.WriteLine("NATIVE_FRIEND_RECONCILIATION_REQUIRED users=" + user.UID + "," + friendId);
+                return null;
+            }
+            SettleFriends(user, friendId, target, now);
+            return now;
+        }
+
+        // The lists follow the rows that are saved, on both sides.
+        private static void SettleFriends(Player user, uint friendId, Player target, Database.FriendPair pair)
+        {
+            var known = user.GetFriend(friendId);
+            string name = target != null ? target.Name : known != null ? known.FriendName : "";
+            if (pair.IdA != 0) user.KeepFriend(pair.IdA, friendId, name); else user.ForgetFriend(friendId);
+            if (target == null || target.UID != friendId) return;
+            if (pair.IdB != 0) target.KeepFriend(pair.IdB, user.UID, user.Name); else target.ForgetFriend(user.UID);
+        }
+
+        // A request of this player for that one is void once their friendship is broken.
+        private void DropFriendApply(uint friendId) { if (AppliedTo(ApplyType.Friend, friendId)) FetchApply(ApplyType.Friend, friendId); }
+
+        private void KeepFriend(uint id, uint friend, string name)
+        {
+            var row = new DbFriend { Id = id, UserId = UID, FriendId = friend, FriendName = name };
+            lock (_friends) if (!_friends.Any(f => f.FriendId == friend)) _friends.Add(new Structures.Friend(row));
+        }
+
+        private void ForgetFriend(uint friend)
+        {
+            lock (_friends) for (int i = _friends.Count - 1; i >= 0; i--) if (_friends[i].FriendId == friend) _friends.RemoveAt(i);
+        }
         #endregion
 
         #region Bug Reports
@@ -8524,7 +8667,7 @@ namespace Albetros.Game
         {
             if (buffer == null || buffer.Length == 0) return;
 
-            foreach (var friend in _friends)
+            foreach (var friend in FriendSnapshot())
             {
                 if (friend != null)
                 {
