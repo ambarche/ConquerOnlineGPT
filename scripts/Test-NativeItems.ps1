@@ -7945,5 +7945,7 @@ $whatBOT11 = $server1.GetType('PlayWatch',$true).GetMethod('What',$all)
 Check 'BOT11 reports unknown interactions and ignores Market drops' (
     $whatBOT11.Invoke($null,[object[]]@('Game','Unknown interaction type: ReflectWeapon')) -ceq 'unknown interaction ReflectWeapon' -and
     $null -eq $whatBOT11.Invoke($null,[object[]]@('Game','PLAY item action=Drop id=53 type=410339 NOTHING_CHANGED player=7 map=1036 at=202,183')))
+$hudD29 = powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Test-D29-HUD.ps1"
+Check 'D29-HUD low HP overlay covers the resized window without overwriting client files' ($LASTEXITCODE -eq 0 -and $hudD29 -contains 'D29-HUD PASS')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
