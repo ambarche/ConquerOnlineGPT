@@ -7949,5 +7949,6 @@ $hudD29 = powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot
 Check 'D29-HUD low HP overlay covers the resized window without overwriting client files' ($LASTEXITCODE -eq 0 -and $hudD29 -contains 'D29-HUD PASS')
 $skyD29 = powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Test-D29-SKY1.ps1"
 Check 'D29-SKY1 covers 52 sky layers through 4K in fresh staging' ($LASTEXITCODE -eq 0 -and $skyD29 -contains 'D29-SKY1: all passed' -and ($skyD29 -like 'PASS no black at any edge of 52 layers,*'))
+Check 'D29-SKY1 additional map edges' ($skyD29 -contains 'PASS 9 additional layers cover the walkable edges through 4K' -and $skyD29 -contains 'PASS 1930 rolling sky covers the sparse foreground')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

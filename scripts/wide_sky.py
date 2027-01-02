@@ -135,6 +135,95 @@ def sea(tiles, w, h, side, top):
                 grid.append(new((k, fx, fy), lambda: mirror(empty.get(k, tiles[k]), fx, fy)))
     return grid, files
 
+# Equal margins in tiles, rounded up from the walkable extremes at 3840x2160.
+EXTRA = {
+    'jokul01bg': (4, 3, 7, 4, '8BC1D13C6A8312DE'),
+    'mfpkbj': (9, 6, 6, 3, 'FEC30D7F60D8E60A'),
+    'woodsbg': (31, 24, 7, 3, 'CA841A54FDC9200A'),
+    'tigerbg': (4, 4, 6, 3, '227BA83F50A8EB58'),
+    'christmas01-bg01': (55, 55, 4, 4, 'F552A235426BFA51'),
+    '2009-7x-bg1': (60, 40, 5, 4, 'ADB262156FEC6A0E'),
+    'bp-kingfight-bg': (34, 16, 8, 4, 'E23BA74CA5255A88'),
+}
+# ANI, picture, ANI hash, row-major DXT1 hash, loose files
+ART = [('woodsbg', 'mfpkbj', 'B6071FB2136D7D15', 'BF901E5D06AD7DD6', True),
+       ('woods', 'tigerbg', '4923AA357AA2A493', '828103E80CFA8F21', False),
+       ('color3map', 'jokul01bg', '76764BD1B5F8C672', '52AE08C065DE81C1', False),
+       ('newplain', 'bp-kingfight-bg', 'D5D21B94C4EF7F0D', '47E02F1010445286', True)]
+
+def fold(x, width):
+    x %= 2 * width
+    return (x, False) if x < width else (2 * width - 1 - x, True)
+
+def horizon(d, above):
+    # Carry the outer pixel row upwards/downwards without repeating the sunset.
+    row = 0 if above else 63
+    blocks = []
+    for x in range(64):
+        i = 128 + 8 * (row * 64 + x)
+        blocks.append(d[i:i+4] + bytes([d[i + (4 if above else 7)]]) * 4)
+    return d[:128] + b''.join(blocks) * 64
+
+def artwork(client, take, pictures, ids, folder, n, am, tm, loose):
+    name = 'ani/%s.ani' % folder
+    ani = take(name, am)
+    frames = {int(i): p.decode('ascii') for i, p in re.findall(rb'(?is)\[puzzle(\d+)\]\s*FrameAmount=1\s*Frame0=(\S+)', ani)}
+    source = [i for i in ids if i != 65535]
+    names = [frames[i] for i in source]
+    data = [open(os.path.join(client, p), 'rb').read() for p in names] if loose else packed(client, names)
+    need(b''.join(data), tm, n)
+    known = {}
+    additions = bytearray()
+    def reflected(x, y, width, height):
+        col, fx = fold(x, width)
+        row, fy = fold(y, height)
+        k = row * width + col
+        edge = (y > 0) - (y < 0) if height == 1 else 0
+        if not (fx or fy or edge): return source[k]
+        key = source[k], fx, fy, edge
+        if key not in known:
+            i = max(frames) + 1 + len(known)
+            p = 'data/map/puzzle/%s/wide%04d.dds' % (folder, i)
+            d = mirror(data[k], fx, fy and not edge)
+            pictures[p] = horizon(d, edge < 0) if edge else d
+            additions.extend(('\r\n\r\n[Puzzle%d]\r\nFrameAmount=1\r\nFrame0=%s' % (i, p)).encode())
+            known[key] = i
+        return known[key]
+    return reflected, name, ani, additions
+
+def extend(client, take, path, pictures):
+    grids = {}
+    for n, (w, h, side, top, mark) in EXTRA.items():
+        b = take(path(n), mark)
+        grids[n] = b, puzzle(b, w, h)
+    art = {a[1]: artwork(client, take, pictures, grids[a[1]][1][0], *a) for a in ART}
+    for n, (w, h, side, top, _) in EXTRA.items():
+        b, (ids, rest) = grids[n]
+        layer = 'mfpkbj' if n == 'woodsbg' else n
+        def cell(x, y):
+            if 0 <= x < w and 0 <= y < h and ids[y*w+x] != 65535:
+                return ids[y*w+x]
+            if n == 'christmas01-bg01':
+                return ids[(y % 4)*w + x % 6]
+            if n == '2009-7x-bg1':
+                # Only eight foreground tiles. The rolling bg2 covers the window.
+                return 65535
+            if n == 'woodsbg':
+                if y < 6 and x < 18:
+                    return art[layer][0](x-9, y, 9, 6)
+                # Continue the original 4x3 pond pattern from each band's start.
+                start = 18 if y < 6 else 19 if y < 9 else 22 if y < 15 else 2
+                if x >= w:
+                    # The last pond tile sometimes duplicates the preceding one.
+                    start = w - (ids[min(max(y, 0), h-1)*w + w-1] - 54 + 1) % 4
+                return ids[15*w + (y % 3)*w + 2 + (x-start) % 4]
+            reflected = art[layer][0]
+            return reflected(x, y, 3, 1) if n == 'tigerbg' else reflected(x, y, w, h)
+        grid = [cell(x, y) for y in range(-top, h+top) for x in range(-side, w+side)]
+        pictures[path(n)] = made(b, w+2*side, h+2*top, grid, rest)
+    for _, name, ani, additions in art.values():
+        pictures[name] = ani + additions + b'\r\n'
+
 def write(out, path, b):
     path = os.path.join(out, *re.split(r'[\\/]', path)); os.makedirs(os.path.dirname(path), exist_ok=True); open(path, 'wb').write(b)
 
@@ -150,9 +239,10 @@ if __name__ == '__main__':
     frame = {int(k): v for k, v in re.findall(r'(?is)\[puzzle(\d+)\]\s*FrameAmount=1\s*Frame0=(\S+)', ani.decode('ascii'))}
     tiles = packed(client, [frame[i] for i in old]); need(b''.join(tiles), TILEMARK, 'data.wdf')
     grid, files = sea(tiles, w, h, side, top); first = max(frame) + 1
+    extend(client, take, path, pictures)
     os.makedirs(out)
     for name, data in pictures.items(): write(out, name, data)
     write(out, path(n), made(b, w + 2 * side, h + 2 * top, [old[g] if g < w * h else first + g - w * h for g in grid], rest))
     for i, f in enumerate(files): write(out, PICTURE % i, f)
     write(out, ANI, ani.rstrip() + b''.join(b'\r\n\r\n[Puzzle%d]\r\nFrameAmount=1\r\nFrame0=%s' % (first + i, (PICTURE % i).encode()) for i in range(len(files))) + b'\r\n')
-    print('READY %d pictures, %d new tiles' % (len(STARS) + len(CLOUDS) + 1, len(files)))
+    print('READY %d pictures, %d new tiles' % (len(STARS) + len(CLOUDS) + 1 + len(EXTRA), len(files) + sum(p.endswith('.dds') for p in pictures)))
