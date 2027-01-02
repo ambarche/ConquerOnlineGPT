@@ -7952,5 +7952,7 @@ Check 'D29-SKY1 covers 52 sky layers through 4K in fresh staging' ($LASTEXITCODE
 Check 'D29-SKY1 additional map edges' ($skyD29 -contains 'PASS 9 additional layers cover the walkable edges through 4K' -and $skyD29 -contains 'PASS 1930 rolling sky covers the sparse foreground')
 $flowersD32 = powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Test-D32-FLOWERWIN.ps1"
 Check 'D32-FLOWERWIN places Confirm and separates labels in both layouts' ($LASTEXITCODE -eq 0 -and $flowersD32 -contains 'D32-FLOWERWIN: all passed')
+$flagsD32 = powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Test-D32-JOBFLAGS.ps1"
+Check 'D32-JOBFLAGS removes three signs and preserves five in fresh staging' ($LASTEXITCODE -eq 0 -and $flagsD32 -contains 'D32-JOBFLAGS: all passed')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
