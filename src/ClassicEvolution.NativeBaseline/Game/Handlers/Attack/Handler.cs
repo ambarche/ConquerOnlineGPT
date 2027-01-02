@@ -891,6 +891,11 @@ namespace Albetros.Game
         {
             return pushed || standingNpc;
         }
+        private static bool DashMovable(Entity target)
+        {
+            var beast = target as Monster;
+            return target is Player || beast != null && !beast.Boss && !IsGuard(beast);
+        }
         private static bool DashFree(uint mapId, int x, int y)
         {
             DMapLoader.DMap map;
@@ -908,19 +913,28 @@ namespace Albetros.Game
             var ranks = SpellTable.SpellInformations[1051];
             byte rank = (byte)user.Skills[1051].Level;
             var spell = ranks == null ? null : ranks.ContainsKey(rank) ? ranks[rank] : ranks[0];
-            if (spell == null || !Calculations.Damage.CanUseSkill(spell, user)) return;
+            if (spell == null) return;
             int direction = (int)packet.TargetId, stepX = Common.DeltaX[direction], stepY = Common.DeltaY[direction];
             int toX = user.X + stepX, toY = user.Y + stepY;
             if (!DashFree(user.MapID, toX, toY)) return;
+            if (!Calculations.Damage.CanUseSkill(spell, user))
+            {
+                if (user.Map.ID != 1039 && user.Stamina < spell.UseStamina && user.Mana >= spell.UseMana &&
+                    spell.UseArrows == 0 && (spell.NeedXP != 1 || user.ContainsFlag1(Effect1.StartXp)))
+                    RefuseKnife(user, 1051, "You do not have enough stamina.");
+                return;
+            }
             var target = user.Map.QueryScreen(user).OfType<Entity>().FirstOrDefault(role =>
                 role.X == toX && role.Y == toY && role.Alive && !role.ContainsFlag1(Effect1.Fly) && ValidTarget(user, role));
             // A hit wears the left hand by 3, but not on the training map (MagicData.cs:1365). First, so that a refusal takes no stamina.
             if (target != null && user.MapID != 1039 && !user.TryWearLeftHand(3)) return;
+            byte stamina = user.Stamina;
             if (!Calculations.Damage.TakeCost(spell, user)) return;
+            int taken = stamina - user.Stamina;
 
             var hurt = target as Player; var beast = target as Monster;
             bool pushed = false;
-            if ((hurt != null || beast != null && !beast.Boss && !IsGuard(beast)) && DashFree(user.MapID, toX + stepX, toY + stepY))
+            if (DashMovable(target) && DashFree(user.MapID, toX + stepX, toY + stepY))
             {
                 var back = new Point(toX + stepX, toY + stepY);
                 if (hurt != null)
@@ -933,7 +947,12 @@ namespace Albetros.Game
                 }
             }
             if ((target == null || pushed) &&
-                !(user.UsesNative5987Game ? user.TryTranslateNative(new Point(toX, toY)) : user.Map.Translate(user, new Point(toX, toY)))) return;
+                !(user.UsesNative5987Game ? user.TryTranslateNative(new Point(toX, toY)) : user.Map.Translate(user, new Point(toX, toY))))
+            {
+                // A completed push already moved the target and wore the weapon.
+                if (!pushed && taken > 0) user.Stamina = (byte)Math.Min(user.MaxStamina, user.Stamina + taken);
+                return;
+            }
 
             uint damage = 0; bool critical = false;
             if (target != null)

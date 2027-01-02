@@ -6718,6 +6718,7 @@ try {
         Check "RS1 native 1022 skill $idRS1 dismounts only the target" ($casterRS1.ContainsFlag1('Riding') -and !$targetRS1.ContainsFlag1('Riding'))
         $r73.Remove($idRS1)
     }
+    Check 'SK3 Dash refusal, rollback, paid movement and free training' (& "$PSScriptRoot\Test-SK3.ps1" -Caster $casterRS1)
 } finally {
     $clientsEX1.Clear()
     if ($socketRS1) { $socketRS1.Close() }
@@ -7927,5 +7928,9 @@ Check 'D30-JAILFLOW Sunday Warden holds until war stops or the hour turns' (
     -not $pardonJL3.Invoke($null,[object[]]@($true,$d30Sunday)) -and
     $pardonJL3.Invoke($null,[object[]]@($false,$d30Sunday)) -and
     $pardonJL3.Invoke($null,[object[]]@($true,$d30Sunday.AddSeconds(1))))
+$costSK3 = $table73.GetMethod('StaminaOf',$all)
+Check 'SK3 Dash costs 20 and Poison Star retains 35' (
+    $costSK3.Invoke($null,[object[]]@([uint16]1051,[byte]0)) -eq 20 -and
+    $costSK3.Invoke($null,[object[]]@([uint16]6002,[byte]0)) -eq 35)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
