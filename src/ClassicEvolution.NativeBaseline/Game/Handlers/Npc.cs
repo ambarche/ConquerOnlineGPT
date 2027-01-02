@@ -4218,6 +4218,12 @@ namespace Albetros.Game
                         {
                             string lesson;
                             bool done=user.TryNativeClassNpcChange(npcID,linkBack,out lesson);
+                            // XPLEARN: nothing of the XP bundle is missing; say so instead of "unavailable".
+                            // A failed save still has missing skills, so it keeps the other answer.
+                            if(!done && lesson==null && linkBack==4 && (npcID==10001 || npcID==10022) &&
+                                Database.ClassNpcChange.Eligible(npcID,user.Profession) && user.Skills!=null &&
+                                Database.ClassNpcChange.For(npcID,linkBack,user.Profession,user.Level,user.Skills)==null)
+                                lesson="You have already learned all of these XP skills.";
                             if (!user.CanAcceptSessionInput()) return;
                             var page=new NpcTalk(user, npcID==10000?(byte)6:npcID==10001?(byte)8:(byte)10);
                             page.AddTextLine(lesson ?? (done?"Training completed.":"This training is unavailable. Check your class, level and learned skills."));

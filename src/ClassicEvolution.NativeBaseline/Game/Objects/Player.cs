@@ -205,6 +205,80 @@ namespace Albetros.Game
             send(appearance);
         }
 
+        // FLOWER2: Dynarank.ini key of each character in places 1 to 30 of a flower list; the last kind wins, as Canyon MsgRank.
+        // Kept for 10 seconds, so a spawn frame does not ask the database each time. A list that cannot be read keeps its last order.
+        private static readonly object flowerKeysGate = new object();
+        private static readonly uint[][] flowerLists = new uint[4][];
+        private static System.Collections.Generic.Dictionary<uint, uint> flowerKeys, flowerKeysShown;
+        private static DateTime flowerKeysRead;
+        internal static System.Collections.Generic.Dictionary<uint, uint> NativeFlowerRankKeys(bool fresh)
+        {
+            lock (flowerKeysGate)
+            {
+                if (!fresh && flowerKeys != null && (DateTime.UtcNow - flowerKeysRead).TotalSeconds < 10) return flowerKeys;
+                for (int kind = 0; kind < 4; kind++)
+                {
+                    var list = Database.FlowerRanking(kind);
+                    if (list != null) flowerLists[kind] = list.Ids;
+                }
+                flowerKeys = FlowerRankKeysFrom(flowerLists);
+                flowerKeysRead = DateTime.UtcNow;
+                if (flowerKeysShown == null) flowerKeysShown = flowerKeys;
+                return flowerKeys;
+            }
+        }
+        // lists[kind] holds the ids of a flower list in its order: 0 red, 1 white, 2 orchid, 3 tulip.
+        internal static System.Collections.Generic.Dictionary<uint, uint> FlowerRankKeysFrom(uint[][] lists)
+        {
+            var keys = new System.Collections.Generic.Dictionary<uint, uint>();
+            for (int kind = 0; lists != null && kind < 4 && kind < lists.Length; kind++)
+            {
+                if (lists[kind] == null) continue;
+                for (int place = 0; place < lists[kind].Length && place < 30; place++)
+                    keys[lists[kind][place]] = 30000002u + (uint)kind * 100u + (uint)(place + 1) * 10000u;
+            }
+            return keys;
+        }
+        internal static uint NativeFlowerRankKey(uint uid)
+        {
+            uint key;
+            return NativeFlowerRankKeys(false).TryGetValue(uid, out key) ? key : 0;
+        }
+        // Everyone whose key is another one now, also who lost the place.
+        internal static System.Collections.Generic.List<uint> FlowerRanksMoved(
+            System.Collections.Generic.Dictionary<uint, uint> before, System.Collections.Generic.Dictionary<uint, uint> after)
+        {
+            var ids = new System.Collections.Generic.HashSet<uint>(before.Keys); ids.UnionWith(after.Keys);
+            var moved = new System.Collections.Generic.List<uint>();
+            foreach (uint id in ids)
+            {
+                uint was, now; before.TryGetValue(id, out was); after.TryGetValue(id, out now);
+                if (was != now) moved.Add(id);
+            }
+            return moved;
+        }
+        // After a gift: compares with the keys of the last gift (or the first ones read), never with a list read after this gift.
+        internal static System.Collections.Generic.List<uint> TakeMovedFlowerRanks()
+        {
+            lock (flowerKeysGate)
+            {
+                var before = flowerKeysShown ?? new System.Collections.Generic.Dictionary<uint, uint>();
+                flowerKeysShown = NativeFlowerRankKeys(true);
+                return FlowerRanksMoved(before, flowerKeysShown);
+            }
+        }
+        // FLOWER2: show the changed flower rank to everyone who sees this player now.
+        internal void RefreshFlowerRankAppearance()
+        {
+            if (Map == null) return;
+            foreach (var id in _screenEntity.Values.Distinct())
+            {
+                if (id == UID) continue;
+                var watcher = Map.Search(id) as Player;
+                if (watcher != null && watcher.UsesNative5987Game && watcher._screenEntity.Contains(UID)) SendSpawn(watcher);
+            }
+        }
+
         internal void RefreshRevivedAppearance()
         {
             if (!UsesNative5987Game || !Alive || Map == null) return;
@@ -7879,6 +7953,8 @@ namespace Albetros.Game
                     uint seen = packet.Length >= 12 ? BitConverter.ToUInt32(packet, 8) : 0;
                     packet = SpawnPlayerPacket.EncodeNativePlayer(packet);
                     if (packet == null) { TraceNativeEntity("player_encode_rejected", 10014, 0); return; }
+                    // FLOWER2: 5987 reads the flower rank of the other at +137 (0x7C5E09), a key of Dynarank.ini.
+                    if (packet.Length >= 141) System.BitConverter.GetBytes(NativeFlowerRankKey(seen)).CopyTo(packet, 137);
                     if (SendWire(packet))
                     {
                         Player other;
