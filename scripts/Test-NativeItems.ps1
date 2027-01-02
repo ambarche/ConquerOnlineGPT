@@ -1404,7 +1404,7 @@ class ProfilePM1 {
     $held3 = $launcher3.GetMethod('LockGame', $all).Invoke($null, [object[]]@($game3)); $starting3 = Update3 $port3; $held3.Dispose()
     $source3 = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\ClassicEvolution.NativeBaseline\Launcher\Launcher.cs' | Resolve-Path).Path)
     Check 'S3 no update begins while another launcher starts the game' ($starting3 -like 'STOP Another launcher*' -and (Get3 'ini\info.ini') -eq 'broken' -and
-        $source3 -match 'using\(LockGame\(NewGenerationDirectory\(\)\)\)\s+#endif\s+\{\s+CheckRoomForClient\(Root\);\s+string runtime;string version=Verify\(out runtime\);')
+        $source3 -match 'using\(LockGame\(NewGenerationDirectory\(\)\)\)\s+#endif\s+\{\s+string runtime;string version=Verify\(out runtime\);')
     Check 'S3 the closed game is repaired' ((Update3 $port3) -like '*was installed*' -and (Get3 'ini\info.ini') -eq 'two')
     [IO.File]::Delete("$game3\Conquer.exe")
     $on3.Dispose(); $newer3 =[IO.File]::ReadAllBytes("$folder3\given\updates.txt"); [IO.File]::WriteAllBytes("$folder3\given\updates.txt", $signed3); $on3 = Give3
@@ -1506,6 +1506,8 @@ try {
     Check 'S5 the client reaches the server through launcher and door, unchanged in both directions' ($taken5 -and (Pass5 $client5 $taken5) -and (Pass5 $taken5 $client5))
     $taken5.Close(); $client5.ReceiveTimeout = 8000
     Check 'S5 the client hears at once that the server closed the connection' ($client5.GetStream().ReadByte() -eq -1)
+    $limits5 = @('most', 'mostEach' | ForEach-Object { $passage5.GetField($_, $all).GetValue($way5) })
+    Check 'LA1 the way of the launcher to a server on another PC has no limit of games' (($limits5 -join ',') -eq "$([int]::MaxValue),$([int]::MaxValue)")
     $way5.Dispose(); $way5 = $listen5.Invoke($road5, [object[]]@([Net.IPAddress]::Loopback, 0, $loads5))
     Check 'S5 signed updates come through the same door' ((Update3 ([int]$passage5.GetProperty('Port', $all).GetValue($way5, $null))) -like '*was installed*' -and (Get3 'ini\info.ini') -eq 'from far')
     $raw5 = New-Object Net.Sockets.TcpClient '127.0.0.2', $outside5
@@ -1560,8 +1562,15 @@ try {
     $old1 = @(Games1); $games1 += Start1; $new1 = @(Games1)
     Check 'M1 games in the old records are not lost' ((($old1 | ForEach-Object { $_.Key }) -join ',') -eq "$($me1.Id),$($ids1[1])" -and (($new1 | ForEach-Object { $_.Key }) -join ',') -eq "$($me1.Id),$($ids1[1]),$($games1[3].Id)" -and
         -not [IO.File]::Exists("$list1\client-process-2.txt"))
-    [IO.File]::WriteAllLines("$list1\client-process.txt", [string[]]@(@($line1) * 10)); $full1 = Start1; if ($full1 -isnot [string]) { $games1 += $full1 }
-    Check 'M1 no more than ten games at a time' ($full1 -is [string] -and $full1 -like 'No more than 10 at one time*' -and @(Games1).Count -eq 10)
+    # LA1: no limit. This process stands in the list as often as games would run.
+    $many1 = @(foreach ($runningLA1 in 10, 200) { [IO.File]::WriteAllLines("$list1\client-process.txt", [string[]]@(@($line1) * $runningLA1)); $more1 = Start1
+        if ($more1 -is [string]) { $more1 } else { $games1 += $more1; $now1 = @(Games1); "$($now1.Count) $($now1[-1].Key -eq $more1.Id)" } })
+    Check 'LA1 one more game starts beside 10 and beside 200' (($many1 -join ', ') -eq '11 True, 201 True')
+    $texts1 = $launcher3.GetMethod('ClientsText', $all)
+    Check 'LA1 the window says how many games run and that Play starts one more' ((@(0, 1, 10, 201 | ForEach-Object { $texts1.Invoke($null, [object[]]@([int]$_)) }) -join '|') -ceq
+        'Ready to play.|1 game runs. Play starts one more. Each game needs its own account.|10 games run. Play starts one more. Each game needs its own account.|201 games run. Play starts one more. Each game needs its own account.')
+    $refused1 = try { $launcher3.GetMethod('StartRecorded', $all).Invoke($null, [object[]]@($list1, (New-Object Diagnostics.ProcessStartInfo "$list1\none.exe" -Property @{ UseShellExecute = $false }).PSObject.BaseObject)); 'started' } catch { $_.Exception.GetBaseException().GetType().Name; $inner1 = $_.Exception; while ($inner1 -and $inner1 -isnot [InvalidOperationException]) { $inner1 = $inner1.InnerException }; "$($inner1.Message)" }
+    Check 'LA1 the launcher says when Windows refuses a game, and keeps the list' ($refused1.Count -eq 2 -and $refused1[0] -eq 'Win32Exception' -and $refused1[1] -like 'Windows refused to start one more game (201 running): ?*' -and @(Games1).Count -eq 201)
     foreach ($one in $games1) { if (-not $one.HasExited) { $one.Kill(); $one.WaitForExit() } }
     Check 'M1 the update comes in when all games are closed' ((Update3 $port1) -like '*was installed*' -and (Get3 'ini\info.ini') -eq 'new')
 }

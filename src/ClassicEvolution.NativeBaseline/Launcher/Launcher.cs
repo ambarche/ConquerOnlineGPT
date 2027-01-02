@@ -96,11 +96,6 @@ internal static partial class Launcher {
         runtime=Runtime();return version;
 #endif
     }
-#if ORIGINAL_NEW_GENERATION
-    const int MostClients=10; // at one time (docs/DECISION.md)
-#else
-    const int MostClients=1;
-#endif
     // The games that this launcher started, the oldest first: one line each, process id and start time. Before 2026-12-24 there was
     // one game, with the two numbers on two lines, and the test build kept its second one in a file of its own. Both are still read.
     const string ClientRecord="client-process.txt",OldSecondRecord="client-process-2.txt";
@@ -144,15 +139,16 @@ internal static partial class Launcher {
             File.Delete(Path.Combine(folder,OldSecondRecord));
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
-    static void CheckRoomForClient(string folder){
-        Require(RunningClients(folder).Count<MostClients,"No more than "+MostClients+" at one time. Close a game first.");
-    }
-    // The only way a game starts, the first one and every further one.
+    // The only way a game starts, the first one and every further one. There is no limit of games (docs/DECISION.md): only Windows can refuse one.
     static Process StartRecorded(string folder,ProcessStartInfo info){
         lock(ClientList){
-            CheckRoomForClient(folder);
             var running=RunningClients(folder);
-            var p=Process.Start(info);Require(p!=null,"Client could not be started.");
+            Process p;
+            try{p=Process.Start(info);}
+            catch(System.ComponentModel.Win32Exception error){
+                throw new InvalidOperationException("Windows refused to start "+(running.Count==0?"the game: ":"one more game ("+running.Count+" running): ")+error.Message,error);
+            }
+            Require(p!=null,"Client could not be started.");
             try{
                 running.Add(new KeyValuePair<int,long>(p.Id,p.StartTime.ToUniversalTime().Ticks));
                 WriteClients(folder,running);
@@ -167,8 +163,7 @@ internal static partial class Launcher {
     }
     static string ClientsText(int running){
         if(running==0)return "Ready to play.";
-        return (running==1?"1 game runs. ":running+" games run. ")+
-            (running<MostClients?"Play starts one more. Each game needs its own account.":"More are not possible at one time.");
+        return (running==1?"1 game runs. ":running+" games run. ")+"Play starts one more. Each game needs its own account.";
     }
     static void CheckNotRunning(){
         Require(RunningClients(Root).Count==0,"The game is still running. Close it first.");
@@ -274,7 +269,6 @@ internal static partial class Launcher {
         using(LockGame(NewGenerationDirectory()))
 #endif
         {
-        CheckRoomForClient(Root);
         string runtime;string version=Verify(out runtime);
  #if ORIGINAL_CLIENT_BASELINE
         Require(display=="windowed","Original baseline supports windowed mode only.");
@@ -495,7 +489,6 @@ internal static partial class Launcher {
                     if(starting)return;
                     int before=0;
                     try{before=RunningClients(Root).Count;}catch(Exception){/* StartClient says why */}
-                    if(before>=MostClients){status.Text=ClientsText(before);return;}
                     starting=true;
                     play.Enabled=false;verify.Enabled=false;form.Enabled=false;lastStart="";status.Text=before==0?"Starting the game...":"Starting one more game...";status.Refresh();
                     string mode=displayBox.SelectedIndex==1?"maximized":"windowed";
